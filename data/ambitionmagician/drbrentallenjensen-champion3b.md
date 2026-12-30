@@ -1,83 +1,71 @@
 # ambitionmagician/drbrentallenjensen-champion3b
 
 ## Resumen
+Champion 3B es un modelo de lenguaje de proposito general de pequeno tamano, publicado por el investigador independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research. Se distribuye exclusivamente como un archivo GGUF cuantizado en Q4_K_M, pensado para inferencia local y sin conexion en Ollama o cualquier runner compatible con llama.cpp, sin dependencia de la nube ni de cuentas de usuario.
 
-Champion 3B es un modelo de lenguaje de proposito general de pequeno tamano (3.075.098.624 parametros segun los metadatos del Hub), publicado por el investigador independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research. Se distribuye unicamente como fichero GGUF cuantizado en Q4_K_M, pensado para ejecucion local y sin conexion en Ollama o cualquier runtime compatible con llama.cpp, sin necesidad de nube ni de cuenta de usuario.
+Con 3.075.098.624 parametros (aproximadamente 3,1 mil millones) y 1,9 GB de peso en el repositorio, el modelo esta orientado a tareas cotidianas de generacion de texto en ingles. La model card no detalla la arquitectura concreta, la longitud de contexto ni los datos de entrenamiento, por lo que las especificaciones tecnicas deben tratarse como no disponibles mas alla de los metadatos del Hub.
 
-El modelo esta orientado a tareas cotidianas de generacion de texto en ingles y su propuesta de valor es la simplicidad de despliegue: un unico fichero de aproximadamente 1,9 GB que se carga en equipos de consumo. La informacion publicada no detalla la arquitectura interna, el corpus de entrenamiento ni resultados de evaluacion.
-
-Es relevante ahora porque ejemplifica la tendencia de modelos pequenos cuantizados listos para usar en local, aunque su adopcion es todavia muy baja (48 descargas y 0 likes en el momento de la consulta) y la documentacion tecnica disponible es minima.
+Su relevancia es limitada pero clara: ofrece un checkpoint Apache-2.0, cuantizado y listo para ejecutar en hardware de consumo, con un enfasis explicito del autor en la verificacion de resultados frente a fuentes primarias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 3.075.098.624 (según metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica variante publicada) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | No disponible (no especificada en la model card) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+La model card no proporciona informacion sobre la arquitectura interna del modelo (transformer, MoE, SSM o hibrido), ni sobre el numero de capas, dimensiones de atencion o mecanismo de atencion empleado. Tampoco se documenta el corpus de entrenamiento, el numero de tokens utilizados ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-La model card no especifica la arquitectura del modelo (no se indica si es un transformer denso, MoE o hibrido), ni el numero de capas, dimensiones de atencion o mecanismo de atencion empleado. Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
-
-Lo unico verificable en los metadatos es el recuento de parametros (alrededor de 3,08 mil millones) y la publicacion de una unica cuantizacion Q4_K_M en formato GGUF, con un tamano de repositorio de 1,9 GB coherente con ese nivel de compresion. No se ha publicado informacion sobre innovaciones tecnicas, decodificacion especulativa ni optimizaciones de atencion.
+El unico dato tecnico verificable es el recuento de parametros publicado en los metadatos del Hub (3.075.098.624) y el formato de distribucion: un unico archivo GGUF cuantizado en Q4_K_M, orientado a inferencia local con llama.cpp y Ollama. No se mencionan innovaciones tecnicas como decodificacion especulativa, atencion lineal u otras optimizaciones.
 
 ## Capacidades
-
 - Generacion de texto en ingles, orientada a uso general y cotidiano.
-- Ejecucion completamente local y offline mediante llama.cpp u Ollama.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
-- Soporte de tool calling / function calling: no disponible en la informacion publicada.
+- Ejecucion local y offline mediante Ollama o runners compatibles con llama.cpp.
+- Formato GGUF cuantizado listo para cargar sin conversion adicional.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
-
-- Asistente local de redaccion: generar borradores, resumenes y esquemas en ingles sobre un portatil sin conexion, aprovechando que el unico artefacto necesario es un GGUF Q4_K_M de 1,9 GB.
-- Prototipado rapido de aplicaciones de texto: integrar el modelo via Ollama para validar flujos de generacion antes de migrar a modelos mayores, con coste cero de infraestructura en la nube.
-- Entornos con requisitos de privacidad: procesar texto que no puede salir de la maquina (notas internas, borradores personales) gracias a la ejecucion offline sin cuenta ni telemetria declarada.
-- Educacion y experimentacion: usar el modelo en aulas o talleres para ensenar inferencia local con llama.cpp y comparar el efecto de la cuantizacion Q4_K_M frente a pesos sin cuantizar.
-- Generacion de texto en dispositivos de recursos limitados: equipos sin GPU dedicada o con GPU de gama de entrada que pueden cargar un modelo de ~3B en 4 bits.
-- Tareas auxiliares de bajo riesgo: reformulacion, clasificacion sencilla o generacion de variaciones de texto donde la exactitud factual no es critica, dado el aviso del propio autor sobre posibles errores.
+- Asistente local de texto en equipos sin GPU dedicada: el modelo puede cargarse en CPU con llama.cpp gracias al GGUF Q4_K_M de aproximadamente 1,9 GB y responder consultas generales en ingles sin conexion.
+- Prototipado de aplicaciones con Ollama: permite integrar un endpoint local de generacion de texto en scripts de desarrollo sin coste de API ni gestion de cuentas.
+- Redaccion de borradores y explicaciones en ingles: util para generar resumenes, explicaciones en lenguaje llano y textos de apoyo, siempre con revision humana.
+- Entornos aislados o con requisitos de privacidad: al ejecutarse completamente offline, encaja en escenarios donde no se permite enviar datos a servicios en la nube.
+- Pruebas de infraestructura de inferencia: sirve como modelo de tamano reducido para validar pipelines de llama.cpp, Ollama o despliegues con endpoints compatibles antes de pasar a modelos mayores.
+- Educacion y experimentacion: adecuado para demostrar el funcionamiento de modelos cuantizados en talleres o practicas, dado su reducido tamano y su licencia permisiva Apache-2.0.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: alrededor de 2 GB para la cuantizacion Q4_K_M (fichero de 1,9 GB), mas la sobrecarga de contexto y del runtime; con contextos largos la memoria crece de forma proporcional.
-- GPU recomendadas: no se especifican en la documentacion; por tamano, cualquier GPU con 4 GB o mas de VRAM deberia ser suficiente.
-- GPU de consumo: cabe en tarjetas de gama de entrada (por ejemplo, series GTX 1650/RTX 3050 con 4 GB o superiores); el modelo tambien puede ejecutarse en CPU.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-champion3b`) y cualquier runner compatible con llama.cpp.
+- VRAM estimada para inferencia: aproximadamente 2 GB con la cuantizacion Q4_K_M distribuida (1,9 GB de pesos mas overhead de contexto y runtime).
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cualquier GPU consumer con 4 GB o mas de VRAM deberia poder cargarlo.
+- Cabe en GPU consumer: si, en tarjetas con al menos 4 GB de VRAM; tambien puede ejecutarse en CPU.
+- Opciones de despliegue: Ollama (comando documentado por el autor), llama.cpp y runners compatibles con GGUF; endpoints compatibles segun los tags del Hub.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Champion 3B | 3,08 mil millones | no disponible | Apache-2.0 | GGUF Q4_K_M | Hub de Hugging Face, 48 descargas |
-| Alternativas de ~3B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos comparativos publicados para este modelo frente a alternativas de la misma categoria en la informacion proporcionada.
+No disponible: la informacion proporcionada no incluye modelos comparables ni datos de rendimiento para establecer una comparacion rigurosa.
 
 ## Limitaciones y advertencias
-
-- El propio autor advierte de que es un modelo pequeno que "puede ser fluido y estar equivocado" y que no sustituye el juicio profesional cualificado.
-- Riesgo de alucinacion relevante: la model card recomienda verificar contra fuentes primarias cualquier informacion critica.
-- Idiomas: solo se declara soporte de ingles; el rendimiento en castellano no esta documentado.
-- Longitud de contexto: no disponible, lo que impide planificar tareas que dependan de ventanas largas.
-- Arquitectura y datos de entrenamiento no documentados, lo que dificulta evaluar sesgos o procedencia de los datos.
-- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion, sin restricciones adicionales declaradas.
-- Madurez: 48 descargas y 0 likes; no hay evidencia de uso en produccion ni comunidad de soporte.
-- Una unica cuantizacion (Q4_K_M) publicada: no hay variantes de mayor o menor precision para ajustar calidad y recursos.
+- La model card advierte explicitamente de que el modelo es pequeno y puede ser fluido pero incorrecto; no sustituye el juicio de un profesional con licencia.
+- Riesgo de alucinacion: el autor recomienda verificar cualquier afirmacion relevante frente a fuentes primarias.
+- Idiomas: solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Contexto: la longitud de contexto no esta especificada, lo que impide planificar tareas de contexto largo con garantias.
+- Arquitectura y entrenamiento no documentados: dificulta evaluar sesgos conocidos o la procedencia de los datos utilizados.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento, no disponibles en la informacion proporcionada.
+- Traccion muy baja en el Hub (51 descargas, 0 likes, creado el 24 de diciembre de 2026): no hay evidencia comunitaria de calidad ni de mantenimiento continuado.
+- Contenido promocional en la model card que remite a una tienda externa (Gumroad): no forma parte del artefacto del modelo y debe tratarse como publicidad del autor.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-champion3b
+- Repositorio en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-champion3b
+- Tienda del autor mencionada en la model card: https://drbrentallenjensen.gumroad.com
+- Papers, blogs, demos o repositorios adicionales: no disponibles en la informacion proporcionada.

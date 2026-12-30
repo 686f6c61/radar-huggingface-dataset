@@ -2,103 +2,115 @@
 
 ## Resumen
 
-`abacusai/gemma-4-12B-it-faithful` es un ajuste de fidelidad de `google/gemma-4-12B-it`, desarrollado por Abacus.AI, publicado el 19 de diciembre de 2026 bajo licencia Apache 2.0. No es un fine-tuning convencional: sobre el modelo base se ha fusionado un "Dial", un conjunto de 737.000 ganancias escalares (una por unidad MLP, aplicada a las columnas de entrada de cada `mlp.down_proj`) que modulan las activaciones internas a una fuerza de 1,0. El objetivo es reducir drásticamente la tasa de alucinación en tareas de resumen extractivo y respuesta condicionada a un pasaje fuente.
+`abacusai/gemma-4-12B-it-faithful` es un modelo de 12B de parametros publicado por Abacus.AI el 19 de diciembre de 2026, obtenido a partir de `google/gemma-4-12B-it` mediante la aplicacion de un DIAL (Dynamic Inference-Time Activation Levels). Un DIAL es un fichero de niveles de activacion de apenas 3,0 MB que modifica el comportamiento del modelo sin necesidad de un fine-tune completo, de un adaptador LoRA ni de un system prompt; en esta publicacion, el efecto del DIAL ya esta fusionado en los pesos, de modo que el modelo se usa exactamente igual que el base.
 
-La propuesta es relevante porque ataca un problema de producción muy concreto —que el modelo invente cifras, nombres o causas al resumir— sin cambiar la arquitectura, el tokenizador, la plantilla de chat ni la longitud de contexto del modelo base, y sin añadir coste de inferencia adicional. Según las mediciones del autor sobre el conjunto público del leaderboard de Vectara, la tasa de alucinación (HHEM-2.1-Open, umbral 0,5) baja del 3,68 % al 0,50 %, manteniendo el 100 % de tasa de respuesta y sin degradar el rendimiento en GSM8K (197 frente a 195 sobre 200).
+El problema que ataca es la fidelidad de los resumenes: el modelo base tiende a introducir datos, cifras o causas que no aparecen en el documento fuente. Segun las mediciones del autor, la tasa de alucinacion con HHEM-2.1-Open sobre el conjunto publico de 1.006 documentos de Vectara baja del 3,68 % al 0,50 % (de 5 resumenes marcados en 1.006), manteniendo una tasa de respuesta del 100 % y una puntuacion IFEval de 89,1 frente a 88,9 del base.
 
-El modelo conserva los 11.959.730.224 parámetros del base, se distribuye en formato safetensors (repositorio de 24,0 GB) y se sirve igual que el original mediante transformers, vLLM o SGLang.
+Es relevante ahora porque demuestra un mecanismo de ajuste de comportamiento mucho mas barato que un fine-tuning (menos de 1 % del peso en un parche de activaciones) que reduce a la practica la tasa de alucinacion en tareas de resumen documental, un cuello de botella habitual en pipelines de RAG y de resumen de informes largos. Los pesos se distribuyen en safetensors (24,0 GB a bf16) con builds GGUF separados para llama.cpp, Ollama y LM Studio, bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso del modelo base `google/gemma-4-12B-it` (tipo `gemma4_unified`); ajuste Dial sobre los pesos `mlp.down_proj` |
+| Arquitectura | Transformer multimodal de la familia Gemma 4 (`gemma4_unified`); modificacion de activaciones via DIAL aplicada a `google/gemma-4-12B-it` |
 | Parametros totales | 11.959.730.224 (~12B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card indica que es la del modelo base) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; la model card emplea `bfloat16` en el ejemplo de uso |
-| Idiomas soportados | No disponible en la informacion proporcionada (la evaluacion se realizo solo en ingles) |
-| Licencia | Apache 2.0, sujeta ademas a la politica de usos prohibidos de Gemma referenciada por el modelo base |
-| Formato de pesos | safetensors (repositorio de 24,0 GB) |
+| Parametros activos | No aplica (no es MoE en la informacion disponible) |
+| Longitud de contexto | No disponible de forma explicita en la ficha; el autor menciona inferencia a 32K de contexto en las tablas de memoria GGUF |
+| Tipos de cuantizacion | bf16 (pesos originales); GGUF en IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0; projector multimodal en F32; importance matrix (imatrix) publicada |
+| Idiomas soportados | No disponibles en los metadatos del Hub ni en la model card |
+| Licencia | Apache 2.0 (con NOTICE de ficheros modificados y sujeta a la politica de usos prohibidos de Gemma) |
+| Formato de pesos | safetensors (repo principal, 24,0 GB); GGUF en repositorio separado |
+| Pipeline declarado | summarization |
+| DIAL aplicado | Niveles de activacion fusionados en `mlp.down_proj` de las capas de texto; fichero original de 3,0 MB |
+| Precision recomendada | bf16 |
+| Modo thinking | Por defecto desactivado; todos los numeros publicados se miden con thinking off |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base, sin modificaciones estructurales: no se entrena ni se añade ningún módulo. Lo único que cambia son los pesos de `mlp.down_proj`, rescalados por columna de entrada mediante un vector de ganancias ("Dial") de 737.000 números. A fuerza `s`, la activación de cada unidad se multiplica por `1 + s·gain`. La fuerza elegida es 1,0.
+El modelo es una adaptacion de `google/gemma-4-12B-it`, un transformer multimodal de la familia Gemma 4 (tag `gemma4_unified`) que admite entrada de texto e imagen mediante un proyector multimodal (`mmproj` en los builds GGUF). Sobre esa base, Abacus.AI aplica un DIAL: un conjunto de niveles de activacion, de 3,0 MB, que reescala los pesos `mlp.down_proj` de las capas de texto y no altera ninguna otra parte del modelo. El resultado se fusiona en los pesos publicados, por lo que el usuario carga un unico safetensors o GGUF y no necesita cargar ningun artefacto adicional.
 
-El entrenamiento de las ganancias siguió un proceso de destilación de prompt a Dial en cinco pasos: (1) 3.573 documentos propios (noticias de cc_news, leyes estadounidenses de BillSum y artículos de Wikipedia, con un 29 % entre 500 y 2.500 palabras), excluyendo cualquier documento con un 8-grama compartido con el conjunto público del leaderboard de Vectara; (2) el propio modelo congelado generó dos pasadas, un borrador extractivo bajo un prompt de sistema de profesor y una verificación y reescritura frase a frase contra el pasaje; (3) un juez LLM independiente (gpt-5.4-mini) filtró las respuestas con cero afirmaciones no soportadas, descartando además respuestas truncadas y sobrerrepresentadas en longitud (más del 20 % de la fuente para fuentes de 300+ palabras, 60 % para las más cortas), quedando 2.543; (4) las ganancias se entrenaron para reproducir esos resúmenes con el prompt actual de Vectara como único turno de usuario, sin prompt de sistema, con 1.800 filas y una época; (5) la fuerza se seleccionó sobre 150 documentos propios retenidos con el mismo juez LLM. Las fuerzas 1,0 y 1,25 empataron (6,0 % de afirmaciones no soportadas frente al 13,3 % del base) y se eligió la menor; 1,5 puntuó mejor en retenido (2,7 %) pero provocó bucles de repetición en 32 de 150 peticiones abiertas, por lo que se descartó. Ni el scorer HHEM ni ningún documento del leaderboard se usaron en entrenamiento o selección.
+No hay datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre fases de RLHF o DPO en la model card proporcionada; el procedimiento de optimizacion de los niveles de activacion del DIAL tampoco se detalla. La innovacion tecnica destacable es precisamente el mecanismo DIAL: un ajuste en inferencia que modifica el comportamiento del modelo (aqui, la adherencia del resumen al texto fuente) sin fine-tune, sin adaptadores y sin system prompt, y que conserva la tasa de respuesta y el rendimiento en instrucciones (IFEval 88,9 → 89,1).
 
 ## Capacidades
 
-- Resumen extractivo y fiel a un pasaje fuente: genera resúmenes sin hechos externos ni cifras, nombres o causas inferidas.
-- Respuesta condicionada a documento ("grounded QA"): responde estrictamente a partir del texto proporcionado.
-- Modo de rechazo: devuelve la frase de rechazo del prompt cuando la petición no puede responderse desde el pasaje.
-- Capacidad multimodal heredada del base: el ejemplo de uso emplea el pipeline `image-text-to-text`, por lo que el modelo acepta entradas de texto e imagen.
-- Razonamiento matemático preservado: GSM8K (200) pasa de 195 en el base a 197 en este modelo.
-- Compatibilidad de servicio: misma plantilla de chat, tokenizador y contexto que `google/gemma-4-12B-it`; funciona en transformers, vLLM y SGLang.
-- Tool calling, agentes y razonamiento multi-paso: no documentados en la informacion proporcionada; el ajuste está orientado a tareas de resumen y fidelidad.
+- Generacion de texto y resumen documental, con enfasis declarado en fidelidad al documento fuente: sin hechos externos ni cifras, nombres o causas inventados.
+- Resumen de documentos largos: el autor reporta una tasa HHEM del 1,0 % en sus propios articulos largos, frente al 4,6 % del modelo base.
+- Capacidad multimodal: la card indica soporte de imagenes mediante el proyector `mmproj` (formato GGUF) y la clase `AutoModelForMultimodalLM`.
+- Seguimiento de instrucciones: IFEval de 89,1 frente a 88,9 del base, es decir, sin degradacion.
+- Modo thinking integrado en la plantilla de chat, desactivable con `enable_thinking=False`; la configuracion de referencia de todos los resultados es thinking off.
+- Decodificacion determinista (greedy, `do_sample=False`, temperatura 0) como ajuste recomendado para resumenes reproductibles.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Cobertura multilingue: no disponible; los idiomas no se listan en los metadatos.
 
 ## Casos de uso
 
-- Resumen de noticias en producción: el modelo reduce la tasa de alucinación (HHEM) del 3,68 % al 0,50 % sobre el conjunto del leaderboard de Vectara, lo que lo hace adecuado para pipelines de sindicación donde una cifra o un nombre inventado tiene coste reputacional.
-- Resumen de documentos legales y normativos: entrenado con leyes estadounidenses de BillSum y evaluado en documentos de 500 a 3.000 palabras, con una tasa de alucinación del 1,00 % (HHEM) frente al 4,60 % del base en artículos largos.
-- Resumen de artículos científicos y médicos: el conjunto de evaluación largo incluye medicina, ciencia y tecnología; el juez LLM detecta afirmaciones no soportadas en el 22,4 % de los resúmenes frente al 49,0 % del base, útil para revisiones de literatura con verificación humana posterior.
-- Generación de resúmenes para RAG con citación estricta: al no inferir causas ni cifras, encaja como paso de síntesis final en pipelines de recuperación donde cada afirmación debe estar respaldada por el fragmento recuperado.
-- Cumplimiento y auditoría documental: la tasa de respuesta del 100 % y la ausencia de bucles en 150 peticiones abiertas permiten integrarlo en flujos automatizados de revisión de contratos o informes regulatorios.
-- Atención al cliente con base de conocimiento: responde únicamente desde el pasaje proporcionado, lo que reduce el riesgo de promesas o datos erróneos en respuestas automatizadas.
-- Evaluación comparativa de fidelidad: sirve como referencia para medir el efecto de técnicas de grounding en modelos de 12B, dado que el mecanismo Dial es reproducible y de bajo coste.
+- Resumen de documentacion juridica o regulatoria en pipelines de compliance: el modelo puede condensar contratos o normativas largas sin introducir cifras ni clausulas inexistentes, que es el fallo critico en este dominio; la tasa HHEM del 0,50 % en el conjunto publico de Vectara respalda esta eleccion frente al base.
+- Generacion de resumenes en un pipeline RAG: tras la recuperacion de fragmentos, el modelo resume solo el contexto recuperado, reduciendo las alucinaciones por contaminacion con conocimiento parametrico.
+- Resumen de articulos tecnicos o informes largos: el autor mide una caida del 4,6 % al 1,0 % de tasa HHEM en articulos propios, lo que lo hace adecuado para boletines o revisiones periodicas de documentacion.
+- Extraccion de puntos clave en centros de documentacion y bibliotecas: con decodificacion greedy y thinking off se obtienen salidas reproducibles, requisito habitual en flujos auditables.
+- Integracion como paso de post-procesado en un pipeline de CI/CD de documentacion: el modelo puede integrarse via vLLM o llama.cpp para generar resumenes de changelogs o PRs sin inventar commits ni numeros de version.
+- Transcripcion resumida de informes con imagenes (graficos o capturas): con el proyector multimodal, el modelo admite entradas mixtas texto-imagen y puede resumir informes que incluyan figuras, manteniendo la adherencia declarada al material fuente.
+- Evaluacion automatizada de fidelidad en investigacion: como punto de comparacion para estudiar el efecto de tecnicas de ajuste de activaciones en modelos de 12B, ya que el autor publica tambien el base sin modificar en el mismo nivel de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor (18 de diciembre de 2026) sobre el conjunto público del leaderboard de Vectara: 1.006 documentos, prompt actual de Vectara como único turno de usuario, decodificación greedy, puntuación con HHEM-2.1-Open a umbral 0,5 e intervalos de confianza bootstrap al 95 %.
+Resultados publicados por el autor (Vectara, 1.006 documentos publicos, prompt actual de Vectara, greedy, thinking off):
 
-| Modelo | Tasa de alucinación | Tasa de respuesta | Palabras medias | GSM8K (200) | Peticiones de utilidad rechazadas / en bucle (150) |
-|---|---:|---:|---:|---:|---:|
-| gemma-4-12B-it | 3,68 % [2,49; 4,97] | 100 % | 43 | 195 | 0 / 0 |
-| gemma-4-12B-it + prompting de profesor en dos pasadas | 1,00 % [0,40; 1,59] | 99,9 % | 55 | – | – |
-| **este modelo (Dial v2, fuerza 1,0)** | **0,50 % [0,10; 0,99]** | 100 % | 57 | 197 | 0 / 0 |
+| Metrica | Base | Con DIAL | Cambio |
+|---|---:|---:|---:|
+| Tasa de alucinacion HHEM-2.1-Open (umbral 0,5; menor es mejor) | 3,68 % | 0,50 % | −3,18 puntos |
+| Resumenes con error real, juez 1 (menor es mejor) | 20,3 % | 7,0 % | −13,3 puntos |
+| Resumenes con error real, juez 2 (menor es mejor) | 10,6 % | 6,7 % | −4,0 puntos |
+| Tasa HHEM en articulos largos propios (menor es mejor) | 4,60 % | 1,00 % | −3,60 puntos |
+| Tasa de respuesta | 100 % | 100 % | sin cambio |
+| IFEval | 88,9 | 89,1 | +0,2 |
+| Resumenes marcados | — | 5 de 1.006 | — |
 
-Documentos largos (500 artículos nuevos de 500 a 3.000 palabras, fuera del conjunto de entrenamiento, mismo prompt):
-
-| Metrica | Base | Este modelo |
-|---|---:|---:|
-| HHEM | 4,60 % [2,80; 6,60] | 1,00 % [0,20; 2,00] |
-| Juez LLM (cualquier afirmación no soportada) | 49,0 % | 22,4 % |
-
-Advertencia del autor sobre el scorer: el leaderboard oficial de Vectara usa HHEM-2.3 comercial sobre más de 7.700 artículos privados, por lo que sus números no son directamente comparables. Al re-puntuar nueve modelos del leaderboard con esta configuración, la tasa oficial resultó entre 1,2 y 3,6 veces la medida aquí (mediana 2,1 veces), con una correlación de rangos de Spearman de 0,42. Con esa ratio, el 0,50 % medido equivaldría a aproximadamente 1,0–1,2 % en el leaderboard oficial, frente al 1,8 % del primer puesto actual; el autor lo califica de "posible pero no seguro".
+Intervalos de confianza del 95 % reportados para la tasa HHEM: 3,68 % [2,49; 4,97] → 0,50 % [0,10; 0,99]. El autor advierte que no son entradas de leaderboard: Vectara usa un scorer comercial distinto (HHEM-2.3) sobre documentos privados y no ha evaluado este modelo, por lo que sus numeros no son directamente comparables. El modelo se sirvio con SGLang; el comando de vLLM sugerido no es la configuracion medida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la informacion proporcionada. Con 11,96B parámetros, en `bfloat16` (24 GB de pesos) se necesitan aproximadamente 26–30 GB de VRAM contando caché KV; en cuantización de 8 bits, en torno a 14–16 GB; en 4 bits, en torno a 8–10 GB (estimaciones derivadas del tamaño de pesos, no publicadas por el autor).
-- GPU recomendadas: no especificadas por el autor. Por tamaño, encaja en A100 40/80 GB, H100 y L40S; el ejemplo de la model card usa `device_map='auto'` con `bfloat16`.
-- GPU de consumo: en `bfloat16` no cabe en tarjetas de 24 GB (RTX 4090) sin cuantización; con cuantización de 8 o 4 bits sería viable en RTX 4090 y, en 4 bits, en GPUs de 12–16 GB, aunque el autor no publica pesos cuantizados ni mediciones.
-- Opciones de despliegue: transformers (pipeline `image-text-to-text`), vLLM y SGLang, según la model card; no se mencionan llama.cpp, Ollama ni TGI.
+- Inferencia en bf16: aproximadamente 24 GB de pesos, lo que exige GPU de 24 GB o mas (RTX 4090 de 24 GB queda al limite; recomendables A100 40/80 GB, H100 o L40S para dejar margen para el KV cache y el proyector multimodal).
+- Cuantizacion GGUF y memoria GPU a 32K de contexto, segun la tabla del autor:
+  - IQ4_XS: 6,64 GB de fichero, 7,8 GiB de memoria.
+  - Q4_K_M: 7,38 GB de fichero, 8,5 GiB de memoria.
+  - Q5_K_M: 8,55 GB de fichero, 9,6 GiB de memoria.
+  - Q6_K: 9,79 GB de fichero, 10,7 GiB de memoria.
+  - Q8_0: 12,67 GB de fichero, 13,4 GiB de memoria.
+  - `imatrix.gguf`: 0,01 GB; `mmproj-gemma-4-12B-it-faithful-F32.gguf`: 0,21 GB.
+- Cabe en GPU de consumo: si, desde 8 GB en Q4_K_M o IQ4_XS para 32K de contexto (por ejemplo, RTX 3080/4070 en 10-12 GB, RTX 4080/4090 en 16-24 GB con cuantizaciones mayores o bf16 al limite).
+- Opciones de despliegue: transformers con `AutoProcessor` y `AutoModelForMultimodalLM` (bf16, `device_map="auto"`); vLLM (`vllm serve ... --dtype bfloat16`); llama.cpp (`llama-server -hf ... --jinja -c 32768 --temp 0`); Ollama (`ollama run hf.co/abacusai/gemma-4-12B-it-faithful-GGUF:Q4_K_M`); LM Studio; SGLang fue el servidor usado en las mediciones del autor.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Fidelidad (HHEM, conjunto Vectara) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `abacusai/gemma-4-12B-it-faithful` | ~12B | el del base (no disponible) | 0,50 % [0,10; 0,99] | Apache 2.0 (+ política de uso de Gemma) | Hugging Face |
-| `google/gemma-4-12B-it` | ~12B | no disponible | 3,68 % [2,49; 4,97] | Apache 2.0 (+ política de uso de Gemma) | Hugging Face |
-| `google/gemma-4-12B-it` con prompting de profesor en dos pasadas | ~12B | no disponible | 1,00 % [0,40; 1,59] | Apache 2.0 | No aplica (configuración de prompt) |
-| Llama-3.3-70B (re-puntuado por el autor) | 70B | no disponible | 2,1 % en esta configuración; 4,1 % en el leaderboard oficial | Licencia Llama | Hugging Face |
+| `abacusai/gemma-4-12B-it-faithful` | ~12B | 32K mencionado en tablas GGUF | HHEM 0,50 %; IFEval 89,1 | Apache 2.0 | safetensors + GGUF |
+| `google/gemma-4-12B-it` (base) | ~12B | 32K mencionado en tablas GGUF | HHEM 3,68 %; IFEval 88,9 | Apache 2.0 | safetensors + GGUF (repo del autor) |
+| `abacusai/gemma-4-12B-it-GGUF` | ~12B | 32K | Base sin modificar, mismo nivel de cuantizacion | Apache 2.0 | GGUF |
+| Otros modelos de resumen de ~12B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-El modelo base y este ajuste comparten tamaño, licencia y requisitos de despliegue; la diferencia está exclusivamente en la tasa de alucinación y en una longitud media de resumen un 33 % mayor (57 frente a 43 palabras). Frente a Llama-3.3-70B, este modelo logra mejor fidelidad con una sexta parte de los parámetros, aunque la comparación procede de configuraciones de evaluación distintas.
+La comparativa mas directa es con el propio base: misma arquitectura, mismos parametros, mismo contexto y misma licencia, con una reduccion de la tasa de alucinacion de 3,68 % a 0,50 % a costa de un cambio en `mlp.down_proj` de las capas de texto. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; al heredar los pesos del base, cabe esperar los sesgos del modelo original.
-- Riesgo de alucinación: reducido pero no nulo (0,50 % medido con HHEM-2.1-Open; 22,4 % de resúmenes con alguna afirmación no soportada según juez LLM en documentos largos).
-- Idioma: las mediciones se realizaron únicamente en inglés sobre noticias, textos legales, enciclopédicos y resúmenes; no hay evidencia de comportamiento en otros idiomas.
-- Longitud de contexto: no se documenta en la ficha; se hereda la del modelo base.
-- Longitud de salida: los resúmenes son aproximadamente un tercio más largos que los del base (57 frente a 43 palabras en el conjunto del leaderboard).
-- No incrementar la fuerza del Dial: a 1,5 el modelo entra en bucles de repetición en torno a una quinta parte de las peticiones abiertas; a 2,0 se degrada el razonamiento (GSM8K 70/200).
-- Licencia: Apache 2.0, pero el uso queda sujeto además a la política de usos prohibidos de Gemma referenciada por la model card del base. El archivo NOTICE documenta qué se modificó (rescalado por columna de entrada de `mlp.down_proj`).
-- Caveat de producción: la comparación con el leaderboard oficial de Vectara no es directa; el propio autor advierte de que la posición estimada (1,0–1,2 %) es plausible pero no segura.
-- El repositorio no presenta descargas ni "likes" en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- Los resultados son ejecuciones propias del autor, no entradas de leaderboard; el leaderboard oficial de Vectara usa un scorer comercial (HHEM-2.3) sobre documentos privados y no ha evaluado este modelo, por lo que las cifras no son comparables con las del ranking publico.
+- La medicion se realizo con SGLang; el comando de vLLM sugerido no es la configuracion medida y podria no reproducir exactamente el comportamiento.
+- Todos los numeros de fidelidad corresponden a thinking off y decodificacion greedy; activar thinking o cambiar la temperatura puede alterar la tasa de alucinacion.
+- El modelo ha sido modificado respecto a `google/gemma-4-12B-it` (pesos `mlp.down_proj` reescalados); no esta avalado por Google y su uso queda sujeto a la politica de usos prohibidos de Gemma referenciada en la model card del base.
+- Licencia Apache 2.0 con obligacion de notificar ficheros modificados (seccion 4b); revisar `LICENSE` y `NOTICE` antes de redistribuir.
+- Idioma y cobertura: los idiomas soportados no estan declarados; el comportamiento en idiomas distintos del ingles no esta verificado.
+- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada; al heredar la base, los sesgos de la familia Gemma no se mitigan con este ajuste.
+- Riesgo de alucinacion residual: la tasa HHEM de 0,50 % no es cero; en 1.006 documentos quedan 5 resumenes marcados y entre el 6,7 % y el 7,0 % con error detectado por jueces independientes.
+- No hay informacion sobre soporte de tool calling, capacidades de agente, latencia o throughput; no asumir estas funciones sin validacion previa en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abacusai/gemma-4-12B-it-faithful
+- Modelo en Hugging Face: https://huggingface.co/abacusai/gemma-4-12B-it-faithful
+- GGUF del modelo: https://huggingface.co/abacusai/gemma-4-12B-it-faithful-GGUF
+- GGUF del base sin modificar: https://huggingface.co/abacusai/gemma-4-12B-it-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Leaderboard de resumen de Vectara (referenciado en la model card): no disponible como URL en la informacion proporcionada
+- Perfil del autor: https://huggingface.co/abacusai
+- Web de Abacus.AI: https://abacus.ai

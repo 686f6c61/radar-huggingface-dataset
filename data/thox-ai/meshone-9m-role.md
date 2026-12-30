@@ -2,102 +2,105 @@
 
 ## Resumen
 
-MeshOne-9M-role es un modelo de lenguaje de 8,9 millones de parámetros desarrollado por Thox-ai, concebido como la "voz de nodo" del dispositivo MeshOne de la familia THOX. Se trata de un fine-tune del modelo base ThoxMicro-1bit-9M, que emplea una arquitectura BitNet b1.58 con pesos ternarios (-1, 0, +1), lo que permite su despliegue en hardware de muy bajas prestaciones. El modelo se distribuye tanto en formato TERN1 (para el runtime propio del nodo MeshOne) como en GGUF Q8_0 para llama.cpp y Ollama.
+MeshOne-9M-role es un modelo de generacion de texto de 8,9 millones de parametros desarrollado por Thox-ai, derivado mediante un fine-tune de Thox-ai/ThoxMicro-1bit-9M. Se trata de un modelo ternario BitNet b1.58 pensado para ejecutarse en dispositivos de borde de la propia compania (ThoxAir, ThoxMini, ThoxClip y ThoxKey) como "voz de nodo" de su ecosistema MeshOne cuando no hay un equipo THOX disponible.
 
-El modelo no está pensado como un asistente general ni como un sistema de razonamiento: su función es dar una identidad y una voz consistente al nodo MeshOne cuando ningún ordenador THOX responde. Es capaz de identificarse, reconocer peticiones de acción por su tipo y declarar explícitamente que no puede ejecutarlas mientras está desconectado, además de rechazar preguntas sobre información que no puede conocer. Por diseño no almacena hechos corporativos ni funciona como modelo de respuesta a preguntas.
+Su proposito no es responder preguntas ni razonar: es una identidad conversacional ligera que se nombra a si misma, reconoce por tipo las peticiones de accion y declara de forma explicita que no puede ejecutarlas cuando esta sin conexion, ademas de rechazar preguntas que no puede conocer. Por diseno no almacena hechos de empresa y no es un modelo de question answering.
 
-Su relevancia radica en su tamaño extremo (menos de 10 MB en cuantización Q8_0) y en su enfoque local-first para dispositivos edge, lo que lo convierte en un caso de estudio sobre los límites prácticos de los modelos ternarios ultrapequeños. La model card lo marca explícitamente como modelo de investigación publicado, validado en host contra dos runtimes TERN1 y como GGUF en Ollama, pero sin mediciones de rendimiento en el propio hardware MeshOne.
+Es relevante por su enfoque extremo de eficiencia: el artefacto principal para dispositivo (TERN1) ocupa 4,42 MB y la exportacion Q8_0 en GGUF para llama.cpp/Ollama pesa unos 10 MB, con un pico de RAM medido de 213 a 412 MB segun el contexto. El modelo esta publicado como modelo de investigacion (estado PUBLISHED, RESEARCH MODEL) con licencia Apache 2.0 y soporte unicamente para ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BitNet b1.58 (transformer con pesos ternarios) |
+| Arquitectura | BitNet b1.58, transformer ternario (pesos ternarios, biblioteca `tern1`) |
 | Parametros totales | 8.917.248 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 (ThoxAir) / 32.768 (ThoxMini, ThoxClip, ThoxKey) |
-| Tipos de cuantizacion | Q8_0 (GGUF, 10 MB); formato TERN1 nativo (4.420.028 B) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (Q8_0), TERN1 (artefacto de dispositivo) |
+| Longitud de contexto | 8.192 (ThoxAir) y 32.768 (ThoxMini, ThoxClip, ThoxKey) en Ollama |
+| Tipos de cuantizacion | Q8_0 (GGUF); artefacto nativo TERN1 ternario |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | TERN1 (4.420.028 B) y GGUF Q8_0 (9.771.136 B); tokenizador `thoxtok.bin` (161.641 B) y `manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una arquitectura transformer con pesos ternarios BitNet b1.58, en la que cada peso toma uno de tres valores (-1, 0, +1). Esta eleccion reduce drasticamente el coste de almacenamiento y de computo, y es la razon por la que el modelo completo cabe en unos pocos megabytes. El modelo base ThoxMicro-1bit-9M aporta los pesos ternarios preentrenados; sobre el se ha realizado un fine-tune especifico sobre un corpus de roles de MeshOne ("MeshOne role corpus") para dotar al nodo de una voz e identidad propias.
+El modelo parte de ThoxMicro-1bit-9M, una arquitectura BitNet b1.58 con 8.917.248 parametros cuyos pesos son ternarios (valores -1, 0 y +1). Sobre esa base se ha realizado un fine-tune de rol ("node voice") con un corpus especifico de MeshOne, y el resultado se ha exportado al formato propietario TERN1 para el runtime de nodo MeshOne. El proceso de exportacion a GGUF (`training/node-voice/tern1_to_gguf.py` en el repositorio `ttracx/meshone`) dequantiza los tensores TERN1 (trit multiplicado por la escala del tensor; embedding int8 multiplicado por su escala de fila), permuta las matrices q y k al orden de rotacion de llama.cpp y escribe Q8_0 reutilizando los metadatos GGUF y el tokenizador de la linea ThoxMicro-1bit-9M, con tokenizador byte a byte identico.
 
-El GGUF se genero mediante un script (`tern1_to_gguf.py`) que dequantiza los tensores TERN1 (trit times scale) para producir el fichero Q8_0. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La plantilla de prompt es `<|user|>\n{prompt}\n<|thox|>\n`, con parada en el siguiente marcador `<|` y decodificacion greedy. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o attention linear.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset del fine-tune, ni sobre el uso de RLHF o DPO. Si se documentan detalles de inferencia: plantilla de prompt con marcadores `<|user|>` y `<|thox|>`, parada en el siguiente marcador `<|` y decodificacion greedy. El modelo no tiene modo de razonamiento (no thinking mode) y la model card indica que la variante publicada en Ollama no declara la capacidad de herramientas (tool calls no soportados).
 
 ## Capacidades
 
-- Generacion de texto conversacional breve y de baja latencia en ingles.
-- Identificacion propia ("who are you") como voz del nodo MeshOne.
-- Reconocimiento de peticiones de accion por su tipo y declaracion explicita de que no puede ejecutarlas mientras esta desconectado.
-- Rechazo de preguntas sobre informacion que no puede conocer (no retiene hechos corporativos por diseno).
-- No soporta tool calling ni function calling (la model card indica "tool calls not supported" y el modelo Ollama no declara la capacidad de herramientas).
-- No soporta razonamiento matematico ni de sentido comun medible (0,0% en GSM8K, MATH L1-4 y ARC-Challenge).
-- Multilingue: no disponible; solo ingles.
+- Generacion de texto en ingles con rol de identidad: se nombra a si mismo como MeshOne.
+- Reconocimiento de peticiones de accion por tipo y respuesta explicita de que no puede ejecutarlas cuando esta sin conexion.
+- Rechazo explicito de preguntas que no puede conocer y que no estan en su dominio.
+- Conversacion de un solo turno orientada a plantilla `<|user|>` / `<|thox|>` con decodificacion greedy.
+- Ejecucion en dispositivo (on-device / edge) mediante TERN1 en hardware THOX y mediante GGUF Q8_0 en Ollama y llama.cpp.
+- No soporta tool calling ni function calling nativo (declarado como "not supported").
+- No es un modelo de razonamiento matematico ni de question answering (puntuaciones de 0,0 % en GSM8K, MATH L1-4 y ARC-Challenge).
+- Soporte multilingue limitado al ingles.
+- Sin capacidades de vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Voz de identidad de dispositivo edge: el modelo responde a preguntas como "who are you" con una identidad consistente de nodo MeshOne, adecuado para dar personalidad a dispositivos THOX sin coste de almacenamiento apreciable (10 MB en Q8_0).
-- Reconocimiento y declinacion de acciones offline: cuando el usuario pide una accion que el nodo no puede ejecutar, el modelo la clasifica por tipo y responde que no puede llevarla a cabo mientras esta desconectado, lo que evita falsas promesas en interfaces de voz.
-- Filtro de cortesia en asistentes de bolsillo: al rechazar preguntas fuera de su conocimiento, sirve como capa de contencion en dispositivos con recursos minimos (ThoxAir con 4 GB, pico de 213 MB).
-- Demostracion educativa de modelos ternarios: su tamano (8,9 M de parametros, 4,4 MB en TERN1) lo hace idoneo para ensenar el funcionamiento de BitNet b1.58 y de la cuantizacion Q8_0 en cursos y talleres.
-- Prueba de concepto de despliegue local-first: integrado via Ollama (`ollama run Thox-ai/meshone-9m-role`) o mediante el runtime de referencia `thoxtern.c`, sirve para validar pipelines de inferencia en hardware embebido (Allwinner A733, RV1103).
-- Nodo de reserva en arquitecturas mesh: actua como respuesta por defecto cuando ningun ordenador THOX de la malla esta disponible, manteniendo la conversacion con el usuario a nivel de identidad y estado.
+- Voz de nodo en un dispositivo MeshOne sin conexion: el modelo responde con su identidad y declara que no puede ejecutar acciones cuando no hay un equipo THOX disponible, lo que permite dar una respuesta coherente y honesta en el borde en lugar de silencio o error.
+- Confirmacion de identidad en asistentes locales: util en dispositivos de borde (ThoxAir, ThoxMini, ThoxClip, ThoxKey) donde se necesita una capa conversacional minima con pico de RAM de 213 a 412 MB.
+- Filtro de peticiones de accion en el pipeline del nodo: el modelo clasifica por tipo las solicitudes de accion y las rechaza o deriva, funcionando como eslabon de enrutado en un sistema local-first.
+- Pruebas de integracion de runtimes TERN1 y de exportacion TERN1 a GGUF: sirve como modelo de verificacion para validar la paridad entre el artefacto de dispositivo y la build de llama.cpp/Ollama.
+- Prototipado de asistentes embebidos con requisitos de memoria extremos: con 10 MB en Q8_0 y decodificacion greedy, es viable en placas SoC como Allwinner A733 o en entornos con muy poca RAM.
+- Demostraciones academicas de redes ternarias BitNet b1.58 en hardware modesto: permite medir comportamiento de pesos ternarios y cuantizacion Q8_0 en un modelo de 8,9 M de parametros.
+- Evaluacion comparativa de fine-tunes de rol frente a la base ThoxMicro-1bit-9M: la propia model card documenta la comparacion de longitud mediana de respuesta (57 a 25 tokens en GSM8K, 46 a 25 en MATH, 32 a 28 en ARC).
 
 ## Benchmarks y rendimiento
 
-Evaluacion estandar THOX, ejecutada el 2026-12-11 sobre el modelo Ollama publicado, 150 items por conjunto, ollama 0.40.13, sin modo thinking, semilla por item y prompt de sistema plano.
+Los datos siguientes provienen de una ejecucion unica de la evaluacion estandar THOX el 2026-12-11, sobre el modelo publicado en Ollama 0.40.13, 150 items por conjunto, sin modo de pensamiento, semilla por item y system prompt plano. Con 150 items el margen es de aproximadamente +-4 puntos, por lo que numeros cercanos deben tratarse como empates.
 
 | Test | Base (ThoxMicro-1bit-9M) | MeshOne-9M-role |
 |---|---|---|
-| GSM8K accuracy | 0,0% | 0,0% |
-| MATH L1-4 accuracy | 0,0% | 0,0% |
-| ARC-Challenge accuracy | 0,0% | 0,0% |
+| GSM8K accuracy | 0,0 % | 0,0 % |
+| MATH L1-4 accuracy | 0,0 % | 0,0 % |
+| ARC-Challenge accuracy | 0,0 % | 0,0 % |
 | GSM8K median reply tokens | 57 | 25 |
 | MATH median reply tokens | 46 | 25 |
 | ARC median reply tokens | 32 | 28 |
-| Tool calls (native / exact) | no soportado | no soportado |
+| Tool calls (native / exact) | no disponible | not supported |
 
-La model card advierte que los conjuntos son pequenos (±4 puntos a 150 items, ±7 a 50) y medidos en un solo PC, por lo que las cifras cercanas deben tratarse como empates. El unico efecto medible del fine-tune es la reduccion de la longitud mediana de respuesta, no la precision.
+El modelo Q8_0 de 10 MB obtiene 0,0 % en GSM8K, MATH L1-4 y ARC-C, y no soporta tool calls. La model card indica que no se probo el tool calling porque el modelo en Ollama no declara la capacidad de herramientas.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 213 MB de pico en ThoxAir (4 GB, contexto 8.192) y 412 MB de pico en ThoxMini, ThoxClip y ThoxKey (12 GB u 8 GB, contexto 32.768), segun mediciones de la model card.
-- GPU recomendadas: no aplica; el modelo esta disenado para CPU y hardware embebido (Allwinner A733, XIAO ESP32-S3 Sense, RV1103). Cabe en cualquier GPU consumer, pero no se justifica su uso en ellas.
-- Cabe en GPU consumer: si, en cualquier GPU consumer moderna, aunque el objetivo es despliegue en dispositivo.
-- Opciones de despliegue: Ollama (`ollama run Thox-ai/meshone-9m-role`), llama.cpp (GGUF Q8_0), runtime de referencia TERN1 (`thoxtern.c` compilado con `gcc -O2`), e instalacion en nodo MeshOne via `python3 -m meshone_brain install-node-model`.
-- Latencia y throughput: no medidos en la placa MeshOne segun la propia model card ("tokens-per-second and memory on that board are not yet measured").
+- VRAM/RAM para inferencia: pico de RAM medido de 213 MB en ThoxAir (contexto 8.192) y de 412 MB en ThoxMini, ThoxClip y ThoxKey (contexto 32.768), con el archivo Q8_0 de 10 MB.
+- GPU recomendadas: no se especifican GPU dedicadas; el objetivo son dispositivos de borde con SoC Allwinner A733 (4 GB, 12 GB) y acompanamiento de XIAO ESP32-S3 Sense en ThoxAir y ThoxClip.
+- Compatibilidad con GPU de consumo: si, por el tamano del modelo (8,9 M de parametros, 10 MB en Q8_0) cabe en cualquier GPU de consumo y tambien en CPU; no hay mediciones especificas de latencia o throughput en GPU.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/meshone-9m-role`), llama.cpp mediante el GGUF Q8_0, y runtime propietario TERN1 (`thoxtern.c` de ttracx/thoxmicro, compilado con `gcc -O2 -o thoxtern thoxtern.c -lm`) para el artefacto de dispositivo.
+- Latencia y throughput: no disponibles; la model card indica que tokens por segundo y memoria en la placa MeshOne no se han medido todavia (flasheado el 2026-12-01).
+- Requiere decodificacion greedy y parada en el marcador `<|`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| MeshOne-9M-role | 8,9 M | 8.192-32.768 | apache-2.0 | GGUF, TERN1 | Fine-tune de rol, sin tool calling, 0% en benchmarks de razonamiento |
-| ThoxMicro-1bit-9M (base) | 8,9 M | no disponible | no disponible | no disponible | Modelo base ternario; mismo 0% en benchmarks, respuestas mas largas |
-| ThoxKey-9M-role | 8,9 M | no disponible | no disponible | no disponible | Otro fine-tune de rol de la misma familia THOX, con manifiesto schema 2 |
-
-No se dispone de datos de benchmarks de modelos comparables de terceros en la informacion proporcionada; la comparativa se limita a la propia familia THOX.
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Rendimiento documentado | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MeshOne-9M-role | 8.917.248 | 8.192-32.768 | BitNet b1.58 ternario | Apache 2.0 | GSM8K 0,0 %, MATH 0,0 %, ARC-C 0,0 %, sin tool calls | GGUF Q8_0 y TERN1 en HF; Ollama |
+| Thox-ai/ThoxMicro-1bit-9M (base) | no disponible en la informacion (se infiere misma familia de 9 M) | no disponible | BitNet b1.58 ternario | no disponible | GSM8K 0,0 %, MATH 0,0 %, ARC-C 0,0 % | HF |
+| Thox-ai/ThoxKey-9M-role | no disponible | no disponible | BitNet b1.58 ternario | no disponible | no disponible (la model card solo indica que su TERN1 coincide con su Q8_0 publicado) | HF |
+| Alternativas de la misma categoria (LLM de ~10 M de parametros) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Precision nula en razonamiento: 0,0% en GSM8K, MATH L1-4 y ARC-Challenge; no debe usarse para matematicas, logica ni respuesta a preguntas factuales.
-- No soporta tool calling ni function calling; el modelo Ollama no declara la capacidad de herramientas.
-- Solo ingles; no hay soporte multilingue documentado.
-- No retiene hechos corporativos por diseno; no es un modelo de question-answering.
-- Estado de investigacion: la model card lo marca como "PUBLISHED, RESEARCH MODEL"; el rendimiento en la placa MeshOne (tokens/s, memoria) no se ha medido.
-- Riesgo de alucinacion: aunque el fine-tune ensena a rechazar preguntas que no puede conocer, no se documentan evaluaciones especificas de alucinacion.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia apache-2.0, permisiva para uso comercial, pero el modelo base y su procedencia deben verificarse por separado.
-- Las cifras de benchmark provienen de un unico PC y conjuntos pequenos; no deben extrapolarse sin cautela.
+- Estado de investigacion: la model card lo marca como PUBLISHED, RESEARCH MODEL, un proof-of-concept de dispositivo THOX; no esta pensado para produccion.
+- Rendimiento nulo en tareas de razonamiento: 0,0 % en GSM8K, MATH L1-4 y ARC-Challenge; no debe usarse para matematicas, QA factual ni razonamiento multi-paso.
+- No soporta tool calling ni function calling nativo, por lo que no puede integrarse en pipelines de agentes que requieran invocar herramientas.
+- No almacena hechos de empresa por diseno y no es un modelo de question answering; las respuestas fuera de su rol deben tratarse como rechazos, no como informacion fiable.
+- Idiomas: solo ingles; en castellano u otros idiomas no hay soporte declarado.
+- Riesgo de alucinacion: aunque se le entrena para declinar preguntas que no conoce, el tamano de 8,9 M y la ausencia de benchmarks conversacionales publicados no permiten descartar respuestas inventadas, especialmente fuera de la plantilla prevista.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las mediciones y el runtime propietario TERN1 son especificos de THOX y no hay garantia de soporte ni de compatibilidad fuera de su stack.
+- Requisitos de inferencia estrictos: decodificacion greedy, parada en el marcador `<|` y plantilla concreta; desviarse de ellas degrada el comportamiento.
+- Sin mediciones en hardware final: tokens por segundo y memoria en la placa MeshOne no estan medidos; el rendimiento en GPU o CPU dedicada tampoco esta documentado.
+- Sesgos conocidos: no se documentan analisis de sesgo, seguridad o toxicidad para este modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/MeshOne-9M-role
+- Hugging Face: https://huggingface.co/Thox-ai/MeshOne-9M-role
 - Modelo base: https://huggingface.co/Thox-ai/ThoxMicro-1bit-9M
-- Runtime de referencia TERN1: `ttracx/thoxmicro` (`runtime/tern1-linux/thoxtern.c`)
-- Script de conversion a GGUF: `ttracx/meshone` (`training/node-voice/tern1_to_gguf.py`)
-- Repositorio MeshOne: `ttracx/meshone`
-- Paper de BitNet b1.58: no disponible en la informacion proporcionada
-- Demo o blog: no disponible en la informacion proporcionada
+- Modelo relacionado: https://huggingface.co/Thox-ai/ThoxKey-9M-role
+- Repositorio del runtime TERN1 y scripts de conversion: `ttracx/thoxmicro` (`runtime/tern1-linux/thoxtern.c`) y `ttracx/meshone` (`training/node-voice/tern1_to_gguf.py`)
+- Imagenes de la model card: `https://huggingface.co/Thox-ai/MeshOne-9M-role/resolve/main/assets/meshone-9m-role-badges.png`, `meshone-9m-role-stack.png`, `devices.png`, `meshone-9m-role-accuracy.png`, `meshone-9m-role-tokens.png`
+- Ejecucion en Ollama: `ollama run Thox-ai/meshone-9m-role`

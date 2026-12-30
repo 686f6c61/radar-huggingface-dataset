@@ -1,92 +1,107 @@
 # goldnode/gemma-4-12B-it-gnde-GGUF
 
 ## Resumen
-Gemma 4 12B (it) es un modelo de generacion de texto de 12.000 millones de parametros desarrollado por Google, publicado en su version instruct (`google/gemma-4-12B-it`) bajo licencia Apache 2.0. Esta ficha cubre la cuantizacion GGUF `gemma-4-12B-it-gnde`, publicada por el usuario goldnode el 18 de diciembre de 2026, que redistribuye los pesos del modelo base en formatos comprimidos optimizados para tarjetas graficas de gama media y baja (8-16 GB de VRAM).
 
-El problema que resuelve esta publicacion concreta es el de ejecutar un modelo de 12B en consumer GPUs: las cuantizaciones estandar `Q3_K_M` y `Q4_K_M` quedan en 6,09 GB y 7,38 GB respectivamente, y la variante `gnde` reduce el tamano o mejora la fidelidad respecto al modelo original mediante una matriz de importancia (imatrix) y una seleccion de formatos guiada por medicion. Segun la model card, el archivo `Q3_K_M` ocupa 6,03 GB (frente a 6,09 GB del estandar) y mejora la coincidencia de siguiente token del 81,6 % al 83,3 %, mientras que `Q4_K_M` mantiene 7,38 GB y sube la coincidencia del 87,8 % al 88,8 %.
+goldnode/gemma-4-12B-it-gnde-GGUF es una recopilación de cuantizaciones GGUF del modelo google/gemma-4-12B-it, publicada por el usuario goldnode. El modelo base es un transformer de 12.000 millones de parámetros (11.907.350.576 según los metadatos del Hub) desarrollado por Google, orientado a generación de texto conversacional e instrucciones.
 
-Es relevante porque permite desplegar un modelo instructivo de 12B en hardware modesto (por ejemplo, una RTX 5060 Ti de 16 GB a 52-62 tokens/s en llama.cpp) manteniendo una divergencia KL media de 0,224-0,410 respecto al modelo a precision completa, con soporte directo en llama.cpp, Ollama, LM Studio y tensrun.
+La aportación diferencial de esta publicación no es el modelo en sí, sino el método de cuantización: en lugar de aplicar las reglas fijas estándar de llama.cpp, el autor elige el formato de cada tensor mediante medición (con una importance matrix, imatrix), de modo que cada archivo ocupa lo mismo o menos que la cuantización estándar equivalente pero queda más cerca del modelo original en divergencia KL y en coincidencia del siguiente token.
+
+Es relevante ahora porque permite ejecutar un modelo de 12B en GPUs consumer de 8 y 10 GB con contexto de 8k, con archivos de 6,03 GB (Q3_K_M) y 7,38 GB (Q4_K_M), y con métricas publicadas de fidelidad frente al modelo de precisión completa y frente a las cuantizaciones estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles de la arquitectura no disponibles en la informacion proporcionada) |
-| Parametros totales | 11.907.350.576 (≈12B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens medidos en la model card (contexto maximo nativo no disponible) |
-| Tipos de cuantizacion | Q3_K_M, Q4_K_M (GGUF con imatrix; disponibles tambien en el repo principal cuantizaciones estandar segun la model card) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Apache 2.0 (Gemma 4 terms) |
-| Formato de pesos | GGUF (safetensors del modelo original no incluidos en este repo) |
+| Arquitectura | Transformer (modelo base google/gemma-4-12B-it); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 11.907.350.576 (11,9B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; las mediciones de VRAM se hacen a 8k de contexto |
+| Tipos de cuantizacion | Q3_K_M (6,03 GB) y Q4_K_M (7,38 GB), con mezcla de formatos por tensor decidida por medicion; archivos IQ4_XS, Q4_K, Q5_K, Q6_K y K/V por bloques segun la receta publicada |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | GGUF (libreria gguf) |
 
 ## Arquitectura y entrenamiento
-El modelo base `google/gemma-4-12B-it` es un modelo de lenguaje de 12B parametros de la familia Gemma 4 de Google, ajustado para instrucciones ("it"). La informacion proporcionada no detalla la arquitectura interna (atencion, capas, cabezas, uso de attention linear o decodificacion especulativa) ni los datos de entrenamiento, numero de tokens, composicion del dataset o proceso de alineacion (RLHF/DPO).
 
-Esta publicacion concreta (`gnde`) no es un fine-tune: se obtiene a partir de los pesos a precision completa del modelo original mediante cuantizacion GGUF. La innovacion tecnica documentada es el uso de una matriz de importancia generada con los primeros 600 KB de WikiText-103 (Merity et al., CC BY-SA 4.0) y la seleccion, por medicion, de los formatos de cuantizacion mas adecuados para cada tamano, en lugar de aplicar las reglas fijas estandar de llama.cpp. El resultado son archivos que, segun la model card, son iguales o mas pequenos que el estandar del mismo nombre y mas cercanos al modelo original.
+El modelo base es google/gemma-4-12B-it, un transformer de 12B parámetros de Google, ajustado para seguir instrucciones (sufijo "it") y con etiqueta de pipeline text-generation. La model card de esta publicacion no detalla la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo base y no se han proporcionado aqui.
+
+La innovacion tecnica de esta publicacion es el proceso de cuantizacion: el autor construye una importance matrix (incluida en el repo como gemma-4-12B-it-gnde.imatrix.gguf) y decide, bloque a bloque y tensor a tensor, que formato GGUF (IQ4_XS por defecto, con Q4_K, Q5_K y Q6_K en proyecciones seleccionadas de q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj) recibe cada matriz. El resultado se mide contra el modelo de precision completa sobre 120 conversaciones propias con ventanas de 512 tokens. Las metricas publicadas son: para gnde Q3_K_M, una divergencia KL media de 0,410 y 83,3% de coincidencia en el siguiente token, frente a 0,533 y 81,6% de la Q3_K_M estandar; para gnde Q4_K_M, 0,224 y 88,8%, frente a 0,283 y 87,8% de la Q4_K_M estandar. Las cuantizaciones estandar se generaron con los mismos pesos y la misma matriz.
 
 ## Capacidades
-- Generacion de texto conversacional: el pipeline es text-generation y el modelo es la version instruct ("it"), orientada a dialogos y respuestas a instrucciones.
-- Razonamiento y matematicas: capacidades esperables en un modelo instructivo de la familia Gemma 4, aunque no se detallan en la informacion proporcionada.
-- Generacion de codigo: no se documenta explicitamente en la informacion proporcionada.
-- Tool calling / function calling: no se documenta en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no se documenta en la informacion proporcionada.
-- Multilingue: los idiomas soportados no estan disponibles en la informacion proporcionada.
-- Etiquetas think: la model card no menciona etiquetas think de razonamiento.
-- Compatibilidad de despliegue: soporta los endpoints compatibles con GGUF (llama.cpp, Ollama, LM Studio, tensrun).
-- Comportamiento y guardrails: identicos al modelo original, ya que no es un fine-tune.
+
+- Generacion de texto conversacional multi-turno en formato instrucciones (etiqueta conversational).
+- Razonamiento y resolución de tareas de texto general; no hay benchmarks publicados en la informacion disponible que cuantifiquen estas capacidades.
+- Codigo y matematicas: capacidad heredada del modelo base; sin datos especificos en la informacion proporcionada.
+- Soporte de integracion con endpoints compatibles, segun la etiqueta endpoints_compatible del Hub.
+- Ejecucion en llama.cpp, LM Studio, Ollama y tensrun, con API de servidor (llama-server) y chat CLI.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, modo de razonamiento): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- Asistente conversacional local en un portatil o sobremesa con GPU de 8 GB: usar el archivo `Q3_K_M` (6,03 GB) con 8k de contexto deja aproximadamente 1 GB libre para el escritorio y permite ejecutar el modelo integramente en la GPU.
-- Despliegue en GPU de 10 GB: el archivo `Q4_K_M` (7,38 GB) se ajusta a tarjetas de 10 GB con 8k de contexto, ofreciendo mayor fidelidad (88,8 % de coincidencia de siguiente token) que el estandar.
-- Servidor de inferencia con Ollama o llama-server: lanzar `ollama run hf.co/goldnode/gemma-4-12B-it-gnde-GGUF:Q4_K_M` o `llama-server -hf` para exponer el modelo a traves de una API compatible.
-- Aplicaciones de escritorio con LM Studio: cargar el GGUF directamente para prototipado y pruebas de prompts sin necesidad de infraestructura en la nube.
-- Evaluacion de modelos en investigacion: comparar el impacto de la cuantizacion `gnde` frente a la estandar usando la metrica de divergencia KL y coincidencia de siguiente token reportada por el autor.
-- Automatizacion de tareas de generacion de texto en entornos con GPU limitada: sustituir un modelo de 7B por un 12B cuantizado cuando la precision adicional justifica el mayor consumo de VRAM.
-- Pruebas de rendimiento en hardware consumer: usar tensrun o llama.cpp con el archivo Q4_K_M para medir throughput (52 tokens/s en RTX 5060 Ti 16 GB bajo Linux).
+
+- Asistente conversacional local en un portátil o sobremesa con GPU de 8 GB: el archivo Q3_K_M (6,03 GB) deja unos 6,5 GB de VRAM en uso a contexto de 8k y rinde 62 tokens/s en una RTX 5060 Ti bajo llama.cpp, lo que permite dialogo interactivo fluido sin depender de la nube.
+- Despliegue en GPU de 10 GB con mayor fidelidad: el Q4_K_M (7,38 GB) ofrece un 88,8% de coincidencia en el siguiente token frente al modelo original y 52 tokens/s, adecuado para tareas de redaccion asistida donde la calidad de cada token importa mas que la velocidad.
+- Servidor de inferencia en red local: mediante llama-server con la opcion -hf o descargando el GGUF, el modelo se expone como endpoint compatible con clientes OpenAI, util para integrar en aplicaciones internas sin salida a internet.
+- Prototipado de pipelines de agentes en una sola GPU: con la cabecera de 8k de contexto en memoria, se pueden encadenar conversaciones con historial largo y llamadas a herramientas definidas por el cliente en un entorno controlado.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repo incluye la imatrix y la receta de mezcla por bloques, de modo que un equipo puede reproducir la cuantizacion con tenspile y comparar la divergencia KL y la coincidencia del siguiente token frente a Q3_K_M y Q4_K_M estandar.
+- Ejecucion en CPU como alternativa sin GPU: la model card indica rendimientos de referencia de la familia (por ejemplo, 14 a 19 tokens/s en un procesador de 8 nucleos para los modelos pequenos E2B/E4B); el 12B en CPU no tiene cifras publicadas, pero el formato GGUF permite cargarlo con llama.cpp sin GPU.
+- Generacion de contenido offline en entornos aislados: al ser un archivo local con licencia Apache 2.0, encaja en flujos con requisitos de no exfiltracion de datos donde no se puede llamar a un API externo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas de fidelidad de cuantizacion respecto al modelo a precision completa:
 
-| Archivo | Tamano | Divergencia KL media | Mismo siguiente token | Estandar equivalente | Tamano estandar | KL estandar | Mismo token estandar |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. Si se publican metricas de fidelidad de la cuantizacion frente al modelo de precision completa:
+
+| Archivo | Tamano | Divergencia KL media | Coincidencia siguiente token | Comparado con | Tamano estandar | KL media estandar | Coincidencia estandar |
 |---|---|---|---|---|---|---|---|
-| gnde Q3_K_M | 6,03 GB | 0,410 | 83,3 % | Q3_K_M | 6,09 GB | 0,533 | 81,6 % |
-| gnde Q4_K_M | 7,38 GB | 0,224 | 88,8 % | Q4_K_M | 7,38 GB | 0,283 | 87,8 % |
+| gnde Q3_K_M | 6,03 GB | 0,410 | 83,3% | Q3_K_M estandar | 6,09 GB | 0,533 | 81,6% |
+| gnde Q4_K_M | 7,38 GB | 0,224 | 88,8% | Q4_K_M estandar | 7,38 GB | 0,283 | 87,8% |
 
-Las metricas se midieron contra el modelo a precision completa sobre 120 conversaciones propias (respuestas a prompts que la seleccion de formatos no vio), con ventanas de 512 tokens. La velocidad reportada es de 62 tokens/s para Q3_K_M y 52 tokens/s para Q4_K_M en llama.cpp sobre una RTX 5060 Ti 16 GB bajo Linux.
+Mediciones de velocidad publicadas (llama.cpp, RTX 5060 Ti 16 GB, Linux):
+
+| Archivo | Tokens/s | VRAM a contexto 8k (llama.cpp / tensrun) |
+|---|---|---|
+| gnde Q3_K_M | 62 | 6,5 GB (tensrun 6,7 GB) |
+| gnde Q4_K_M | 52 | 7,7 GB (tensrun 7,9 GB) |
+
+Las mediciones de fidelidad se hicieron sobre 120 conversaciones propias del modelo, con ventanas de 512 tokens.
 
 ## Requisitos de hardware
-- VRAM estimada (contexto de 8k): 6,5 GB para `Q3_K_M` (6,7 GB medidos en tensrun) y 7,7 GB para `Q4_K_M` (7,9 GB en tensrun).
-- GPU recomendadas: 8 GB para `Q3_K_M`; 10 GB o mas para `Q4_K_M`; 12 GB permite `Q4_K_M` o el modelo MoE 26B-A4B en cuantizacion IQ3_XXS.
-- Cabe en consumer GPU: si, en tarjetas de 8 GB o mas (por ejemplo RTX 5060 Ti 16 GB, que es la GPU usada para las mediciones); en 8 GB es necesario solicitar explicitamente `:Q3_K_M`, ya que por defecto los programas eligen `Q4_K_M`.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y tensrun (autor de la cuantizacion); compatible con endpoints.
-- Latencia y throughput: 62 tokens/s (Q3_K_M) y 52 tokens/s (Q4_K_M) en llama.cpp sobre RTX 5060 Ti 16 GB bajo Linux.
-- Alternativa sin GPU: el modelo no esta pensado para ejecucion solo en CPU; la model card remite a los modelos E2B/E4B de la misma familia para ese caso.
+
+- VRAM estimada a contexto de 8k: 6,5 GB para Q3_K_M y 7,7 GB para Q4_K_M (7,9 GB con tensrun).
+- GPU recomendadas segun la model card: 8 GB para Q3_K_M y 10 GB para Q4_K_M, con aproximadamente 1 GB libre para el escritorio.
+- Cabe en GPUs consumer: si, en tarjetas de 8 GB (Q3_K_M) y de 10 GB o superiores (Q4_K_M); las cifras de velocidad se midieron en una RTX 5060 Ti de 16 GB.
+- Opciones de despliegue: llama.cpp (llama-server), LM Studio, Ollama, tensrun; cualquier programa que lea GGUF.
+- Comandos indicados por el autor: ollama run hf.co/goldnode/gemma-4-12B-it-gnde-GGUF:Q4_K_M; llama-server -hf goldnode/gemma-4-12B-it-gnde-GGUF:Q4_K_M; tensrun chat -m goldnode/gemma-4-12B-it-gnde-GGUF:Q4_K_M --download.
+- Latencia y throughput: 62 tokens/s (Q3_K_M) y 52 tokens/s (Q4_K_M) en RTX 5060 Ti 16 GB con llama.cpp.
+- Nota de seleccion: los programas eligen Q4_K_M cuando no se indica etiqueta, por lo que en una GPU de 8 GB hay que pedir explicitamente :Q3_K_M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Fidelidad / rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Rendimiento |
 |---|---|---|---|---|---|
-| gemma-4-12B-it-gnde (Q4_K_M) | 12B | 8.192 (medido) | KL 0,224; 88,8 % mismo token; 52 tok/s en RTX 5060 Ti | Apache 2.0 | Hugging Face |
-| gemma-4-12B-it estandar (Q4_K_M) | 12B | 8.192 (medido) | KL 0,283; 87,8 % mismo token | Apache 2.0 | Otros publicadores segun la model card |
-| gemma-4-E4B-it-gnde | No disponible | No disponible | Modelo mas pequeno, mas rapido pero menos capaz segun la model card | Apache 2.0 | Hugging Face (goldnode) |
-| gemma-4-26B-A4B-it-gnde (MoE) | 26B (A4B activos) | No disponible | Modelo MoE mas capaz; recomienda 12 GB con IQ3_XXS o 16 GB con IQ4_XS | Apache 2.0 | Hugging Face (goldnode) |
+| goldnode/gemma-4-12B-it-gnde-GGUF (Q4_K_M) | 11,9B | No disponible (medido a 8k) | GGUF, Q3_K_M y Q4_K_M | Apache 2.0 | KL 0,224; 88,8% siguiente token; 52 tok/s en RTX 5060 Ti |
+| google/gemma-4-12B-it (precision completa) | 11,9B | No disponible | Safetensors (modelo base) | Apache 2.0 | Referencia de fidelidad |
+| goldnode/gemma-4-26B-A4B-it-gnde-GGUF | 26B (MoE, 4B activos segun el nombre) | No disponible | GGUF, IQ3_XXS a Q4_K_M | Apache 2.0 | Recomendado por el autor para GPU de 12 a 24 GB |
+| goldnode/gemma-4-E4B-it-gnde-GGUF | No disponible | No disponible | GGUF, IQ3_XXS y Q4_K_M | Apache 2.0 | Mas rapido que el 12B, menos capaz; para GPU de 4 a 6 GB |
+
+No hay datos de benchmarks de calidad para ninguno de los modelos comparados en la informacion proporcionada, por lo que la comparativa se limita a tamano, requisitos y metricas de cuantizacion.
 
 ## Limitaciones y advertencias
-- Alucinacion: es un modelo de lenguaje generativo; no hay evaluaciones de veracidad en la informacion proporcionada.
-- Sesgos: no se documentan sesgos especificos; el comportamiento (incluidos los guardrails) es el del modelo original de Google, ya que no es un fine-tune.
-- Contexto: la model card solo reporta mediciones con 8.192 tokens; el contexto maximo nativo no esta documentado en la informacion disponible.
-- Idioma: los idiomas soportados no estan disponibles; no asumir multilingue sin verificacion.
-- Licencia: Apache 2.0 con terminos Gemma 4; revisar `https://ai.google.dev/gemma/docs/gemma_4_license` antes de uso comercial.
-- Cuantizacion: la divergencia KL de 0,410 en Q3_K_M implica una perdida apreciable de fidelidad respecto al original; para tareas sensibles preferir Q4_K_M o cuantizaciones mayores.
-- Compatibilidad de herramientas: el archivo por defecto es `Q4_K_M`; en GPUs de 8 GB hay que seleccionar explicitamente `:Q3_K_M` para no exceder la VRAM.
-- Modelo comunitario: la publicacion la mantiene el usuario goldnode, no Google; la actualizacion mas reciente es del 24 de diciembre de 2026.
+
+- Sesgos conocidos: no se documentan en la model card; el modelo base de Google puede arrastrar sesgos de su dataset de entrenamiento no descrito aqui.
+- Riesgo de alucinacion: no cuantificado; al tratarse de un modelo it de 12B con cuantizacion Q3/Q4, la fidelidad frente al original es del 83,3% y el 88,8% en el siguiente token, no del 100%.
+- Limitaciones de contexto o idioma: no se indican los idiomas soportados ni la longitud maxima de contexto del modelo base; las mediciones de VRAM solo cubren 8k.
+- Licencia: Apache 2.0 declarada en el repositorio, con enlace a la licencia de Gemma 4 de Google. Antes de uso comercial conviene revisar ese enlace, ya que los terminos de Gemma pueden anadir condiciones adicionales.
+- Caveats de produccion: los programas que no especifican etiqueta cargan Q4_K_M, lo que puede desbordar GPUs de 8 GB; el uso de Q3_K_M implica una perdida mayor de fidelidad (KL 0,410, coincidencia 83,3%); no hay datos de rendimiento en vLLM ni TGI, solo llama.cpp y tensrun; el repositorio no publica archivos de alta precision (Q8_0, Q6_K) ni cuantizaciones alternativas.
+- El proceso de cuantizacion del autor tarda tiempo por modelo, de modo que no todos los tamanos estan publicados, y solo se suben los que mejoran respecto al estandar.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/goldnode/gemma-4-12B-it-gnde-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Herramienta tensrun: https://github.com/goldnode/tensrun
-- Variante E2B: https://huggingface.co/goldnode/gemma-4-E2B-it-gnde-GGUF
-- Variante E4B: https://huggingface.co/goldnode/gemma-4-E4B-it-gnde-GGUF
-- Variante 26B-A4B: https://huggingface.co/goldnode/gemma-4-26B-A4B-it-gnde-GGUF
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Repositorio tensrun: https://github.com/goldnode/tensrun
+- Repositorio tenspile: https://github.com/tenslib/tenspile-python
+- GGUF E2B: https://huggingface.co/goldnode/gemma-4-E2B-it-gnde-GGUF
+- GGUF E4B: https://huggingface.co/goldnode/gemma-4-E4B-it-gnde-GGUF
+- GGUF 26B-A4B: https://huggingface.co/goldnode/gemma-4-26B-A4B-it-gnde-GGUF

@@ -2,103 +2,109 @@
 
 ## Resumen
 
-`Haverbex/microduck-unicycle-P150` es un paquete de conversión de la política robótica `bluepanda/microduck-unicycle` (un grafo ONNX de 400 nodos) a artefactos ejecutables en TTNN para el acelerador Tenstorrent Blackhole, en concreto el modelo P150 con disposición de 12×10 núcleos. El responsable de la conversión es el usuario de Hugging Face Haverbex y el modelo base pertenece a bluepanda. No es un modelo de lenguaje: es una política de control para un robot tipo uniciclo (microduck) que consume 36 señales de sensores, 3 de comando y 7 de memoria, y produce 15 objetivos, 7 elementos de memoria siguiente y 3 estimaciones.
+`Haverbex/microduck-unicycle-P150` es un artefacto de conversion de una politica de control robotico: toma el grafo ONNX de la politica `bluepanda/microduck-unicycle` (un modelo diminuto de 61.383 bytes y 400 nodos, pensado para un vehiculo monorrueda simulado) y lo recompila como grafo ejecutable TTNN para el acelerador Tenstorrent Blackhole P150. El mantenimiento corre a cargo del usuario Haverbex, en un proyecto independiente no afiliado a Tenstorrent, Pollen Robotics ni bluepanda.
 
-Su relevancia es puramente de infraestructura de despliegue: permite ejecutar la política íntegramente en el dispositivo sin dependencias de ONNX en tiempo de ejecución, con el contrato de sensores, comandos y memoria y los pesos aprendidos sin modificar. Los artefactos están en FP32 y se han validado frente al ORT en float64 con errores máximos inferiores a 1,2e-06 rad en las salidas de控制和 8,99e-06 en la memoria, lo que equivale a una paridad numérica estricta.
+No es un modelo de lenguaje: es una politica de robotica (pipeline `robotics`) que mapea observaciones de sensores, comandos y memoria interna a consignas de control, nueva memoria y estimaciones de estado. Su relevancia ahora es practica: demuestra como portar un grafo ONNX de precision float64 a FP32 sobre `ttnn 0.85.0` sin fallback a host, con optimizaciones concretas de precision y de grafo que reducen el error maximo a 1,17e-06 rad.
 
-El punto crítico para evaluarlo es que la verificación se ha hecho únicamente en el simulador oficial `tenstorrent/ttsim` (Blackhole, rejilla 12×10) y no en una P150 física, según indica el propio autor. Los tiempos publicados son de simulador y no deben citarse como FPS o latencia de chip real. El tamaño del repositorio es de 0,0 GB y la licencia es Apache-2.0; los idiomas no aplican porque no es un modelo de texto.
+El paquete incluye codigo de conversion, runtimes TTNN (por estado y por lotes), scripts de verificacion y recibos de paridad frente a una referencia float64 de ONNX Runtime ejecutada en el simulador oficial `tenstorrent/ttsim`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Grafo de política pequeña (originalmente ONNX, 400 nodos) convertido a grafo TTNN; no es un transformer ni un MoE |
-| Parametros totales | No disponible (no se publica el recuento; el `policy.onnx` original ocupa 61.383 bytes) |
-| Parametros activos | No disponible (no es un MoE) |
-| Longitud de contexto | No aplica; utiliza un vector de memoria recurrente `memory[7]` en cada paso |
-| Tipos de cuantizacion | No disponible. Los artefactos se publican en FP32; no se documentan variantes cuantizadas |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | Apache-2.0 (los activos de malla STL de Pollen Robotics son CC-BY-NC-SA-4.0 y no se incluyen en el paquete) |
-| Formato de pesos | TTNN: `policy.ttnn.json` (grafo) y `policy.ttnn.npz` (constantes y matrices FP32). Se incluye además el `policy.onnx` original en `upstream/` |
+| Arquitectura | Grafo de politica neuronal en ONNX (400 nodos originales, 346 tras fusionar 54 patrones `Add/Sub(Mul(...))` en `ttnn.addcmul`) convertido a grafo TTNN |
+| Parametros totales | No disponible (el artefacto upstream `policy.onnx` ocupa 61.383 bytes; no se indican recuentos de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; la interfaz es por paso: `sensors[36]`, `command[3]`, `memory[7]` como entradas y `targets[15]`, `next_memory[7]`, `estimates[3]` como salidas |
+| Tipos de cuantizacion | No es cuantizacion: conversion de float64 a FP32 (float32) con todas las operaciones en dispositivo; evita el redondeo clase BF16 de las MatMul pequeñas usando multiplicacion broadcast y suma FP32 |
+| Idiomas soportados | No disponible como idioma de lenguaje; la model card declara `en` en metadatos |
+| Licencia | Apache-2.0 (el upstream `policy.onnx` es redistribuible bajo Apache-2.0; los mallados STL 3D upstream son CC-BY-NC-SA-4.0 y no se incluyen) |
+| Formato de pesos | Grafo TTNN: `model/policy.ttnn.json` y `model/policy.ttnn.npz` (constantes y matrices de seleccion en FP32); el upstream incluye `policy.onnx` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo entrenado por el autor, sino una traducción del grafo ONNX de `bluepanda/microduck-unicycle` a TTNN 0.85.0. El original es una política de 400 nodos con entradas `sensors[36]`, `command[3]` y `memory[7]`, y salidas `targets[15]`, `next_memory[7]` y `estimates[3]`. El contrato de entradas y salidas se mantiene íntegro, y todos los pesos y la memoria recurrente se preservan.
+La politica original es una red neuronal pequena en forma de grafo ONNX con estructura recurrente acotada: recibe una memoria de 7 valores, un vector de sensores de 36 y un comando de 3, y devuelve 15 consignas de control, la memoria siguiente (7) y 3 estimaciones. El paquete no modifica el contrato de entradas/salidas ni los pesos aprendidos de la politica: solo traduce la ejecucion al backend TTNN de Tenstorrent.
 
-La conversión aplica dos optimizaciones explícitas. Primero, el operador `Gather` se sustituye por una máscara one-hot con reducción en FP32 (multiplicación y suma elementwise) porque implementarlo como matmul en TTNN introduce precisión equivalente a BF16 en Blackhole y provoca un error de aproximadamente 0,004 rad en `targets`; con la sustitución, el error máximo baja a 1,17e-06 rad. Segundo, se fusionan 54 grupos `Add/Sub(Mul(...))` mediante `ttnn.addcmul`, reduciendo el grafo de 400 a 346 nodos (-13,5 %). Las matmuls pequeñas también se calculan como multiplicación broadcast seguida de suma FP32 para evitar el redondeo de las matmuls TTNN. Todas las operaciones se ejecutan en el dispositivo, sin fallback en host.
-
-No se documenta información sobre el entrenamiento del modelo base: ni volumen de datos, ni composición del dataset, ni si hubo RLHF o DPO. Este paquete solo cubre conversión, optimización y verificación numérica.
+Las innovaciones tecnicas del port son de ingenieria de compilacion y precision. Primero, `Gather` se implemento mediante `matmul` en TTNN, lo que degradaba la precision interna a ~BF16 en Blackhole y producia errores de consigna de hasta ~0,004 rad; sustituirlo por una mascara one-hot exacta en FP32 mas una reduccion bajo el error maximo a 1,17e-06 rad. Segundo, se fusionaron 54 patrones `Add/Sub(Mul(...))` en `ttnn.addcmul`, pasando de 400 a 346 nodos (-13,5%). Tercero, las MatMul pequeñas evitan el redondeo BF16 del matmul de TTNN mediante multiplicacion broadcast y suma FP32. No hay datos sobre el entrenamiento original de la politica (tokens, dataset, RLHF/DPO), por lo que ese apartado queda como no disponible.
 
 ## Capacidades
 
-- Política de control robótico para un robot uniciclo (microduck): genera 15 salidas de objetivo (`targets`) a partir de sensores, comandos y memoria recurrente.
-- Memoria recurrente explícita de 7 elementos, con realimentación paso a paso (`memory` -> `next_memory`).
-- Estimación de estado: produce 3 salidas de estimación (`estimates`) junto con los objetivos de control.
-- Ejecución íntegra en dispositivo Tenstorrent Blackhole mediante TTNN, sin dependencias de ONNX en el runtime.
-- Soporte de ejecución en lote para trayectorias completas (`ttnn_batched_runtime.py`), con salida determinista (error de repetición 0,0).
-- No es un modelo de texto: no genera lenguaje, no hace tool calling, no tiene capacidades de agentes ni multilingües, y no dispone de visión, audio ni razonamiento simbólico.
-- Verificación de paridad numérica frente a ONNX Runtime en float64 integrada en el paquete (`verify_ttsim.py`, `verify_ttsim_full.py`).
+- Politica de control para robot monorrueda: genera consignas `targets[15]` a partir de sensores, comando y memoria.
+- Mantenimiento de estado interno mediante `next_memory[7]`, que habilita comportamiento recurrente paso a paso.
+- Estimacion de magnitudes de estado (`estimates[3]`) junto con la accion.
+- Ejecucion en dispositivo en TTNN `0.85.0` sin dependencia externa de ONNX en tiempo de inferencia.
+- Runtime por lotes (`code/ttnn_batched_runtime.py`) para verificar trayectorias completas, y runtime de un solo estado (`code/ttnn_graph_runtime.py`).
+- Verificacion de paridad frente a referencia float64 de ONNX Runtime en el simulador oficial `tenstorrent/ttsim` (rejilla Blackhole P150 12x10).
+- No dispone de capacidades de lenguaje, vision, audio, tool calling ni agentes: no es un modelo generativo de texto.
+- Determinismo verificado: diferencia 0.0 al repetir la trayectoria completa.
 
 ## Casos de uso
 
-- Despliegue de la política de control en una tarjeta Tenstorrent Blackhole: el paquete elimina la cadena de ejecución ONNX y permite que la política completa se ejecute en TTNN con todas las operaciones en el dispositivo, lo que simplifica el stack de inferencia en hardware Tenstorrent.
-- Experimentación en robótica con la política microduck sin depender del runtime de ONNX: el contrato de entrada y salida está documentado en `config.json` y coincide con el original, de modo que se puede sustituir el motor de inferencia sin reentrenar ni recalcular pesos.
-- Reproducción de trayectorias grabadas de MuJoCo: los scripts incluidos ejecutan los 1250 pasos de la trayectoria de demostración en modo batch (batch_size=64, 20 chunks) y comparan con el ORT en float64, lo que sirve para auditar la conversión antes de llevar la política a un robot.
-- Integración en pipelines de verificación numérica continua: `verify_ttsim.py` admite selección de índices (`--indices`) y códigos de salida distintos para errores de rango de los datos (exit 2) y de paridad (exit 3), lo que permite usarlo como prueba de regresión en CI.
-- Base para portar políticas pequeñas de robótica a TTNN: el convertidor `onnx_to_ttnn.py` y las correcciones de precisión documentadas (Gather con one-hot más suma FP32, `addcmul`, matmuls pequeñas por broadcast) son directamente reutilizables en otros grafos ONNX de política con estructuras similares.
-- Entrenamiento y ajuste de la política en el host: al conservar el `policy.onnx` original en `upstream/` y la licencia Apache-2.0, se puede continuar trabajando con el modelo base y regenerar los artefactos TTNN con el convertidor incluido.
+- Portabilidad de politicas ONNX a aceleradores Tenstorrent: servir como plantilla reproducible para convertir grafos pequeños float64 a TTNN FP32 con reglas de precision documentadas.
+- Validacion en simulador antes de comprar hardware: ejecutar el verificador `verify_ttsim.py` en `ttsim` para comprobar paridad numerica sin disponer de silicio P150.
+- Control simulado en MuJoCo de la politica monorrueda: reproducir la trayectoria de 1250 pasos usada como registro de referencia para evaluar cambios en el runtime.
+- Investigacion de precision numerica: usar el paquete como caso de estudio de como `Gather` implementado como matmul introduce error BF16 y como la mascara one-hot en FP32 lo corrige (de ~0,004 rad a 1,17e-06 rad).
+- Optimizacion de grafos de control: aplicar la fusion de patrones `Add/Sub(Mul(...))` en `ttnn.addcmul` como receta para reducir conteo de nodos en grafos TTNN pequeños.
+- Integracion en pipelines de control en tiempo real sobre Blackhole: emplear los runtimes TTNN por estado o por lotes como base para ejecutar la politica sin pila ONNX en el host.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El paquete publica medidas de paridad numérica frente a ONNX Runtime en float64 sobre el simulador ttsim (Blackhole, rejilla 12×10), no sobre chip físico:
+La model card no incluye benchmarks de tareas (MMLU, HumanEval, GSM8K u otros), al no tratarse de un modelo de lenguaje. Los unicos datos numericos son de paridad en el simulador oficial `ttsim` (Blackhole 12x10) frente a referencia float64 de ONNX Runtime.
 
-| Salida | Tolerancia | Máx. abs. (paridad, 13 estados) | Media abs. | RMSE (trayectoria completa) | Veredicto |
+Muestreo de 13 estados de una trayectoria MuJoCo de 1250 pasos, 25 salidas comparadas (15+7+3):
+
+| Salida | Tolerancia | Error max. abs. | Error medio abs. | Estado |
+|---|---:|---:|---:|---|
+| `targets` (15) | 1e-04 rad | 1.166e-06 | 1.242e-07 | PASS |
+| `next_memory` (7) | 5e-05 | 8.908e-06 | 3.279e-07 | PASS |
+| `estimates` (3) | 1e-04 | 3.894e-07 | 3.977e-08 | PASS |
+
+Resultado global: `all_pass = True`, generado en `2026-12-27T08:27:50.531955+00:00`. Tiempo mediano tibio en ttsim: 3.77 s/estado (simulador de despacho lento). Verificacion en silicio P150 fisico: no realizada.
+
+Trayectoria completa por lotes (1250/1250 pasos, `batch_size=64`, 20 trozos):
+
+| Salida | Tolerancia | Error max. abs. | Error medio abs. | RMSE | Estado |
 |---|---:|---:|---:|---:|---|
-| `targets` (15) | 1e-04 rad | 1.166e-06 | 1.242e-07 | 2.244e-07 | PASS |
-| `next_memory` (7) | 5e-05 | 8.908e-06 | 3.279e-07 | 9.971e-07 | PASS |
-| `estimates` (3) | 1e-04 | 3.894e-07 | 3.977e-08 | 8.920e-08 | PASS |
+| `targets` | 1e-04 | 2.067e-06 | 1.071e-07 | 2.244e-07 | PASS |
+| `next_memory` | 5e-05 | 8.994e-06 | 3.066e-07 | 9.971e-07 | PASS |
+| `estimates` | 1e-04 | 5.653e-07 | 4.623e-08 | 8.920e-08 | PASS |
 
-- Paridad sobre 13 estados muestreados de 1250: `all_pass = True`.
-- Trayectoria completa 1250/1250 pasos (batch_size=64, 20 chunks): `all_pass = True`, error de repetición determinista 0,0; máximos absolutos de 2.067e-06 (`targets`), 8.994e-06 (`next_memory`) y 5.653e-07 (`estimates`).
-- Tiempos de simulador: mediana en caliente de 3,77 s/estado (con 346 nodos); en la ejecución batch, 256,8 s totales, mediana de 5,87 s por chunk y 199,8 ms/paso. El propio autor advierte de que son tiempos de ttsim y no rendimiento de chip real.
-- No hay MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje porque el modelo no es de lenguaje.
+Tiempo total: 256.8 s en `ttsim`; mediana por trozo 5.87 s; media 199.8 ms/paso. Son tiempos de simulador y no deben citarse como FPS ni latencia de silicio.
 
 ## Requisitos de hardware
 
-- Inferencia en dispositivo Tenstorrent Blackhole P150 (rejilla de 12×10 núcleos), con TTNN 0.85.0 y tt-metal. No está prevista ejecución en GPU convencional (NVIDIA, AMD) ni en CPU.
-- VRAM estimada: no disponible. Los pesos se almacenan en el `.npz` como constantes FP32 y el original ONNX ocupa 61.383 bytes, pero el paquete no publica el consumo de memoria del dispositivo.
-- GPU recomendadas: no aplica; el destino es un acelerador Tenstorrent Blackhole P150. No se documenta compatibilidad con A100, H100, RTX 4090 ni similares.
-- Ejecución en GPU de consumo: no disponible; el formato de peso es TTNN con particularidades de precisión del dispositivo (BF16 en matmul) y no hay artefactos GGUF ni versiones para llama.cpp u Ollama.
-- Opciones de despliegue: runtime TTNN incluido en el paquete (`code/ttnn_graph_runtime.py` para inferencia paso a paso y `code/ttnn_batched_runtime.py` para trayectorias en lote), más el envoltorio Docker `scripts/ttsim_run.sh` que ejecuta el simulador `tenstorrent/ttsim` en `colima-ttsim` con el paquete montado en solo lectura. También se conserva el `policy.onnx` original para ejecución con ONNX Runtime en host.
-- Latencia y throughput: no disponibles en chip físico. En el simulador se observan 3,77 s por estado en caliente y unos 199,8 ms por paso en modo batch; estos valores no representan la latencia real de una P150.
+- Silicio objetivo: Tenstorrent Blackhole P150 (rejilla 12x10). No hay mediciones en silicio fisico; todo se valido en el simulador `tenstorrent/ttsim`.
+- VRAM: no aplica GPU convencional. El artefacto es un grafo TTNN pequeno (346 nodos, constantes FP32 en un `.npz`) derivado de un ONNX de 61.383 bytes; el repo ocupa 0.0 GB.
+- GPU domesticas: no procede; no es un modelo desplegable en RTX 4090 ni similares mediante CUDA (el origen se puede seguir ejecutando como ONNX en CPU/GPU, pero el paquete apunta a TTNN).
+- Opciones de despliegue: TTNN `0.85.0` con `tt-metal` sobre Blackhole P150; ejecucion en simulador con `scripts/ttsim_run.sh` sobre Docker `colima-ttsim` (montaje de solo lectura del paquete) y variable `TT_TRANSLATE_TTSIM_DIR` si la biblioteca del simulador esta en otra ruta.
+- Latencia y rendimiento: solo se conocen tiempos de simulador, 3.77 s/estado en ttsim y 199.8 ms/paso en la verificacion por lotes de la trayectoria completa; no hay throughput ni latencia medidos en hardware real.
+- Reproduccion: `./scripts/ttsim_run.sh code/verify_ttsim.py` (salida en `$HOME/.cache/tt-translate/ttsim-out/ttsim_parity_rerun.json`; codigo 2 para indices fuera de rango o muestra vacia, codigo 3 en fallo de paridad) y `./scripts/ttsim_run.sh code/verify_ttsim_full.py --out /out/ttsim_full_trajectory_rerun.json`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto o memoria | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Haverbex/microduck-unicycle-P150 | Política robótica en TTNN para Blackhole P150 | No disponible | Memoria recurrente de 7 elementos | Paridad con ORT: máx. 8,99e-06; latencia de chip no medida | Apache-2.0 | Hugging Face, repositorio de 0,0 GB |
-| bluepanda/microduck-unicycle (modelo base) | Política robótica ONNX (grafo de 400 nodos) | No disponible | Memoria recurrente de 7 elementos | Referencia float64 usada como golden | Apache-2.0 | Hugging Face, revisión `858d1ffc17d8d3f595f3dad4fb0a2bfb8ca3165f` |
-| Alternativas de política robótica para TTNN | No disponible | No disponible | No disponible | No disponible | No disponible | No identificadas en la información proporcionada |
+| Modelo | Tipo | Contexto / interfaz | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Haverbex/microduck-unicycle-P150` (esta ficha) | Politica de robotica convertida a grafo TTNN FP32 | Por paso: `sensors[36]`, `command[3]`, `memory[7]` -> `targets[15]`, `next_memory[7]`, `estimates[3]` | Paridad en ttsim: error max. 2,067e-06 en `targets` en 1250/1250 pasos; sin mediciones en silicio | Apache-2.0 | Hugging Face, 32 descargas, 0 likes (creado 2026-12-27) |
+| `bluepanda/microduck-unicycle` (upstream) | Politica de robotica en ONNX (float64) | Mismo contrato de E/S; `policy.onnx` de 61.383 bytes y 400 nodos | Referencia golden float64 frente a la que se evalua la conversion; rendimiento en silicio no disponible | Apache-2.0 (mallados STL CC-BY-NC-SA-4.0) | Hugging Face, revision `858d1ffc17d8d3f595f3dad4fb0a2bfb8ca3165f` |
+| Otros modelos TTNN para Blackhole P150 | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La verificación se ha realizado únicamente en el simulador `tenstorrent/ttsim` (Blackhole 12×10); no existe medición en una P150 física. Cualquier cifra de rendimiento del paquete es tiempo de simulador y no debe presentarse como FPS o latencia real.
-- El paquete no entrena ni modifica la política: hereda todas las limitaciones del modelo base `bluepanda/microduck-unicycle`, que no se documentan en esta model card.
-- No es un modelo de lenguaje: no tiene capacidades de texto, razonamiento general, tool calling ni multilingües; su ámbito es exclusivamente el control del robot uniciclo.
-- Precisión dependiente del dispositivo: las matmuls TTNN en Blackhole redondean a nivel BF16, lo que hizo inviable implementar `Gather` como matmul (error de ~0,004 rad). Cualquier modificación del grafo debe respetar las sustituciones documentadas para no degradar la precisión.
-- Restricciones de licencia: el modelo y el código son Apache-2.0, pero los activos de malla STL 3D de Pollen Robotics son CC-BY-NC-SA-4.0 y no se incluyen en el paquete; no se pueden incorporar a usos comerciales sin respetar esa licencia.
-- Falta de información de entrenamiento: no se publican composición del dataset, volumen de tokens de entrenamiento ni detalles de entrenamiento o ajuste, lo que limita la evaluación de sesgos y de robustez fuera de las trayectorias verificadas.
-- Aviso de no afiliación: el repositorio es una conversión independiente sin relación de patrocinio o aprobación con Tenstorrent, Pollen Robotics ni bluepanda.
-- El paquete depende de versiones concretas del stack (TTNN 0.85.0, tt-metal, simulador `tenstorrent/ttsim`); no se documenta compatibilidad con otras versiones.
-- Popularidad y uso prácticamente nulos en el momento de la ficha (0 descargas, 0 likes, creado y actualizado el mismo día), lo que reduce la evidencia externa de funcionamiento.
+- Validacion solo en simulador: no hay mediciones en silicio P150 fisico. Los tiempos publicados (3.77 s/estado; 199.8 ms/paso) son de `ttsim` y no representan FPS ni latencia reales.
+- Ambito reducido: es una politica de control de un monorrueda simulado, no un modelo general; no sirve para generacion de texto, codigo ni vision.
+- Precisión dependiente del backend: cualquier implementacion de `Gather` como matmul en TTNN puede degradar a ~BF16 en Blackhole y provocar errores de hasta ~0,004 rad en `targets`, lo que podria ser inaceptable en control real.
+- Dependencia de version: los runtimes se escribieron para `ttnn 0.85.0`; cambios de API en versiones posteriores pueden romper la ejecucion sin fallback a host.
+- Restricciones de licencia: el paquete y el `policy.onnx` upstream son Apache-2.0 y conservan las obligaciones de aviso; los mallados STL 3D upstream (Pollen Robotics) son CC-BY-NC-SA-4.0 y no se incluyen, asi que no se pueden reutilizar comercialmente desde este repo.
+- Sin afiliacion ni respaldo: proyecto independiente, no afiliado, patrocinado ni respaldado por Tenstorrent, Pollen Robotics o bluepanda.
+- Estado de adopcion minimo: 32 descargas y 0 likes en el momento de la consulta; sin evidencia de uso en produccion.
+- Datos ausentes: no se publican recuento de parametros, dataset ni metodo de entrenamiento, composicion del dataset ni evaluaciones en hardware real; los idiomas declarados se limitan a `en` en metadatos, sin detalle funcional.
+- Integridad del modelo base: la verificacion de paridad se hizo frente a ONNX Runtime float64 sobre estados muestreados de una unica trayectoria MuJoCo; no cubre condiciones de operacion fuera de ese registro.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/Haverbex/microduck-unicycle-P150
-- Modelo base en Hugging Face: https://huggingface.co/bluepanda/microduck-unicycle
-- Revisión del modelo base citada por el autor: `858d1ffc17d8d3f595f3dad4fb0a2bfb8ca3165f`
-- Artefactos internos del repositorio: `model/policy.ttnn.json`, `model/policy.ttnn.npz`, `config.json`
-- Código incluido: `code/ttnn_graph_runtime.py`, `code/ttnn_batched_runtime.py`, `code/onnx_to_ttnn.py`, `code/verify_ttsim.py`, `code/verify_ttsim_full.py`, `scripts/ttsim_run.sh`
-- Receipts de verificación: `verification/ttsim_parity.json`, `verification/ttsim_full_trajectory.json`
-- Licencias referenciadas en el repositorio: `LICENSE`, `upstream/LICENSE` (Apache-2.0) y `LICENSE-MODELS.md` (CC-BY-NC-SA-4.0, Pollen Robotics)
-- Papers, blogs o demos adicionales: no disponibles en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Haverbex/microduck-unicycle-P150
+- Modelo base upstream: https://huggingface.co/bluepanda/microduck-unicycle (revision `858d1ffc17d8d3f595f3dad4fb0a2bfb8ca3165f`)
+- Simulador oficial: `tenstorrent/ttsim` (repositorio de Tenstorrent, sin URL en la informacion disponible)
+- TTNN / tt-metal: sin URL en la informacion disponible
+- Licencia Apache-2.0: sin URL en la informacion disponible
+- Licencia de mallados STL upstream (CC-BY-NC-SA-4.0, Pollen Robotics, `LICENSE-MODELS.md`): sin URL en la informacion disponible

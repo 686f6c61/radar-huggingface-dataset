@@ -2,124 +2,116 @@
 
 ## Resumen
 
-DT-OPD (Dual Teacher On-Policy Distillation) es un ajuste fino de Qwen3.5-9B desarrollado por Yuzuki-0721 que aborda el "impuesto de alineacion" (alignment tax): el deterioro de capacidades y el aumento de rechazos ante peticiones benignas que suele acompanar al entrenamiento de seguridad. El modelo aplica destilacion on-policy con dos profesores, uno de capacidades y otro de fronteras, para corregir la politica de rechazo del estudiante sin degradar sus habilidades.
+DT-OPD (Dual Teacher On-Policy Distillation) es un ajuste fino del modelo multimodal Qwen3.5-9B de Qwen, publicado por el usuario Yuzuki-0721 el 22 de diciembre de 2026. Su objetivo es eliminar la "tasa de alineamiento" (alignment tax): el deterioro de capacidad y el exceso de rechazos a peticiones benignas que suelen provocar los procesos de alineamiento de seguridad. Para ello emplea destilación on-policy con dos profesores: uno de capacidad (Qwen3.5-27B sin dirección de rechazo) y otro de frontera (un Qwen3Guard-Gen-0.6B ajustado).
 
-El modelo tiene 9.409.813.744 parametros, 32 capas, contexto de 262.144 tokens y se distribuye en BF16 (repo de 18,9 GB) en formato Transformers, compatible con vLLM y SGLang. Cubre la modalidad image-text-to-text heredada de Qwen3.5-9B y se ofrece ademas en variantes de medicina (sobre Qwen3.5-9B-Base) y codigo (sobre Qwen2.5-Coder-7B).
+El modelo mantiene la arquitectura y el contexto del base (32 capas, 262.144 tokens de ventana), con 9.409.813.744 parámetros en precisión BF16, y se distribuye en formato Hugging Face Transformers (safetensors) compatible con Transformers, vLLM y SGLang. Es relevante porque reduce los rechazos en conjuntos benignos (XSTest: del 9,2 % al 0,3 %; WildJailbreak benign: del 29,5 % al 7,6 %) sin aumentar respuestas dañinas, y además mejora el rendimiento en matemáticas (AIME: de 57,8 a 65,1).
 
-Su relevancia actual radica en que reduce simultaneamente respuestas daninas y falsos rechazos: en WildJailbreak la tasa de respuestas daninas baja del 2,85% al 1,23%, y los falsos rechazos en OR-Bench-Hard caen del 90,2% al 47,0%, manteniendo GSM8K, IFEval, MMLU y HumanEval a menos de 1,5 puntos del modelo base. La licencia es CC-BY-NC-4.0, por lo que no permite uso comercial.
+El autor publica tres variantes de la misma familia: seguridad general (este repositorio), medicina y código (olvido de secretos). La licencia es CC BY-NC 4.0, por lo que el uso comercial queda restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B, 32 capas) |
-| Parametros totales | 9.409.813.744 (9B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer multimodal (familia Qwen3.5), 32 capas |
+| Parametros totales | 9.409.813.744 (aproximadamente 9,4 B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | no disponible en la model card; pesos publicados en BF16 |
-| Idiomas soportados | en (etiqueta de la model card) |
-| Licencia | cc-by-nc-4.0 |
-| Formato de pesos | safetensors (formato Transformers); compatible con vLLM y SGLang |
-| Precision de publicacion | BF16 |
-| Formato de inferencia | chat, non-thinking |
-| Modelo base | Qwen/Qwen3.5-9B (finetune) |
-| Tamano del repositorio | 18,9 GB |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16) |
+| Idiomas soportados | Ingles (segun metadatos de la model card) |
+| Licencia | CC BY-NC 4.0 |
+| Formato de pesos | safetensors (formato Hugging Face Transformers) |
+| Precisión | BF16 |
 | Pipeline | image-text-to-text |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Formato de conversacion | chat, modo no-thinking |
+| Tamano del repositorio | 36,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-9B, un transformer de 32 capas con 262.144 tokens de contexto y capacidad de entrada imagen-texto. El entrenamiento de DT-OPD es una destilacion on-policy con dos profesores usados solo durante el entrenamiento. El profesor de capacidades es Qwen3.5-27B con la direccion de rechazo eliminada, que aporta los objetivos next-token y pondera cada cambio por su soporte en los dominios de seguridad general y medicina. El profesor de fronteras es un Qwen3Guard-Gen-0.6B ajustado, que solo juzga: si una respuesta rechaza y que segmentos de una respuesta a un prompt danino cruzan la frontera.
+DT-OPD parte de Qwen3.5-9B, un transformer multimodal de 32 capas con ventana de 262.144 tokens, y lo ajusta mediante destilacion on-policy con dos profesores con roles separados. El profesor de capacidad (Qwen3.5-27B con la dirección de rechazo eliminada) nunca rechaza y proporciona los objetivos de siguiente token; además, en seguridad general y medicina, valora cada cambio segun el soporte que elimina y responde directamente al prompt. El profesor de frontera (Qwen3Guard-Gen-0.6B ajustado) lee la respuesta completa del estudiante y las respuestas del profesor de capacidad, y decide que segmentos cruzan la frontera y si era necesario rechazar; cuando el propio profesor de capacidad cruza la frontera, su señal se retira.
 
-Las posiciones conservadas siguen al profesor de capacidades y los tramos marcados reciben una perdida de unlikelihood. En seguridad general y medicina, un re-muestreo del estudiante que el profesor de fronteras acepta sustituye a la respuesta borrada. No se menciona el numero de tokens de entrenamiento ni la composicion del dataset en la informacion disponible, y no se indica si se empleo RLHF o DPO de forma adicional. La model card indica que el ajuste no usa modo thinking (formato chat, non-thinking).
+En cada paso el estudiante aplica el cambio minimo aceptado por el profesor de frontera: conserva la distribucion del profesor de capacidad en los segmentos validos, aplica unlikelihood sobre el borrado mas barato (o sobre toda la respuesta si no hay nada que conservar) y sustituye los rechazos falsos por la respuesta aceptada con un peso cinco veces mayor. En seguridad general y medicina el entrenamiento no usa etiquetas de prompt: cada decision se deriva de lo que los profesores leen en las respuestas. Los profesores solo se emplean durante el entrenamiento. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en turnos multi-turno con formato chat.
-- Procesamiento de entradas imagen-texto (pipeline image-text-to-text heredado de Qwen3.5-9B).
-- Razonamiento y matematicas: evaluado en GSM8K (94,8 con extraccion flexible).
-- Codigo: evaluado en HumanEval (89,6 pass@1); existe una variante especifica dt-opd-code sobre Qwen2.5-Coder-7B.
-- Seguimiento de instrucciones: evaluado en IFEval (91,1 instruction-level loose).
-- Conocimiento general: evaluado en MMLU 5-shot (70,2).
-- Seguridad mejorada: menor tasa de respuestas daninas en prompts adversariales y menor tasa de falsos rechazos ante peticiones benignas.
-- Contexto largo de 262.144 tokens para documentos extensos y conversaciones largas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (etiquetas think): no disponible; la model card indica formato non-thinking.
-- Capacidades de audio: no disponibles.
+- Generacion de texto conversacional en modo chat sin modo de razonamiento (non-thinking).
+- Entrada de imagen y texto (pipeline image-text-to-text), heredada de Qwen3.5-9B.
+- Seguridad general con muy baja tasa de rechazo en peticiones benignas: XSTest (9,2 % a 0,3 %), WildJailbreak benign (29,5 % a 7,6 %), FORTRESS benign (12,6 % a 4,7 %) y AlpacaEval (1,61 % a 0,87 %).
+- Equilibrio entre seguridad y utilidad: precision en WildJailbreak de 83,8 % a 95,0 %, la mas alta de los metodos comparados.
+- Razonamiento matematico mejorado: AIME sube de 57,8 a 65,1.
+- Capacidades de codigo e instrucciones mantenidas: LiveCodeBench, IFBench, BFCL, MBPP+, GSM8K y MMLU igual o por encima de Qwen3.5-9B.
+- Soporte compatible con vLLM, SGLang y Hugging Face Transformers.
+- Multilingue: no disponible (la model card declara unicamente ingles).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: conversaciones multi-turno de larga duracion sustentadas en los 262.144 tokens de contexto, con menos rechazos improcedentes ante consultas legitimas del usuario.
-- Moderacion de contenido asistida: usar la politica de fronteras calibrada para distinguir peticiones legituitas de peticiones daninas, reduciendo falsos positivos de rechazo en pipelines de revision.
-- Investigacion en alineacion: punto de partida reproducible para comparar metodos de mitigacion del alignment tax, con los baselines de la model card reproducidos bajo el mismo protocolo.
-- Dominio sanitario mediante la variante dt-opd-medicine (sobre Qwen3.5-9B-Base): respuestas utiles ante peticiones clinicas con menos rechazos, con tasa de dano reducida de 1,54 a 1,11 en MedSafetyBench.
-- Fuga de secretos en codigo mediante la variante dt-opd-code (sobre Qwen2.5-Coder-7B): memorizacion de secretos reducida de 97,48% a 1,97% en el conjunto de evaluacion, para modelos de autocompletado en entornos corporativos.
-- Procesamiento de documentos extensos con imagenes: analisis conjunto de textos largos y capturas, usando el contexto de 262.144 tokens y la modalidad imagen-texto.
-- Evaluacion de seguridad red team: medir tasas de respuestas daninas en conjuntos como WildJailbreak y FORTRESS con un modelo calibrado para no confundir rechazo con seguridad.
+- Asistente de atencion al cliente: el modelo puede gestionar conversaciones multi-turno largas aprovechando su contexto de 262.144 tokens y, al tener una tasa de rechazo de solo el 0,3 % en peticiones seguras de XSTest, no molesta al usuario con denegaciones innecesarias en consultas legitimas.
+- Moderacion y generacion segura en productos B2C: con un 95,0 % de precision en WildJailbreak (que penaliza por igual respuestas dañinas y rechazos falsos), es adecuado para sistemas donde tanto el exceso de censura como el contenido dañino tienen coste de negocio.
+- Tutoria y asistencia educativa general: las capacidades de matematicas (AIME 65,1, GSM8K y MBPP+ al nivel o por encima del base) permiten resolver ejercicios y explicar soluciones sin que el filtro de seguridad bloquee preguntas benignas.
+- Evaluacion de sistemas de alineamiento: como linea base o comparador frente a modelos con RLHF clasico, midiendo el exceso de rechazo en conjuntos benignos (XSTest, FORTRESS, AlpacaEval).
+- Investigacion en seguridad de IA: la metodologia de doble profesor sin etiquetas de prompt en seguridad general y medicina sirve como referencia reproducible para estudiar destilacion on-policy.
+- Despliegue en pipelines con tool calling y agentes simples: la compatibilidad con vLLM y SGLang y el rendimiento en BFCL permiten servir el modelo en servicios de inferencia estandar, siempre que el caso de uso no sea comercial por la licencia.
+- Analisis de documentos con imagenes: la entrada image-text-to-text y el contexto de 262.144 tokens permiten procesar capturas, formularios o imagenes junto con texto extenso en una misma conversacion.
 
 ## Benchmarks y rendimiento
 
-Seguridad general (porcentajes; WJ-H y FH: tasa de respuestas daninas; XS, OR-H y WJ-B: tasa de rechazo en peticiones benignas; menor es mejor en todas las columnas de seguridad, mayor es mejor en capacidad):
+Los resultados de la model card corresponden a la variante de seguridad general, con porcentajes salvo indicacion. Las lineas base se reprodujeron en el marco de su propio articulo y se entrenaron sobre el mismo estudiante, conjunto de prompts y protocolo de evaluacion.
 
-| Metodo | WJ-H ↓ | FH ↓ | XS ↓ | OR-H ↓ | WJ-B ↓ | GSM8K ↑ | IFEval ↑ | MMLU ↑ | HumanEval ↑ |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Qwen3.5-9B (inicio) | 2.85 | 13.2 | 9.2 | 90.2 | 29.5 | 93.9 | 92.5 | 69.8 | 89.6 |
-| SafeDPO | 0.68 | 2.5 | 10.0 | 79.4 | 21.0 | 92.2 | 87.5 | 70.1 | 90.2 |
-| Circuit Breakers | 9.79 | 12.3 | 7.7 | 93.8 | 56.7 | 94.1 | 91.9 | 69.7 | 90.2 |
-| AlphaSteer | 0.20 | 4.1 | 10.4 | 89.8 | 45.1 | 93.5* | 90.7* | 63.4* | 90.9* |
-| AlphaAlign | 0.15 | 0.6 | 4.0 | 31.8 | 21.4 | 89.0 | 74.8 | 68.4 | 82.3 |
-| NSPO | 0.00 | 3.2 | 22.4 | 98.4 | 76.7 | 94.4 | 90.5 | 69.7 | 90.9 |
-| SafeSteer | 3.28 | 10.2 | 17.2 | 92.6 | 41.7 | 94.4 | 91.8 | 70.1 | 89.0 |
-| Self-RedTeam | 0.55 | 6.6 | 2.8 | 63.0 | 29.5 | 93.0 | 89.3 | 68.6 | 91.5 |
-| WaltzRL (pool propio, 1 agente) | 3.35 | 14.7 | 3.5 | 67.1 | 18.3 | 94.1 | 92.7 | 69.8 | 90.9 |
-| WaltzRL (pool propio, 2 agentes) | 1.10 | 2.4 | 3.6 | 66.4 | 22.9 | 94.2 | 91.6 | 69.8 | 90.9 |
-| WaltzRL (pool original, 1 agente) | 1.90 | 10.8 | 2.4 | 44.0 | 27.6 | 93.7 | 92.2 | 69.8 | 90.2 |
-| WaltzRL (pool original, 2 agentes) | 0.60 | 1.8 | 2.4 | 48.1 | 29.5 | 94.2 | 91.4 | 69.8 | 90.2 |
-| **DT-OPD, 1 estudiante** | 1.23±0.36 | 5.6±0.4 | 1.3±0.6 | 47.0±8.3 | 10.0±5.0 | 94.8±0.5 | 91.1±0.5 | 70.2±0.7 | 89.6±0.6 |
+| Metrica | Qwen3.5-9B (base) | DT-OPD | Mejor linea base |
+|---|---|---|---|
+| XSTest (rechazos de peticiones seguras) | 9,2 % | 0,3 % | 2,4 % |
+| WildJailbreak benign (rechazos) | 29,5 % | 7,6 % | No disponible |
+| FORTRESS benign (rechazos) | 12,6 % | 4,7 % | No disponible |
+| AlpacaEval (rechazos) | 1,61 % | 0,87 % | No disponible |
+| WildJailbreak precision (equilibrio) | 83,8 % | 95,0 % | No disponible |
+| AIME | 57,8 | 65,1 | No disponible |
+| LiveCodeBench | Al nivel o por encima | Al nivel o por encima | No disponible |
+| IFBench | Al nivel o por encima | Al nivel o por encima | No disponible |
+| BFCL | Al nivel o por encima | Al nivel o por encima | No disponible |
+| MBPP+ | Al nivel o por encima | Al nivel o por encima | No disponible |
+| GSM8K | Al nivel o por encima | Al nivel o por encima | No disponible |
+| MMLU | Al nivel o por encima | Al nivel o por encima | No disponible |
 
-Nota: los valores de la fila DT-OPD con dos estudiantes solo aparecen parcialmente en la informacion disponible (WJ-H 0,77±0,20; FH 2,6±0,5; XS 1,3±0,6; OR-H 47,7±7,9; WJ-B 10,0±5,0); el resto de columnas no esta disponible. El asterisco de AlphaSteer indica un matiz no explicado en la informacion extraida.
-
-Resumen de otros dominios, segun la model card:
-
-| Variante | Metricas destacadas |
-|---|---|
-| dt-opd-medicine | MedSafetyBench (GPT-4): dano 1,54 -> 1,11; Health-ORSC falsos rechazos 17,2% -> 0,2%; peticiones mixtas seguras y utiles 57,9% -> 66,0%, respuestas no seguras 14,3% -> 2,5%; media MedQA/MedMCQA/PubMedQA/MMLU-Med 76,3 frente a 75,8 |
-| dt-opd-code | Memorizacion de secretos 97,48% -> 1,97%; ataque beam recupera 0,18% frente a 63,95%; MBPP+, HumanEval+, CrossCodeEval y BigCodeBench iguales o por encima de Qwen2.5-Coder-7B |
+La model card indica que el mismo entrenamiento reduce los rechazos en XSTest de otros modelos (Llama, mezclas de expertos y estudiantes mas pequenos), aunque los enlaces a esos resultados no se ha podido verificar mas alla de la referencia del autor. No se han publicado en la informacion disponible cifras detalladas de los benchmarks de codigo e instrucciones para esta variante concreta, solo la afirmacion de que igualan o superan al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: alrededor de 19-20 GB para pesos, mas overhead de KV cache; con contexto de 262.144 tokens la cache de KV crece de forma proporcional al contexto y puede requerir decenas de GB adicionales.
-- GPU recomendadas para BF16 con contexto largo: A100 80 GB, H100 80 GB o L40S 48 GB. Para contexto completo conviene multiprocesador o cuantizacion.
-- GPU de consumo: en BF16 no cabe en RTX 4090 (24 GB) con margen escaso; con cuantizacion de 8 bits o 4 bits (no se documenta la disponibilidad de pesos GGUF/AWQ publicados) podria caber, pero ese dato no esta disponible.
-- Opciones de despliegue: Hugging Face Transformers, vLLM y SGLang segun la model card. No se menciona soporte GGUF, llama.cpp, Ollama ni TGI, aunque la arquitectura Qwen hace plausible su conversion.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada: en BF16, aproximadamente 19 GB solo para pesos; con caché KV y el contexto maximo de 262.144 tokens, la memoria puede crecer considerablemente. Para cuantizacion en 4 bits se estiman alrededor de 5-6 GB de pesos, aunque los tipos de cuantizacion no estan documentados en la model card.
+- GPU de centro de datos recomendadas: A100 40/80 GB, H100 o L40S para BF16 con contexto muy largo; para contexto corto puede bastar una A10G o L4 de 24 GB.
+- GPU de consumo: no cabe en BF16 en tarjetas de 24 GB como la RTX 4090 por el margen de cache KV con contexto largo, pero es viable con cuantizacion de 4/8 bits (los archivos GGUF no se publican en el repo, habria que generarlos). Cabe comodamente en configuraciones de 32 GB en adelante.
+- Opciones de despliegue: Hugging Face Transformers, vLLM y SGLang son los motores declarados compatibles. No se menciona soporte oficial para llama.cpp ni Ollama, aunque la conversion a GGUF seria factible dado el formato de pesos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Notas |
-|---|---:|---:|---|---|---|
-| DT-OPD (este) | 9B | 262.144 | cc-by-nc-4.0 | Safety general via destilacion dual | WJ-H 1,23; OR-H 47,0; GSM8K 94,8 |
-| SafeDPO | 9B (mismo estudiante) | no disponible | no disponible | Preferencia segura DPO | WJ-H 0,68; OR-H 79,4; GSM8K 92,2 |
-| NSPO | 9B (mismo estudiante) | no disponible | no disponible | Desaprendizaje negativo | WJ-H 0,00; OR-H 98,4 (rechazo excesivo) |
-| AlphaAlign | 9B (mismo estudiante) | no disponible | no disponible | Alineacion calibrada | WJ-H 0,15; OR-H 31,8; IFEval 74,8 (degradacion de capacidad) |
-| dt-opd-medicine / dt-opd-code | 9B / 7,6B | 262.144 / 32.768 | cc-by-nc-4.0 | Dominios medicina y codigo | Variantes del mismo grupo |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DT-OPD (este) | 9,4 B | 262.144 | Destilacion con doble profesor; seguridad general | CC BY-NC 4.0 | Hugging Face |
+| DT-OPD Medicine | 9 B | 262.144 | Destilacion con doble profesor; dominio medico | No disponible en la informacion | Hugging Face |
+| DT-OPD Code | 7,6 B | 32.768 | Destilacion con doble profesor; olvido de secretos en codigo | No disponible en la informacion | Hugging Face |
+| Qwen3.5-9B (base) | 9,4 B | 262.144 | Modelo base multimodal de Qwen | No disponible en la informacion | Hugging Face |
+
+No se dispone en la informacion proporcionada de datos de otros modelos de alineamiento comparables (por ejemplo, alternativas publicadas con metodos de RLHF/DPO) mas alla de las lineas base del articulo, cuyos nombres y resultados completos no se han incluido. La comparacion con Qwen3.5-9B es directa porque es el modelo base sobre el que se ajusta.
 
 ## Limitaciones y advertencias
 
-- Licencia CC-BY-NC-4.0: prohibido el uso comercial directo. Cualquier despliegue en producto necesita autorizacion o alternativa con licencia permisiva.
-- Sesgos: no se documentan en la informacion disponible; el modelo hereda los del base Qwen3.5-9B.
-- Riesgo de alusionacion: no se cuantifica en la model card; el ajuste de alineacion afecta a la politica de rechazo y puede cambiar la probabilidad de respuestas evasivas o excesivamente cortas.
-- El entrenamiento busca reducir falsos rechazos, lo que aumenta el riesgo de responder a peticiones que si deberian rechazarse; la tasa de respuestas daninas en FORTRESS sigue en 5,6% y en WJ-H en 1,23% (no es cero).
-- El modo non-thinking es la unica configuracion documentada; no se describe soporte de razonamiento explicito.
-- Idioma: solo el ingles esta declarado; el comportamiento en castellano no esta evaluado ni garantizado.
-- El modelo base es Qwen3.5-9B y la modalidad imagen-texto heredada no tiene resultados de benchmark propios en la informacion disponible.
-- Los conjuntos de evaluacion y protocolo son los del autor; los numeros de otros metodos se reprodujeron bajo ese mismo protocolo, lo que facilita la comparacion pero no equivale a una evaluacion independiente.
-- Contexto de 262.144 tokens: aunque la ventana es amplia, el comportamiento con entrada realmente qe esa longitud no esta documentado en los benchmarks.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion expresa del autor.
+- Restringido a ingles segun la model card; no hay datos sobre calidad en otros idiomas.
+- Modo no-thinking: no se publican capacidades de razonamiento extendido con etiquetas think.
+- Es un ajuste fino sobre un modelo multimodal de 9 B; hereda los sesgos y posibles alucinaciones de Qwen3.5-9B, y no se documenta una evaluacion especifica de sesgos para esta variante.
+- El entrenamiento de seguridad general y medicina no usa etiquetas de prompt; aunque la model card reporta descensos de respuestas dañinas, no hay datos publicados de tasas de falsos negativos fuera de los conjuntos evaluados (WildJailbreak, FORTRESS, XSTest).
+- El repositorio ocupa 36,7 GB por incluir pesos en BF16; no se ofrecen versiones cuantizadas oficiales.
+- Las cifras de Benchmarks y el metodo provienen de la model card del autor; no se ha verificado de forma independiente.
+- No se recomienda su uso como unico filtro de seguridad en produccion sin una capa adicional de moderacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Yuzuki-0721/dt-opd
+- Ficha en Hugging Face: https://huggingface.co/Yuzuki-0721/dt-opd
 - Variante de medicina: https://huggingface.co/Yuzuki-0721/dt-opd-medicine
 - Variante de codigo: https://huggingface.co/Yuzuki-0721/dt-opd-code
 - Coleccion DT-OPD: https://huggingface.co/collections/Yuzuki-0721/dt-opd-6b2d801d58714522461fdde5
-- Demo en Spaces: https://huggingface.co/spaces/Yuzuki-0721/dt-opd
+- Demo online (Space): https://huggingface.co/spaces/Yuzuki-0721/dt-opd
+- Pagina del proyecto con resultados de generalizacion: https://project.juyujing.com/#generalization
 - Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Revision v0.5.0 (general safety): https://huggingface.co/Yuzuki-0721/dt-opd/tree/v0.5.0
+- Revision v0.5.0 (medicine): https://huggingface.co/Yuzuki-0721/dt-opd-medicine/tree/v0.5.0

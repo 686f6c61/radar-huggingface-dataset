@@ -2,57 +2,51 @@
 
 ## Resumen
 
-VIGER AI 4B es un modelo de lenguaje de 4.205 millones de parametros derivado de Qwen/Qwen3.5-4B, ajustado y cuantizado por el usuario vigerix. Se distribuye en formato GGUF (cuantizacion Q4_K_M, unos 2,74 GB) junto con un proyector de vision F16 (unos 672 MB) para entrada de imagenes, y esta pensado para ejecutarse en local mediante Ollama o llama.cpp en GPU modestas (4-6 GB de VRAM) o incluso en CPU.
+VIGER AI 4B (v2) es un ajuste fino del modelo Qwen/Qwen3.5-4B realizado por el usuario vigerix y publicado en Hugging Face el 27 de diciembre de 2026. Se distribuye exclusivamente en formato GGUF cuantizado (Q4_K_M, aproximadamente 2,82 GB) con el objetivo de ejecución local en Ollama, reduciendo los requisitos de VRAM y RAM respecto al modelo base y eliminando la dependencia de servicios en la nube. El entrenamiento se realizó mediante LoRA SFT directamente sobre los pesos originales, sin ablación de pesos, lo que preserva las capacidades del modelo base.
 
-El modelo ha sido sometido a un proceso de "abliteration" (eliminacion del vector de rechazo) para reducir las negativas sistematicas, y se ha entrenado con LoRA en generacion de HTML/CSS/JS, flujos de trabajo de Roblox Studio y conversaciones informales en ingles, ruso y uzbeko. La model card declara soporte para cuatro idiomas (en, ru, uz, zh) y capacidades de vision heredadas del modelo base.
-
-Su relevancia actual es limitada pero concreta: se trata de un fine-tune de nicho, con 0 descargas y 1 like en el momento de la consulta, sin licencia declarada ni datos de benchmarks publicados. Es un caso de estudio de personalizacion agresiva de un modelo pequeno, no un modelo de referencia.
+El modelo está orientado a tres áreas concretas: desarrollo web con HTML y JavaScript, scripting para Roblox Studio y conversación multilingüe casual en inglés, ruso y uzbeko. Hereda la arquitectura del Qwen3.5-4B, aunque el autor no documenta cambios estructurales en la model card. Su relevancia reside en ofrecer una alternativa ligera y desplegable en hardware de consumo, con integración directa desde Hugging Face mediante `ollama run hf.co/vigerix/viger-ai`. La información técnica publicada es limitada: no consta licencia explícita, no se especifican hiperparámetros de entrenamiento ni datos de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B, con proyector de vision) |
-| Parametros totales | 4.205.751.296 (metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer, heredada de Qwen/Qwen3.5-4B (ajuste LoRA SFT) |
+| Parametros totales | Aproximadamente 4B segun el modelo base (no verificado en la informacion proporcionada) |
+| Parametros activos | No disponible (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (modelo principal); F16 (proyector de vision) |
-| Idiomas soportados | en, ru, uz, zh |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | Ingles (en), ruso (ru), uzbeko (uz), chino (zh) |
 | Licencia | No disponible |
 | Formato de pesos | GGUF |
-| Tamano del repositorio | 3,4 GB |
+| Tamano del repositorio | 2,8 GB |
+| Pesos cuantizados | Aproximadamente 2,82 GB (Q4_K_M) |
 | Modelo base | Qwen/Qwen3.5-4B |
-| Etiquetas | gguf, qwen3.5, abliterated, vision, ollama, uzbek, html, roblox studio, coding, conversational |
+| Descargas | 918 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4.205 millones de parametros, y conserva su proyector de vision nativo (`mmproj-viger-ai-4b.gguf`, F16, ~672 MB) para aceptar entrada de imagenes. Sobre esa base se aplico un ajuste fino con LoRA orientado a tres areas: generacion de HTML/CSS/JS, flujos de trabajo de Roblox Studio y conversaciones informales en ingles, ruso y uzbeko.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de la familia Qwen 3.5 con aproximadamente 4.000 millones de parametros, y se ajusta mediante LoRA SFT ejecutado directamente sobre los pesos originales del modelo base. El autor indica explicitamente que no se aplico ablacion de pesos ("no destructive weight abliteration"), de modo que las capacidades originales del modelo base se mantienen intactas. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens, los hiperparametros de LoRA ni si hubo fases adicionales de RLHF o DPO.
 
-Antes o durante el ajuste se aplico abliteration, es decir, la eliminacion del vector de rechazo para que el modelo no emita advertencias ni negativas sistematicas; segun la model card, los limites deben definirse explicitamente en el system prompt. No se han publicado datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni hiperparametros del ajuste LoRA. Tampoco se documenta ninguna innovacion tecnica adicional mas alla de la cuantizacion Q4_K_M y la integracion con Ollama y llama.cpp.
+La innovacion destacable de esta publicacion es la combinacion del ajuste LoRA con una cuantizacion Q4_K_M que reduce el peso a 2,82 GB, permitiendo inferencia local en Ollama sin necesidad de definir un Modelfile personalizado. El apoyo a los idiomas ingles, ruso y uzbeko se refuerza mediante la etiqueta `uzbek` y las etiquetas de idioma declaradas, si bien no se documenta la proporcion de datos por idioma durante el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (etiqueta `conversational`).
-- Generacion de codigo centrada en HTML, CSS y JavaScript, segun la model card.
-- Flujos de trabajo de Roblox Studio (etiqueta y descripcion del autor).
-- Entrada de imagenes mediante el proyector de vision `mmproj-viger-ai-4b.gguf`.
-- Multilinguee declarado en en, ru, uz y zh; el ajuste LoRA se describe para en, ru y uz.
-- Comportamiento "abliterated": el modelo evita advertencias y negativas automaticas; los limites se controlan via system prompt.
-- Compatibilidad con endpoints y con el ecosistema Ollama/llama.cpp.
-- Soporte especifico de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Modo de razonamiento explicito: no disponible.
-- Audio: no disponible.
+- Generacion de texto conversacional multilingue en ingles, ruso, uzbeko y chino.
+- Desarrollo web centrado en HTML y JavaScript, con mejoria declarada por el autor en esas areas.
+- Scripting para Roblox Studio.
+- Conversacion casual de multiples turnos.
+- Compatibilidad con endpoints compatibles con la API de Ollama (`endpoints_compatible`).
+- Ejecucion local sin dependencia de la nube.
+- El autor declara una etiqueta `coding`, aunque no se detallan capacidades especificas de razonamiento, tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Generacion de interfaces web estaticas: el ajuste LoRA cubre HTML, CSS y JS, por lo que puede emplearse para producir maquetas y componentes front-end en local, sin coste por token y sin limites de peticiones.
-- Prototipado rapido de scripts para Roblox Studio: el modelo ha sido entrenado en flujos de trabajo de Roblox Studio, lo que permite asistir en la escritura de scripts Lua y en la automatizacion de tareas del editor.
-- Asistente de desarrollo en entornos con GPU de 4-6 GB de VRAM: al caber en cuantizacion Q4_K_M en tarjetas consumer, es adecuado para autocompletado y generacion de codigo sin conexion en portatiles o estaciones de trabajo modestas.
-- Atencion en uzbeko y ruso: es uno de los pocos modelos pequenos declarados para uzbeko, por lo que sirve para tareas conversacionales y de generacion de contenido en esas lenguas en contextos de bajo presupuesto.
-- Analisis de capturas de pantalla o imagenes: con el proyector de vision puede describir o interpretar imagenes, por ejemplo para asistir en tareas de documentacion o revision de interfaz.
-- Despliegue en CPU o en entornos sin GPU mediante Ollama o llama.cpp: permite ejecutar un asistente conversacional en servidores sin acelerador y sin rate limits, util para prototipos internos o entornos aislados.
-- Generacion de contenido con limites personalizados: al estar abliterado, es -teoricamente- apropiado para investigacion sobre comportamiento de modelos y para casos donde el filtrado integrado resulta excesivo, siempre que el operador defina sus propias politicas en el system prompt.
+- **Generacion de componentes web front-end**: el modelo puede generar bloques de HTML y JavaScript para prototipos o paginas sencillas, aprovechando el ajuste especifico declarado por el autor en ese dominio y su ejecucion local con baja huella de memoria.
+- **Scripting de Roblox Studio**: util para crear scripts Lua destinados a mecanicas de juego en Roblox Studio, area para la que el autor indica un ajuste especifico y que no esta igualmente cubierta por modelos generalistas pequenos.
+- **Asistente de conversacion local multilingue**: su soporte de ingles, ruso y uzbeko lo hace adecuado para interfaces de chat internas en entornos donde se mezclan esos idiomas, ejecutandose integramente en local sin subir datos a la nube.
+- **Despliegue en estaciones de trabajo con VRAM limitada**: al ocupar 2,82 GB en Q4_K_M, permite levantar un asistente de codigo o chat en equipos con GPU de gama media o incluso en CPU con Ollama, cuando el presupuesto de memoria es bajo.
+- **Chat de soporte interno multilingue**: puede gestionar conversaciones multi-turno en ingles, ruso u uzbeko para asistencia tecnica de nivel basico, con las cautelas de licencia y alucinacion descritas mas abajo.
+- **Prototipado rapido con Ollama**: la ejecucion directa mediante `ollama run hf.co/vigerix/viger-ai` permite integrar el modelo en flujos de prueba de pipelines conversacionales sin escribir Modelfiles ni configurar servidores propios.
 
 ## Benchmarks y rendimiento
 
@@ -60,36 +54,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3-4 GB con la cuantizacion Q4_K_M (~2,74 GB de pesos) y algo mas si se activa la vision (sumar ~672 MB para el proyector F16).
-- GPU recomendadas: tarjetas consumer con 6 GB o mas, como RTX 2060 6GB, RTX 3060 6/12GB, RTX 4060 8GB; tambien cabe parcialmente en 4 GB con ventanas cortas.
-- Cabe en GPU consumer: si, en cuantizacion Q4_K_M en las tarjetas anteriores.
-- Opciones de despliegue: Ollama (con `Modelfile` propio segun la model card), llama.cpp y cualquier runtime compatible con GGUF; los tags incluyen `ollama` y `endpoints_compatible`.
-- Latencia y throughput estimados: no disponible.
+- **VRAM estimada para inferencia:** con cuantizacion Q4_K_M (~2,82 GB de pesos), se puede estimar un consumo de entre 3 y 4 GB de memoria de GPU o RAM dependiendo de la longitud del contexto, aunque el autor no publica cifras oficiales.
+- **GPU recomendadas:** el autor no especifica GPU recomendadas; por tamanos, deberia funcionar en tarjetas con 4 GB o mas de VRAM como GTX 1650, RTX 3050, RTX 4060 o superiores, y en GPU de servidor como A100 o H100 sin necesidad de ese hardware.
+- **Cabida en GPU de consumo:** si, cabe en GPU de consumo con 4 GB o mas de VRAM gracias a la cuantizacion Q4_K_M.
+- **Opciones de despliegue:** Ollama (metodo recomendado por el autor mediante `ollama run hf.co/vigerix/viger-ai`); al ser un GGUF, tambien deberia ser compatible con llama.cpp y otros motores que admitan GGUF.
+- **Latencia y throughput:** no disponibles.
+- **Nota sobre parametros:** la informacion de Hugging Face indica que el alcance del recuento de parametros no esta verificado, por lo que el tamano de 4B se infiere unicamente del modelo base declarado (Qwen/Qwen3.5-4B) y no de pesos verificados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Observaciones |
+| Modelo | Parametros | Contexto | Licencia | Formato | Idiomas clave |
 |---|---|---|---|---|---|
-| VIGER AI 4B | 4,2 B | No disponible | No disponible | GGUF (Ollama/llama.cpp) | Derivado de Qwen3.5-4B, abliterated, con vision y LoRA de nicho (Roblox, HTML, uz) |
-| Qwen/Qwen3.5-4B | ~4 B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face | Modelo original; comparacion directa de calidad no disponible |
-| Alternativas Q4 de la misma clase | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados para una comparativa numerica |
+| VIGER AI 4B (v2) | No verificado; base Qwen/Qwen3.5-4B (~4B) | No disponible | No disponible | GGUF | en, ru, uz, zh |
+| Qwen/Qwen3.5-4B (modelo base) | No disponible en la informacion | No disponible | No disponible | No disponible | No disponible |
+| Otros ajustes sobre Qwen 3.5 de 4B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion suficiente para comparar rendimiento numerico con otros modelos; los datos de licencia del modelo base tampoco se han podido verificar en esta ficha.
+No se dispone de datos suficientes para establecer una comparativa con modelos de la misma categoria con cifras verificadas: la informacion proporcionada no incluye contexto, licencia, formato ni rendimiento del modelo base, y no se han documentado alternativas comparables.
 
 ## Limitaciones y advertencias
 
-- Licencia: la model card no declara licencia, lo que impide establecersi el uso comercial esta permitido. No recomendado en produccion sin aclaracion del autor.
-- Abliteration: la eliminacion del vector de rechazo puede incrementar la probabilidad de respuestas inapropiadas o daninas; la responsabilidad de los limites recae por completo en el operador y su system prompt.
-- Alucinacion: al ser un modelo de 4 B afinado con LoRA sobre un dataset no documentado, el riesgo de inventar informacion tecnica (por ejemplo APIs de Roblox o funciones JS) es alto.
-- Contexto: no se ha publicado la longitud de ventana; los flujos de agente y de contexto largo no pueden asumirse.
-- Idiomas: el soporte de chino aparece en los metadatos pero no se menciona en el ajuste LoRA; la calidad en uz y ru no esta documentada con evaluaciones.
-- Adopcion y mantenimiento: 0 descargas y 1 like en el Hub, creado y actualizado el 2026-12-27; se trata de un release muy reciente y sin evidencia de uso comunitario.
-- Equipos de entrenamiento: no se documenta el dataset ni el proceso de abliteration, lo que dificulta auditar sesgos o reproducir el resultado.
-- Compatibilidad: depende del soporte a Qwen3.5 y del proyector de vision en las versiones de llama.cpp/Ollama empleadas; puede requerir builds recientes.
+- **Licencia no disponible:** la licencia del modelo no consta en la ficha de Hugging Face; antes de usarlo en produccion o de forma comercial es necesario verificarla con el autor o en el repositorio.
+- **Rendimiento no verificado:** no se han publicado benchmarks, por lo que el rendimiento real frente al modelo base Qwen3.5-4B en tareas de codigo o chat no puede confirmarse de forma objetiva.
+- **Datos de entrenamiento desconocidos:** no se detalla el dataset de LoRA SFT, lo que impide evaluar sesgos potenciales o el grado de sobreajuste a los dominios mencionados (HTML/JS, Roblox Studio).
+- **Riesgo de alucinacion:** como cualquier modelo pequeno cuantizado en Q4_K_M, puede generar codigo o respuestas incorrectas; las cuantizaciones de 4 bits pueden degradar ligeramente la precision en tareas de codigo.
+- **Cobertura idiomatica no cuantificada:** se declaran ingles, ruso, uzbeko y chino, pero no se especifica la calidad relativa en cada uno ni la proporcion de datos por idioma.
+- **Contexto no documentado:** no se publica la longitud de contexto soportada, por lo que no puede garantizarse el rendimiento en ventanas largas.
+- **Recuento de parametros sin verificar:** la propia informacion de Hugging Face advierte que el alcance del recuento de parametros no esta verificado; cualquier dimension de VRAM estimada a partir de la familia 4B debe considerarse una aproximacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vigerix/viger-ai
+- Hugging Face del modelo: https://huggingface.co/vigerix/viger-ai
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Ollama: https://ollama.com
-- llama.cpp: https://github.com/ggml-org/llama.cpp

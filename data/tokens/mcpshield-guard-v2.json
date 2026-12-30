@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "tokens/mcpshield-guard-v2",
+  "slug": "tokens-mcpshield-guard-v2",
+  "author": "tokens",
+  "url": "https://huggingface.co/tokens/mcpshield-guard-v2",
+  "created_at": "2026-12-30T04:52:22.000Z",
+  "updated_at": "2026-12-30T04:52:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "nl",
+    "pl",
+    "pt"
+  ],
+  "tags": [
+    "onnx",
+    "prompt-injection",
+    "mcp-security",
+    "tool-poisoning",
+    "guardrail",
+    "calibration",
+    "conformal-prediction",
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "nl",
+    "pl",
+    "pt",
+    "base_model:ibm-granite/granite-embedding-107m-multilingual",
+    "base_model:quantized:ibm-granite/granite-embedding-107m-multilingual",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 445112659,
+  "storage_human": "445 MB",
+  "context_length": null,
+  "base_model": "ibm-granite/granite-embedding-107m-multilingual",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Token : Qu'est-ce Que C'est ? Définition et Explication Simple",
+      "url": "https://actufinance.fr/token/",
+      "snippet": "Jul 23, 2026 · Les tokens fongibles sont des jetons échangeables et divisibles que vous pouvez utiliser pour payer des services. Ils …"
+    },
+    {
+      "title": "Elite Tokens",
+      "url": "https://elitetokens.gg/",
+      "snippet": "Free to Enter, Win Tokens Join our free-to-enter tournaments across multiple games, outlast the competition in a variety of …"
+    },
+    {
+      "title": "Token (intelligence artificielle) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Token_(intelligence_artificielle)",
+      "snippet": "La conversion d'un texte en jetons (ou tokens) s'effectue en amont du modèle par un programme autonome (algorithme) appelé …"
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "schema": 2,
+  "id": "runelab-ai/Hati-Glint-SQL-9B-v1",
+  "slug": "runelab-ai-hati-glint-sql-9b-v1",
+  "author": "runelab-ai",
+  "url": "https://huggingface.co/runelab-ai/Hati-Glint-SQL-9B-v1",
+  "created_at": "2026-10-09T13:42:30.000Z",
+  "updated_at": "2026-12-30T05:19:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "text-to-sql",
+    "sql",
+    "sqlite",
+    "text-generation",
+    "turkish",
+    "turkce",
+    "agents",
+    "tool-calling",
+    "function-calling",
+    "turspider",
+    "birdturk",
+    "qwen3.5",
+    "hati",
+    "runelab",
+    "conversational",
+    "tr",
+    "en",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:finetune:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 121,
+  "trending_score": 0,
+  "parameters": 9653104368,
+  "parameters_human": "9.65B",
+  "storage_bytes": 19676097196,
+  "storage_human": "19.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text-to-SQL",
+      "dataset": "TURSpider",
+      "metric": "EX (direct)",
+      "value": 73.21
+    },
+    {
+      "task": "Text-to-SQL",
+      "dataset": "TURSpider",
+      "metric": "EX (thinking)",
+      "value": 76.79
+    },
+    {
+      "task": "Text-to-SQL",
+      "dataset": "TURSpider",
+      "metric": "EX (agent, thinking + feedback)",
+      "value": 77.85
+    },
+    {
+      "task": "Text-to-SQL",
+      "dataset": "BIRDTurk",
+      "metric": "EX (direct)",
+      "value": 47.26
+    },
+    {
+      "task": "Text-to-SQL",
+      "dataset": "BIRDTurk",
+      "metric": "EX (thinking)",
+      "value": 54.37
+    },
+    {
+      "task": "Text-to-SQL",
+      "dataset": "BIRDTurk",
+      "metric": "EX (agent, thinking + feedback)",
+      "value": 55.35
+    },
+    {
+      "task": "Text-to-SQL",
+      "dataset": "Spider (English)",
+      "metric": "EX (direct)",
+      "value": 84.24
+    }
+  ],
+  "sources": []
+}

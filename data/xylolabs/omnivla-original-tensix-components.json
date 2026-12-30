@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/omnivla-original-Tensix-Components",
   "created_at": "2026-11-14T06:53:13.000Z",
-  "updated_at": "2026-12-20T22:14:40.000Z",
+  "updated_at": "2026-12-24T17:23:11.000Z",
   "license": "omnivla-mit-llama2-apache2",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

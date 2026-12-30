@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Solstice Celestial Body LoRA es un adaptador LoRA de bajo rango para generacion de imagenes texto-a-imagen, desarrollado por ThalisAI (thalismind) sobre el modelo base Solstice 62M Pixel Art. Su proposito es especializar al modelo base en la generacion de sprites pixel art de 32x32 pixeles con fondo transparente que representan cuerpos celestes: planetas de distintos tipos, lunas con fases, estrellas por color y tamano, cometas, meteoros, asteroides y agujeros negros.
+Solstice Celestial Body LoRA es un adaptador LoRA de bajo rango (rank 4) desarrollado por ThalisAI para su modelo base de generacion de imagenes pixel art Solstice 62M. Su proposito es especializar al modelo base en la generacion de sprites transparentes de 32x32 pixeles de objetos espaciales: planetas clasificados por tamano, tipo, superficie y atmosfera, lunas y sus fases, estrellas por color y tamano, manchas solares, etapas de la vida estelar, cometas, meteoros, asteroides y agujeros negros.
 
-El adaptador se activa anteponiendo la frase "celestial body" al prompt y permite controlar atributos fisicos mediante vocabulario plano: tamano, superficie, atmosfera, anillos, fase de iluminacion y direccion de la luz. El modelo base tiene 62 millones de parametros, lo que lo situa en la categoria de modelos ligeros para generacion de pixel art, ejecutables en GPU de consumo e incluso en entornos con 1,0-1,4 GB de VRAM si se usa el codificador de texto alternativo Solstice Prism 60M.
+El adaptador anade al modelo base la capacidad de responder a vocabulario fisico descriptivo (lado iluminado, fase, presencia de anillos o atmosfera) y produce sprites con fondo transparente listos para insertar en escenas o interfaces. Es relevante para desarrolladores de videojuegos, herramientas de pixel art y pipelines generativos que necesiten assets espaciales coherentes sin reentrenar un modelo completo: el adaptador tiene solo 0,64 millones de parametros y se publica bajo licencia Apache 2.0.
 
-La relevancia de este lanzamiento radica en su enfoque de nicho: sprites transparentes listos para usar en videojuegos, con un formato de pesos estandar (safetensors) y una licencia permisiva (Apache 2.0) que facilita su integracion en pipelines de produccion de assets.
+La version actual es d62-1224 (2026-12-27), compatible con Solstice 62M 1.0 (d62-1224), y existe una version beta previa en el subdirectorio `d62-1211/` para la release d62-1211. El repo incluye los pesos en safetensors (fp32) y una variante en bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango, rank 16) sobre el modelo base Solstice 62M Pixel Art |
-| Parametros totales | No disponible (el LoRA es un adaptador; el modelo base tiene 62M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en fp32 y bf16) |
-| Idiomas soportados | No disponibles (prompts en ingles segun los ejemplos de la model card) |
+| Arquitectura | LoRA (rank 4) sobre el modelo base Solstice 62M (text-to-image, pixel art) |
+| Parametros totales | 0,64M parametros (solo el adaptador); el modelo base tiene 62M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 y bf16 (pesos del adaptador) |
+| Idiomas soportados | no disponible (el modelo es text-to-image; los prompts de la model card estan en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`celestial-body.safetensors` en fp32, `celestial-body.bf16.safetensors` en bf16) |
+| Formato de pesos | safetensors (`celestial-body.safetensors` en fp32 y `celestial-body.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 en formato fp32, compatible exclusivamente con los pesos del release d62-1211 del modelo base Solstice 62M. La model card indica que tambien funciona sobre las variantes Turbo del modelo base, aunque el efecto puede ser mas intenso y conviene reducir la fuerza del adaptador. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El adaptador es un LoRA de rank 4 de 0,64M parametros aplicable sobre el modelo base Solstice 62M, un modelo text-to-image de pixel art de 62M parametros. La model card no detalla la arquitectura interna del modelo base (tipo de transformer o difusion), los datos exactos de entrenamiento (tokens, composicion del dataset, uso de RLHF o DPO) ni la innovacion tecnica subyacente.
 
-La innovacion principal es la especializacion en un dominio muy concreto (cuerpos celestes en pixel art de 32x32 con transparencia) mediante un vocabulario de captions estructurado por categorias: clase de objeto, tamano, atmosfera, anillos y lunas, fase y direccion de la luz. El adaptador se aplica con una fuerza recomendada de 0.75 y produce bordes mas limpios que el modelo base, con contornos solidos y sin pixeles de brillo dispersos. Ademas, hace aparecer anillos, manchas solares y discos de acrecion cuando se solicitan, elementos que el modelo base suele omitir.
+Los prompts de entrenamiento se construyeron con vocabulario fisico y descriptivo: clase de objeto, tamano, atmosfera, anillos y lunas, fase y direccion de la luz. La captura de entrenamiento cubre dieciseis clases de objetos espaciales con atributos descriptivos en ingles. La version beta se encuentra en `d62-1211/` y la version estable d62-1224 esta pensada para los pesos de Solstice 62M 1.0.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen en estilo pixel art de 32x32 pixeles con fondo transparente.
-- Generacion de planetas por tipo: barren, desert, ocean, ice, lava, green, city, destroyed, toxic, gas giant, ice giant, hot gas giant.
-- Generacion de lunas con fases nombradas: new moon, waxing crescent, first quarter, waxing gibbous, full moon, waning gibbous, last quarter, waning crescent.
-- Generacion de estrellas por color y tamano: red dwarf, orange star, yellow star, white star, blue giant, red giant, blue supergiant, white dwarf, binary star, pulsar, neutron star.
-- Generacion de etapas evolutivas estelares: protostar, main sequence star, planetary nebula, supernova, supernova remnant, black hole.
-- Generacion de objetos menores: cometas, meteoros, shooting stars, asteroides, cúmulos de asteroides, asteroides metalicos.
-- Control de atributos fisicos: tamano (tiny a huge), atmosfera (desde sin atmosfera hasta niebla toxica), anillos (con inclinacion y sombras), fases de iluminacion y direccion de la luz (izquierda, derecha, superior izquierda, superior derecha).
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- Generacion de sprites pixel art transparentes de 32x32 de dieciseis clases de objetos espaciales: planetas (barren, desert, ocean, ice, lava, green, city, destroyed, toxic), gigantes gaseosos y de hielo, lunas, estrellas (enanas rojas, naranjas, amarillas, blancas, gigantes azules, supergigantes, enanas blancas, binarias, pulsares, estrellas de neutrones), protostrellas, secuencia principal, nebulosas planetarias, supernovas y restos, agujeros negros, cometas, meteoros, estrellas fugaces, asteroides y cinturones de asteroides.
+- Control de atributos fisicos mediante lenguaje natural: tamano (tiny, small, medium, large, huge), atmosfera (ausencia, neblina, nubes densas, atmosfera azul brillante, neblina toxica amarilla, smog marron), anillos y lunas, fase (llena, gibosa, media, creciente; fases lunares completas de ocho estados) y direccion de iluminacion (izquierda, derecha, superior izquierda, superior derecha).
+- Generacion de sprites con fondo transparente directamente insertables sobre cualquier escena o interfaz.
+- Compatibilidad con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking.
+- El adaptador no modifica el idioma de los prompts: los ejemplos de la model card estan en ingles.
 
 ## Casos de uso
 
-- Generacion de assets para videojuegos 2D: el modelo produce sprites transparentes de 32x32 directamente utilizables en motores como Unity, Godot o GameMaker, lo que elimina el trabajo manual de recorte y transparencia en pipelines de arte pixel art.
-- Creacion de fondos espaciales procedurales: combinando el LoRA con otros adaptadores de escena del mismo ecosistema (scene LoRAs), se pueden componer escenas completas con planetas, estrellas y cometas sobre fondos coherentes.
-- Prototipado rapido de conceptos visuales: para estudios pequenos o proyectos de game jams, permite iterar sobre variaciones de planetas y cuerpos celestes en segundos con prompts descriptivos, sin necesidad de un artista dedicado.
-- Educacion y divulgacion astronomica: la capacidad de generar fases lunares, etapas estelares y tipos de planetas con atributos fisicos controlados permite crear material ilustrativo para explicar conceptos astronomicos basicos.
-- Generacion de iconos y elementos de interfaz: los sprites transparentes de 32x32 encajan en HUDs, minimapas o menus de juegos con tematica espacial, donde se necesita consistencia de estilo y tamano.
-- Integracion en ComfyUI mediante el nodo LoRA de Pixel Art Nodes: permite encadenar el adaptador con otros nodos de postprocesado, upscaling o composicion para flujos de trabajo de produccion de assets.
-- Experimentacion con modelos ligeros en GPU de consumo: con 1,0-1,4 GB de VRAM usando el codificador Solstice Prism 60M, es viable ejecutar generacion en tarjetas de gama media o en entornos con recursos limitados.
+- Generacion de assets para videojuegos espaciales: crear sprites de planetas, lunas, estrellas y cometas con fondo transparente y atributos controlados por prompt, reduciendo el trabajo manual de pixel art o artistas de assets.
+- Sistemas de galaxias procedurales: usar la direccion de iluminacion y la fase para generar variantes consistentes de un mismo cuerpo celeste en distintos estados orbitales o de iluminacion.
+- Interfaces de astronomia educativa o simuladores: generar iconos estelares o planetas con tamano, atmosfera y color tipificados para representar categorias en UI de baja resolucion.
+- Extensiones creativas en ComfyUI: encadenar el LoRA con LoRAs de escena para poblar fondos espaciales con objetos generados a medida.
+- Generacion de avatares o iconos pixel art para foros, herramientas de escritorio o emojis de tematica espacial.
+- Prototipado rapido de conceptos de sistema estelar: iterar sobre clases de estrella y planetas con seeds y prompts fisicos antes de encargar arte final.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +51,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,0-1,4 GB de GPU si se usa el codificador de texto alternativo Solstice Prism 60M (`--text-encoder prism-60m`); el codificador por defecto es gated y no se especifica su huella de memoria.
-- GPU recomendadas: no se especifican modelos concretos; por el tamano del modelo base (62M) y la VRAM indicada, cabe en GPU de consumo como RTX 3060, RTX 4060 o superiores.
-- Cabe en consumer GPU: si, segun la model card, en el rango de 1,0-1,4 GB de VRAM con el codificador alternativo.
-- Opciones de despliegue: script `generate.py` del repositorio del modelo base; nodo LoRA en ComfyUI mediante Pixel Art Nodes; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador es minimo (0,64M parametros, 0,0 GB en repo); el requisito real lo marca el modelo base Solstice 62M.
+- El quickstart de la model card indica que, usando `--text-encoder prism-60m` en lugar del text encoder gated por defecto, el modelo se ejecuta en 1,0 a 1,4 GB de memoria GPU.
+- Cabe en GPU consumer de gama baja o media (cualquier GPU con al menos ~2 GB de VRAM efectiva para el rango indicado, segun el quickstart). No se especifican modelos concretos de GPU.
+- Opciones de despliegue: script `generate.py` del repo base, ComfyUI con Pixel Art Nodes, PyTorch (archivos safetensors). No se documentan vLLM, llama.cpp, Ollama ni TGI (son para LLMs).
+- No se proporcionan cifras de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La comparativa se limita a los datos estructurales disponibles:
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El unico relacionado explicitamente es el modelo base Solstice 62M (mismo autor, licencia y formato), sobre el que este LoRA actua como especializacion.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Solstice Celestial Body LoRA (este) | Adaptador LoRA rank 16 sobre base de 62M | No disponible | Apache 2.0 | Hugging Face, repo de 0.0 GB |
-| Solstice 62M Pixel Art (modelo base) | 62M | No disponible | No disponible en la informacion | Hugging Face |
-| Otros LoRA de Solstice 62M | Adaptadores LoRA | No disponible | No disponible | Listados en Hugging Face bajo el mismo base_model |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Celestial Body LoRA | LoRA sobre Solstice 62M | 0,64M (adaptador) | no disponible | Apache 2.0 | Hugging Face |
+| Solstice 62M | Modelo base text-to-image pixel art | 62M | no disponible | no disponible | Hugging Face |
+| Solstice Prism 60M | Text encoder alternativo | 60M | no disponible | no disponible | Hugging Face |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Las fases lunares nombradas son aproximadas: un waxing crescent puede salir mas ancho de lo solicitado y los cuartos pueden leerse como aproximadamente medio iluminados; se recomienda describir tambien el lado iluminado para mayor precision.
-- El LoRA solo encaja con los pesos del release d62-1211 del modelo base; no es compatible con otras versiones.
-- En las variantes Turbo del modelo base el efecto puede ser mas fuerte y conviene reducir la fuerza del adaptador si se sobrepasa.
-- Los prompts de la model card estan en ingles; no se documenta soporte multilingue.
-- El repositorio tiene un tamano de 0.0 GB y 0 descargas y 0 likes en el momento de la consulta, lo que indica un lanzamiento muy reciente (creado el 2026-12-17) sin validacion comunitaria.
-- El codificador de texto por defecto es gated, lo que anade una dependencia de acceso restringido si no se usa el alternativo Solstice Prism 60M.
-- No se documentan sesgos conocidos ni riesgos de alucinacion especificos para este adaptador.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia que debe verificarse por separado.
+- El adaptador solo es compatible con los pesos de Solstice 62M 1.0 (d62-1224); los archivos de `d62-1211/` corresponden a la beta y no son intercambiables.
+- En el modelo base 1.0 el cambio es pequeno: segun la model card, Solstice 1.0 ya dibuja las dieciseis clases y el LoRA a 0.75 mejora detalles; en los modelos Turbo el efecto puede ser mas fuerte y requerir bajar la fuerza.
+- La fuerza recomendada es 0.75 (segun los ejemplos); no hay datos sistematicos de otras fuerzas.
+- El prompt debe seguir el formato `celestial body, ` seguido de la clase de objeto y los atributos en orden; fuera de ese esquema el soporte puede degradarse. Los prompts de entrenamiento estan en ingles.
+- El text encoder por defecto esta gated; sin `--text-encoder prism-60m` el despliegue requiere acceso al encoder gateado.
+- Riesgo de alucinacion en detalles finos propio de un modelo generativo de 62M; no hay datos publicados de evaluacion.
+- No se documentan sesgos conocidos ni limitaciones de contexto o idioma mas alla de lo indicado.
+- Licencia Apache 2.0 permite uso comercial del adaptador; no se detallan restricciones adicionales. El modelo base debe cumplir su propia licencia (no disponible en la informacion proporcionada).
+- Los archivos de la version beta y la version estable no son compatibles entre si.
 
 ## Enlaces
 
-- Hugging Face del LoRA: https://huggingface.co/ThalisAI/solstice-celestial-body-lora
-- Modelo base Solstice 62M Pixel Art: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Codificador alternativo Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Hugging Face: https://huggingface.co/ThalisAI/solstice-celestial-body-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Text encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=celestial-body
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Repositorio ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor en GitHub: https://github.com/thalismind
-- Listado de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Autor (GitHub): https://github.com/thalismind
+- ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

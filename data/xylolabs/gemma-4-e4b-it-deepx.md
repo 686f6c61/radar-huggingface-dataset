@@ -2,113 +2,115 @@
 
 ## Resumen
 
-Gemma-4-E4B-it-DEEPX es una compilación cuantizada del modelo multimodal Gemma 4 E4B instruct de Google, publicada por Xylolabs para ejecutarse en la NPU DEEPX DX-M1 mediante el runtime `dx-open-runtime` y el formato `dxnn` de la librería `dxrt`. Incluye un decodificador de texto cuantizado a 6 bits (W6) y encoders de visión y audio cuantizados a 8 bits, lo que permite desplegar un modelo image-text-to-text en hardware de borde en lugar de en GPU de servidor.
+`Xylolabs/gemma-4-E4B-it-DEEPX` es una version cuantizada y empaquetada del modelo multimodal `google/gemma-4-E4B-it`, preparada por Xylolabs para ejecutarse sobre la NPU DEEPX DX-M1 mediante el runtime `dx-open-runtime` (libreria `dxrt`). El paquete incluye un decodificador de texto cuantizado a 6 bits (esquema propietario W6 de Xylolabs) y codificadores de vision y audio a 8 bits, con pesos en formato DXNN (graficos compilados para la NPU) y un `tokenizer.json` en `pack/`.
 
-El repositorio ocupa 16,9 GB, con una descarga indicada de 12,94 GB (12,31 GB para el componente de texto). En pruebas del autor sobre una DX-M1 con 128 tokens de entrada y 128 de salida, el primer token tarda 915,1 ms con `--prefill` y la generación posterior ronda los 103,4 ms por token, es decir, unos 9,7 tokens por segundo con un consumo de memoria NPU de 3,34 GiB.
+El modelo base resuelve tareas de generacion multimodal imagen-texto (y audio, segun la model card) en entornos de borde: la cuantizacion y el empaquetado permiten inferencia local sobre aceleradores de baja potencia con un consumo de memoria NPU de unos 3,34 GiB para el decodificador de texto en configuracion de tres nucleos. La relevancia practica esta en que lleva un modelo Gemma 4 de clase E4B a hardware de borde con latencias medidas publicadas (915 ms al primer token con prefill de 128 tokens y 103,39 ms por token en DX-M1).
 
-Su relevancia es acotada pero clara: demuestra que un modelo multimodal de la familia Gemma 4 puede ejecutarse en una NPU de borde con aceleración por grafos y con una divergencia KL de 0,0173 frente a PyTorch FP32, manteniendo una licencia Apache 2.0. Es un proyecto de la comunidad, no afiliado ni respaldado por DEEPX.
+Segun la informacion disponible, el repositorio ocupa 12,9 GB (12,94 GB de descarga, 12,31 GB del componente de texto), tiene 0 descargas y 1 like en Hugging Face, y se publico el 18 de diciembre de 2026 con licencia Apache 2.0. No se dispone de datos sobre el numero total de parametros del modelo base ni sobre sus parametros activos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle (modelo base transformer multimodal de la familia Gemma 4; compilado a grafos dxnn para NPU DX-M1) |
+| Arquitectura | Decodificador de texto transformer multimodal con codificadores de vision y audio (detalle de capas y atencion no disponible) |
 | Parametros totales | No disponible |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible en la model card (el ejemplo de ejecución usa `--ctx 512`) |
-| Tipos de cuantizacion | Decodificador de texto en 6 bits (W6 de Xylolabs, variante GPTQ/BFP); encoders de visión y audio en 8 bits |
+| Longitud de contexto | Configurable en tiempo de ejecucion; el ejemplo de la model card usa `--ctx 512` (soporte maximo del base no disponible) |
+| Tipos de cuantizacion | W6 propietaria de Xylolabs a 6 bits para el decodificador de texto; 8 bits para los codificadores de vision y audio |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Grafos `dxnn` para el runtime `dxrt` / `dx-open-runtime`; tokenizer en JSON dentro del pack |
-| Entrada / salida | image-text-to-text (texto, imagen y audio) |
-| Memoria NPU en inferencia | 3,34 GiB con grafos de tres núcleos y `--prefill` |
-| Runtime mínimo | dx-open-runtime v0.7.3 |
+| Formato de pesos | DXNN y graficos compilados para DEEPX DX-M1 (`pack/`, `graphs/`, `vision-shared/`), mas `tokenizer.json`; no se distribuyen en safetensors ni GGUF |
+| Libreria / runtime | `dxrt` / `dx-open-runtime` v0.7.4 |
 | Hardware objetivo | DEEPX DX-M1 (NPU de borde) |
-| Librería | dxrt |
+| Pipeline | `image-text-to-text` |
+| Tamano del repo | 12,9 GB (12,94 GB de descarga; 12,31 GB de texto) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna ni el proceso de entrenamiento del modelo base; únicamente describe el proceso de compilación y cuantización realizado por Xylolabs sobre `google/gemma-4-E4B-it`. El artefacto resultante se organiza en un pack con tokenizer, grafos de inference y directorios adicionales como `vision-shared/`, y separa el decodificador de texto (6 bits) de los encoders de visión y audio (8 bits).
+El paquete parte de `google/gemma-4-E4B-it`, un modelo multimodal de Google que acepta instrucciones en texto y genera texto, con codificadores de vision y audio. La contribucion de Xylolabs es de cuantizacion y compilacion: el decodificador de texto se convierte a un esquema W6 de 6 bits y los codificadores de vision y audio a 8 bits, compilados a graficos DXNN ejecutables en la NPU DX-M1. La model card no describe el proceso de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO), por lo que esa informacion no esta disponible en los datos proporcionados.
 
-Las innovaciones técnicas destacables son de despliegue más que de modelado: grafos que leen el prompt en bloques de 16 tokens (`--prefill`), reparto de los grafos feed-forward entre los tres núcleos de la DX-M1, decodificación especulativa no disponible y cuantización W6 con métricas de fidelidad publicadas frente a PyTorch FP32. No se mencionan datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
+Entre las optimizaciones tecnicas documentadas destaca el uso de graficos de prompt de 16 filas (`--prefill`), graficos feed-forward de tres nucleos para el decodificador y un codificador de vision acelerado en `vision-shared/`. Para vision se emplean imagenes cuadradas con `max_soft_tokens=280` y la insercion de embeddings en la secuencia se hace mediante los tokens sinteticos `258880` y `258881` con las opciones `--embeds` y `--splice-token`. La model card indica que ambos conjuntos de graficos (tres nucleos con prefill y token a token) producen los mismos logits.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo instruct, heredada del modelo base Gemma 4 E4B it.
-- Procesamiento multimodal de imagen y texto: pipeline `image-text-to-text` con encoder de visión de 8 bits, imágenes cuadradas y `max_soft_tokens=280`.
-- Codificación de audio mediante encoder de 8 bits, con inserción de embeddings en el prompt mediante `--embeds` y tokens de empalme `258880` (visión) y `258881` (audio).
-- Ejecución en NPU de borde con grafos compilados, sin dependencia de GPU.
-- Prefill en bloques de 16 tokens para reducir la latencia del primer token.
-- Soporte de tool calling, agentes y modo de razonamiento: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y comprension de imagenes (pipeline `image-text-to-text`).
+- Soporte de embeddings de audio mediante `--embeds` y tokens de insercion dedicados, segun la model card.
+- Generacion de texto autoregresiva con prefill (`--prefill`) y decodificacion token a token.
+- Formato de conversacion con etiquetas de plantilla (`<bos>`, `<|turn>user`, `<turn|>`, `<|turn>model`).
+- Admitida como modelo de razonamiento multimodal en borde, con el limite practico de la ventana de contexto configurable.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes o reasoning multi-paso.
 
 ## Casos de uso
 
-- Inferencia multimodal en dispositivos de borde: cámaras o terminales industriales equipados con DX-M1 que necesitan describir escenas o responder preguntas sobre imágenes sin conexión a la nube, aprovechando el encoder de visión de 8 bits y los 280 tokens visuales máximos.
-- Asistentes de voz locales: el encoder de audio de 8 bits, combinado con el empalme mediante `--splice-token 258881`, permite transcribir o razonar sobre audio capturado en el dispositivo antes de generar una respuesta de texto.
-- Automatización de kioscos y puntos de atención: con un esquema de prompt corto (el ejemplo usa 512 tokens de contexto) y ~9,7 tokens/s, encaja en turnos interactivos breves donde la latencia mediana por token de 103 ms es aceptable.
-- Control de calidad en línea de producción: inspección visual con etiquetado o descripción generada localmente, evitando enviar imágenes fuera de planta, con el modelo y los grafos descargados una sola vez (12,94 GB).
-- Prototipado de pipelines VLM sin GPU: investigadores que quieran evaluar un Gemma 4 E4B cuantizado sobre hardware NPU con el runtime `dx-open-runtime` como alternativa a llama.cpp o vLLM.
-- Procesamiento por lotes en campo: análisis de imágenes y notas de audio en equipos con memoria NPU limitada (3,34 GiB), donde no cabe una implementación FP16 en GPU.
+- Clasificacion y descripcion de imagenes en dispositivos de borde sin conexion a la nube: la NPU DX-M1 ejecuta el modelo con 3,34 GiB de memoria, adecuado para aplicaciones industriales o de campo con intake de camara.
+- Asistentes locales por voz: la model card permite pasar embeddings de audio con `--embeds` y `--splice-token 258881`, util para interacciones de dominio en entornos con privacidad de datos.
+- Procesamiento de documentos escaneados y formularios: acepta imagen y texto y genera resúmenes o extraccion estructurada, todo en local.
+- Prototipado de aplicaciones de vision en robos y sistemas embebidos con Ubuntu 26.04 x86-64 y aceleradores DX-M1.
+- Evaluacion de cuantizacion para investigacion: el repositorio incluye metricas KL sobre WikiText-2 (0,0173), Top-1 (93,8 %) y Top-5 (100 %), lo que permite comparar el deterioro de calidad frente al modelo FP32.
+- Escenarios con restricciones de latencia: la opcion `--prefill` reduce el tiempo al primer token a 915 ms frente a 12,1 s en ejecucion token a token, util en interfaces conversacionales donde la respuesta inicial es critica.
+- Demostraciones academicas de despliegue de modelos multimodales en hardware NPU, dado que la guia de instalacion es reproducible y de un solo script.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de inferencia publicado por el autor (medianas de cuatro ejecuciones en una DX-M1, 128 tokens de entrada y 128 de salida):
+La model card reporta metricas de aproximacion al modelo en PyTorch FP32 (KL de WikiText-2 y coincidencia Top-K), no benchmarks de tarea como MMLU o HumanEval.
 
-| Configuración | Primer token | Por token | Memoria NPU |
+| Metrica | Valor |
+|---|---|
+| KL WikiText-2 (W6, menor es mejor) | 0,0173 |
+| Top-1 (coincidencia con FP32) | 93,8 % |
+| Top-5 (coincidencia con FP32) | 100,0 % |
+
+Rendimiento en DX-M1, medianas de cuatro ejecuciones con 128 tokens de entrada y 128 de salida:
+
+| Configuracion | Primer token | Por token | Memoria NPU |
 |---|---:|---:|---:|
-| Tres núcleos, `--prefill` | 915,1 ms | 103,39 ms | 3,34 GiB |
-| Anterior, `--prefill` | 1.027,4 ms | 107,48 ms | 3,28 GiB |
-| Anterior, token a token | 12.139,1 ms | 107,5 a 108,2 ms | 3,27 GiB |
+| Tres nucleos, `--prefill` | 915,1 ms | 103,39 ms | 3,34 GiB |
+| Configuracion anterior, `--prefill` | 1.027,4 ms | 107,48 ms | 3,28 GiB |
+| Configuracion anterior, token a token | 12.139,1 ms | 107,5-108,2 ms | 3,27 GiB |
 
-El autor indica que la primera variante equivale a 9,7 tokens por segundo (frente a 9,2–9,3 antes) y que la referencia publicada por DEEPX es de 1.093 ms al primer token.
-
-Calidad de la cuantización (menor divergencia KL respecto a PyTorch FP32 es mejor):
-
-| Cuantización | WikiText-2 KL | Top-1 | Top-5 | Respuestas |
-|---|---:|---:|---:|---:|
-| Xylolabs W6 | 0,0173 | 93,8 % | 100,0 % | 31/33 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La model card indica que DEEPX publica 1.093 ms para el primer token. No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU objetivo: DEEPX DX-M1, con 3,27–3,34 GiB de memoria NPU según el conjunto de grafos.
-- GPU: no aplica; los artefactos son grafos `dxnn` para NPU, no pesos para GPU ni GGUF.
-- Sistema operativo: Ubuntu 26.04 x86-64 con el controlador `dxm1-open` y CPU con AVX2/FMA.
-- Software: `dx-open-runtime` v0.7.3, `uv` 0.14.0 para descargar el repositorio con `hf download`.
-- Despliegue: mediante el binario `dx_open_vlm` del runtime (por ejemplo, `--ctx 512 --max-new 128 --prefill --fast --spin-us 2000 --fast-math --threads 4`). No se mencionan soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: 16,9 GB de repo; 12,94 GB de descarga (12,31 GB del componente de texto).
-- Latencia: 915,1 ms hasta el primer token tras un prompt de 128 tokens; 103,4 ms por token en decodificación, aproximadamente 9,7 tokens/s.
+- NPU DEEPX DX-M1 como hardware objetivo; memoria NPU requerida de 3,27 a 3,34 GiB para el decodificador de texto segun configuracion.
+- Host: Ubuntu 26.04 x86-64 con soporte AVX2/FMA, controlador `dxm1-open`, 4 hilos de CPU recomendados en el ejemplo y `curl` para la instalacion.
+- GPU convencionales (NVIDIA, AMD): no disponible; el paquete no publica pesos compatibles con CUDA.
+- No cabe en GPU de consumo en formato actual, porque los graficos DXNN estan compilados para la NPU DX-M1.
+- Opciones de despliegue: `dx-open-runtime` v0.7.4 con el binario `dx_open_vlm`; no se ofrecen variantes para vLLM, llama.cpp, Ollama o TGI.
+- Descarga completa de 12,94 GB (12,31 GB de texto), realizada con `hf download`.
+- Latencia y throughput: primer token de 915,1 ms con prefill de 128 tokens; 103,39 ms por token en decodificacion; sin datos de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma-4-E4B-it-DEEPX | No disponible | No disponible | KL 0,0173 en WikiText-2; 9,7 tok/s en DX-M1 | Apache 2.0 | Hugging Face (Xylolabs) |
-| google/gemma-4-E4B-it (base) | No disponible | No disponible | No disponible | Apache 2.0 (según el modelo derivado) | Hugging Face |
-| Otras cuantizaciones de Gemma 4 E4B para borde | No disponible | No disponible | No disponible | Apache 2.0 | No disponible |
-| Referencia DEEPX publicada | No disponible | No disponible | 1.093 ms al primer token | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Formato | Hardware objetivo | Licencia | Disponibilidad de benchmarks |
+|---|---|---|---|---|---|---|
+| `Xylolabs/gemma-4-E4B-it-DEEPX` | No disponible (base E4B) | Configurable en runtime (ejemplo 512) | DXNN / graficos NPU | DEEPX DX-M1 | Apache 2.0 | KL WikiText-2 0,0173; Top-1 93,8 %; latencias NPU |
+| `google/gemma-4-E4B-it` (base) | No disponible | No disponible | Pesos originales de Google | GPU / CPU | Licencia del modelo base (no disponible en la informacion) | No disponible |
+| Alternativas GGUF de la misma clase (E4B) | No disponible | No disponible | GGUF | CPU / GPU de consumo | No disponible | No disponible |
+
+No se dispone de datos suficientes sobre otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Proyecto de la comunidad: no está afiliado, respaldado ni patrocinado por DEEPX Co., Ltd.; "DEEPX" y "DX-M1" son marcas de DEEPX.
-- Dependencia fuerte de hardware y software: requiere una NPU DX-M1, Ubuntu 26.04 x86-64, `dxm1-open` y `dx-open-runtime` v0.7.3; no hay pesos portables a GPU ni a CPU.
-- La cuantización a 6 bits introduce divergencia frente al modelo en FP32 (KL 0,0173 en WikiText-2, Top-1 93,8 %), y el 2 de 33 casos de evaluación no se respondió correctamente.
-- La model card no documenta la ventana de contexto real del modelo; el ejemplo de ejecución se limita a `--ctx 512`, lo que restringe conversaciones y prompts largos.
-- El procesamiento de imagen exige imágenes cuadradas y un máximo de 280 tokens visuales.
-- No se documentan sesgos, idiomas soportados, riesgo de alucinación ni evaluación de seguridad; deben asumirse los del modelo base Gemma 4 E4B it, no verificados aquí.
-- Licencia Apache 2.0 heredada del modelo original, con aviso legal adicional en `NOTICE`; conviene revisarlo antes de uso comercial.
-- El repositorio tiene 0 descargas y 1 like: no hay evidencia de uso en producción ni de validación independiente.
-- La descarga debe hacerse en una carpeta vacía: el changelog advierte de cambios de grafos entre el 26 y el 27 de diciembre de 2026.
+- Deterioro de calidad por cuantizacion: KL de 0,0173 sobre WikiText-2 y Top-1 del 93,8 % frente al FP32; un 6,2 % de discrepancias en la primera posicion puede afectar a tareas sensibles.
+- Riesgo de alucinacion inherente a decodificadores generativos de la clase E4B; no se documentan mecanismos de razonamiento adicionales.
+- Idiomas soportados no documentados; el ejemplo de la model card esta en ingles.
+- Dependencia de hardware y sistema concretos: solo DX-M1 y Ubuntu 26.04 x86-64 con AVX2/FMA y runtime v0.7.4; sin esas condiciones no es ejecutable.
+- Licencia Apache 2.0, pero con aviso de marcas: proyecto comunitario independiente no afiliado, avalado ni patrocinado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de DEEPX.
+- Versionado de graficos y runtime acoplado: la model card indica que la configuracion de tres nucleos requiere v0.7.3 y una carpeta vacia, lo que impide usar artefactos de versiones anteriores.
+- En inferencia de imagen se requieren imagenes cuadradas y `max_soft_tokens=280`, lo que limita la resolucion y el aspecto para vision.
+- Ventana de contexto limitada en el ejemplo a 512 tokens; el soporte maximo del modelo base no esta disponible.
+- Cero descargas y 1 like en el momento de la consulta: ausencia de validacion comunitaria o de informes independientes de produccion.
+- No se documentan soporte de tool calling ni integracion con frameworks de agentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E4B-it-DEEPX
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/gemma-4-e4b-it-deepx/
-- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
-- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks y condiciones de prueba: ./BENCHMARKS.md (dentro del repositorio)
-- Licencia y aviso legal: ./LICENSE y ./NOTICE (dentro del repositorio)
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E4B-it-DEEPX
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/gemma-4-e4b-it-deepx/
+- Script de instalacion de `dx-open-runtime` v0.7.4: https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh
+- Script de instalacion de `uv` 0.14.0: https://astral.sh/uv/0.14.0/install.sh
+- Activos de marca del repositorio Tensix BFP GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq/main/assets/
+- Benchmarks y condiciones de prueba: `BENCHMARKS.md` en el propio repositorio (no se proporciona URL directa)
+- Licencia: `LICENSE` en el propio repositorio (no se proporciona URL directa)
+- Aviso de marcas: `NOTICE` en el propio repositorio (no se proporciona URL directa)
+- Modelo base: `google/gemma-4-E4B-it` (sin URL proporcionada en la informacion disponible)

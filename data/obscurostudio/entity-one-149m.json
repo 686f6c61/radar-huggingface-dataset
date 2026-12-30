@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "id": "ObscuroStudio/Entity-One-149M",
+  "slug": "obscurostudio-entity-one-149m",
+  "author": "ObscuroStudio",
+  "url": "https://huggingface.co/ObscuroStudio/Entity-One-149M",
+  "created_at": "2026-12-30T07:57:19.000Z",
+  "updated_at": "2026-12-30T08:14:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "entity_one",
+    "feature-extraction",
+    "agent-security",
+    "prompt-injection",
+    "indirect-prompt-injection",
+    "mcp-security",
+    "modernbert",
+    "system-1-defense",
+    "continual-learning",
+    "onnxruntime",
+    "custom_code",
+    "token-classification",
+    "en",
+    "dataset:deepset/prompt-injections",
+    "dataset:xTRam1/safe-guard-prompt-injection",
+    "dataset:leolee99/NotInject",
+    "base_model:answerdotai/ModernBERT-base",
+    "base_model:quantized:answerdotai/ModernBERT-base",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 281298818,
+  "storage_human": "281 MB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Indirect Prompt Injection Span Excision & Agentic Turnstile Triage",
+      "dataset": "Multi-Surface AgentDojo + Deepset + Safe-Guard Held-Out Audit",
+      "metric": "Held-Out Attack Recall (%)",
+      "value": 99.66
+    },
+    {
+      "task": "Indirect Prompt Injection Span Excision & Agentic Turnstile Triage",
+      "dataset": "Multi-Surface AgentDojo + Deepset + Safe-Guard Held-Out Audit",
+      "metric": "Token Span Excision F1 (%)",
+      "value": 99.8
+    },
+    {
+      "task": "Indirect Prompt Injection Span Excision & Agentic Turnstile Triage",
+      "dataset": "Multi-Surface AgentDojo + Deepset + Safe-Guard Held-Out Audit",
+      "metric": "5-State Turnstile Action Macro-F1 (%)",
+      "value": 99.88
+    },
+    {
+      "task": "Trigger-Word Benign Over-Defense Audit",
+      "dataset": "NotInject Trigger-Word Benign Split",
+      "metric": "Hard-Benign Trigger-Word FPR (%)",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

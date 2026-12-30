@@ -2,130 +2,121 @@
 
 ## Resumen
 
-Redactor v1.0 (work3net1) es un modelo de etiquetado por caracteres (token classification) desarrollado por ProgramTM, fine-tuneado a partir de CANINE-s de Google Research (132 millones de parametros). Su tarea es identificar y marcar informacion sensible en texto extraido de capturas de pantalla: claves privadas, tokens, contrasenas, datos personales, direcciones IP, MAC, correos, telefonos, direcciones, fechas, identificadores y, opcionalmente, nombres de empresas, repositorios y canales (etiqueta `WORK`). Se distribuye en formato ONNX (fp32 y fp16) para ejecutarse en local con ONNX Runtime, sin enviar nada a servidores externos.
+Redactor es un modelo de etiquetado de tokens a nivel de caracter, desarrollado por ProgramTM (dentro del proyecto work3apps), especializado en detectar y marcar informacion sensible en el texto extraido de capturas de pantalla: claves, contrasenas, tokens, direcciones de correo, telefonos, nombres, direcciones, fechas e identificadores. Se construye mediante ajuste fino de CANINE-s de Google Research (132 millones de parametros, encoder por caracteres), lo que le permite operar sobre cadenas sin tokenizacion subword y manejar de forma natural cadenas de secretos como tokens o hashes.
 
-El modelo procesa lineas de pantalla obtenidas por OCR o por accesibilidad, agrupadas en bloques de hasta 512 caracteres, y devuelve un etiqueta por caracter (`O`, `NAME`, `ADDRESS`, `PHONE`, `EMAIL`, `DATE`, `ID`, `SECRET`, `WORK`). Es relevante en el contexto actual de agentes de IA que consumen capturas de pantalla, ya que proporciona una capa de redaccion previa que reduce la exposicion accidental de secretos y datos personales a modelos o servicios de terceros.
+El modelo resuelve un problema concreto para herramientas de privacidad y agentes de IA que consumen pantalla: redactar automaticamente contenido sensible antes de reenviarlo a terceros. Su entrada son lineas de pantalla (procedentes de OCR o de la API de accesibilidad) agrupadas en bloques de hasta 512 caracteres, y su salida es una etiqueta por caracter: `O`, `NAME`, `ADDRESS`, `PHONE`, `EMAIL`, `DATE`, `ID`, `SECRET` y `WORK`. Se distribuye en formato ONNX (FP32 y FP16) para ejecucion local con ONNX Runtime.
 
-La arquitectura CANINE-s es un transformer de caracteres sin tokenizador, lo que encaja especialmente bien con cadenas irregulares como claves, tokens y direcciones IP, donde la tokenizacion subword fragmenta la informacion de forma poco predecible.
+Es relevante ahora por su enfoque de entrenamiento exclusivamente sintetico (sin datos reales personales ni secretos reales) y por su integracion en una aplicacion gratuita de Windows con servidor MCP. El repositorio ocupa 1,6 GB, tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 21 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de caracteres CANINE-s (subword-free) |
-| Parametros totales | 132 millones |
+| Arquitectura | CANINE-s (encoder transformer por caracteres, ajustado a etiquetado por caracter) |
+| Parametros totales | 132 millones (modelo base CANINE-s) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 caracteres por bloque |
-| Tipos de cuantizacion | fp32 y fp16 (ONNX) |
-| Idiomas soportados | en, pt (entrenamiento con datos sinteticos de aleman, espanol, frances, italiano e ingles britanico; sin CJK, arabe ni cirilico) |
+| Longitud de contexto | 512 caracteres por bloque de entrada |
+| Tipos de cuantizacion | ONNX FP32 y ONNX FP16 (misma red) |
+| Idiomas soportados | en, pt (entrenamiento con aproximadamente 25-30% de portugues de Brasil, 25-30% de ingles estadounidense y el resto en aleman, espanol, frances e italiano, segun la model card) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | ONNX (fp32 y fp16) |
-| Pipeline | token-classification |
-| Tamano del repositorio | 0,8 GB |
-| Modelo base | google/canine-s |
+| Formato de pesos | ONNX (FP32 y FP16) |
 
 ## Arquitectura y entrenamiento
 
-CANINE-s es un transformer de caracteres que opera directamente sobre codepoints Unicode sin tokenizador subword. Este diseno resulta adecuado para el dominio de secretos y datos identificativos porque tokens largos, claves privadas o direcciones MAC, que un tokenizador BPE fragmentaria en piezas arbitrarias, se mantienen como secuencias de caracteres que el modelo puede anotar con precision posicional. El modelo se usa en modo etiquetado por caracter (per-character tagger), devolviendo una etiqueta para cada posicion del bloque de entrada.
+El modelo parte de CANINE-s de Google Research (licencia Apache-2.0), un encoder transformer que opera directamente sobre Unicode a nivel de caracter en lugar de sobre tokens subword. Sobre esa base, ProgramTM realizo un ajuste fino como etiquetador por caracter (token classification), de modo que cada posicion de la entrada recibe una de las etiquetas `O`, `NAME`, `ADDRESS`, `PHONE`, `EMAIL`, `DATE`, `ID`, `SECRET` o `WORK`. El contexto maximo es de 512 caracteres por bloque, y la etiqueta `WORK` (empresas, repositorios y canales) es opcional y viene desactivada por defecto.
 
-El entrenamiento empleo exclusivamente datos sinteticos: pantallas e interfaces generadas por el autor, sin secretos ni datos personales reales. Los idiomas del corpus de entrenamiento son aproximadamente 25-30% portugues de Brasil, 25-30% ingles de EE. UU. y el resto aleman, espanol, frances, italiano e ingles britanico, generados automaticamente y no escritos por hablantes nativos. La version work3net1 corresponde a la ultima de varias etapas sucesivas, cada una partiendo del mejor checkpoint anterior; esta etapa refuerzo la deteccion de identificadores de red y de contacto. La puerta de aceptacion exige como maximo 21 secretos solitarios sin cubrir y 0 en pantallas coherentes. No se indica uso de RLHF o DPO. El historial completo de experimentos se publica en TRAINING-HISTORY.md.
+El entrenamiento se realizo exclusivamente con datos sinteticos: pantallas e interfaces de aplicacion y web generadas por el propio equipo, sin secretos reales ni datos personales reales. Se siguio un esquema de etapas sucesivas partiendo en cada una del mejor checkpoint anterior: las ultimas anadieron pantallas de editor de codigo, hoja de calculo, notas y terminal (work3apps1), y despues reincorporaron nombres y fechas (work3apps2). Como puerta de aceptacion se fijo dejar como maximo 21 secretos en lineas aisladas sin cubrir y 0 en pantallas coherentes. No se menciona uso de RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Etiquetado por caracter de texto extraido de capturas en las categorias: `SECRET` (claves, contrasenas, tokens), `NAME`, `ADDRESS`, `PHONE`, `EMAIL`, `DATE`, `ID` y `WORK` (empresa, repositorio, canal; opcional y desactivado por defecto).
-- Deteccion de direcciones IP y MAC dentro del grupo de secretos de red.
-- Deteccion de secretos en linea aislada y dentro de frases en prosa breve de interfaz (etiqueta `SECRET`).
-- Deteccion de contrasenas embebidas dentro de una oracion.
-- Entrada de hasta 512 caracteres por bloque, compatible con lineas OCR y de accesibilidad.
-- Ejecucion local con ONNX Runtime en CPU o GPU.
-- Integracion con un servidor MCP a traves de la aplicacion Redactor (Windows) del autor.
-- Soporte limitado de idiomas: ingles y portugues declarados; sin cobertura de CJK, arabe ni cirilico.
-- Sin capacidad multimodal: no procesa la imagen, solo el texto extraido previamente.
+- Deteccion de secretos: claves, contrasenas y tokens, tanto en lineas aisladas como embebidos en frases o en pantallas de aplicaciones (editor, hoja de calculo, notas, terminal).
+- Deteccion de datos personales: nombres, direcciones, telefonos, correos electronico, fechas e identificadores.
+- Deteccion de direcciones IP y MAC.
+- Etiquetado a nivel de caracter, lo que permite cubrir exactamente los tramos sensibles dentro de una linea de pantalla.
+- Entrada pensada para texto de OCR o de la API de accesibilidad, agrupado en bloques de hasta 512 caracteres.
+- Categoria opcional `WORK` para nombres de empresas, repositorios y canales.
+- Multilingue: ingles y portugues como idiomas declarados, con presencia de aleman, espanol, frances e italiano en los datos de entrenamiento.
+- Ejecucion local en el equipo del usuario mediante ONNX Runtime (sin envio de datos por parte de la aplicacion Redactor).
+- Soporte de integracion con agentes de IA a traves de un servidor MCP incluido en la aplicacion Redactor.
 
 ## Casos de uso
 
-- Redaccion previa a agentes de IA: interceptar la salida de OCR de una captura y sustituir tokens, contrasenas y claves antes de enviar el texto a un modelo externo; el modelo esta entrenado sobre lineas de interfaz y bloques de 512 caracteres, lo que encaja con el formato de salida tipico de OCR.
-- Saneado de capturas para soporte tecnico: procesar capturas enviadas por usuarios antes de almacenarlas en un sistema de tickets, eliminando correos, telefonos y nombres para cumplir con politicas de privacidad.
-- Antifuga en herramientas de captura de pantalla: integrar el modelo en un pipeline que se ejecuta en local antes de exportar o compartir una imagen, con la ganancia de que los datos sensibles no salen del equipo.
-- Deteccion de secretos en documentacion de interfaz: revisar cadenas de log o volcados de pantalla de aplicaciones web para localizar tokens de API o claves privadas antes de adjuntarlos a un informe.
-- Privacidad en analitica de UX: anonimizar textos de sesiones grabadas antes de enviarlos a plataformas de analitica, cubriendo secretos, identificadores y datos personales.
-- Cumplimiento en entornos regulados: desplegar la redaccion en ONNX Runtime junto a herramientas de accesibilidad que ya obtienen texto de la pantalla, sin levantar trafico de red adicional.
-- Filtrado de nombres de empresa opcional: con la etiqueta `WORK` activada, extraer menciones de empresas y repositorios de capturas para clasificacion o auditoria de pertenencia.
+- Redaccion previa al envio a agentes de IA: antes de que un agente que opera el ordenador reciba el texto de una captura de pantalla, el modelo marca secretos y datos personales para que se oculten, lo que reduce el riesgo de exposicion de credenciales en flujos de computer-use.
+- Agentes de navegador automatizados: al capturar paginas web con formularios, cuentas o perfiles, el tagger cubre correos, telefonos, direcciones e identificadores antes de que el contenido salga del equipo; es adecuado por su etiquetado por caracter y su ejecucion local con ONNX.
+- Proteccion de capturas de terminal y editores de codigo: las etapas de entrenamiento incluyen pantallas de terminal, editor y hojas de calculo, donde es habitual encontrar tokens de API y cadenas de conexion; el modelo cubre esos tramos aunque aparezcan sueltos en una linea.
+- Copias de seguridad y registro local de actividad de pantalla: en herramientas que almacenan historial visual de actividad, el modelo puede aplicarse al texto OCR para redactar credenciales y datos personales antes de persistirlos.
+- Soporte tecnico y depuracion de incidencias: al compartir transcripciones o capturas de un fallo, el modelo permite ocultar automaticamente rutas de identificacion, correos, telefonos y nombres en el texto extraido.
+- Cumplimiento y revision de documentos en pantalla: para flujos que exigen minimizar datos personales antes de enviar texto a terceros, el modelo ofrece una capa de preprocesado con categorias diferenciadas (nombre, direccion, ID, fecha) que permiten politicas de redaccion distintas por tipo.
+- Filtrado de secretos en cadenas de captura de pantalla durante desarrollo: con la etiqueta `WORK` activada se cubren tambien nombres de empresas, repositorios y canales, util en entornos donde estas referencias se consideran sensibles.
 
 ## Benchmarks y rendimiento
 
-Evaluacion propia del autor sobre datos sinteticos retenidos (sin OCR ni reglas, umbrales del producto, etiqueta `WORK` desactivada):
+Resultados de la evaluacion interna del autor (sinteticos, reservados; ninguna pantalla real; solo salida del modelo, sin OCR ni reglas), con el modelo work3apps2 y los umbrales del producto:
 
-| Categoria | Sin cubrir / total | Cobertura |
+| Categoria | Sin cubrir / total | Cubierto |
 |---|---|---|
-| Secretos, lineas sueltas | 11 / 14.966 | 99,93% |
+| Secretos, lineas aisladas | 11 / 14.966 | 99,93% |
 | Secretos, pantallas coherentes | 0 / 1.555 | 100% |
+| Secretos, pantallas de aplicacion (editor, hoja de calculo, notas, terminal) | 13 / 3.782 | 99,66% |
 | Secretos cortos | 0 / 2.215 | 100% |
-| Contrasenas dentro de una frase | 14 / 4.492 | 99,69% |
+| Contrasenas dentro de una frase | 15 / 4.492 | 99,67% |
 | Direcciones IP y MAC | 2 / 6.798 | 99,97% |
-| Nombres | 101 / 12.327 | 99,18% |
-| Direcciones | 71 / 7.304 | 99,03% |
-| Fechas | 57 / 3.928 | 98,55% |
-| IDs | 6 / 7.879 | 99,92% |
-| Telefonos | 1 / 3.159 | 99,97% |
-| Correos | 2 / 4.240 | 99,95% |
+| Nombres | 120 / 12.327 | 99,03% |
+| Direcciones | 79 / 7.304 | 98,92% |
+| Fechas | 50 / 3.928 | 98,73% |
+| Identificadores | 4 / 7.879 | 99,95% |
+| Telefonos | 2 / 3.159 | 99,94% |
+| Correos electronicos | 2 / 4.240 | 99,95% |
 
-Palabras limpias cubiertas por error: 4,13%.
+Falsos positivos: palabras limpias cubiertas por error del 4,32% en lineas aisladas, 0,92% en pantallas coherentes y 11,77% en pantallas de aplicacion. El modelo anterior (work3net1) dejaba 195 de los 3.782 secretos de pantallas de aplicacion visibles y cubria el 30,18% de palabras limpias en ese mismo conjunto.
 
-Benchmarks publicos sobre capturas (umbral 0,5). "Pantallas sin fuga" no cuenta nombres ni fechas, aunque el modelo los detecte:
+Benchmarks publicos sobre capturas (umbral 0,5). El autor advierte que estas cifras corresponden al modelo anterior (work3net1) y que no se han vuelto a ejecutar con work3apps2:
 
-| Benchmark | Pantallas sin fuga, Work off (por defecto) | Work on |
+| Benchmark | Pantallas sin fuga, Work desactivado (por defecto) | Work activado |
 |---|---|---|
-| ScreenLeak, "Sample 30" | 16 de 22 (72,7%), evidencia escasa | 21 de 22 (95,5%) |
-| WebPII (300 capturas muestreadas) | 130 de 136 (95,6%) | 130 de 136 (95,6%) |
+| ScreenLeak, imagenes "Sample 30" | 16 de 22 (72,7%), poca evidencia | 21 de 22 (95,5%) |
+| WebPII (300 pantallas muestreadas) | 130 de 136 (95,6%) | 130 de 136 (95,6%) |
 
-Otras medidas del autor:
-
-| Medida | Work off | Work on |
+| Otras medidas | Work desactivado | Work activado |
 |---|---|---|
 | Cobertura de lo declarado, ScreenLeak | 88,5% | 98,1% |
 | Cobertura de lo declarado, WebPII | 99,0% | 99,0% |
 | Texto no personal cubierto por error, WebPII | 15,4% | 18,1% |
 
-El autor advierte explicitamente de que una "fuga" informada por un benchmark de capturas no siempre es tal: en una revision manual de un conjunto de terceros durante el desarrollo aparecieron cajas de etiquetado desplazadas, elementos no sensibles contados como fugas y valores sensibles sin etiqueta.
+En "pantallas sin fuga" no se cuentan nombres ni fechas, aunque el modelo los detecta. El autor incluye ademas una advertencia sobre los benchmarks de capturas: al revisar visualmente las pantallas fallidas de un conjunto de terceros encontraron valores cubiertos contados como omitidos (cajas etiquetadas desplazadas o demasiado anchas), elementos no sensibles contados como fugas y valores sensibles sin etiquetar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; el modelo tiene 132 millones de parametros y se distribuye en fp32 y fp16. El autor indica que la variante fp16 "usa mucha menos memoria de video" en tarjeta grafica, sin cifras concretas.
-- Rendimiento medido por el autor en un equipo de prueba con 6 nucleos fisicos y una tarjeta NVIDIA de 4 GB, pantalla completa con OCR incluido: unos 0,4 s con GPU y unos 1,3 s en CPU.
-- Cabe en cualquier GPU consumer con 4 GB o mas de VRAM; la variante fp32 esta pensada para CPU.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU) en el propio equipo; la aplicacion Redactor para Windows incluye instalacion lista, perfiles y servidor MCP.
-- Integracion posible en pipelines que ya extraen texto por OCR o accesibilidad antes de llamar a un agente o servicio externo.
-- Latencia: aproximadamente 0,4 s (GPU) y 1,3 s (CPU) por pantalla completa incluyendo OCR, segun el hardware de prueba del autor.
+- Modelo de 132 millones de parametros en ONNX; el autor indica que la version FP32 es la mas rapida en procesador y la FP16 consume mucha menos memoria de video en tarjeta grafica.
+- En el equipo de prueba del autor (6 nucleos fisicos y tarjeta NVIDIA de 4 GB), una pantalla completa con OCR incluido tarda aproximadamente 0,5 s con la tarjeta y aproximadamente 0,9 s en el procesador.
+- No se especifica la VRAM exacta necesaria; el autor solo indica que FP16 reduce el consumo de memoria de video.
+- Cabe en tarjetas de consumo: la prueba se realizo con una NVIDIA de 4 GB, por lo que GPU de gama media y baja reciente son suficientes.
+- Opciones de despliegue: ONNX Runtime en local; la aplicacion Redactor de Windows incluye la ejecucion del modelo, perfiles y un servidor MCP. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y rendimiento: los tiempos anteriores son la unica referencia publicada y dependen del procesador, la memoria y las pantallas empleados.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos equivalentes en la informacion disponible. Se incluye una referencia general orientativa:
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ProgramTM/redactor (CANINE-s fine-tune) | 132 M | 512 caracteres | Etiquetado por caracter para PII y secretos en capturas | CC BY 4.0 | Hugging Face, ONNX fp32/fp16 |
-| google/canine-s (modelo base) | 132 M | no disponible en la informacion | Encoder de caracteres preentrenado, sin cabecera de redaccion | Apache-2.0 | Hugging Face |
-| Alternativas de redaccion PII/secretos | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparaciones con modelos alternativos en la informacion disponible. El propio autor solo compara con su version anterior (work3net1), indicando que en pantallas de aplicacion work3net1 dejaba 195 de 3.782 secretos visibles y cubria el 30,18% de palabras limpias, frente a 13 de 3.782 y 11,77% en work3apps2. No hay datos de parametros, contexto, licencia o disponibilidad de otras herramientas de redaccion comparables en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- Reduce el riesgo, no lo elimina: en pantallas reales la cobertura puede ser inferior a la obtenida en conjuntos sinteticos.
-- Entrenado solo con interfaces de aplicacion y web; no sobre prosa larga de documentos, correos o PDF.
-- Los datos sinteticos fueron generados por el autor y no por hablantes nativos; no se han medido idiomas distintos del ingles en benchmarks publicos.
-- Sin cobertura para chino, japones, coreano, arabe ni cirilico.
-- Tasa de falsos positivos apreciable: 4,13% de palabras limpias cubiertas por error en la evaluacion propia y 15,4-18,1% de texto no personal cubierto por error en WebPII.
-- La etiqueta `WORK` viene desactivada por defecto; activarla mejora la cobertura en ScreenLeak pero incrementa los falsos positivos en WebPII (de 15,4% a 18,1%).
-- ScreenLeak "Sample 30" contiene solo 22 capturas, por lo que el autor califica la evidencia de escasa.
-- Los benchmarks publicos son esencialmente en ingles.
-- Licencia CC BY 4.0: permite uso comercial con atribucion. El modelo base CANINE-s es Apache-2.0; el autor declara CANINE-s (Google Research, Apache-2.0) como origen del fine-tune.
-- La aplicacion Redactor envia la imagen cubierta al programa solicitante (por ejemplo, un agente de IA); la redaccion no garantiza que no salga informacion si el agente accede a la imagen original o a capturas sin procesar.
+- Todos los resultados internos son sobre datos sinteticos generados por el propio autor; no se ha evaluado sobre pantallas reales de usuarios.
+- Los benchmarks publicos (ScreenLeak y WebPII) corresponden al modelo anterior work3net1 y no se han repetido con los pesos publicados en este repositorio, segun el propio autor.
+- Tasa de falsos positivos apreciable en pantallas de aplicaciones: 11,77% de palabras limpias cubiertas por error (frente a 4,32% en lineas aisladas y 0,92% en pantallas coherentes).
+- "Pantallas sin fuga" en los benchmarks publicos no contabiliza nombres ni fechas, aunque el modelo los detecta; las cifras de 72,7% y 95,5% en ScreenLeak se basan en 22 pantallas y el autor las califica de poca evidencia.
+- Con `WORK` desactivado (opcion por defecto), los nombres de empresas, repositorios y canales quedan visibles voluntariamente, aunque ScreenLeak los considere sensibles.
+- El contexto esta limitado a bloques de 512 caracteres, por lo que el texto de una pantalla debe segmentarse en bloques; las entidades que crucen limites de bloque pueden verse afectadas.
+- Idiomas declarados en la model card: ingles y portugues; el entrenamiento incluye aleman, espanol, frances e italiano en menor proporcion, pero su rendimiento en esos idiomas no tiene cifras publicadas.
+- El modelo no incluye OCR ni reglas propias: depende del texto extraido por OCR o por la API de accesibilidad, y los errores de extraccion se trasladan a la deteccion.
+- El autor advierte de que los benchmarks de capturas pueden sobrestimar fugas por cajas mal etiquetadas o por etiquetar como sensibles elementos que no lo son.
+- Licencia cc-by-4.0 sobre los pesos del ajuste; CANINE-s de Google Research es Apache-2.0 segun la model card. conviene revisar las condiciones de atribucion si se redistribuye.
+- La aplicacion Redactor no envia datos por si misma, pero la imagen cubierta se entrega al programa que la solicito (por ejemplo, un agente de IA): el riesgo de exposicion depende del consumidor posterior.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ProgramTM/redactor
+- Hugging Face: https://huggingface.co/ProgramTM/redactor
 - Aplicacion Redactor: https://programtm.com/redactor/
-- Modelo base CANINE-s: https://huggingface.co/google/canine-s
-- Benchmark ScreenLeak: https://github.com/screenpipe/screenleak
-- Dataset WebPII: https://huggingface.co/datasets/WebPII/webpii
-- Historial de entrenamiento: TRAINING-HISTORY.md (en el repositorio del modelo)
+- Historial de entrenamiento: TRAINING-HISTORY.md (referenciado en la model card del repositorio)
+- CANINE-s (modelo base): google/canine-s en Hugging Face
+- ScreenLeak: https://github.com/screenpipe/screenleak
+- WebPII: https://huggingface.co/datasets/WebPII/webpii (arXiv 2603.17357)

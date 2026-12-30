@@ -2,102 +2,94 @@
 
 ## Resumen
 
-AGILLM-3 v21 700M · Reasoning v2 es un punto de control experimental en inglés publicado por ScAGI que anade un pequeno bloque de refinamiento recurrente sobre el checkpoint original AGILLM-3 v21 700M (almacenado dentro del repositorio `ScAGI/AGILLM-3-v21-2x700M-MoE`). Su objetivo es producir respuestas aritmeticas con pasos intermedios etiquetados como think y una respuesta final, mediante inferencia autoregresiva con decodificacion voraz y entre una y cuatro pasadas de refinamiento.
+AGILLM-3 v21 700M · Reasoning v2 es un checkpoint experimental de generación de texto en inglés desarrollado por ScAGI, derivado del modelo base ScAGI/AGILLM-3-v21-2x700M-MoE (en concreto del checkpoint original de 700M de parámetros allí almacenado). Añade un pequeño bloque de refinamiento recurrente de tipo LoRA sobre el checkpoint original para producir respuestas con un desarrollo intermedio y una respuesta final ("worked answer" y "final answer"), orientado a tareas de razonamiento aritmético elemental.
 
-El modelo se distribuye en dos formas: un archivo fusionado independiente (`agillm3-v21-reasoning-merged.pt`, 2.548.245.009 bytes) que incorpora el tokenizador y los pesos, y un adaptador LoRA (`adapter_reason700m_v2_mix25_simplex.pt`, 18.355.301 bytes) que requiere el checkpoint base fijado a una revision concreta. El formato de pesos es PyTorch personalizado, no safetensors ni GGUF, y la ejecucion de referencia esta pensada para CPU con Python 3.11 o superior.
+Es relevante por dos motivos: primero, porque documenta de forma inusualmente transparente un proceso de ajuste con LoRA y múltiples pasadas de refinamiento (con evaluaciones comparativas entre un control de una pasada y un esquema "Mix25 Simplex" de dos pasadas); segundo, porque expone de forma explícita sus límites, con resultados muy bajos en el checkpoint original (0 respuestas finales correctas sobre 180 preguntas generadas) y mejoras modestas tras el ajuste (25-28 aciertos según configuración). Es, por tanto, un artefacto de investigación más que un modelo listo para producción.
 
-Es relevante porque documenta de forma inusualmente honesta los limites de una mejora pequena: la evaluacion sobre 180 preguntas generadas muestra 0 aciertos con el checkpoint original, 24 con un control LoRA de una pasada y 25 con Mix25 Simplex a dos pasadas, diferencias que el propio autor califica de insuficientes para establecer una ventaja fiable. El repositorio no registra descargas ni likes, no declara licencia y el autor advierte explicitamente de que hay que verificar la aritmetica a mano.
+El repositorio ocupa 2,6 GB e incluye un fichero independiente fusionado (`agillm3-v21-reasoning-merged.pt`, 2.548.245.009 bytes) con tokenizador y pesos incluidos, además de un adaptador (`adapter_reason700m_v2_mix25_simplex.pt`, 18.355.301 bytes) que reutiliza el base original. El modelo está pensado para ejecutarse en CPU mediante un runner propio (`reasoner.py`), sin requerir CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autoregresivo con bloque de refinamiento recurrente y adaptador LoRA; cabecera original SAT conservada en el fichero fusionado, con cabecera autoregresiva en el ejecutor |
-| Parametros totales | 700M (aproximadamente; el fichero fusionado ocupa 2.548.245.009 bytes) |
-| Parametros activos | no disponible (el checkpoint base citado pertenece a un repositorio 2x700M MoE, pero el autor indica que se usa el modelo unico de 700M almacenado en ese repositorio) |
-| Longitud de contexto | 160 tokens de entrada como limite del ejecutor (prompt incluido); hasta 96 tokens nuevos por linea de comandos y 128 en la API de Python |
-| Tipos de cuantizacion | no disponible (pesos en precision del checkpoint PyTorch personalizado) |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch personalizado (`.pt`), no safetensors ni GGUF; adaptador LoRA separado de 18.355.301 bytes |
+| Arquitectura | No disponible con detalle; se describe como modelo base de tipo MoE (2x700M) con un bloque de refinamiento recurrente añadido mediante LoRA |
+| Parametros totales | ~700M (checkpoint original de 700M); el repositorio base se denomina 2x700M MoE, pero el modelo usado es el checkpoint único de 700M |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible como ventana de contexto formal; el runner limita la entrada a 160 tokens (incluido el prompt) y genera hasta 96 tokens nuevos por CLI (1 a 128 en Python) |
+| Tipos de cuantizacion | No disponible (formato PyTorch personalizado; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch personalizado (`.pt`): fichero fusionado `agillm3-v21-reasoning-merged.pt` y adaptador `adapter_reason700m_v2_mix25_simplex.pt`; verificación por SHA-256 en `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint AGILLM-3 v21 700M y le anade un bloque de refinamiento recurrente de tamano reducido, junto con ajustes de tokens de razonamiento y matrices LoRA. El ejecutor (`reasoner.py`) admite de una a cuatro pasadas de refinamiento con cache nueva por pregunta, lo que produce una respuesta de trabajo y una respuesta final. En el fichero fusionado las actualizaciones LoRA se pliegan en los pesos y se conservan los demas componentes, incluida la cabecera SAT original; la inferencia usa la cabecera autoregresiva. La decodificacion es voraz.
+El modelo parte del checkpoint original de 700M de parámetros de ScAGI/AGILLM-3-v21-2x700M-MoE (revisión `c2c7664e8ba1e020c2c14146a987daea7d4edffb`, SHA-256 `9e661027ccbab11cf36f1ce1f60fcc88c6cb0250c99c094a0d8de68813be5a17`). Sobre él se aplica un adaptador LoRA que añade "reasoning-token adjustments" y un pequeño bloque de refinamiento recurrente. El adaptador contiene matrices LoRA, los ajustes de tokens de razonamiento y el bloque de refinamiento; el fichero fusionado pliega las actualizaciones LoRA en los pesos y conserva el resto de componentes, incluida la cabeza SAT original. El runner utiliza la cabeza autorregresiva.
 
-El entrenamiento del adaptador v2 se realizo con una GTX 1660 SUPER, semilla 702 y un presupuesto de 540 segundos por adaptador, con los mismos 180 prompts para todas las profundidades de refinamiento, mas una auditoria de chat sobre 80 prompts separada. El metodo comparado se denomina Mix25 Simplex; el control es un LoRA de una sola pasada. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. La advertencia del autor es explicita: incluso una respuesta bien formateada puede contener varios errores de calculo.
+El entrenamiento se describe como experimental y con "una ejecución de entrenamiento por método". Sobre 180 preguntas generadas, el checkpoint original obtuvo 0 respuestas finales correctas; un control LoRA de una pasada obtuvo 24 y el esquema Mix25 Simplex con dos pasadas obtuvo 25. Los mismos pesos Mix25 con una sola pasada alcanzaron 28 respuestas correctas. El autor señala explícitamente que la diferencia de una respuesta entre los dos métodos entrenados es demasiado pequeña para establecer una ventaja fiable. Adicionalmente, el repositorio documenta una cabeza de diálogo guiada (que puede usar el historial de la pestaña actual) y una cabeza opcional entrenada sobre embeddings de dígitos congelados: la cabeza guiada acertó 88 de 91 objetivos tras refuerzo (87 antes) sobre un conjunto estrecho de patrones familiares, y la cabeza de suma obtuvo 11 de 11 pares de dígitos retenidos correctos. El autor advierte que estas pruebas no establecen competencia conversacional ni matemática general. Se menciona el uso de etiquetas think en las respuestas generadas.
 
 ## Capacidades
 
-- Generacion de texto en ingles con orientacion a razonamiento aritmetico de enunciado y respuesta final separada.
-- Cadena de razonamiento intermedia mediante etiquetas think, con pasos numericos explicitos (unidades, decenas, acarreos).
-- Refinamiento iterativo configurable entre una y cuatro pasadas sobre la misma pregunta.
-- Modo chat opcional para respuestas cortas de texto, mediante el fichero adicional `chat_rows.pt` y `chat.py`: coincidio en 19 de 26 nuevas formulaciones de intenciones conocidas a una pasada, con "hi" y "how are you" presentes en el entrenamiento de edicion.
-- Verificacion de integridad: carga con comprobacion directa de hashes del base y del adaptador, y ficheros `SHA256SUMS` y `parity.json`.
-- No se documentan capacidades de vision, audio, tool calling, function calling ni comportamiento de agentes multietapa.
+- Generación de texto en inglés con respuesta estructurada en dos partes: desarrollo intermedio y respuesta final.
+- Razonamiento aritmético elemental mediante refinamiento recurrente de una a cuatro pasadas (el runner aplica decodificación voraz y una caché nueva por pregunta).
+- Ajuste a instrucciones sencillas de formato y solicitudes familiares breves (variaciones de peticiones vistas en entrenamiento: 39 de 55 reformulaciones adicionales correctas en modo chat a una pasada).
+- Comportamiento de chat guiado mediante una cabeza separada que puede consumir el historial de conversación de la pestaña actual.
+- Cabeza opcional de suma de dígitos individuales entrenada sobre embeddings de dígitos congelados (11 de 11 en pares retenidos).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni capacidades multilingües (solo inglés).
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de refinamiento recurrente en modelos pequenos: el repositorio proporciona puntos de control comparables (original, control LoRA de una pasada y Mix25 Simplex) y los prompts de evaluacion, lo que permite reproducir el experimento de 180 preguntas con distintas profundidades de pasada.
-- Educacion y demostracion de fallos de razonamiento aritmetico: sirve para ilustrar por que un modelo de 700M puede equivocarse en sumas y divisiones incluso con salida estructurada, comparando directamente la salida con la respuesta correcta.
-- Inferencia en CPU sin GPU dedicada: el ejecutor funciona en CPU sin dispositivo CUDA (comprobaciones registradas con Python 3.12 y PyTorch 2.14.1), lo que permite integrarlo en portatiles, contenedores sin GPU o entornos educativos.
-- Servicio de chat de intenciones acotadas en ingles: con el modo texto opcional y `chat_rows.pt`, el modelo puede resolver respuestas cortas de intenciones familiares, siempre que no se espere comprension conversacional general.
-- Investigacion sobre adaptadores LoRA pequenos: el adaptador de 18,3 MB frente al fichero fusionado de 2,5 GB permite estudiar el coste y la portabilidad de pliegue de matrices LoRA y del bloque de refinamiento.
-- Auditoria de fiabilidad y calibracion: los ficheros `evaluation.json` y `parity.json` facilitan construir procesos de validacion automatizada que comparen las pasadas uno y dos y detecten respuestas formateadas pero incorrectas.
-- Prototipado de razonamiento sobre enunciados de una sola variable (multiplicacion y resta, division) con limite de 160 tokens de entrada, util como banco de pruebas antes de escalar a modelos mayores.
+- Investigación sobre refinamiento iterativo: útil para estudiar cómo afectan las pasadas múltiples y las actualizaciones LoRA al razonamiento aritmético elemental, gracias a los ficheros `evaluation.json` y `parity.json` que permiten reproducir comparativas con métricas concretas.
+- Validación de pipelines de evaluación en CPU: el runner funciona sin GPU y con Python 3.11+, lo que permite montar entornos de pruebas reproducibles en máquinas modestas y verificar la integridad de los pesos mediante `SHA256SUMS`.
+- Experimentos de destilación o ajuste de LoRA: el adaptador de 18,3 MB y el checkpoint base fijado por revisión permiten reproducir o reentrenar el adaptador sin descargar el fichero fusionado de 2,5 GB.
+- Pruebas de aritmética de dígitos individuales: la cabeza de suma documentada (11 de 11 en pares retenidos) sirve para evaluar capacidades numéricas acotadas en entornos educativos o de demostración.
+- Línea base negativa para benchmarks de razonamiento: el resultado de 0 aciertos del checkpoint original sobre 180 preguntas lo convierte en una referencia útil para medir la contribución real de una técnica de ajuste.
+- Demostración interactiva en navegador: el autor publica una página en vivo con chat guiado, útil para mostrar el comportamiento del sistema en charlas o artículos técnicos, con la advertencia de que solo responde con fiabilidad a patrones familiares.
 
 ## Benchmarks y rendimiento
 
-Evaluacion publicada en la informacion proporcionada: 180 prompts generados, una ejecucion de entrenamiento por metodo.
+| Evaluación | Original (700M) | LoRA 1 pasada (control) | Mix25 Simplex (2 pasadas) | Mix25 (1 pasada) |
+|---|---|---|---|---|
+| Respuestas finales correctas sobre 180 preguntas generadas | 0 | 24 | 25 | 28 |
+| Reformulaciones adicionales correctas en modo chat (1 pasada) | No disponible | 18 (primera edición) | 39 (sobre 55) | No disponible |
+| Patrones de respuesta familiares (cabeza guiada, conjunto de 91 objetivos) | No disponible | 87 antes de RL / 88 tras RL | No disponible | No disponible |
+| Pares de dígitos retenidos (cabeza de suma) | No disponible | 11 de 11 | No disponible | No disponible |
 
-| Medida | Original v21 | Control LoRA, una pasada | Mix25 Simplex, dos pasadas |
-|---|---:|---:|---:|
-| Respuestas finales correctas con pasos, sobre 180 | 0 | 24 | 25 |
-| Correctas sin pasos (control adicional, una pasada con pesos Mix25) | no disponible | 28 (Mix25 con una pasada) | no disponible |
-
-El propio autor senala que la diferencia de una respuesta entre los dos metodos entrenados es demasiado pequena para establecer una ventaja fiable. La auditoria de chat (80 prompts, separada) no aporta porcentajes agregados en la informacion disponible.
+El autor indica que se trata de una única ejecución de entrenamiento por método y que la diferencia de una respuesta entre los dos métodos entrenados no es concluyente. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: es el escenario de referencia. El ejecutor funciona sin CUDA; las comprobaciones registradas se hicieron con Python 3.12 y PyTorch 2.14.1+cu132 y se lanza con `--threads 2`.
-- Peso en disco: fuente fusionada de 2.548.245.009 bytes (2,6 GB de repositorio); el adaptador ocupa 18.355.301 bytes y requiere ademas el checkpoint base `original-v21.pt` de 700M.
-- VRAM estimada: no disponible en la informacion proporcionada; no se publican mediciones de memoria en GPU.
-- GPU recomendadas: no disponible. En el entrenamiento del adaptador se uso una GTX 1660 SUPER (presupuesto de 540 segundos), lo que indica que el ajuste es viable en hardware de consumo, pero no se detalla el hardware de inferencia.
-- Opciones de despliegue: ejecucion directa con `reasoner.py` (CLI y API de Python `Model().answer(...)` / `Model.from_merged().answer(...)`) y `chat.py` para el modo texto. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos personalizado impediria usarlos sin conversion.
-- Productividad y latencia: no se publican cifras de tokens por segundo; el repositorio incluye un directorio `speed/` sobre tiempos y verificacion de Rattle y un video de ocho minutos, pero los valores no estan en la informacion disponible.
+- VRAM estimada: no disponible como cifra publicada; con ~700M parámetros en precisión estándar el fichero fusionado ocupa 2,5 GB, lo que requiere aproximadamente esa cantidad de memoria en CPU o en GPU.
+- GPU recomendadas: no se documentan GPU específicas; el runner está diseñado explícitamente para CPU sin dispositivo CUDA.
+- Compatibilidad con GPU de consumo: no se confirma, aunque por tamaño (2,5 GB de pesos) cabría en tarjetas de consumo con 6-8 GB de memoria; no hay datos verificados en la documentación.
+- Despliegue: runner propio en PyTorch (`reasoner.py`) con Python 3.11+ (probado con Python 3.12 y PyTorch 2.14.1+cu132); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos es personalizado, no safetensors ni GGUF.
+- Latencia y throughput: no se publican cifras; el README enlaza a `speed/README.md` con mediciones de tiempos de "rattle" y verificación, pero los valores no aparecen en la información disponible.
+- Límites operativos: entrada máxima de 160 tokens (prompt incluido), salida de 96 tokens por CLI y de 1 a 128 en Python, decodificación voraz y caché nueva por pregunta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado en la evaluacion de 180 prompts | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AGILLM-3 v21 700M · Reasoning v2 (Mix25 Simplex, 2 pasadas) | 700M | 160 tokens de entrada | 25/180 correctas con pasos | no disponible | Hugging Face, 0 descargas, 0 likes |
-| AGILLM-3 v21 700M · Reasoning v2 (control LoRA, 1 pasada) | 700M | 160 tokens de entrada | 24/180 correctas con pasos | no disponible | Mismo repositorio |
-| AGILLM-3 v21 700M original (`original-v21.pt`) | 700M | no disponible | 0/180 correctas con pasos | no disponible | `ScAGI/AGILLM-3-v21-2x700M-MoE`, revision `c2c7664e8ba1e020c2c14146a987daea7d4edffb` |
-
-No se dispone de comparacion con modelos externos de 700M de la misma categoria en la informacion proporcionada.
+No disponible. La información proporcionada no incluye comparaciones con modelos de la misma categoría (tamaño ~700M o tarea de razonamiento aritmético elemental). Los únicos puntos de comparación internos son el checkpoint original de 700M y el control LoRA de una pasada, recogidos en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Tasa de acierto muy baja: 25 de 180 respuestas finales correctas en el mejor caso documentado; el autor recomienda verificar la aritmetica manualmente.
-- Salidas plausibles pero erroneas: los ejemplos registrados muestran errores en ambas operaciones de un enunciado (suma y division) con formato correcto, por lo que la apariencia de las etiquetas think no garantiza coherencia.
-- Diferencia no significativa entre metodos: una respuesta de diferencia entre 24 y 25 aciertos no basta para afirmar superioridad; se trata de una unica ejecucion de entrenamiento por metodo.
-- Conversacion general poco fiable segun el propio autor, pese a la coincidencia en 19 de 26 reformulaciones de intenciones conocidas.
-- Solo ingles; no se documenta soporte de otros idiomas.
-- Ventana muy limitada: 160 tokens de entrada incluido el prompt, maximo de 96 tokens nuevos por CLI y 128 en la API.
-- Licencia no especificada: sin terminos declarados no se puede asumir uso comercial permitido.
-- Formato de pesos propietario en `.pt`, con dependencia del codigo `reasoner.py` y de la revision exacta del checkpoint base; no es compatible con ecosistemas estandar de servido sin conversion.
-- Repositorio sin traccion (0 descargas, 0 likes) y con enlaces a dominios externos; conviene validar la procedencia antes de integrarlo en produccion.
-- El adaptador exige verificacion de hashes del base y del adaptador; desviarse de la revision fijada invalida la reproducibilidad de los resultados.
+- Riesgo alto de alucinación y error aritmético: el autor advierte explícitamente "check the arithmetic yourself" y que incluso una respuesta bien formateada puede contener varios errores; el checkpoint original obtuvo 0 aciertos sobre 180 preguntas.
+- Generalización muy limitada: los resultados de chat proceden de variaciones sobre peticiones familiares (tanto "hi" como "how are you" estaban en entrenamiento); temas nuevos pueden producir respuestas inconexas o corruptas.
+- Cabeza guiada y de suma evaluadas en conjuntos estrechos (91 objetivos y 11 pares de dígitos); no establecen competencia conversacional ni matemática general.
+- Resultados basados en una única ejecución por método, con diferencias entre métodos dentro del margen de una respuesta, por lo que no permiten concluir superioridad.
+- Solo inglés; no hay soporte multilingüe documentado (en particular castellano).
+- Licencia no disponible: no puede asumirse permiso de uso comercial ni distribución; conviene contactar con el autor antes de cualquier uso en producción.
+- Restricciones operativas severas: entrada de 160 tokens, salida de hasta 96/128 tokens, decodificación voraz y sin cuantizaciones estándar, lo que impide integrarlo en grafos vLLM/TGI/llama.cpp sin trabajo adicional.
+- Formato de pesos personalizado (`.pt`), lo que dificulta la interoperabilidad con ecosistemas estándar y exige usar el codigo del autor (`reasoner.py`).
+- Estado experimental y muy reciente (repositorio creado el 2026-12-27, sin descargas ni likes registrados): sin comunidad, sin soporte y sin validación independiente.
+- Advertencia de seguridad: los enlaces apuntan a dominios no convencionales (`scagi.v6.army`); conviene verificar la procedencia antes de ejecutar código o descargar pesos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ScAGI/AGILLM-3-v21-700M-Reasoning-v2
-- Modelo base (checkpoint `original-v21.pt`): https://huggingface.co/ScAGI/AGILLM-3-v21-2x700M-MoE
-- Revision fijada del base: https://huggingface.co/ScAGI/AGILLM-3-v21-2x700M-MoE/blob/c2c7664e8ba1e020c2c14146a987daea7d4edffb/checkpoints/original-v21.pt
-- Demo de razonamiento: https://scagi.v6.army/reason-700m/
-- Resultados y metodos: https://scagi.v6.army/reason-700m/results/
-- Video (ocho minutos): https://scagi.v6.army/reason-700m/video/
-- Datos de evaluacion: `./evaluation.json` en el repositorio
-- Comprobaciones de paridad en CPU: `./parity.json` en el repositorio
-- Modo texto de chat: `./CHAT.md` en el repositorio
-- Tiempos y verificacion de Rattle: `./speed/README.md` en el repositorio
+- Modelo en Hugging Face: https://huggingface.co/ScAGI/AGILLM-3-v21-700M-Reasoning-v2
+- Modelo base: https://huggingface.co/ScAGI/AGILLM-3-v21-2x700M-MoE
+- Checkpoint original fijado: https://huggingface.co/ScAGI/AGILLM-3-v21-2x700M-MoE/blob/c2c7664e8ba1e020c2c14146a987daea7d4edffb/checkpoints/original-v21.pt
+- Demo interactiva: https://scagi.v6.army/reason-700m/
+- Resultados y métodos: https://scagi.v6.army/reason-700m/results/
+- Vídeo de ocho minutos: https://scagi.v6.army/reason-700m/video/
+- Cabeza de diálogo anterior (árbol del repositorio): https://huggingface.co/ScAGI/AGILLM-3-v21-700M-Reasoning-v2/tree/6d53cd68ffad34327c766692acaf00a4cf2e0bbb/dialogue
+- Ficheros de evaluación y paridad: `evaluation.json`, `parity.json`, `SHA256SUMS` (en el repositorio)
+- Documentación interna: `./CHAT.md`, `./dialog_rl/README.md`, `./speed/README.md` (en el repositorio)

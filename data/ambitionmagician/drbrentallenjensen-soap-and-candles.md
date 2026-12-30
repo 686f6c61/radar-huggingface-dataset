@@ -2,101 +2,108 @@
 
 ## Resumen
 
-drbrentallenjensen-soap-and-candles es un ajuste fino (fine-tune) por LoRA del modelo base HuggingFaceTB/SmolLM2-1.7B, publicado por el autor ambitionmagician bajo la linea "Deep Archives" de Radical Blueprinting Research. El modelo esta especializado en la fabricacion historica de jabones y velas a partir de textos de dominio publico: saponificacion, grasas y lejias, recuperacion de glicerina, perfumado y coloreado de jabones, moldes, mechas, velas por inmersion y sebo. Segun su model card, es el primer modelo de lenguaje publicado sobre esta materia concreta.
+`drbrentallenjensen-soap-and-candles` es un ajuste fino (LoRA, r8) del modelo base HuggingFaceTB/SmolLM2-1.7B, publicado por el investigador independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research. El modelo está especializado en un dominio muy concreto: la fabricación histórica y práctica de jabones y velas (lejía y grasas, saponificación, recuperación de glicerina, perfumado y coloreado de jabones, moldes, mechas, inmersión y sebo), a partir de textos de dominio público.
 
-Tecnicamente es un transformer decoder-only de 1.711.376.384 parametros (1,7B) con ventana de contexto heredada de SmolLM2 (no especificada en la informacion disponible). Se distribuye unicamente como cuantizacion GGUF Q4_K_M de 1.055.608.896 bytes, lo que lo hace ejecutable en hardware de consumo. No emplea formato de chat: espera instrucciones en un formato plano de instruccion/respuesta.
+El autor lo presenta como el primer modelo de lenguaje publicado sobre esta materia. No es un modelo generalista: es un experimento de especialización vertical sobre un backbone pequeño y de uso extendido, lo que permite ejecutarlo en hardware muy modesto. El paquete de entrenamiento consta de 744 pares pregunta-respuesta de entrenamiento y 132 de validación, con auditoría de fuga contra un examen sellado de 50 preguntas.
 
-Su relevancia es acotada pero clara: demuestra un flujo de trabajo de ajuste fino de bajo coste sobre un modelo pequeno para nichos documentales muy especificos, con evaluacion mediante un examen sellado de 50 preguntas y control de fuga de datos. No compite en capacidades generales, sino en recuperar y reproducir conocimiento practico historico con fidelidad terminologica.
+Su relevancia es doble: muestra una metodología de fine-tuning extremadamente ajustada en recursos (LoRA r8 sobre proyecciones q/v) y documenta un protocolo de evaluación propio (token-set F1) con comparación frente al modelo base y frente a checkpoints intermedios. El repo ocupa 1,1 GB y distribuye una única cuantización Q4_K_M en formato GGUF de 1.055.608.896 bytes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base: SmolLM2-1.7B) |
-| Parametros totales | 1.711.376.384 (1,7B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada de SmolLM2-1.7B; no confirmada en la informacion) |
-| Tipos de cuantizacion | Q4_K_M (unica publicada) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 (pesos); textos fuente en dominio publico |
-| Formato de pesos | GGUF (soap-and-candles-Q4_K_M.gguf) |
-| Tamano del artefacto | 1.055.608.896 bytes (~1,06 GB) |
-| SHA-256 | 3d40ae7ece6a3b86bd0adb597ac0ea81bfcecaad4f0394ab0c9e102966cc955d |
-| Metodo de ajuste | LoRA (r8, proyecciones q/v), fusionado y convertido |
-| Formato de prompt | Instruccion/respuesta plano (no chat) |
+| Arquitectura | Transformer decoder-only (base: SmolLM2-1.7B), ajuste fino LoRA (r8, proyecciones q/v) fusionado |
+| Parámetros totales | 1.711.376.384 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (heredada del modelo base SmolLM2-1.7B) |
+| Tipos de cuantización | Q4_K_M (única publicada) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 (pesos); textos fuente en dominio público; compilación, paquete de entrenamiento y entrenamiento © Dr. Brent Allen Jensen / Radical Blueprinting Research |
+| Formato de pesos | GGUF (`soap-and-candles-Q4_K_M.gguf`) |
+| Modelo base | HuggingFaceTB/SmolLM2-1.7B |
+| Pipeline | text-generation |
+| Librería | gguf |
+| Tamaño del repo | 1,1 GB |
+| SHA-256 del GGUF | `3d40ae7ece6a3b86bd0adb597ac0ea81bfcecaad4f0394ab0c9e102966cc955d` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM2-1.7B, un transformer decoder-only de 1,7B parametros. Sobre el se aplico un ajuste fino LoRA con rango 8 unicamente sobre las proyecciones de query y value de la atencion, posteriormente fusionado con los pesos base y convertido a GGUF Q4_K_M mediante el pipeline de publicacion del autor. No se documentan innovaciones arquitectonicas propias: la contribucion esta en el dataset y el protocolo de evaluacion, no en la arquitectura.
+El modelo parte de SmolLM2-1.7B, un transformer decoder-only de 1.711.376.384 parámetros. Sobre él se aplicó un ajuste fino LoRA con rango r8 limitado a las proyecciones q y v de la atención, que posteriormente se fusionó en los pesos base antes de convertirse a GGUF con el pipeline de publicación del autor. La cuantización final es Q4_K_M.
 
-El entrenamiento se realizo sobre un paquete de 744 pares pregunta-respuesta de entrenamiento y 132 de validacion, extraidos con un pipeline denominado QA Miner a partir de tres obras en dominio publico: *Modern Soaps, Candles and Glycerin* de Lamborn, *Chemistry Applied to the Manufacture of Soap and Candles* de Morfit y *Soap Making Manual* de Thomssen. El paquete paso una auditoria de fuga contra el examen sellado con solapamiento cero. No se menciona uso de RLHF ni DPO; el ajuste es supervisado sobre pares instruccion-respuesta.
+Los datos de entrenamiento proceden de tres obras en dominio público: *Modern Soaps, Candles and Glycerin* de Lamborn (la fabricación práctica), *Chemistry Applied to the Manufacture of Soap and Candles* de Morfit (la base química) y *Soap Making Manual* de Thomssen (manual de trabajo, fórmulas y práctica de fábrica). Se extrajeron 744 pares pregunta-respuesta de entrenamiento y 132 de validación mediante el pipeline QA Miner del autor, con una auditoría de fuga contra un examen sellado de 50 preguntas que confirmó solapamiento cero. El formato de entrenamiento es de instrucción/respuesta plano, sin formato de chat: el autor indica que se debe invocar como `Instruction: <pregunta>` seguido de `Response:`.
+
+La evaluación se realizó con el protocolo propio del autor: 50 preguntas retenidas, métrica token-set F1, puntuando primero el modelo base y después cada checkpoint candidato. El modelo base obtiene 0,2494; el checkpoint final (ckpt-250) obtiene 0,3530. El umbral fijado por el autor era base + 0,05 (0,2994), superado en todos los casos.
 
 ## Capacidades
 
-- Generacion de texto especializada en tecnologia historica de fabricacion de jabon y velas.
-- Recuperacion de procedimientos concretos: saponificacion, tratamiento de grasas y lejias, recuperacion de glicerina.
-- Formulacion y practica de fabrica: recetas, proporciones y metodos de produccion segun las fuentes.
-- Perfumado y coloreado de jabones, uso de moldes y tecnicas de moldeado.
-- Fabricacion de velas: mechas, inmersion, sebo y materiales.
-- Respuesta en formato instruccion/respuesta plano, sin soporte de chat multi-turno nativo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto en inglés dentro del dominio de jabones y velas: fórmulas, proporciones, procesos de saponificación y práctica de taller.
+- Respuesta a preguntas técnicas en formato instrucción/respuesta cerrado.
+- Recuperación de conocimiento químico y de oficio procedente de textos históricos (lejía, grasas, glicerina, perfumado, coloreado, moldes, mechas, inmersión, sebo).
+- Ajuste a formato de instrucción con la plantilla `Instruction: ... / Response: ...`.
+- Compatible con endpoints (tag `endpoints_compatible` del Hub).
+- Capacidades multilingües: solo inglés.
+- Sin soporte confirmado de tool calling, function calling, modo agente, visión, audio ni modo de razonamiento extendido (no se menciona en la model card).
 
 ## Casos de uso
 
-- Consulta de referencia para artesanos: el modelo responde preguntas sobre proporciones de lejia y grasas citando la practica de las fuentes, util como asistente de consulta para jaboneros que trabajan con metodos tradicionales.
-- Reconstruccion de procedimientos historicos: investigadores de historia de la tecnica pueden interrogar al modelo sobre terminologia y pasos descritos en Lamborn, Morfit y Thomssen sin releer los volumenes completos.
-- Material didactico para talleres: generar explicaciones y fichas de procedimiento sobre saponificacion o inmersion de velas a partir de las respuestas del modelo, con revision humana posterior.
-- Base para un asistente local sin conexion: al pesar ~1,06 GB en Q4_K_M, puede desplegarse en un portatil o en una Raspberry Pi con recursos suficientes y funcionar como referencia offline en un taller.
-- Punto de partida para nuevos ajustes de nicho: su receta (LoRA r8 sobre q/v + examen sellado) sirve de plantilla reproducible para especializar SmolLM2 en otros corpus documentales pequenos.
-- Demostracion de evaluacion con control de fuga: el protocolo de examen sellado y la auditoria de solapamiento son un ejemplo metodologico para proyectos de fine-tune de bajo presupuesto.
+- Asistente de consulta para artesanos de jabón: el modelo responde sobre proporciones de lejía y grasas y sobre saponificación a partir de manuales de época, útiles cuando se necesita una referencia técnica breve sin buscar en textos extensos.
+- Generación de fichas de fórmula: dada una petición concreta (tipo de grasa, método, cantidad), el modelo devuelve la estructura de la fórmula en el mismo formato instrucción/respuesta con el que fue entrenado.
+- Recuperación de conocimiento histórico de oficio: consultas sobre prácticas descritas por Lamborn, Morfit o Thomssen, con vocabulario y terminología de la época.
+- Herramienta de documentación para museos o archivos de oficios: ayuda a resumir o explicar procedimientos recogidos en textos en dominio público.
+- Prototipado de asistentes de nicho en local: con 1,7 B de parámetros y cuantización Q4_K_M, se puede ejecutar en un portátil con Ollama o llama.cpp para demos sin GPU dedicada.
+- Evaluación académica de la especialización vertical: sirve como caso de estudio reproducible de LoRA r8 sobre un backbone pequeño con protocolo de benchmark propio (token-set F1, train/validation/examen separados).
+- Base para un RAG de dominio: usarlo como modelo de respuesta sobre documentos recuperados de manuales de jabonería y cerería, aunque con las precauciones de fidelidad propias de un modelo de 1,7 B.
 
 ## Benchmarks y rendimiento
 
-Examen sellado propio del autor: 50 preguntas retenidas, metrica token-set F1. Se puntua primero el modelo base y despues cada checkpoint candidato.
+El único benchmark publicado en la model card es el examen sellado del autor (50 preguntas retenidas, métrica token-set F1):
 
-| Modelo | Token-set F1 |
+| Modelo | Puntuación |
 |---|---|
-| SmolLM2-1.7B (base) | 0.2494 |
-| ckpt-200 | 0.3481 |
-| ckpt-225 | 0.3424 |
-| ckpt-250 (este modelo) | 0.3530 |
-| ckpt-275 | 0.3496 |
-| ckpt-300 | 0.3511 |
+| SmolLM2-1.7B (base) | 0,2494 |
+| ckpt-200 | 0,3481 |
+| ckpt-225 | 0,3424 |
+| ckpt-250 (este modelo) | 0,3530 |
+| ckpt-275 | 0,3496 |
+| ckpt-300 | 0,3511 |
 
-El umbral fijado por el autor era base + 0,05 (0,2994), con la condicion adicional de que ningun libro fuente puntuara por debajo del base. El modelo supera ambos criterios. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Mejora de este checkpoint sobre el base: +0,1036 en token-set F1. Umbral establecido por el autor: base + 0,05 (0,2994), superado. No hay resultados publicados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1-1,5 GB con Q4_K_M, mas el overhead de contexto y del runtime.
-- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM; tambien valido en CPU.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas (RTX 3060, RTX 4060, RTX 4090, e incluso iGPU con memoria compartida).
-- Despliegue: llama.cpp, Ollama (modelo publicado como ambitionmagician/drbrentallenjensen-soap-and-candles), y runtimes compatibles con GGUF. vLLM y TGI requeririan pesos en safetensors, no publicados.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, se espera generacion en tiempo real en CPU moderna y muy rapida en GPU.
+- VRAM estimada para inferencia con Q4_K_M (1,055 GB de pesos): entre 1,5 y 2,5 GB, según la implementación y la longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A10, A100 u H100 son sobradamente suficientes. No requiere GPU de centro de datos.
+- Cabe en consumer GPU: sí, en todas las GPU actuales de 4 GB o más (incluso iGPU y algunas GPU integradas en Apple Silicon).
+- Opciones de despliegue: Ollama (el autor publica `ambitionmagician/drbrentallenjensen-soap-and-candles`), llama.cpp, cualquier runtime compatible con GGUF; el tag `endpoints_compatible` del Hub sugiere compatibilidad con endpoints de inferencia gestionados.
+- Latencia y throughput estimados: no disponibles en la model card. Por el tamaño (1,7 B en Q4_K_M) se espera una inferencia fluida en CPU y muy rápida en GPU, pero no hay cifras medidas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en el dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-soap-and-candles | 1,7B | no disponible | Jabon y velas historicos | Apache 2.0 | GGUF + Ollama |
-| SmolLM2-1.7B (base) | 1,7B | no disponible | Proposito general | Apache 2.0 | safetensors, GGUF |
-| SmolLM2-360M | 360M | no disponible | Proposito general | Apache 2.0 | safetensors, GGUF |
+| drbrentallenjensen-soap-and-candles | 1,71 B (LoRA r8 sobre SmolLM2-1.7B) | no disponible | token-set F1 0,3530 (examen propio del autor) | Apache 2.0 | Hugging Face, Ollama |
+| HuggingFaceTB/SmolLM2-1.7B | 1,71 B | no disponible en la ficha | token-set F1 0,2494 (misma evaluación) | Apache 2.0 | Hugging Face |
+| SmolLM2-135M | 135 M | no disponible | no evaluado en este dominio | Apache 2.0 | Hugging Face |
+| SmolLM2-360M | 360 M | no disponible | no evaluado en este dominio | Apache 2.0 | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1,71 B | no disponible | no evaluado en este dominio | Apache 2.0 | Hugging Face |
 
-La comparacion relevante es contra su propio modelo base: el ajuste mejora el F1 en el examen sellado de 0,2494 a 0,3530, a costa de perder generalidad y de no publicarse en safetensors. Frente a SmolLM2-360M, este modelo ofrece mas capacidad pero mayor huella. No se conocen otros modelos publicos especializados en jabon y velas con los que comparar directamente.
+No se han identificado modelos comparables especializados en jabonería y cerería: el autor afirma que, según su verificación, este es el primer modelo de lenguaje publicado sobre el tema. La comparativa de rendimiento solo es válida contra SmolLM2-1.7B, ya que el examen sellado está construido y evaluado con el protocolo del autor.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el corpus son tres tratados historicós de los siglos XIX y principios del XX; el modelo reproduce terminologia, supuestos y practicas de esa epoca, incluidos posibles sesgos culturales o de genero propios de las fuentes.
-- Riesgo de alucinacion: con solo 744 pares de entrenamiento, es probable que genere procedimientos plausibles pero no respaldados por las fuentes, especialmente fuera del dominio. No debe usarse como unica referencia para manipulacion de lejia o sustancias quimicas.
-- Contexto e idioma: solo ingles y sin datos de longitud de contexto confirmados; no soporta conversacion multi-turno nativa (formato instruccion/respuesta plano).
-- Licencia: los pesos son Apache 2.0 y los textos fuente dominio publico, pero la compilacion, el paquete de entrenamiento y el propio entrenamiento estan declarados como (c) del autor; conviene revisar los terminos antes de un uso comercial del dataset.
-- Produccion: no hay pesos en safetensors, por lo que no es desplegable directamente en vLLM o TGI; solo GGUF. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa.
-- Seguridad quimica: el contenido trata manipulacion de lejia y grasas; cualquier uso practico requiere supervision de un profesional y verificacion independiente.
+- Riesgo de alucinación relevante: es un modelo de 1,7 B ajustado con 744 pares de entrenamiento; puede generar proporciones, fórmulas o nombres de sustancias plausibles pero incorrectas. Las respuestas sobre saponificación (con implicaciones de seguridad en el manejo de lejía) deben verificarse siempre con fuentes primarias.
+- Sin soporte de chat: espera el formato `Instruction: ... / Response: ...`. El uso como modelo conversacional fuera de esa plantilla puede degradar la calidad de forma notable.
+- Solo inglés: no hay soporte declarado de otros idiomas, y la terminología histórica de los textos fuente puede resultar arcaica.
+- Contexto: la model card no lo especifica; se hereda del base SmolLM2-1.7B, pero este dato no está documentado en la ficha.
+- Sesgos: no se documentan evaluaciones de sesgo; los textos fuente son manuales industriales del siglo XIX y principios del XX, con la visión de su época.
+- Licencia: los pesos son Apache 2.0 (siguiendo el base) y las obras fuente son de dominio público, pero la compilación, el paquete de entrenamiento y el entrenamiento están declarados como propiedad intelectual del autor. El uso comercial del modelo en sí no presenta restricción bajo Apache 2.0; cualquier uso de los materiales de entrenamiento (no publicados) sí requeriría consulta.
+- Uso murado: el autor comercializa kits "Pro" con la biblioteca completa, embeddings y ejemplos en su tienda (Gumroad); la versión abierta no incluye esos recursos.
+- Para producción no es un modelo generalista: todo lo que quede fuera de jabones y velas cae en el conocimiento del base SmolLM2-1.7B, sin garantía de calidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-soap-and-candles
-- Ollama: ambitionmagician/drbrentallenjensen-soap-and-candles (referencia en la model card)
+- Ollama: `ambitionmagician/drbrentallenjensen-soap-and-candles`
+- Tienda del autor (kits Pro): https://drbrentallenjensen.gumroad.com
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
+- Fuentes citadas (dominio público): Lamborn, *Modern Soaps, Candles and Glycerin*; Morfit, *Chemistry Applied to the Manufacture of Soap and Candles*; Thomssen, *Soap Making Manual* (sin enlaces proporcionados en la model card).

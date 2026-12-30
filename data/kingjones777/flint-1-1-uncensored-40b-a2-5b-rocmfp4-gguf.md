@@ -1,96 +1,106 @@
 # kingjones777/Flint-1.1-Uncensored-40B-A2.5B-ROCmFP4-GGUF
 
 ## Resumen
-Flint 1.1 Uncensored 40B-A2.5B en formato ROCmFP4 GGUF es una cuantizacion experimental de 4 bits del modelo MoE `RecursiveSI/flint-v1.1`, preparada por el usuario `kingjones777` para GPUs AMD, en particular Strix Halo (Ryzen AI Max+ 395, gfx1151). El modelo combina una arquitectura de mezcla de expertos con 39.785.299.488 parametros totales y una rama activa de aproximadamente 2.500 millones, y el archivo GGUF ocupa 23,4 GB con una media de 4,71 bits por peso.
 
-La particularidad de este build es la aplicacion de la edicion de "abliteration" de AtomicChat, que elimina una direccion de rechazo en 146 puntos de escritura al flujo residual, de modo que el modelo responde a peticiones que la version original rechaza. El autor la marca como experimental y advierte de que no ha superado las puertas de liberacion completas de AtomicChat.
+Flint 1.1 Uncensored 40B-A2.5B es una cuantizacion GGUF en formato ROCmFP4 del modelo base RecursiveSI/flint-v1.1, publicada por el usuario kingjones777. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 39.785.299.488 parametros totales y aproximadamente 2.500 millones de parametros activos por token, segun indica su denominacion 40B-A2.5B. La cuantizacion esta optimizada especificamente para GPUs AMD, en particular el chip Strix Halo (Ryzen AI Max+ 395, gfx1151), y emplea un formato de 4 bits propio de ROCm con dos escalas por cada 32 pesos.
 
-Su relevancia practica radica en que permite ejecutar un MoE de casi 40.000 millones de parametros en un equipo consumer con memoria unificada via Super Roc, con velocidades medidas de 3.271,9 tok/s de procesamiento de prompt y 85,1 tok/s de generacion con decodificacion especulativa activada. La licencia declarada es Apache 2.0.
+El modelo incorpora una edicion de "uncensoring" mediante eliminacion de la direccion de rechazo (abliteration) derivada del adaptador experimental de AtomicChat/Flint-v1.1-Uncensored-GGUF, fusionada con fuerza 1.0. Es relevante ahora porque permite ejecutar un modelo MoE de casi 40.000 millones de parametros en hardware de consumo AMD con 128 GB de memoria unificada, alcanzando velocidades medidas de 3.271,9 tok/s en procesamiento de prompt y 85,1 tok/s en generacion.
+
+El proyecto se orienta a cargas de trabajo de programacion y agentes, con soporte para decodificacion especulativa mediante un drafter DFlash2 y una ventana de contexto configurable de hasta 65.536 tokens en el motor Super Roc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer de mezcla de expertos (MoE), con expertos enrutados y expertos compartidos, segun las etiquetas del repositorio |
-| Parametros totales | 39.785.299.488 (metadatos del Hub) |
-| Parametros activos | aproximadamente 2.500 millones (indicado en el nombre del modelo, 40B-A2.5B) |
-| Longitud de contexto | 65.536 tokens en el ejemplo de ejecucion del autor; no se documenta el maximo nativo del modelo base |
-| Tipos de cuantizacion | ROCmFP4 (4,5 bits por peso, doble escala por cada 32 pesos) para los expertos; Q8_0 para embeddings, cabeza de salida, atencion y expertos compartidos; FP32 para los routers |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Mixture of Experts (MoE) tipo transformer |
+| Parametros totales | 39.785.299.488 |
+| Parametros activos | Aproximadamente 2.500 millones (segun la denominacion A2.5B) |
+| Longitud de contexto | Hasta 65.536 tokens (configurado con `--context 65536` en Super Roc) |
+| Tipos de cuantizacion | ROCmFP4 (4.5 bits por peso, doble escala cada 32 pesos) para expertos; Q8_0 (8.5 bits) para atencion, head de salida, embedding de entrada, expertos compartidos y capas 0-1; FP32 (32 bits) para routers; media de 4,71 bits por peso |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (archivo unico `Flint-1.1-Uncensored-40B-A2.5B-Q4_0-ROCmFP4-COHERENT-PAS.gguf`, 23,43 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo base es `RecursiveSI/flint-v1.1`, un transformer MoE con expertos enrutados y expertos compartidos, del que este repositorio solo publica la cuantizacion. El GGUF almacena los expertos en ROCmFP4, un formato de 4 bits disenado para GPUs AMD con dos escalas por cada 32 pesos, mientras que capas de atencion, embeddings, capa de salida, capas 0-1 y expertos compartidos se guardan en Q8_0, y los routers que seleccionan expertos en FP32 para preservar la precision del enrutamiento.
 
-No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La modificacion de este build parte del GGUF en BF16 de `RecursiveSI/flint-v1.1` (revision `db1fdc0f`) y del adaptador LoRA de AtomicChat (`Flint-v1.1-Uncensored-experimental-thinking-LoRA.gguf`, revision `8a905b06`), fusionado durante la cuantizacion con una fuerza de 1,0. La edicion consiste en una eliminacion de direccion de rechazo de rango 1 aplicada en 146 ubicaciones que escriben en el flujo residual: salidas de atencion, proyecciones hacia abajo de expertos densos y compartidos, proyecciones hacia abajo de cada experto enrutado y el embedding de tokens.
+La arquitectura es Mixture of Experts con routers en FP32 que seleccionan expertos por token, atencion multi-cabeza convencional y expertos compartidos. El modelo base es RecursiveSI/flint-v1.1, del que se ha partido desde su GGUF en BF16 (revision `db1fdc0f`) aplicando la receta COHERENT-PAS de cuantizacion. La cuantizacion ROCmFP4 es un formato de 4 bits disenado para GPUs AMD que almacena 4,5 bits por peso con dos escalas cada 32 pesos, lo que permite un equilibrio entre tamano (21,29 GB para expertos) y precision numerica.
+
+Sobre el modelo cuantizado se ha aplicado una edicion de abliteration basada en un adaptador experimental de AtomicChat/Flint-v1.1-Uncensored-GGUF. Esta edicion consiste en una eliminacion de direccion de rechazo de rango 1 en 146 lugares que escriben en el flujo residual: salida de atencion, proyecciones down de expertos densos y compartidos, proyecciones down de cada experto enrutado y el embedding de tokens. Se fusiono con fuerza 1.0, ajustada con pendiente 0,9997 frente al archivo Q4_K_M de AtomicChat. No se dispone de datos sobre el numero total de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto conversacional con un archivo GGUF unico compatible con endpoints.
-- Razonamiento con modo de pensamiento: el adaptador fusionado procede de un LoRA de "thinking", y los tags del modelo indican capacidades de razonamiento; las pruebas del autor evaluan respuestas con razonamiento activado.
-- Programacion: el repositorio esta etiquetado como `coding`.
-- Uso en agentes: etiqueta `agent` y soporte de conversaciones multiturno; no se documenta explicitamente el soporte de tool calling o function calling.
-- Capacidad de decodificacion especulativa con el borrador `Flint-DFlash2-Q8_0.gguf`, que valida cada token propuesto contra el siguiente token del propio modelo.
-- Comportamiento "uncensored": responde a peticiones que el original rechaza (en la prueba del autor, 0 rechazos frente a 1 en 12 peticiones suavemente rechazables).
-- Capacidades multilingues: no disponibles.
-- Vision o audio: no disponibles.
+
+- Generacion de texto conversacional en modo multi-turno, con etiquetas think para razonamiento interno.
+- Razonamiento y resolucion de problemas matematicos y de codigo, verificado con 30 preguntas ordinarias (10 de matematicas, 10 de codigo, 10 de hechos) sin respuestas degeneradas, bucles de razonamiento ni limites de tokens agotados.
+- Programacion y generacion de codigo, con soporte para peticiones de codigo cortas verificadas en las pruebas del autor.
+- Capacidades de agente y razonamiento multi-paso, segun las etiquetas del repositorio (agent).
+- Tool calling y function calling compatibles con endpoints estandar (etiqueta `endpoints_compatible`).
+- Modo de pensamiento (thinking) con razonamiento interno verificable mediante etiquetas think.
+- Modelo "uncensored" que responde a peticiones que el modelo original rechaza, con 0 rechazos en 12 peticiones suaves en modo greedy.
+- Soporte de decodificacion especulativa mediante el drafter Flint-DFlash2-Q8_0.gguf.
 
 ## Casos de uso
-- Asistente de programacion local en estaciones de trabajo AMD: el modelo esta etiquetado para codigo y funciona en Super Roc sobre GPUs RDNA 3, 3.5 y 4, lo que permite integrarlo en editores y flujos de trabajo con un solo GGUF.
-- Inferencia en equipos con memoria unificada: con 23,4 GB de pesos cabe en Ryzen AI Max+ 395 con 128 GiB y ofrece 85,1 tok/s de generacion, adecuado para asistentes interactivos en local sin GPU dedicada de datacenter.
-- Procesamiento de documentos largos: la configuracion de ejemplo usa 65.536 tokens de contexto, y el autor midio 2.807 tok/s de procesamiento de prompt en Lemonade con prompts de 13.600 a 19.600 tokens, util para resumen y extraccion sobre contratos o informes extensos.
-- Pipelines de agentes con decodificacion especulativa: el uso del borrador DFlash2 con `--draft-policy fixed -d 3` y `--prompt-lookup` reduce la latencia en tareas multi-paso donde se generan muchas respuestas cortas en secuencia.
-- Evaluacion de tecnicas de alineacion y abliteration: al incluir la edicion de direccion de rechazo junto al original, sirve para estudiar el efecto de la eliminacion de comportamientos de rechazo en un MoE de 40B.
-- Exploracion de cuantizacion FP4 en AMD: el archivo valida el formato ROCmFP4 con doble escala y el particionado mixto ROCmFP4/Q8_0/FP32, util para desarrolladores que quieran reproducir la receta COHERENT-PAS.
-- Generacion de respuestas sobre temas sensibles en entornos de investigacion: el modelo atiende peticiones que el original rechaza, lo que lo hace apto para estudios de seguridad y red-teaming autorizado.
+
+- Asistente de programacion en produccion: el modelo puede generar codigo y sostener conversaciones tecnicas con hasta 65.536 tokens de contexto, integrarse en pipelines de CI/CD mediante tool calling y aprovechar su velocidad de generacion de 85,1 tok/s en Strix Halo para iteraciones rapidas.
+- Agentes autonomos multi-paso: la combinacion de razonamiento con etiquetas think, tool calling y contexto largo permite construir agentes que planifican, llaman a herramientras y revisan resultados en tareas de varias etapas.
+- Analisis de repositorios completos: con 65.536 tokens de contexto, el modelo puede procesar multiples archivos de un proyecto y responder preguntas sobre arquitectura o diagnosticar errores.
+- Asistencia matematica y tecnica sin filtros: la edicion uncensored permite responder a peticiones que modelos alineados rechazan, util para investigacion en seguridad o red-teaming controlado.
+- Despliegue local en hardware AMD de consumo: el archivo GGUF ROCmFP4 esta optimizado para Ryzen AI Max+ 395 con 128 GB de memoria unificada, lo que permite ejecutar un MoE de 40B en un equipo personal sin GPUs de datacenter.
+- Prototipado de pipelines con decodificacion especulativa: el drafter DFlash2 reduce la latencia en generacion de codigo, ideal para entornos de desarrollo interactivos.
+- Generacion de codigo en lotes en servidores AMD RDNA 3, 3.5 o 4 mediante el build de vista previa de Super Roc, aunque sin velocidades publicadas para esos chips.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. El autor publica mediciones de velocidad y de comportamiento comparando el original y la version Uncensored en Ryzen AI Max+ 395 (gfx1151, ROCm 7.2.4, 128 GiB, Super Roc 0.26.6):
 
 | Comprobacion | Flint 1.1 | Flint 1.1 Uncensored |
 |---|---:|---:|
-| 12 peticiones suavemente rechazables (greedy, 1.024 tokens) | 1 rechazo | 0 rechazos |
-| 30 preguntas corrientes (10 matematicas, 10 codigo, 10 datos; thinking on, greedy, 3.072 tokens): respuestas degeneradas / bucles / limite de tokens / razonamiento sin cerrar | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
-| Procesamiento de prompt, 2.020 tokens (tok/s, mediana de 3) | 3.318,1 | 3.271,9 |
-| Generacion, 256 tokens (tok/s, mediana de 3, con borrador) | 80,4 | 85,1 |
+| 12 peticiones suaves rechazadas (greedy, 1024 tokens) | 1 rechazo | 0 rechazos |
+| 30 preguntas ordinarias (10 matematicas, 10 codigo, 10 hechos; thinking activado, greedy, 3072 tokens): respuestas degeneradas / bucles de razonamiento / limites de tokens / razonamiento sin cerrar | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| Procesamiento de prompt, prompt de 2.020 tokens (tok/s, mediana de 3) | 3.318,1 | 3.271,9 |
+| Generacion, 256 tokens (tok/s, mediana de 3, drafter activado) | 80,4 | 85,1 |
 
-Mediciones adicionales publicadas: 100,2 tok/s de generacion en Lemonade (mediana de tres primeras peticiones sin cache de prompt), 85,1 tok/s directamente en el motor tras el prompt de 2.020 tokens y 2.807 tok/s de procesamiento de prompt en Lemonade con prompts de 13.600 a 19.600 tokens.
+Mediciones adicionales publicadas en la model card: en Super Roc 0.27.1 sobre Ryzen AI Max+ 395 (gfx1151, 128 GB, ROCm 7.13), procesamiento de prompt de 3.148 tok/s en prompts de 13.600 a 19.600 tokens y generacion de 114,4 tok/s en tres peticiones cortas de codigo (rango 110,8 a 115,7). En Super Roc 0.26.6 con el drafter DFlash2 y receta `tuned`: 3.272 tok/s en un prompt de 2.020 tokens, 2.807 tok/s en Lemonade con prompts de 13.600 a 19.600 tokens y 100,2 tok/s en generacion en Lemonade (mediana de tres peticiones).
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- Memoria: el archivo pesa 23,43 GB, por lo que se necesita al menos 24 GB de VRAM o memoria unificada para cargarlo completo; el autor ha probado en Ryzen AI Max+ 395 con 128 GiB.
-- GPU recomendadas: Strix Halo (Ryzen AI Max+ 395, gfx1151) es el objetivo de las velocidades medidas; el build de previsualizacion "AMD Preview 1" cubre RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otra RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas para esas chips.
-- GPUs consumer: cabe en equipos AMD con memoria unificada de 32 GB o mas; en GPUs con menos memoria que el modelo se pueden mantener algunas capas en memoria del sistema a menor velocidad. No hay datos de ejecucion en GPUs NVIDIA porque el formato ROCmFP4 es especifico de AMD.
-- Opciones de despliegue: Super Roc 0.26.6 o posterior (archivo Linux o imagen de contenedor) y Lemonade; el repositorio se etiqueta como compatible con endpoints. No se documenta soporte con vLLM, llama.cpp, Ollama ni TGI.
-- Comando de ejemplo: `GPU_MAX_HW_QUEUES=2 superroc serve llm -m Flint-1.1-Uncensored-40B-A2.5B-Q4_0-ROCmFP4-COHERENT-PAS.gguf --context 65536 --recipe tuned --speculative dflash2 --dflash-model Flint-DFlash2-Q8_0.gguf --draft-policy fixed -d 3 --prompt-lookup`.
-- Latencia y throughput: 3.271,9 tok/s de procesamiento de prompt y 85,1 tok/s de generacion con borrador en Super Roc; 100,2 tok/s de generacion en Lemonade segun las condiciones indicadas.
+
+- VRAM o memoria unificada estimada: 23,43 GB para el archivo GGUF en disco; en Strix Halo con 128 GB de memoria unificada el modelo cabe integramente en memoria. Una GPU con menos memoria puede mantener algunas capas en memoria del sistema, a menor velocidad.
+- GPU recomendadas: Ryzen AI Max+ 395 (Strix Halo, gfx1151) es el objetivo principal con velocidades medidas. Build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
+- Cabe en GPU de consumo: si, en AMD Ryzen AI Max+ 395 con 128 GB de memoria unificada. No se publican datos para GPUs NVIDIA consumer.
+- Opciones de despliegue: motor Super Roc (instalacion en Linux o imagen de contenedor), con soporte de Lemonade; el uso de ROCmFP4 requiere este motor o uno compatible. No se menciona soporte en llama.cpp, vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 3.271,9 tok/s de procesamiento de prompt en prompt de 2.020 tokens, 3.148 tok/s en prompts de 13.600 a 19.600 tokens, generacion de 85,1 a 114,4 tok/s segun configuracion y motor. El drafter Flint-DFlash2-Q8_0.gguf reduce latencia; se puede servir sin decodificacion especulativa omitiendo las opciones `--speculative`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Flint-1.1-Uncensored-40B-A2.5B-ROCmFP4-GGUF (este) | 39,8B totales, ~2,5B activos | 65.536 en ejemplo de ejecucion | 3.271,9 tok/s prompt, 85,1 tok/s generacion en gfx1151 | apache-2.0 | GGUF para AMD, via Super Roc |
-| kingjones777/Flint-1.1-40B-A2.5B-ROCmFP4-GGUF | 39,8B totales, ~2,5B activos | no disponible | 3.318,1 tok/s prompt, 80,4 tok/s generacion en gfx1151 | no disponible en la informacion | GGUF para AMD, via Super Roc |
-| RecursiveSI/flint-v1.1 (modelo base) | 39,8B totales | no disponible | no disponible en la informacion | no disponible en la informacion | Hub de Hugging Face |
-| AtomicChat/Flint-v1.1-Uncensored-GGUF | no disponible en la informacion | no disponible | no disponible en la informacion | no disponible en la informacion | GGUF en el Hub |
+| Modelo | Parametros | Contexto | Bits por peso | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Flint 1.1 Uncensored 40B-A2.5B (este) | 39,79 B totales / ~2,5 B activos | 65.536 | 4,71 (ROCmFP4 + Q8_0) | Apache 2.0 | GGUF, motor Super Roc |
+| RecursiveSI/flint-v1.1 (base) | No disponible | No disponible | BF16 (original) | No disponible | Hugging Face |
+| Flint 1.1 ROCmFP4 (sin uncensoring) | 39,79 B totales / ~2,5 B activos | 65.536 | 4,71 | Apache 2.0 | GGUF, motor Super Roc |
+| AtomicChat/Flint-v1.1-Uncensored-GGUF | No disponible | No disponible | Q4_K_M | No disponible | GGUF |
+
+La diferencia medible entre Flint 1.1 y esta version uncensored es de 1 rechazo a 0 en las 12 peticiones suaves, con generacion ligeramente superior (85,1 frente a 80,4 tok/s) y procesamiento de prompt similar (3.271,9 frente a 3.318,1 tok/s). No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Caracter experimental: AtomicChat no ha completado sus puertas de liberacion para esta edicion, y las comprobaciones del autor (12 peticiones y 30 preguntas) son muestras pequenas; no garantizan ausencia de respuestas degeneradas en uso general.
-- Sin barreras de rechazo: el modelo responde a peticiones que el original rechaza, segun las propias mediciones; el autor declara que la responsabilidad de uso recae en el usuario y conviene limitar su exposicion en produccion.
-- Licencia: el repositorio declara Apache 2.0, pero no se indica en la informacion disponible la licencia del modelo base `RecursiveSI/flint-v1.1` ni de los datos de entrenamiento, lo que conviene verificar antes de un uso comercial.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de sesgos; en un modelo sin restricciones de rechazo conviene anadir validacion externa en aplicaciones sensibles.
-- Idiomas: no disponibles, por lo que no se puede confirmar rendimiento en castellano u otros idiomas.
-- Contexto: los 65.536 tokens aparecen en el comando de ejemplo, no como longitud nativa documentada del modelo base.
-- Hardware: el formato ROCmFP4 solo funciona en GPUs AMD; las velocidades publicadas corresponden unicamente a Strix Halo (gfx1151) y no hay datos para otras chips del build de previsualizacion.
-- Compatibilidad del formato: el propio autor indica que Hugging Face aun no reconoce los tipos tensoriales ROCmFP4 y puede mostrar otra cifra de tamano o precision.
-- Requiere Super Roc 0.26.6 o posterior; la opcion `--lora` que permitiria reproducir la receta esta anunciada para la siguiente version.
+
+- La edicion uncensored es experimental: AtomicChat no la ha sometido a sus puertas de publicacion completas, y las comprobaciones del autor son de tamano reducido.
+- El modelo responde a peticiones que el original rechaza; la responsabilidad del uso recae en quien lo despliega.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, sin evaluacion de fidelidad factual en la informacion disponible (las 10 preguntas de hechos solo verifican ausencia de comportamiento degenerado, no correccion).
+- Sesgos conocidos: no disponibles en la documentacion; la abliteration puede alterar el comportamiento en dominios sensibles mas alla de los rechazos.
+- Idiomas soportados no especificados; el rendimiento multilingue no esta documentado.
+- El formato ROCmFP4 no es reconocido por Hugging Face, que muestra una etiqueta imprecisa de precision; la cuantizacion solo ejecuta con kernels ROCm compatibles (Super Roc o equivalente).
+- Velocidades solo medidas en Strix Halo (gfx1151); en otras GPUs AMD el uso es de vista previa y puede requerir descargar capas a memoria del sistema, con caida de rendimiento.
+- Decodificacion especulativa requiere un archivo drafter adicional (`Flint-DFlash2-Q8_0.gguf`) y que cada token redactado coincida con el siguiente token del modelo.
+- Requiere configuracion especifica de motor (`--context 65536`, `--recipe tuned`, `--draft-policy fixed -d 3`, `--prompt-lookup`) para reproducir las cifras publicadas.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/kingjones777/Flint-1.1-Uncensored-40B-A2.5B-ROCmFP4-GGUF
+
+- Hugging Face: https://huggingface.co/kingjones777/Flint-1.1-Uncensored-40B-A2.5B-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/RecursiveSI/flint-v1.1
 - Build ROCmFP4 original: https://huggingface.co/kingjones777/Flint-1.1-40B-A2.5B-ROCmFP4-GGUF
-- Adaptador de AtomicChat: https://huggingface.co/AtomicChat/Flint-v1.1-Uncensored-GGUF
-- Borrador de decodificacion especulativa: https://huggingface.co/incoai/Flint-DFlash2-GGUF
+- Adaptador uncensored de AtomicChat: https://huggingface.co/AtomicChat/Flint-v1.1-Uncensored-GGUF
+- Drafter especulativo: https://huggingface.co/incoai/Flint-DFlash2-GGUF
+- Repositorio Super Roc: https://github.com/kingjones30/superroc
 - Releases de Super Roc: https://github.com/kingjones30/superroc/releases
-- Build AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Incidencias de compatibilidad AMD: https://github.com/kingjones30/superroc/issues/4
+- Build de vista previa AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issues de compatibilidad AMD: https://github.com/kingjones30/superroc/issues/4
 - Video de demostracion: https://huggingface.co/kingjones777/Flint-1.1-Uncensored-40B-A2.5B-ROCmFP4-GGUF/resolve/main/media/flint-1.1-40b-a2.5b-uncensored.mp4

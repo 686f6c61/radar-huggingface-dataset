@@ -2,110 +2,99 @@
 
 ## Resumen
 
-SIRAG Arabic OCR v2.0 es un sistema de reconocimiento optico de caracteres (OCR) para arabe desarrollado por Ahmad Ibrahim dentro del ecosistema SIRAG Scientific Ecosystem. A diferencia de los OCR genericos, combina un lector neural de lineas con un motor de reconstruccion espacial 1-a-1 orientado a documentos arabes clasicos (turath), academicos y bilingues arabe-ingles, preservando tashkeel (diacriticos) y puntuacion coranica.
+SIRAG Arabic OCR v2.0 es un sistema de reconocimiento optico de caracteres (OCR) para arabe desarrollado por Ahmad Ibrahim dentro del ecosistema SIRAG. Combina un lector neural de lineas de texto con un motor de reconstruccion espacial de documentos 1 a 1, todo ejecutable 100 % en local sobre ONNX Runtime en CPU. Resuelve un problema concreto: la digitalizacion fiable de documentos arabes clasicos (turath), academicos y bilingues arabe-ingles, preservando el tashkeel (diacriticos), la puntuacion coranica, los numerales arabe-indicos y occidentales, y la estructura de pagina (columnas, listas, tablas con celdas combinadas).
 
-El paquete se distribuye en formato ONNX para ejecucion 100% offline en CPU e incluye un lector principal en FP16 (23,1 MB) y una variante cuantizada en INT8 (13,8 MB), ademas de modulos auxiliares de deteccion de lineas, layout de 20 clases, tablas, reconocimiento en ingles y emparejamiento de hemistiquios poeticos. Todo el repositorio ocupa aproximadamente 0,1 GB y se publica bajo licencia Apache 2.0.
+El nucleo del modelo es un lector de lineas compacto con backbone visual estilo ConvNeXt (altura normalizada H=64) seguido de un encoder Transformer de 6 capas (d=384, 6 cabezas) y una cabeza CTC con el alfabeto arabe completo, diacriticos, numeros y caracteres latinos. La distribucion incluye pesos en FP16 (23,1 MB), INT8 dinamico (13,8 MB) y un checkpoint PyTorch FP32 en safetensors (44,9 MB), ademas de detectores auxiliares de lineas, layout de 20 clases, tablas, ingles y pareado de hemistiquios poeticos.
 
-Su relevancia radica en una mejora documentada del 85% en CER estricto frente a la version v1 en un benchmark de 1.000 lineas con 20 fuentes arabes, lo que lo convierte en una opcion practica para digitalizacion de patrimonio bibliografico arabe sin dependencias de la nube.
+Su relevancia actual radica en que ofrece una alternativa offline, ligera y con licencia Apache-2.0 a los pipelines OCR convencionales que apenas soportan tashkeel o layout arabe complejo. El repositorio ocupa 0,4 GB y esta publicado desde el 27 de diciembre de 2026, con 127 descargas y 6 me gusta en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone visual estilo ConvNeXt (altura normalizada H=64) + encoder Transformer de 6 capas (d=384, 6 cabezas) + cabeza CTC |
-| Parametros totales | No disponible en la informacion proporcionada (pesos FP32 de 44,9 MB) |
+| Arquitectura | Backbone visual tipo ConvNeXt + encoder Transformer de 6 capas (d=384, 6 cabezas) + cabeza CTC |
+| Parametros totales | No disponible (pesos FP16 de 23,1 MB y FP32 de 44,9 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de reconocimiento de linea, no autoregresivo) |
-| Tipos de cuantizacion | FP16 (v2.onnx), INT8 dynamic quantization (v2-int8.onnx), FP32 PyTorch (safetensors) |
-| Idiomas soportados | Arabe (con tashkeel, puntuacion coranica, digitos arabigo-indicos y occidentales) e ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (onnxruntime), safetensors (PyTorch) |
+| Longitud de contexto | No disponible (OCR por linea de imagen, altura normalizada H=64) |
+| Tipos de cuantizacion | FP16 (computo FP32), INT8 dinamico |
+| Idiomas soportados | Arabe (con tashkeel, puntuacion coranica y numerales) e ingles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (v2.onnx, v2-int8.onnx) y safetensors (pytorch/v2.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El lector principal (`v2.onnx`) emplea un backbone visual compacto de estilo ConvNeXt sobre lineas normalizadas a altura 64, seguido de un encoder Transformer de 6 capas con dimension 384 y 6 cabezas de atencion, y una cabeza CTC que cubre el alfabeto arabe completo, diacriticos tashkeel, puntuacion coranica, digitos arabigo-indicos y occidentales, y caracteres latinos. El modelo se distribuye con pesos FP16 con calculo en FP32; existe tambien un checkpoint PyTorch FP32 en safetensors de 44,9 MB orientado a investigacion y fine-tuning.
+El lector `v2` procesa lineas de texto normalizadas a altura 64 con un backbone visual compacto de estilo ConvNeXt, seguido de un encoder Transformer de 6 capas con dimension 384 y 6 cabezas de atencion. La salida pasa por una cabeza CTC que cubre el alfabeto arabe completo, diacriticos tashkeel, puntuacion coranica, digitos arabe-indicos y occidentales, y caracteres latinos. Ademas del lector principal, la distribucion incluye modulos especializados en ONNX: detector de lineas (PP-OCRv5 DBNet, 4,6 MB), detector de layout de 20 clases para paginas academicas y de patrimonio (163,8 MB), reconocedor de estructura de tablas SLANet+ (7,4 MB), reconocedor auxiliar de lineas en ingles (7,5 MB) y un modelo de emparejamiento de hemistiquios de poesia arabe (7,3 MB).
 
-El paquete integra ademas un pipeline completo: detector de lineas basado en PP-OCRv5 DBNet (`lines.onnx`, 4,6 MB), modelo de layout de 20 clases academicas y patrimoniales (`layout.onnx`, 163,8 MB), reconocedor de estructura de tablas basado en SLANet+ (`tables.onnx`, 7,4 MB), reconocedor auxiliar ingles/latin (`english.onnx`, 7,5 MB) y modelo de emparejamiento de hemistiquios para poesia arabe (`couplets.onnx`, 7,3 MB). El autor menciona un pipeline hibrido que combina extraccion digital de PDF con OCR neural y un motor de layout por bandas espaciales.
-
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO; el benchmark se realizo sobre 1.000 lineas sinteticas generadas con 20 fuentes arabes y academicas mediante DirectWrite/HarfBuzz.
+El checkpoint publicado es un "weight soup" que mezcla 75 % de `v2_final` y 25 % de `v3_stage1` (los checkpoints FP32 originales estan en `runs/v2_final/` y `runs/v3_clean_long/` del repositorio fuente). Segun la model card, este blend supera tanto a `v1` como a `v2_final` en los cinco splits locales. Los detalles de numero de tokens de entrenamiento, composicion del dataset y si hubo RLHF o DPO no se especifican en la informacion disponible.
 
 ## Capacidades
 
-- Reconocimiento de texto arabe impreso con tashkeel completo (diacriticos) y puntuacion coranica.
-- Reconocimiento bilingue RTL/LTR de lineas mixtas arabe-ingles, incluyendo terminologia tecnica, siglas y citas.
-- Manejo de digitos arabigo-indicos y occidentales.
-- Deteccion de lineas de texto (PP-OCRv5 DBNet) y clasificacion de layout de pagina en 20 clases.
-- Reconocimiento de estructura de tablas, incluidas celdas combinadas (`w:gridSpan`, `w:vMerge`).
-- Emparejamiento de hemistiquios en poesia arabe (couplets).
-- Reconstruccion espacial 1-a-1 hacia DOCX, PDF con buscador, HTML, EPUB, Markdown y texto plano.
-- Preservacion de orden de pagina, portadas sin numeracion sintetica, listas numeradas y bandas multi-columna.
-- Procesamiento 100% offline en CPU mediante ONNX Runtime.
-- No se documentan capacidades de tool calling, agentes, vision general ni razonamiento multi-paso.
+- Reconocimiento OCR de lineas y paginas en arabe con tashkeel completo, puntuacion coranica y numerales arabe-indicos y occidentales.
+- Reconocimiento bilingue mixto RTL/LTR con terminos tecnicos, acronimos, citas y texto en ingles.
+- Deteccion de lineas de texto mediante PP-OCRv5 DBNet.
+- Deteccion de layout documental con 20 clases orientadas a documentos academicos y de patrimonio.
+- Reconocimiento de estructura de tablas, incluidas celdas combinadas (`w:gridSpan` / `w:vMerge` en DOCX nativo).
+- Emparejamiento de hemistiquios de poesia arabe.
+- Reconstruccion espacial 1 a 1 de la pagina a DOCX, PDF con capa de texto, HTML, EPUB, Markdown y texto plano.
+- Pipeline hibrido que combina extraccion de PDF digital con OCR neural.
+- Ejecucion 100 % offline en CPU mediante ONNX Runtime.
+- Aplicacion de escritorio independiente incluida en el proyecto.
 
 ## Casos de uso
 
-- Digitalizacion de fondo bibliografico arabe clasico (turath): el lector preserva tashkeel y puntuacion coranica con CER estricto del 1,00% en el benchmark sintetico, lo que reduce la revision manual posterior al escaneo.
-- Conversion de libros academicos a DOCX refluible: el motor de layout 1-a-1 reconstruye portadas, listas numeradas y columnas multiples, generando documentos Word editables sin redibujar la pagina.
-- Generacion de PDF con buscador a partir de escaneos: el flag `force_searchable_pdf` del pipeline hibrido permite indexar archivos historicos para su consulta posterior en archivos digitales.
-- Reconocimiento de tablas en publicaciones cientificas: el modulo `tables.onnx` basado en SLANet+ detecta celdas y celdas combinadas, util para extraer datos tabulares a formatos estructurados.
-- Procesamiento de articulos bilingues arabe-ingles: el reconocedor bilingue mantiene el 100% de lineas en el hold-out de lineas mixtas (9/9 frente a 3/9 de la version base), adecuado para revistas y actas con terminologia tecnica en latin.
-- Digitalizacion de poesia arabe: el modelo `couplets.onnx` empareja hemistiquios, util para corpus poeticos con estructura de verso doble.
-- Despliegue en entornos aislados: al ejecutarse en ONNX Runtime sobre CPU sin conexion, encaja en organismos con requisitos de confidencialidad o sin acceso a internet.
-- Integracion en pipelines de digitalizacion masiva: el API `convert` admite `workers=4` y compresion de imagenes, apropiado para procesos por lotes en servidores sin GPU.
+- Digitalizacion de fondo bibliotecario clasico (turath): el lector preserva tashkeel y puntuacion coranica, algo critico en ediciones religiosas y filologicas donde un OCR sin diacriticos pierde el valor del texto; la reconstruccion a DOCX y PDF con capa de texto facilita la catalogacion y busqueda.
+- Produccion editorial de libros academicos: con el detector de layout de 20 clases y la reconstruccion 1 a 1 se pueden generar EPUB y PDF con texto seleccionable que respeten portadas, listas numeradas y bandas multicolumna sin imponer numeracion sintetica.
+- Conversion de articulos tecnicos bilingues arabe-ingles: el reconocimiento mixto RTL/LTR y el lector auxiliar de ingles permiten extraer citas, siglas y terminos latinizados correctamente, reduciendo errores tipicos de motores solo arabes.
+- Extraccion de tablas financieras y administrativas a Word: SLANet+ reconoce celdas combinadas y exporta `w:gridSpan` y `w:vMerge` nativos, util para reconstruir informes con tablas complejas sin retoques manuales.
+- Digitalizacion de poesia araba con estructura de estrofas: el modelo de pareado de hemistiquios permite recuperar la disposicion correcta de versos en antologias y diwanes.
+- Pipeline de archivo masivo offline: al correr en ONNX Runtime CPU con un worker por nucleo (el ejemplo oficial usa `workers=4`), se puede desplegar en servidores sin GPU para procesar lotes de PDFs en una red aislada.
+- App de escritorio para gestion documental: la aplicacion GUI incluida permite a usuarios no tecnicos escanear y convertir documentos arabe manteniendo la estructura visual.
 
 ## Benchmarks y rendimiento
 
-Benchmark sintetico mixto de 1.000 lineas sobre 20 fuentes arabes y academicas (DirectWrite/HarfBuzz):
+Metricas publicadas por el autor en su hold-out local (192 lineas arabes de «الصناعات الحرفية في العراق.pdf», auditado visualmente por un agente de IA; no verificado por humanos de forma independiente). Se incluye tambien el split de desarrollo de 73 lineas:
 
-| Metrica | Baseline (`v1.onnx`) | SIRAG `v2.onnx` | Mejora relativa |
-|---|---:|---:|---:|
-| CER estricto (con tashkeel y puntuacion) | 6,82% | **1,00%** | -85,3% |
-| CER sin tashkeel | 5,56% | **0,88%** | -84,2% |
-| CER sobre caracteres base | 4,57% | **0,85%** | -81,4% |
+| Metrica | Baseline (`v1.onnx`) | SIRAG `v2.onnx` |
+|---|---|---|
+| CER estricto con tashkeel y puntuacion (holdout test) | 1,104 % | 0,800 % |
+| CER sin tashkeel (holdout test) | 1,104 % | 0,800 % |
+| CER de caracteres base (holdout test) | 0,190 % | 0,176 % |
+| CER estricto, dev (73 lineas) | 1,494 % | 0,912 % |
+| CER estricto, synth_val clean (538 lineas) | 8,047 % | 0,741 % |
+| CER estricto, polish_val clean (348 lineas) | 5,729 % | 0,234 % |
+| CER estricto, stress_holdout (316 lineas) | — | 5,549 % |
 
-Hold-out bilingue RTL/LTR y tipografia subrayada:
-
-| Metrica | Resultado |
-|---|---|
-| Retencion de lineas mixtas arabe + ingles tecnico en negrita/cursiva | 100% (9/9 frente a 3/9 del baseline) |
-| Reduccion de artefactos de ligadura en lineas subrayadas y vocalizadas | 80% |
-
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Referencia adicional en la model card para `v2_final` (sin blend): 0,855 % test, 0,931 % dev, 0,809 % synth_val, 0,284 % polish_val y 6,126 % stress_holdout, por lo que el blend publicado mejora todos los splits. No se han publicado resultados comparativos con otros sistemas OCR externos (por ejemplo, PP-OCR o Tesseract) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para la ejecucion por defecto, ya que los modelos se ejecutan en CPU via ONNX Runtime; el lector principal ocupa 23,1 MB en FP16 y 13,8 MB en INT8.
-- Huella en disco del paquete completo: aproximadamente 0,1 GB (el modulo de layout de 163,8 MB es el mayor componente).
-- GPU recomendadas: no especificadas; el autor disena el pipeline para CPU 100% offline.
-- Compatibilidad con GPU de consumo: no documentada; el ejemplo de uso no requiere GPU.
-- Opciones de despliegue: ONNX Runtime (libreria `onnxruntime`) como via oficial; existe un checkpoint PyTorch en safetensors para investigacion, pero no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el pipeline expone `workers=4` para paralelismo en conversion por lotes.
-- Aplicacion de escritorio incluida (capturas de GUI principal y propiedades del motor) para uso local.
+- Inferencia en CPU: el repositorio se distribuye explicitamente para ONNX Runtime CPU; no requiere GPU.
+- Memoria en disco: 23,1 MB para `v2.onnx` FP16 y 13,8 MB para `v2-int8.onnx`; el paquete completo con detectores auxiliares ocupa 0,4 GB.
+- Memoria en RAM durante inferencia: no disponible en la informacion proporcionada, aunque los tamanos de peso indican varios cientos de MB como tope practico.
+- GPU recomendadas: no disponibles; el modelo esta disenado para CPU 100 % offline.
+- Compatibilidad con GPU de consumo: si, no requiere GPU; puede ejecutarse en cualquier maquina con ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime (libreria `sirag_ocr` documentada), aplicacion de escritorio independiente. Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible (no es un LLM).
+- Latencia y throughput: no disponibles; el ejemplo oficial paraleliza el procesamiento con `workers=4`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| SIRAG Arabic OCR v2.0 | No disponible (23,1 MB FP16) | No aplica (linea) | OCR arabe especializado con tashkeel + layout 1-a-1 | Apache 2.0 | ONNX, safetensors | CER estricto 1,00% en benchmark propio de 20 fuentes |
-| PP-OCRv5 | No disponible en la informacion proporcionada | No aplica (linea) | OCR multilingue generico | No especifica en esta informacion | ONNX | Componente DBNet reutilizado por SIRAG para deteccion de lineas |
-| Alternativas Arabic OCR genericas | No disponible | No disponible | OCR generico | No disponible | No disponible | No se han podido contrastar datos en la informacion disponible |
-
-La comparativa con alternativas queda limitada porque la informacion proporcionada solo detalla el propio modelo y la dependencia tecnica de PP-OCRv5 DBNet; no se dispone de datos verificables de competidores directos en esta busqueda.
+No se han publicado comparativas numericas en la informacion disponible. Como referencia de categoria, los sistemas OCR arabes mas conocidos son Tesseract (con modelo `ara`), PaddleOCR (que incluye modelos arabes basados en PP-OCR) y servicios en la nube como Google Cloud Vision o Azure Document Intelligence. No hay datos en la model card que permitan comparar directamente CER, contextos o licencias con estos sistemas, por lo que la comparativa numerica se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- El benchmark publicado es sintetico (1.000 lineas generadas con DirectWrite/HarfBuzz), no evaluado sobre corpus reales de libros escaneados; el rendimiento en documentos con ruido, manchas o sesgo de escaneo podria degradarse.
-- El modelo esta especializado en texto impreso arabe e ingles; no se documenta soporte para manuscritos ni para alfabetos distintos a arabe y latin.
-- Los datos de entrenamiento, composicion del dataset y posible presencia de sesgos no se detallan; no es posible evaluar sesgos de dominio ni de fuentes especificas.
-- El reconocedor de layout cubre 20 clases, por lo que tipos de pagina fuera de ese catalogo (formularios, planos, tablas complejas no estandar) podrian no clasificarse correctamente.
-- El modo hibrido digital-OCR optimiza la extraccion de PDF digitales; en PDF solo-imagen dependera completamente del OCR neural.
-- La licencia Apache 2.0 permite uso comercial sin restricciones, siempre que se incluya el archivo `NOTICE` con los avisos de componentes de terceros.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta: modelo nuevo (creado el 2026-12-27), sin adopcion publica ni validacion por terceros; evaluar en el propio dominio antes de produccion.
-- Al ser un modelo CTC de lineas, no expone contexto largo ni generacion; la precision depende criticamente de la calidad de la deteccion de lineas previa.
+- Los benchmarks son de un unico hold-out (192 lineas de un libro concreto) auditado por un agente de IA y no por humanos independientes; la model card reconoce explicitamente esta limitacion.
+- El rendimiento en `stress_holdout` sube a 5,549 % de CER, lo que indica degradacion notable en condiciones dificiles (posible ruido, tipografias inusuales o layout complejo).
+- Riesgo de alucinacion en OCR: en lineas con bajo contraste, degradacion o tipografias no vistas, el CTC puede sustituir caracteres y propagar errores al documento reconstruido; conviene revisar el `stress_holdout` antes de confiar en produccion.
+- Sesgos: al entrenar sobre un conjunto especifico (turath y documentos academicos), puede fallar en estilo caligrafico moderno, manuscrito o arabe masreli poco representado; los datos de composicion del dataset no estan disponibles.
+- Cobertura de idiomas: limitada a arabe e ingles; otros idiomas requeririan modelos auxiliares no incluidos.
+- Longitud: el lector trabaja por linea con altura normalizada 64; lineas muy largas o muy pequenas pueden requerir deteccion y troceado previo.
+- Licencia Apache-2.0: permite uso comercial y modificacion, pero obliga a conservar avisos de copyright y a distribuir el NOTICE con los avisos de terceros.
+- La model card no detalla el proceso de entrenamiento ni tokens consumidos, por lo que no es posible auditar sobreajuste o memorizacion a partir de la informacion disponible.
+- Versionado: el checkpoint publicado es un blend 75/25 entre `v2_final` y `v3_stage1`; los hashes SHA-256 parciales se proporcionan en la model card (`08FBD82A25781789` para `v2.onnx`, `3288D7E485749310` para `v2-int8.onnx`, `6E269FAAA28EE867` para `pytorch/v2.safetensors`).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahmadibrahim4geo/SIRAG-Arabic-OCR
-- Licencia Apache 2.0 (referencia en el repo): https://huggingface.co/ahmadibrahim4geo/SIRAG-Arabic-OCR/blob/main/LICENSE
-- Aviso de terceros (NOTICE): https://huggingface.co/ahmadibrahim4geo/SIRAG-Arabic-OCR/blob/main/NOTICE
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/ahmadibrahim4geo/SIRAG-Arabic-OCR
+- Repositorio fuente (mencionado en la model card, con `BENCHMARKS.md` y `docs/V3_IMPROVEMENT_REPORT.md`): no disponible el enlace concreto.
+- Documentacion de SLANet+ y PP-OCRv5 DBNet (componentes de terceros citados): no disponible en la informacion proporcionada.
+- Demo o espacio interactivo: no disponible.

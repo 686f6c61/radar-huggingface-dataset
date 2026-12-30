@@ -27,8 +27,8 @@
     "pl",
     "en",
     "dataset:SlayerLab/slayer1b-sft-mix-v3",
-    "base_model:SlayerLab/Slayer1B-1.10",
-    "base_model:finetune:SlayerLab/Slayer1B-1.10",
+    "base_model:FabrykaAI/Slayer1B-1.10",
+    "base_model:finetune:FabrykaAI/Slayer1B-1.10",
     "license:apache-2.0",
     "region:us"
   ],
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Slayer1B-1.10-Instruct-SFT-mix-v3",
+  "renamed_at": "2026-12-30T06:30:01.911Z",
   "benchmarks": [],
   "sources": []
 }

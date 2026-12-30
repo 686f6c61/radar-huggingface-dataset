@@ -5,7 +5,7 @@
   "author": "cjfhdfkd",
   "url": "https://huggingface.co/cjfhdfkd/EchoNet-Dynamic-Echo-VLM-Compressed-Weights",
   "created_at": "2026-12-29T08:02:37.000Z",
-  "updated_at": "2026-12-29T08:46:09.000Z",
+  "updated_at": "2026-12-29T10:03:01.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -15,6 +15,7 @@
     "en"
   ],
   "tags": [
+    "safetensors",
     "echocardiography",
     "model-compression",
     "vision-language",
@@ -28,11 +29,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 12561929017,
-  "storage_human": "12.6 GB",
+  "storage_bytes": 51053914890,
+  "storage_human": "51.1 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

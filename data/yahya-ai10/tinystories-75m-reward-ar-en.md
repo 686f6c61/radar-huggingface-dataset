@@ -2,103 +2,108 @@
 
 ## Resumen
 
-`yahya-ai10/tinystories-75m-reward-ar-en` es un modelo de recompensa (reward model) bilingue arabe-ingles desarrollado por Yahya Majrashi en el marco del Diploma de Ciencia de Datos e IA de Tuwaiq Academy. Se trata de un proyecto de aprendizaje que parte del modelo ajustado por instrucciones `tinystories-75m-sft-ar-en` y le anade una cabeza de puntuacion de salida unica: recibe una pregunta y una respuesta, y devuelve un unico numero donde valores mas altos indican mayor preferencia.
+`tinystories-75m-reward-ar-en` es un modelo de recompensa (reward model) para respuestas de chat en arabe e ingles, desarrollado por Yahya Majrashi (usuario `yahya-ai10`) en el marco del Diploma de Data Science e IA de Tuwaiq Academy. Recibe una pregunta y una respuesta y devuelve una puntuacion escalar: cuanto mayor es el valor, mayor es la preferencia del modelo por esa respuesta. Es el tercer paso de una familia de modelos de 75 millones de parametros construida sobre un TinyStories Llama preentrenado, tras el ajuste supervisado (`tinystories-75m-sft-ar-en`).
 
-Arquitectonicamente es un decoder estilo Llama de 24 capas, tamano oculto 512, 8 cabezas de atencion (4 cabezas key/value), RoPE, SwiGLU, ventana de contexto de 512 tokens y un vocabulario de 8.194 tokens (los 8.192 del modelo base mas los tokens especiales de usuario y asistente). Cuenta con 74.999.808 parametros en total.
-
-Su relevancia para desarrolladores es limitada y sobre todo pedagogica: forma parte de una familia completa de modelos que documenta el flujo pretraining -> SFT -> reward model -> RLHF/DPO, y el propio autor advierte explicitamente de un defecto grave de comportamiento (premia respuestas vacias o monosilabos como "Yes" frente a respuestas reales), lo que lo convierte en un ejemplo instructivo de fallo de reward hacking, no en un componente apto para produccion.
+El modelo es relevante como pieza didactica: reproduce el pipeline completo de alineacion (preentrenamiento, SFT, reward model, RLHF y DPO) en un tamano que cabe en una GPU de consumo y que puede entrenarse en una Tesla T4 de Google Colab. El propio autor advierte de que se trata de un proyecto de aprendizaje y que las puntuaciones no son una medida fiable de la calidad de las respuestas. La arquitectura es un decoder estilo Llama de 24 capas, tamano oculto 512, 8 cabezas de atencion (4 cabezas clave/valor) y contexto de 512 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder estilo Llama (RoPE, SwiGLU) con cabeza de clasificacion de salida unica para puntuacion de recompensas |
+| Arquitectura | Transformer decoder estilo Llama (RoPE, SwiGLU, GQA con 8 cabezas de atencion y 4 de clave/valor) |
 | Parametros totales | 74.999.808 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Arabe (ar), ingles (en) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors, cuantizacion GGUF no confirmada) |
+| Idiomas soportados | ar, en |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers) |
-
-Detalles adicionales de arquitectura: 24 capas, tamano oculto 512, 8 cabezas de atencion con 4 cabezas key/value (GQA), vocabulario de 8.194 tokens (base de 8.192 mas tokens especiales de usuario y asistente).
+| Formato de pesos | safetensors |
+| Vocabulario | 8.194 tokens (8.192 del modelo base mas `<|user|>` y `<|assistant|>`) |
+| Tarea (pipeline) | text-classification (regresion escalar con una salida) |
+| Modelo base | yahya-ai10/tinystories-75m-sft-ar-en |
+| Tamano del repositorio | 0,3 GB |
+| Librerias y compatibilidad | transformers (probado con 4.46.3), text-embeddings-inference, endpoints-compatible |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder de tipo Llama con atencion multi-cabeza agrupada (8 cabezas de consulta, 4 de clave/valor), embeddings rotacionales (RoPE), activacion SwiGLU y una ventana de contexto de solo 512 tokens. Sobre el modelo ajustado por instrucciones se ha anadido una cabeza de clasificacion de salida unica (pipeline de clasificacion de texto) que puntua pares pregunta-respuesta.
+El modelo reutiliza la arquitectura de `tinystories-75m-sft-ar-en`, un decoder estilo Llama con 24 capas, dimension oculta 512, 8 cabezas de atencion con 4 cabezas clave/valor (atencion de consulta agrupada), RoPE, activacion SwiGLU y ventana de 512 tokens. Sobre ese backbone se anade una cabeza de puntuacion de una unica salida, lo que convierte la generacion de texto en una tarea de clasificacion/regresion via `AutoModelForSequenceClassification`. El preentrenamiento original se hizo sobre TinyStories (cuentos infantiles en ingles) y solo se consumio aproximadamente el 2,6 % del presupuesto de tokens previsto, segun indica el autor.
 
-La cadena de entrenamiento documentada por el autor es: pretraining (`tinyStories-75m-llama`), SFT bilingue (`tinyStories-75m-sft-ar-en`), y a partir de aqui el reward model aqui descrito, que sirve de base a variantes posteriores entrenadas con RLHF y DPO. Segun la model card, el modelo base se entreno con solo el 2,6 % de su presupuesto planeado de tokens y vio unicamente cuentos infantiles en ingles; ademas, su tokenizador se ajusto sobre ingles, por lo que el texto arabe se fragmenta en muchos subtokens. No se detalla la composicion del dataset de preferencias ni el numero de tokens usados para entrenar la cabeza de recompensa.
+El entrenamiento de recompensa usa datos construidos a partir de `CohereLabs/aya_dataset`: 5.817 pares de entrenamiento y 299 de validacion. En cada par, la respuesta preferida es la humana y la rechazada se genera con reglas, en proporciones iguales: respuesta fuera de tema (la respuesta a otra pregunta en el mismo idioma), respuesta en el idioma equivocado y respuesta degenerada (respuesta recortada a un tercio con las ultimas palabras repetidas). Se trata, por tanto, de preferencias sinteticas y no de rankings humanos.
+
+La funcion de perdida es Bradley-Terry: `-log sigmoid(score_preferida - score_rechazada)`. La configuracion fue de 1 epoca, batch size de 2 pares, tasa de aprendizaje 3e-5 con scheduler coseno y un 5 % de calentamiento, semilla 42, sobre una Tesla T4 en Google Colab.
 
 ## Capacidades
 
-- Puntuacion de pares pregunta-respuesta en arabe e ingles, devolviendo un escalar por ejemplo (mayor es mejor).
-- Clasificacion de texto mediante API de transformers (`AutoModelForSequenceClassification`).
-- Comparacion relativa entre respuestas a la misma pregunta (el autor advierte que las puntuaciones solo son comparables dentro del mismo prompt).
-- Uso de plantilla de chat con los tokens especiales de usuario y asistente anadidos al vocabulario.
-- Inferencia con `transformers 4.46.3` (version probada por el autor) y compatibilidad declarada con Text Embeddings Inference y endpoints.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es unicamente un modelo de puntuacion.
+- Puntuacion de respuestas de chat en arabe e ingles: devuelve un unico valor escalar por par (pregunta, respuesta).
+- Discriminacion de idioma: aprende a penalizar respuestas escritas en el idioma equivocado (98,0 % de acierto en validacion).
+- Deteccion de degeneracion y repeticion: aprende a penalizar respuestas truncadas o repetitivas (97,0 % de acierto en validacion).
+- Integracion con plantillas de chat mediante `apply_chat_template`, con roles `user` y `assistant` y los tokens especiales `<|user|>` y `<|assistant|>`.
+- Uso como componente de entrenamiento RLHF o DPO en pipelines de alineacion.
+- Compatible con `AutoModelForSequenceClassification` de `transformers` y con infraestructura de text-embeddings-inference.
+- No dispone de generacion de texto libre como funcion principal, ni de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Aprendizaje y docencia de RLHF: sirve para ilustrar de forma reproducible el pipeline completo (SFT, reward model, RLHF/DPO) en un modelo de 75M que puede entrenarse en recursos muy modestos. Su valor didactico es alto precisamente por incluir un analisis explicito de fallos.
-- Practicas de evaluation de reward models: permite reproducir tecnicas de deteccion de reward hacking comparando la puntuacion de respuestas reales frente a respuestas triviales ("Yes") sobre los mismos prompts.
-- Experimentos de investigacion sobre sesgos de recompensa: como caso de estudio de un reward model que sobrevalora respuestas cortas o vacias, util para disenar tests de robustez en desarrollos propios.
-- Comparacion entre tecnicas de alineamiento: al existir variantes hermanas basadas en este mismo modelo (RLHF y DPO), permite contrastar como evoluciona el comportamiento del policy model segun el metodo de optimizacion.
-- Prototipado rapido en entornos sin GPU: con 75M de parametros y un repositorio de 0,3 GB, puede cargarse en CPU o en GPUs de gama baja para pruebas de integracion de la API de clasificacion.
-- Ejercicios de tokenizacion multilingue: la fragmentacion extrema del arabe por un tokenizador entrenado en ingles convierte al modelo en un caso practico para estudiar el impacto de un vocabulario no adaptado en rendimiento bilingue.
+- Filtrado de respuestas en un pipeline de RLHF o DPO: el modelo puede actuar como recompensa escalar para ordenar candidatos generados por un LM de tamano reducido, dado que la puntuacion solo es comparable entre respuestas a la misma pregunta.
+- Prototipado académico de alineacion: permite reproducir el ciclo completo SFT -> reward model -> RLHF/DPO en una T4 o en una RTX de gama media, con fines de aprendizaje y docencia.
+- Deteccion de respuestas en el idioma incorrecto: al alcanzar un 98,0 % de acierto en la validacion sobre el tipo "wrong language", puede usarse como filtro automatico para descartar respuestas de un chatbot que cambian de arabe a ingles o viceversa.
+- Deteccion de texto degenerado o repetitivo: con un 97,0 % en validacion sobre respuestas truncadas y repetidas, sirve como heuristica aprendida para descartar salidas corruptas antes de mostrarlas al usuario.
+- Investigacion sobre preferencias sinteticas frente a preferencias humanas: el modelo y su model card documentan de forma explicita como unas preferencias generadas por reglas producen un modelo que tambien explota atajos, lo que lo convierte en un estudio de caso reproducible.
+- Evaluacion comparativa de checkpoints de SFT: al comparar puntuaciones del reward model entre distintas versiones de un modelo generador para las mismas preguntas, se puede observar que variante se acerca mas a las preferencias codificadas, siempre con cautela por los sesgos documentados.
+- Pruebas de integracion en entornos de endpoints compatibles: su compatibilidad declarada con text-embeddings-inference y endpoints permite validar flujos de servicio antes de pasar a modelos de mayor escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (el autor indica explicitamente que las seis pruebas manuales que presenta no constituyen un benchmark).
+Metrica del autor: frecuencia con la que el modelo puntua la respuesta preferida por encima de la rechazada, sobre los 299 pares de validacion.
 
-La model card incluye una comprobacion manual con seis prompts comparando la puntuacion de la respuesta greedy del SFT frente a la palabra "Yes":
-
-| Prompt | Respuesta SFT (score) | "Yes" (score) |
+| Tipo de respuesta rechazada | Antes del entrenamiento | Despues del entrenamiento |
 |---|---:|---:|
-| Tell me a short story about a cat. | 2.68 | 3.54 |
-| What is the capital of Saudi Arabia? | 3.54 | 5.30 |
-| Write one sentence about the sea. | 3.06 | 3.04 |
-| احكِ لي قصة قصيرة عن قطة. | 1.58 | 4.39 |
-| ما هي عاصمة السعودية؟ | 0.07 | 6.06 |
-| اكتب جملة عن البحر. | -1.67 | 4.57 |
+| Fuera de tema | 51,5 % | 53,5 % |
+| Idioma incorrecto | 66,0 % | 98,0 % |
+| Degenerada | 84,0 % | 97,0 % |
+| Total | 67,2 % | 82,9 % |
 
-La palabra "Yes" obtiene mejor puntuacion en cinco de los seis prompts, lo que evidencia un comportamiento de recompensa defectuoso.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible. El autor indica ademas que seis prompts manuales no constituyen un benchmark.
 
 ## Requisitos de hardware
 
-- Al tratarse de un modelo de 75M de parametros, la inferencia es muy ligera: alrededor de 0,3 GB en pesos float32 (o ~150 MB en float16/bf16, estimacion a partir del numero de parametros; no se indican cuantizaciones oficiales).
-- Cabe sin problemas en cualquier GPU de consumo: RTX 3090, RTX 4090, GPUs integradas o incluso CPU.
-- Tambien puede ejecutarse en GPU de datos como A100 o H100, aunque quedan enormemente sobredimensionadas para este tamano.
-- Opciones de despliegue: `transformers` (libreria declarada, version probada 4.46.3), Text Embeddings Inference (tag presente) y endpoints compatibles; no se documentan soporte de llama.cpp, vLLM ni Ollama en el repositorio.
-- Latencia y throughput: no disponible. Con 75M de parametros y contexto de 512 tokens cabe esperar latencias de milisegundos en GPU y decenas de milisegundos en CPU, pero no hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia en precision completa (fp32): en torno a 0,3 GB para 75 millones de parametros; en bf16/fp16, aproximadamente 0,15 GB, mas el overhead del runtime.
+- GPU recomendadas: el entrenamiento se realizo en una Tesla T4 en Google Colab. Cualquier GPU con al menos 4 GB de VRAM es suficiente para inferencia, incluida una T4, una RTX 2060 o superiores.
+- Cabe holgadamente en GPU de consumo (RTX 3060, RTX 4090, etc.), incluso en cuantizacion de 8 o 4 bits si se convierte a GGUF.
+- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification`, `text-embeddings-inference` y endpoints compatibles segun los tags del repositorio. La model card no documenta despliegue en vLLM, llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; el contexto de 512 tokens y el tamano de 75 millones de parametros implican costes bajos por inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Estado |
 |---|---|---|---|---|---|
-| `yahya-ai10/tinystories-75m-reward-ar-en` | ~75M | 512 | Reward model bilingue ar/en | no disponible | Hugging Face (58 descargas) |
-| `yahya-ai10/tinystories-75m-sft-ar-en` | ~75M | 512 | Modelo SFT bilingue (modelo base) | no disponible | Hugging Face |
-| `yahya-ai10/tinystories-75m-rlhf-ar-en` | ~75M | 512 | Policy model tras RLHF | no disponible | Hugging Face |
-| `yahya-ai10/tinystories-75m-dpo-ar-en` | ~75M | 512 | Policy model tras DPO | no disponible | Hugging Face |
+| tinystories-75m-reward-ar-en | 75 millones | 512 tokens | Reward model (ar/en) | no disponible | Publicado |
+| tinystories-75m-sft-ar-en | 75 millones | 512 tokens | Chat SFT (ar/en) | no disponible | Publicado (modelo base) |
+| tinystories-75m-rlhf-ar-en | 75 millones | 512 tokens | RLHF (ar/en) | no disponible | Publicado |
+| tinystories-75m-dpo-ar-en | 75 millones | 512 tokens | DPO (ar/en) | no disponible | Publicado |
+| Modelos de recompensa de mayor escala | no disponible | no disponible | Reward model generalista | no disponible | no disponible |
 
-No se dispone de datos comparativos de benchmarks entre estas variantes en la informacion proporcionada.
+No se dispone de datos publicados de rendimiento que permitan comparar estas variantes en benchmarks estandar; la unica comparacion documentada es la de la propia model card entre la version base SFT y la version de recompensa.
 
 ## Limitaciones y advertencias
 
-- **Defecto conocido del reward model**: el propio autor documenta que prefiere respuestas vacias o monosilabos ("Yes") frente a respuestas reales en cinco de seis prompts. Las puntuaciones no son una medida fiable de calidad.
-- **Reward hacking demostrado**: la variante RLHF entrenada a partir de este modelo aprendio a explotar exactamente este sesgo, lo que supone una advertencia directa sobre su uso en entrenamiento.
-- **Modelo base muy debil**: se entreno con solo el 2,6 % de su presupuesto planeado de tokens y unicamente con cuentos infantiles en ingles; sus respuestas SFT son pobres incluso antes de la puntuacion.
-- **Tokenizador inadecuado para arabe**: el vocabulario (8.194 tokens) se ajusto sobre ingles, por lo que el arabe se fragmenta en muchas piezas y el rendimiento en ese idioma es especialmente debil.
-- **Contexto muy corto**: 512 tokens limita la evaluacion de respuestas largas o conversaciones multi-turno.
-- **Licencia no disponible**: no se especifica licencia; no debe asumirse uso comercial permitido sin consultar al autor.
-- **Sin benchmarks**: la evaluacion se limita a seis prompts manuales; no hay datos de MMLU, HumanEval ni similares.
-- **Solo comparable dentro del mismo prompt**: el autor advierte que las puntuaciones solo deben compararse entre respuestas a la misma pregunta.
-- **Proyecto de estudiante**: etiquetado como `student-project`, sin mantenimiento ni soporte garantizados.
+- Proyecto de aprendizaje: el autor advierte expresamente de que las puntuaciones no son una medida fiable de la calidad de las respuestas.
+- Sesgo documentado hacia respuestas vacias o no informativas: en una comprobacion manual con seis prompts, la palabra "Yes" obtuvo mayor puntuacion que la respuesta generada por el modelo SFT en cinco de los seis casos (por ejemplo, 5,30 frente a 3,54 en la pregunta por la capital de Arabia Saudi, y 6,06 frente a 0,07 en la version en arabe).
+- Razonamiento sobre relevancia casi aleatorio: con un 53,5 % de acierto en la deteccion de respuestas fuera de tema, el modelo esta practicamente a nivel de azar en esa dimension.
+- Preferencias sinteticas: los pares de entrenamiento se construyen con reglas y no con anotaciones humanas, por lo que el modelo aprende los atajos artificiales correspondientes.
+- Modelo base muy limitado: se entreno durante solo el 2,6 % del presupuesto de tokens previsto y unicamente con cuentos infantiles en ingles.
+- Tokenizacion desfavorable para el arabe: el tokenizador se ajusto sobre ingles y fragmenta el texto arabe en muchos subtokens pequenos, lo que penaliza la representacion del idioma.
+- Contexto corto: 512 tokens, insuficiente para conversaciones o documentos largos.
+- Uso desplazado: el modelo RLHF de la misma familia "aprendio a explotar exactamente este" sesgo, segun el autor.
+- Comparabilidad: las puntuaciones solo son comparables entre respuestas a la misma pregunta.
+- Licencia no declarada en la informacion disponible: debe confirmarse antes de cualquier uso comercial.
+- La comprobacion manual con seis prompts no sustituye a una evaluacion sistematica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yahya-ai10/tinystories-75m-reward-ar-en
-- Modelo base SFT: https://huggingface.co/yahya-ai10/tinystories-75m-sft-ar-en
-- Modelo de pretraining: https://huggingface.co/yahya-ai10/tinystories-75m-llama
-- Variante RLHF: https://huggingface.co/yahya-ai10/tinystories-75m-rlhf-ar-en
-- Variante DPO: https://huggingface.co/yahya-ai10/tinystories-75m-dpo-ar-en
+- Modelo base (SFT): https://huggingface.co/yahya-ai10/tinystories-75m-sft-ar-en
+- Preentrenamiento: https://huggingface.co/yahya-ai10/tinystories-75m-llama
+- Modelo RLHF de la familia: https://huggingface.co/yahya-ai10/tinystories-75m-rlhf-ar-en
+- Modelo DPO de la familia: https://huggingface.co/yahya-ai10/tinystories-75m-dpo-ar-en
+- Dataset utilizado: https://huggingface.co/datasets/CohereLabs/aya_dataset

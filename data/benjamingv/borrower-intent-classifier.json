@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "BenjaminGV/borrower-intent-classifier",
+  "slug": "benjamingv-borrower-intent-classifier",
+  "author": "BenjaminGV",
+  "url": "https://huggingface.co/BenjaminGV/borrower-intent-classifier",
+  "created_at": "2026-12-30T06:56:07.000Z",
+  "updated_at": "2026-12-30T06:58:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en",
+    "hi",
+    "ta"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "en",
+    "hi",
+    "ta",
+    "base_model:google/muril-base-cased",
+    "base_model:finetune:google/muril-base-cased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 237562376,
+  "parameters_human": "237.6M",
+  "storage_bytes": 950273048,
+  "storage_human": "950 MB",
+  "context_length": null,
+  "base_model": "google/muril-base-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

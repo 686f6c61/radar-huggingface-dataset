@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 164,
+  "downloads_30d": 165,
   "trending_score": 0,
   "parameters": 4832404,
   "parameters_human": "4.8M",
@@ -48,6 +48,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Linear probe on frozen features",
+      "dataset": "EuroSAT-SAR",
+      "metric": "Test accuracy (%)",
+      "value": 85.56
+    },
+    {
+      "task": "Linear probe on frozen features",
+      "dataset": "EuroSAT-SAR, spatial split",
+      "metric": "Test accuracy (%)",
+      "value": 80.93
+    },
+    {
+      "task": "Linear probe on frozen features",
+      "dataset": "TreeSatAI, Sentinel-1 VV/VH",
+      "metric": "Micro mAP (%)",
+      "value": 38.76
+    }
+  ],
   "sources": []
 }

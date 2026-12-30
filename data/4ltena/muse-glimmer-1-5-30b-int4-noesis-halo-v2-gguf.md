@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF es la conversión a formato GGUF del modelo Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2, publicado por el usuario 4ltena (Altena Works) sobre el modelo base meta-models/Muse-Glimmer-1.5-30B-INT4 y su variante cuantizada con Noesis-Halo v2. Se trata de un modelo de lenguaje de 30.000 millones de parámetros (27.854.794.240 según los metadatos del Hub) entrenado con cuantización consciente del entrenamiento (QAT) a 4 bits, y empaquetado en `Q4_1` de GGML sin recuantización.
+Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF es una conversión a formato GGUF (Q4_K) del modelo cuantizado en 4 bits Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2, publicada por Altena Works (usuario 4ltena de Hugging Face). Se trata de un modelo de lenguaje de aproximadamente 27.850 millones de parámetros (denominado comercialmente "30B") orientado a generación de texto conversacional y contexto largo, con soporte de inglés, japonés y multilingüismo.
 
-El problema que resuelve es técnico: el modelo original almacena los pesos lineales cuantizados en formato asimétrico `fractional_q4` con `group_size = 256`; dequantizar a BF16 y recuantizar a GGUF introduce entre un +3,1 % y un +3,7 % de degradación en perplejidad. Esta conversión reempaqueta directamente la rejilla QAT entrenada en bloques `Q4_1` de `group_size = 32` replicando `d` y `m` por subbloque, de forma que los códigos de 4 bits se conservan íntegros.
+Su relevancia técnica reside en el método de empaquetado: en lugar de descomprimir los pesos QAT (quantization-aware training) a BF16 y recuantizarlos a Q4_K —lo que introduce un deterioro de perplejidad del 3,1 % al 3,7 %—, el conversor mapea directamente la rejilla `fractional_q4` (group size 256) del modelo original al superbloque `Q4_K` de ggml sin recuantización, con una diferencia máxima absoluta de 0,0 frente a la dequantización `Q4_1`. El resultado ocupa 14,61 GiB a 4,50 bits por peso, lo que permite cargar las 52 capas en una sola GPU de 16 GB de VRAM.
 
-Es relevante ahora porque el repositorio incluye metadatos KV propios de Noesis-Halo v2 (16 entradas `noesis_halo.*`), un adaptador companion `noesis_halo.safetensors` de 8,21 MiB con un `NeuralTopicGistEncoder` de dimensión 256, y un motor de inferencia C++17/CUDA compatible (`Altena-Works/llama.cpp-noesis`). El modelo soporta inglés, japonés y multilingüe, y declara contexto largo con caché KV híbrida SWA-2048 + Global NoPE y metadatos de 1M de contexto.
+El modelo incorpora además los metadatos propios de Noesis-Halo v2 (16 entradas KV `noesis_halo.*`) y un codificador complementario `NoesisTopicGistEncoder` de 8,21 MiB distribuido como `noesis_halo.safetensors`, pensado para un backend de memoria con acceso O(1) estricto y estructura piramidal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Muse-Glimmer) con caché KV híbrida SWA-2048 + Global NoPE; backbone de lenguaje en 3 shards (el shard opcional de visión queda excluido) |
-| Parametros totales | 27.854.794.240 (metadatos del Hub; el nombre comercial indica 30B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Metadatos de 1M de contexto; ventana híbrida SWA-2048 + Global NoPE; `noesis_halo.window_size = 1024`, `sink_size = 4`, `recall_slots = 512` |
-| Tipos de cuantizacion | `Q4_1` (INT4, `group_size = 32`) empaquetado desde QAT `fractional_q4` (`group_size = 256`) sin recuantización; 418 tensores `Q4_1` + 313 tensores `F32` |
-| Idiomas soportados | Inglés (en), japonés (ja), multilingüe |
-| Licencia | `mitnc-1.0` (`LicenseRef-MITNC-1.0`, licencia "other" en el Hub) para la conversión GGUF y añadidos Noesis-Halo v2; los pesos base upstream permanecen bajo Apache-2.0 y `USAGE_POLICY.md` |
-| Formato de pesos | GGUF (`Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-Q4_1.gguf`, 16,23 GiB / 17.427.111.584 bytes, 731 tensores) + `noesis_halo.safetensors` (8,21 MiB, 5 tensores, 2.146.305 parámetros) |
+| Arquitectura | Transformer (red troncal Muse-Glimmer; 52 capas segun la model card), empaquetado GGUF Q4_K con metadatos Noesis-Halo v2 |
+| Parametros totales | 27.854.794.240 (metadatos del Hub); ~30B segun nomenclatura del autor. El codificador complementario `NeuralTopicGistEncoder` suma 2.146.305 parametros |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en detalle; la model card etiqueta el modelo como "long-context" sin cifra concreta |
+| Tipos de cuantizacion | Q4_K (superbloque `gs=256`, 4,50 BPW, empaquetado sin recuantizacion desde QAT `fractional_q4`); pesos auxiliares en F32 y escalas en float16 |
+| Idiomas soportados | Ingles, japones y multilingue |
+| Licencia | MITNC-1.0 (`LicenseRef-MITNC-1.0`) para la conversion GGUF y las anadiduras Noesis-Halo v2; los pesos base originales bajo Apache-2.0 y `USAGE_POLICY.md` |
+| Formato de pesos | GGUF (Q4_K) de 14,61 GiB, con 731 tensores (418 Q4_K + 313 F32) y 63 entradas KV; archivo complementario `noesis_halo.safetensors` (5 tensores, 8,21 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia Muse-Glimmer, en su variante 1.5-30B, entrenado con cuantización consciente del entrenamiento (QAT) a 4 bits. Los pesos lineales cuantizados se almacenan upstream en formato asimétrico `fractional_q4` con `group_size = 256`, con regla de dequantización `w = (q + offset) * scale` para `q` en `[0..15]`. La conversión a GGUF no recuantiza: cada código entero de 4 bits se reempaqueta desde `low_nibble_even_col` a los nibbles split-half de `Q4_1`, y los parámetros `d = float16(scale)` y `m = float16(offset * scale)` de cada grupo de 256 se replican en sus 8 subbloques `Q4_1` de 32 pesos.
+La model card describe la conversion de pesos en detalle pero no la arquitectura interna mas alla de la red troncal Muse-Glimmer y sus 52 capas. Los pesos originales se entrenaron con quantizacion consciente (QAT) en formato asimetrico `fractional_q4` con `group_size = 256`, donde la dequantizacion sigue `w = (q + offset) * scale` con `q in [0..15]` y todos los `offset` estrictamente negativos en los 418 tensores y 108.802.304 grupos. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni las fases de alineamiento (RLHF o DPO).
 
-Las conversiones estándar de `muse-glimmer` se aplican de forma consistente: despermutación de filas RoPE en `q_proj`/`k_proj` (`rotate_half` → `ggml` interleaved), plegado `+1.0` en LayerNorm, síntesis de pesos QK-norm (`qk_scale_factor` / `1.0`), tokenizador completo (`gpt2` / `llama4`), `eot_token_id = 200008` y plantilla de chat Jinja embebida con soporte de esfuerzo de razonamiento. La capa Noesis-Halo v2 añade 16 entradas KV `noesis_halo.*` con `version = "2.0.0"`, `memory_backend = "strict_o1_pyramid_tbcr"`, `typed_dict_6plus1 = true`, `always_on_abstention = true` y el adaptador `gist_adapter_file = "noesis_halo.safetensors"` de dimensión 256. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset ni si hubo RLHF/DPO.
+La innovacion principal de esta publicacion es el empaquetado sin recuantizacion: cada codigo entero de 4 bits `q` se reempaqueta directamente al layout de nibbles divididos de 64 elementos de `Q4_K`, fijando escalas subbloque unitarias (`sc = 1`, `m = 1`), `d = float16(scale)` y `dmin = float16(-offset * scale)`. Ademas se aplican las conversiones GGUF estandar de muse-glimmer: despermutacion de filas RoPE en `q_proj` y `k_proj` (`rotate_half` a layout intercalado de ggml), plegado LayerNorm `+1.0`, sintesis de pesos QK-norm (`qk_scale_factor / 1.0`), tokenizador completo (gpt2/llama4), `eot_token_id = 200008` y plantilla de chat Jinja embebida con soporte de "reasoning-effort". Los metadatos Noesis-Halo v2 incluyen `noesis_halo.version = "2.0.0"` y el backend de memoria `strict_o1_pyramid` (el texto de la model card aparece truncado en ese punto).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `text-generation`, etiqueta `conversational`, plantilla Jinja con soporte de esfuerzo de razonamiento).
-- Contexto largo (metadatos de 1M de contexto con caché KV híbrida SWA-2048 + Global NoPE).
-- Memoria de largo plazo mediante Noesis-Halo v2: backend `strict_o1_pyramid_tbcr`, `recall_slots = 512`, `sink_size = 4`, con absorción automática (`always_on_abstention = true`).
-- Codificador de gist temático (`NeuralTopicGistEncoder`, `d_gist = 256`) para recuperación de contexto a coste O(1) estricto.
-- Capacidades multilingües en inglés, japonés y otros idiomas (etiqueta `multilingual`).
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
-- Pensamiento con etiquetas think gestionado mediante la plantilla de chat embebida.
-- No se confirman en la información disponible tool calling, function calling, agentes multi-paso, visión (el shard 4 de visión está excluido de este repo) ni audio.
+- Generacion de texto conversacional multi-turno en ingles, japones y otros idiomas (etiqueta multilingue).
+- Contexto largo, segun la etiqueta `long-context` de la model card (longitud exacta no disponible).
+- Plantilla de chat Jinja embebida con soporte de control de esfuerzo de razonamiento ("reasoning-effort"); la model card menciona etiquetas think en el contexto de la plantilla.
+- Memoria estructurada mediante Noesis-Halo v2: backend `strict_o1_pyramid` con acceso O(1) estricto a memoria y el codificador de resumen tematico `NeuralTopicGistEncoder` (`d_gist = 256`).
+- Inferencia compatible con motores basados en llama.cpp: el autor publica el fork C++17/CUDA `Altena-Works/llama.cpp-noesis`, con carga del archivo gist mediante `llama_noesis_halo_load_gist_safetensors`.
+- Soporte de cuantizacion QAT de 4 bits sin perdida en el empaquetado a Q4_K.
+- No se documentan en las fuentes disponibles capacidades de tool calling, function calling, agentes, vision (el shard 4 del codificador visual queda excluido de esta publicacion) ni audio.
 
 ## Casos de uso
 
-- Conversación de largo recorrido con memoria persistente: el modelo mantiene el hilo entre turnos gracias a la caché KV híbrida SWA-2048 + Global NoPE y a la capa Noesis-Halo v2, que conserva hasta 512 slots de recuerdo y 4 tokens sink, adecuado para asistentes de sesiones extensas en CPU/GPU.
-- Asistente técnico bilingüe inglés-japonés: el soporte directo de ambos idiomas y la etiqueta multilingüe permiten atender documentación, tickets y consultas en japonés sin pipelines de traducción intermedios.
-- Procesamiento de documentos extensos: el respaldo de contexto de 1M declarado en metadatos y el encoder de gist (8,21 MiB, 2,1 M de parámetros) permiten resumir y recuperar información de corpus largos con recuperación O(1) en lugar de atención cuadrática completa.
-- Despliegue en hardware de consumo: al ser un GGUF `Q4_1` de 16,23 GiB, el modelo cabe en GPUs de 24 GB (RTX 4090, RTX 3090) y en servidores con CPU y memoria RAM suficiente mediante `llama.cpp`, abaratando la inferencia de un 30B cuantizado respecto a un espacio BF16.
-- Razonamiento con presupuesto ajustable: la plantilla Jinja embebida admite esfuerzo de razonamiento, útil para pipelines donde se alterna entre respuestas rápidas y cadenas de pensamiento largas según la consulta.
-- Investigación en cuantización QAT: el repositorio sirve como referencia reproducible de empaquetado `fractional_q4` (gs=256) a `ggml Q4_1` (gs=32) sin pérdida, útil para validar técnicas de compresión de modelos.
-- Integración en servicios C++17/CUDA: el motor `Altena-Works/llama.cpp-noesis` permite desplegar el modelo en entornos nativos sin dependencias de Python, con carga del adaptador companion mediante `llama_noesis_halo_load_gist_safetensors`.
+- Generacion de texto conversacional en japones e ingles: el modelo cubre ambos idiomas de forma nativa y cuenta con plantilla Jinja de chat embebida, lo que simplifica el despliegue de asistentes conversacionales con llama.cpp sin capas de adaptacion adicionales.
+- Inferencia en una unica GPU de consumidor de 16 GB: gracias al empaquetado Q4_K de 4,50 BPW (14,61 GiB) sin recuantizacion, es posible servir las 52 capas completas en tarjetas como RTX 4080, RTX 4090 o A4000, con la degradacion del QAT original intacta frente a la deconversion a BF16 y recuantizacion.
+- Evaluacion de cuantizacion QAT sin perdida: los investigadores pueden comparar directamente el GGUF Q4_K con el modelo Safetensors padre para reproducir el argumento de conservacion de la rejilla (`max_abs_diff = 0.0`), validando tecnicas de empaquetado directo de formatos cuantizados.
+- Escenarios de contexto largo: la etiqueta `long-context` indica uso previsto en tareas de documentos extensos, resumen o analisis de corpus; el codificador `NeuralTopicGistEncoder` permite construir resumenes tematicos comprimidos (`d_gist = 256`) para un sistema de memoria de acceso O(1) estricto.
+- Agentes con memoria piramidal persistente: el backend `strict_o1_pyramid` y el runtime `llama.cpp-noesis` permiten integrar recuperacion de memoria de coste constante en pipelines conversacionales de varios pasos.
+- Prototipado local en portatiles o estaciones con GPU unica: el formato GGUF es el estandar de llama.cpp, y el tamaño de 14,61 GiB encaja en configuraciones consumer con 16 GB de VRAM, reduciendo la barrera de entrada frente a pesos en BF16.
+- Archivado y distribucion de modelos cuantizados: los manifiestos `gguf_q4_k_verification.json` y `noesis_halo_verification.json` incluyen SHA-256 por archivo, lo que facilita la verificacion de integridad en despliegues reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 16,23 GiB solo de pesos `Q4_1`; con caché KV y sobrecarga de contexto, se recomiendan 20–24 GB de VRAM para ventanas largas.
-- GPU recomendadas: RTX 3090, RTX 4090, A6000 (24+ GB) para uso local; A100 40/80 GB, H100 80 GB para mayor contexto y paralelismo.
-- Compatible con GPU de consumo: sí, en tarjetas de 24 GB o superiores; en 12 GB no cabe en VRAM completa, aunque puede repartirse entre GPU y RAM con offload parcial.
-- Opciones de despliegue: `llama-cli` y `llama-server` de `Altena-Works/llama.cpp-noesis` o `llama.cpp` compatible; también formatos `gguf` en runtimes que soporten `Q4_1`. No se confirman vLLM ni TGI por no haber safetensors completos publicados en este repo (solo el companion Noesis-Halo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: 14,61 GiB para los pesos Q4_K (15.686.274.720 bytes), mas 8,21 MiB del codificador complementario y el espacio de contexto KV, que depende de la longitud de secuencia y de la configuracion del runtime (no detallada en las fuentes).
+- El autor indica explicitamente que las 52 capas caben en una sola GPU con 16 GB de VRAM.
+- GPUs recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), A4000 (16 GB), RTX 5090 (si disponible), A100/H100 (80 GB) para mayor margen de contexto y batching.
+- Cabe en GPU de consumidor de 16 GB o superiores; en GPUs de 12 GB no hay datos publicados.
+- Opciones de despliegue: llama.cpp estandar con soporte GGUF; el autor proporciona `Altena-Works/llama.cpp-noesis` (C++17/CUDA) para cargar los metadatos y el codificador Noesis-Halo v2. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF (este) | 27,85 B | 1M (metadatos) | Q4_1 (gs=32) sin recuantizar | mitnc-1.0 + Apache-2.0 aguas arriba | GGUF + safetensors companion |
-| Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF (v1) | ~30 B | no disponible | Q4_1 (presumiblemente) | no disponible | GGUF en Hub |
-| Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2 (safetensors) | 27,85 B | no disponible | INT4 QAT (safetensors) | mitnc-1.0 + Apache-2.0 | safetensors completos |
-| Muse-Glimmer-1.5-30B-INT4 (upstream) | ~30 B | no disponible | INT4 QAT (BF16 dequant) | Apache-2.0 | safetensors |
-
-No se dispone de datos de benchmarks ni de otras familias comparables (Llama, Qwen, Mistral) en la información proporcionada, por lo que no se puede establecer comparativa de rendimiento.
+| Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF (este) | 27.854 M (Q4_K, 4,50 BPW) | No disponible (etiqueta long-context) | GGUF Q4_K, 14,61 GiB | MITNC-1.0 + Apache-2.0 upstream | Empaquetado sin recuantizacion, metadatos Noesis-Halo v2 |
+| 4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2 (padre) | 27.854 M | No disponible | Safetensors, 4 bits QAT | MITNC-1.0 + Apache-2.0 upstream | Mismo modelo sin conversion GGUF; requiere GPU mayor o runtime especifico |
+| 4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF (v1) | 27.854 M | No disponible | GGUF | MITNC-1.0 + Apache-2.0 upstream | Version publica anterior, sin metadatos v2 documentados |
+| meta-models/Muse-Glimmer-1.5-30B-INT4 (upstream) | 27.854 M | No disponible | Safetensors, INT4 | Apache-2.0 + USAGE_POLICY | Modelo base original sin capa Noesis-Halo |
 
 ## Limitaciones y advertencias
 
-- Licencia no estándar: `mitnc-1.0` (`LicenseRef-MITNC-1.0`) aplicada a la conversión GGUF y añadidos Noesis-Halo v2; los pesos base upstream mantienen Apache-2.0 y un `USAGE_POLICY.md`. Es obligatorio revisar ambos textos antes de uso comercial, ya que la licencia "mitnc" no está detallada en la información disponible.
-- El shard de visión (shard 4) está excluido del repositorio, por lo que esta conversión GGUF no ofrece capacidades de visión.
-- El empaquetado `Q4_1` requiere un runtime compatible con `llama.cpp-noesis` o `llama.cpp` que respete los metadatos `noesis_halo.*`; motores genéricos pueden ignorar la capa Noesis-Halo v2 y perder sus ventajas de memoria O(1).
-- El adaptador `noesis_halo.safetensors` (8,21 MiB) debe cargarse explícitamente; sin él, las métricas `always_on_abstention` y `recall_slots` no operan.
-- No se confirman datos de entrenamiento (tokens, dataset, alineación RLHF/DPO), tampoco evaluación de sesgos, ni benchmarks de alucinación.
-- El contexto declarado como 1M está en metadatos; su funcionalidad efectiva depende del motor y de la memoria disponible, y no hay evidencia publicada de evaluación en esa longitud.
-- Se recomienda validar en producción la degradación real de perplejidad, dado que la afirmación de "lossless" proviene del autor y no hay benchmarks independientes.
+- La model card no reporta benchmarks, numero de tokens de entrenamiento ni composicion del dataset, por lo que el rendimiento real frente a modelos comparables no puede verificarse con datos publicados.
+- Riesgo de alucinacion habitual en modelos generativos de este tamano; sin datos de evaluacion disponibles.
+- La cobertura de idiomas solo se garantiza de forma explicita para ingles y japones; otros idiomas estan solo sugeridos por la etiqueta "multilingual".
+- La longitud de contexto exacta no se especifica, aunque la etiqueta indique "long-context".
+- El shard 4 del codificador visual se ha excluido de esta publicacion: si el modelo base tenia capacidades multimodales, este GGUF no las incluye.
+- Licencia dual: la conversion y las anadiduras estan bajo MITNC-1.0, mientras que los pesos base originales quedan bajo Apache-2.0 y, segun la model card, un `USAGE_POLICY.md`. Es necesario revisar ambos documentos antes de uso comercial.
+- El uso de la capa Noesis-Halo v2 y del codificador `noesis_halo.safetensors` requiere el runtime `llama.cpp-noesis` o una implementacion compatible; llama.cpp estandar puede no interpretar los metadatos `noesis_halo.*`.
+- El autor es un usuario individual (Altena Works) y el modelo base se atribuye a `meta-models`; conviene verificar la procedencia del modelo upstream antes de desplegarlo en produccion.
+- El repo pesa 33,1 GB en total pese a que el archivo Q4_K principal son 14,61 GiB; probablemente por artefactos adicionales o versiones previas (no detallado).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF
-- Modelo base safetensors: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2
-- Upstream original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
-- Repositorio Noesis-Halo v2: https://github.com/Altena-Works/Noesis-Halo
-- Motor llama.cpp-noesis: https://github.com/Altena-Works/llama.cpp-noesis
-- Versión GGUF anterior (v1): https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF
+- Modelo padre (Safetensors): https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2
+- Modelo base upstream: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Repositorio oficial Noesis-Halo: https://github.com/Altena-Works/Noesis-Halo
+- Motor de inferencia llama.cpp-noesis: https://github.com/Altena-Works/llama.cpp-noesis
+- Publicacion GGUF previa (v1): https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF
 - Licencia MITNC-1.0: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF/blob/main/LICENSE
-- Licencia Apache-2.0 upstream: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF/blob/main/LICENSE-APACHE-2.0
-- Política de uso: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF/blob/main/USAGE_POLICY.md
-- Manifiesto de verificación GGUF: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF/blob/main/gguf_verification.json
-- Verificación Noesis-Halo: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF/blob/main/noesis_halo_verification.json
+- Licencia Apache-2.0 del modelo base: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF/blob/main/LICENSE-APACHE-2.0
+- Politica de uso upstream: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF/blob/main/USAGE_POLICY.md
+- Manifiesto de verificacion Q4_K: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF/blob/main/gguf_q4_k_verification.json

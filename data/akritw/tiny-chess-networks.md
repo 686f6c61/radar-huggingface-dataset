@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Tiny Chess Networks Without Explicit Search es una coleccion de cinco redes neuronales pequenas entrenadas para jugar al ajedrez sin busqueda explicita (es decir, evaluando posiciones directamente con la red, sin minimax ni MCTS). Las publica el desarrollador akritw bajo licencia Apache 2.0 en el repositorio `akritw/tiny-chess-networks` de Hugging Face, con el codigo asociado en GitHub y una demo en navegador.
+Tiny Chess Networks Without Explicit Search es una familia de cuatro redes neuronales de ajedrez de tamaño extremadamente reducido desarrolladas por Akrit Woranithiphong, publicadas en el repositorio `akritw/tiny-chess-networks` y asociadas al artículo arXiv 2612.45989. El objetivo del trabajo es demostrar que se puede obtener una fuerza de juego razonable en ajedrez sin búsqueda explícita (sin árbol de búsqueda tipo alpha-beta ni MCTS), utilizando únicamente la evaluación de la red sobre el tablero.
 
-La coleccion cubre un rango de tamanos muy amplio, desde una red de 5.000 pesos no nulos (14.198 pesos totales) hasta una de 978.570 pesos no nulos (5.065.770 totales), con Elo de round-robin entre 1.307 y 2.017 (anclado con Lc0 T82 en 2.292). Todas las variantes se distribuyen en formato ONNX en fp16, con tamanos que van de 0,08 MiB a 9,89 MiB.
+La familia se organiza en cuatro niveles marcados (`8k`, `16k`, `123k` y `979k`), con un rango que va de 8.499 a 978.570 pesos no nulos. El nivel superior alcanza 2.017 de Elo en un torneo round-robin anclado con Lc0 T82 en 2.292 puntos, lo que resulta notable para redes de menos de 10 MiB en ONNX `fp16`. Las redes se han destilado de la red BT4 de Leela Chess Zero y se distribuyen en formato PyTorch (`.pt`) y ONNX, lo que facilita la inferencia en navegador y en entornos con recursos muy limitados.
 
-Su relevancia practica reside en que demuestran cuanto rendimiento de ajedrez se puede obtener con redes extremadamente compactas y sin arbol de busqueda, lo que las hace aptas para inferencia en navegador, dispositivos embebidos o entornos con presupuesto de computo minimo. El modelo mas grande del conjunto se acerca a los 2.000 puntos de Elo, un nivel de jugador aficionado competente, con menos de 10 MiB de pesos.
+El modelo es relevante ahora porque demuestra que es viable ejecutar motores de ajedrez neuronal en dispositivos sin GPU y en el propio navegador, con artefactos de tamaño inferior a 10 MiB, y porque sirve como caso de estudio de destilación a redes muy pequeñas sin búsqueda explícita. La licencia es Apache 2.0 para los pesos y los metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para ajedrez con cinco grupos de caracteristicas de reglas (`chess-marks`); sin busqueda explicita |
-| Parametros totales | 14.198 (`5k`), 31.230 (`8k`), 83.726 (`16k`), 609.152 (`123k`), 5.065.770 (`979k`) |
-| Parametros activos | No aplica (no es MoE); pesos no nulos: 5.000 / 8.499 / 16.498 / 123.204 / 978.570 |
-| Longitud de contexto | No disponible (modelo de evaluacion de posiciones de ajedrez, no de texto) |
-| Tipos de cuantizacion | ONNX en fp16 (tamanos publicados); el repositorio incluye checkpoints `.pt` |
-| Idiomas soportados | No disponible (dominio ajedrez, sin capacidades linguisticas) |
+| Arquitectura | Red neuronal de ajedrez sin busqueda explicita (detalles de capas no disponibles en la informacion) |
+| Parametros totales | 31.230 (`8k`), 83.726 (`16k`), 609.152 (`123k`), 5.065.770 (`979k`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Inferencia en `fp32` (`.pt`) y exportacion a `fp16` (`.onnx`); no se documentan otros formatos |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (fp16) y PyTorch (`.pt`), con `SHA256SUMS.txt` |
+| Formato de pesos | PyTorch (`.pt`) y ONNX (`.onnx`), con sumas de comprobacion en `SHA256SUMS.txt` |
 
 ## Arquitectura y entrenamiento
 
-El conjunto aplica el paradigma de "alpha-zero sin busqueda": la red recibe una representacion de la posicion del tablero y produce una evaluacion directamente, sin que el sistema ejecute ningun arbol de busqueda en tiempo de inferencia. La model card menciona cinco grupos de caracteristicas de reglas (`chess-marks`), lo que sugiere una codificacion estructurada de la posicion en lugar de un transformer generico de texto. No se detalla en la informacion disponible el tipo exacto de capas (MLP, convolucional o atencion), la profundidad ni si existen cabezas separadas de politica y valor. La nomenclatura de las cinco variantes (`5k`, `8k`, `16k`, `123k`, `979k`) corresponde al numero de pesos no nulos, lo que indica entrenamiento con poda o enmascaramiento de pesos.
+Las redes se presentan como evaluadores de ajedrez que juegan sin busqueda explicita, es decir, la seleccion de jugadas depende exclusivamente de la evaluacion de la red sobre las posiciones. La model card no detalla el numero de capas, el tipo de bloques ni la dimension de las representaciones, por lo que esa informacion debe consultarse en el articulo. El repositorio incluye codigo para ejecutar enfrentamientos entre checkpoints (`uv run match checkpoints/16k.pt checkpoints/8k.pt --games 200 --opening-moves 2 --seed 0`), lo que indica que el entrenamiento y la evaluacion se basan en partidas encontradas por pares.
 
-El entrenamiento se realizo por destilacion ("teacher distillation") de la red BT4 de Leela Chess Zero, cuyo peso ascendente no declara licencia. No se dispone de datos sobre el numero de posiciones de entrenamiento, la composition del dataset, el uso de RLHF/DPO (no aplicable al dominio) ni hiperparametros como tasa de aprendizaje o numero de epocas. El Elo de round-robin se calcula con Lc0 T82 anclado en 2.292 puntos.
+Las redes se destilaron de la red BT4 de Leela Chess Zero. La evaluacion de Elo se realizo en `fp32`; la model card advierte explicitamente de que la inferencia en `fp16` del navegador no se ha evaluado por separado. Al exportar a `fp16` ONNX, algunos pesos diminutos se redondean a cero: en `8k` pasan de 8.499 a 8.495, en `16k` de 16.498 a 16.434, en `123k` de 123.204 a 122.880 y en `979k` de 978.570 a 977.492. Tanto los `.pt` como los `.onnx` almacenan los ceros de forma densa.
+
+La familia utiliza cinco grupos de caracteristicas de reglas (`chess-marks`) y un torneo round-robin con Lc0 T82 anclado en 2.292 como referencia de Elo.
 
 ## Capacidades
 
-- Evaluacion de posiciones de ajedrez y seleccion de jugada sin busqueda explicita.
-- Cinco niveles de capacidad intercambiables segun presupuesto de computo: Elo de round-robin de 1.307 (`5k`) a 2.017 (`979k`).
-- Inferencia via ONNX Runtime en fp16, con pesos de 0,08 MiB a 9,89 MiB.
-- Ejecucion en navegador (demo publica en `chess.akritw.com`).
-- Comparacion head-to-head entre checkpoints mediante la utilidad `match` del repositorio (parametros `--games`, `--opening-moves`, `--seed`).
-- Verificacion de integridad mediante `SHA256SUMS.txt` para todos los ficheros `.pt`, `.onnx` y `.json`.
-- No dispone de capacidades linguisticas, de generacion de texto, de codigo ni de vision.
+- Juego de ajedrez sin busqueda explicita: seleccion de jugadas basada en la evaluacion directa de la red.
+- Evaluacion de posiciones en los cuatro niveles de tamano (`8k`, `16k`, `123k`, `979k`), con trade-off controlado entre tamano y fuerza (de 1.371 a 2.017 Elo).
+- Inferencia en navegador mediante ONNX `fp16`, con un artefacto de 0.11 MiB en el nivel `8k` y 9.89 MiB en el nivel `979k`.
+- Ejecucion de torneos y enfrentamientos reproducibles entre checkpoints mediante la utilidad de linea de comandos del repositorio.
+- Verificacion de integridad de los artefactos mediante `SHA256SUMS.txt`.
+- Generacion de texto, vision, audio, tool calling y agentes: no disponible (el modelo es especifico de ajedrez).
 
 ## Casos de uso
 
-- Motores de ajedrez en navegador: la variante `979k` (9,89 MiB en fp16) puede cargarse en una pagina web y evaluar posiciones sin servidor, gracias a que no requiere busqueda ni backend de computo.
-- Demo interactiva y juguetes de aprendizaje: la variante `5k` (0,08 MiB) permite incrustar un rival de nivel principiante (Elo 1.307) en aplicaciones educationales con coste de descarga despreciable.
-- Dispositivos embebidos y microcontroladores: las variantes `5k` a `16k` caben en memoria de kilobytes y se pueden ejecutar con ONNX Runtime en placas o telefonos sin acelerador grafico.
-- Evaluacion de posiciones en pipelines de analisis de partidas: usar la red como evaluador estatico (sin busqueda) para anotar rapido grandes volumenes de posiciones en bases PGN.
-- Estudio comparativo de escalado de redes: el conjunto permite entrenar y comparar cinco tamanos con el mismo pipeline, util para investigacion sobre poda de pesos y destilacion.
-- Generacion de datos de entrenamiento o etiquetado debil: la variante `979k` puede servir de profesor barato para posiciones que no requieren el nivel de un motor de busqueda.
-- Benchmark de runtime de inferencia: comparar latencias y throughput de ONNX Runtime fp16 entre plataformas con cinco cargas de trabajo de distinto tamano.
+- Motor de ajedrez en navegador: el nivel `8k` (0.11 MiB en ONNX `fp16`) puede cargarse en una pagina web para ofrecer respuestas de un evaluador neuronal de ajedrez sin backend ni GPU; el nivel `979k` (9.89 MiB) sirve cuando se requiere mas fuerza.
+- Analisis de partidas en aplicaciones moviles o embebidas: el nivel `16k` (0.21 MiB) permite inferencia con huella minima de almacenamiento y memoria en dispositivos con recursos restringidos.
+- Prototipado de pipelines de destilacion: los cuatro niveles de tamano, con parametros no nulos decrecientes de 978.570 a 8.499, permiten estudiar la relacion entre capacidad de la red y Elo (2.017 frente a 1.371) en experimentos reproducibles.
+- Ensenanza y divulgacion de ajedrez asistido por IA: un evaluador ligero y sin busqueda explita se puede integrar en aplicaciones didacticas para clasificar posiciones y sugerir jugadas con latencia baja.
+- Evaluacion comparativa de motores: la utilidad de enfrentamientos (`match`) permite enfrentar checkpoints entre si con numero de partidas, jugadas de apertura y semilla configurables para medir fuerza relativa.
+- Integracion en entornos sin dependencias pesadas: la exportacion a ONNX permite usar runtimes ligeros en lugar de una pila de PyTorch completa, reduciendo el coste de despliegue.
+- Referencia de investigacion en ajedrez neuronal sin busqueda: sirve como punto de partida para comparar variantes de arquitectura o de destilacion a partir de la red BT4 de Leela Chess Zero.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (Elo de round-robin con Lc0 T82 anclado en 2.292):
+La model card proporciona resultados de un torneo round-robin con Lc0 T82 anclado en 2.292 de Elo:
 
-| Tier | Pesos no nulos | Pesos totales | Elo round-robin | Tamano ONNX fp16 |
+| Tier | Pesos no nulos | Pesos totales | Elo round-robin | Tamano ONNX (`fp16`) |
 |---|---:|---:|---:|---:|
-| `5k` | 5.000 | 14.198 | 1.307 | 0,08 MiB |
-| `8k` | 8.499 | 31.230 | 1.371 | 0,11 MiB |
-| `16k` | 16.498 | 83.726 | 1.440 | 0,21 MiB |
-| `123k` | 123.204 | 609.152 | 1.774 | 1,32 MiB |
-| `979k` | 978.570 | 5.065.770 | 2.017 | 9,89 MiB |
+| `8k` | 8.499 | 31.230 | 1.371 | 0.11 MiB |
+| `16k` | 16.498 | 83.726 | 1.440 | 0.21 MiB |
+| `123k` | 123.204 | 609.152 | 1.774 | 1.32 MiB |
+| `979k` | 978.570 | 5.065.770 | 2.017 | 9.89 MiB |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica reportada es el Elo de round-robin interno, anclado contra Lc0 T82.
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, ya que el modelo es especifico de ajedrez.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 20 MiB para la variante `979k` en fp16 (9,89 MiB de pesos mas buffers de activacion); por debajo de 1 MiB para `5k` a `16k`. No se requiere GPU.
-- GPU recomendadas: no se requiere ninguna; cualquier CPU moderna ejecuta las cinco variantes, y las variantes pequenas funcionan incluso en WebAssembly/ONNX Runtime Web.
-- Cabe en GPU consumer: si, en cualquier GPU (incluso iGPU) y tambien en CPU y navegador.
-- Opciones de despliegue: ONNX Runtime (formato ONNX fp16 publicado), PyTorch para los checkpoints `.pt`, y el codigo del repositorio GitHub con `uv sync` para ejecutar partidas `match`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Con tamanos de 0,08-9,89 MiB se espera inferencia en el orden de sub-milisegundo a milisegundos por posicion en CPU, pero el dato no esta publicado.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los artefactos (de 0.11 MiB a 9.89 MiB en ONNX `fp16`) la huella de memoria es muy reducida en todos los niveles.
+- GPU recomendadas: no disponibles; el diseno apunta a ejecucion en CPU y en navegador, segun la demo publicada.
+- Compatibilidad con GPU de consumo: cabe en cualquier GPU de consumo e incluso en CPU, dado el tamano maximo de 9.89 MiB en `fp16`; no se detallan requisitos minimos.
+- Opciones de despliegue: inferencia con PyTorch (`.pt`), inferencia con runtime ONNX (`.onnx`) y ejecucion en navegador a traves de la demo `chess.akritw.com`.
+- Latencia y throughput: no disponibles; la model card indica que la evaluacion en `fp16` del navegador no se ha medido por separado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Busqueda | Elo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tiny Chess Networks `979k` (este modelo) | 5.065.770 totales / 978.570 no nulos | No aplica (evaluacion de posiciones) | Elo round-robin 2.017 (Lc0 T82 en 2.292) | Apache 2.0 | ONNX fp16 y `.pt`, demo web |
-| Leela Chess Zero BT4 (profesor de destilacion) | No disponible en la informacion | No aplica | Nivel de motor de juego (referencia T82 con 2.292 de ancla) | Sin licencia declarada segun la model card | Pesos upstream en Lc0 |
-| Leela Chess Zero T82 (ancla Elo) | No disponible en la informacion | No aplica | 2.292 (ancla del round-robin) | No disponible | Motor Lc0 |
-| Otras redes neurales de ajedrez sin busqueda | No disponible | No aplica | No disponible | No disponible | No disponible |
+| Tiny Chess `8k` | 31.230 totales (8.499 no nulos) | No | 1.371 | Apache 2.0 | Pesos `.pt` y `.onnx` en Hugging Face |
+| Tiny Chess `16k` | 83.726 totales (16.498 no nulos) | No | 1.440 | Apache 2.0 | Pesos `.pt` y `.onnx` en Hugging Face |
+| Tiny Chess `123k` | 609.152 totales (123.204 no nulos) | No | 1.774 | Apache 2.0 | Pesos `.pt` y `.onnx` en Hugging Face |
+| Tiny Chess `979k` | 5.065.770 totales (978.570 no nulos) | No | 2.017 | Apache 2.0 | Pesos `.pt` y `.onnx` en Hugging Face |
+| Lc0 T82 (referencia de anclaje) | No disponible | Si (MCTS) | 2.292 (anclaje) | No disponible en la informacion | Referencia externa citada |
+| Red BT4 de Leela Chess Zero (profesor) | No disponible | Si | No disponible | Sin licencia declarada segun la model card | Pesos externos |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas de la misma categoria en parametros, contexto y rendimiento mas alla del marco de referencia del autor (Lc0 BT4 y T82).
+No hay en la informacion disponible otros modelos de ajedrez neuronal de tamano comparable con datos de Elo verificables.
 
 ## Limitaciones y advertencias
 
-- No realiza busqueda explicita: la calidad de juego esta limitada a la evaluacion estatica de la red; no debe compararse con motores de busqueda de nivel similar en Elo.
-- Capacidad ajedrecistica moderada: el mejor tier (`979k`) alcanza 2.017 de Elo de round-robin interno, lejos de motores de nivel maestro.
-- Riesgo de sesgo hacia el estilo de juego del profesor BT4 de Lc0, incluida la distribucion de estilos y posiciones de la que proviene la destilacion.
-- Riesgo de alucinacion en el sentido de jugadas suboptimas o ilegales en posiciones raras si la salida no se valida con un generador de movimientos legales; la model card no especifica el mecanismo de seleccion de jugada legal.
-- Licencia del modelo: Apache 2.0 para pesos y metadatos, pero los pesos BT4 del profesor no declaran licencia, lo que conviene revisar antes de uso comercial; el repositorio incluye `THIRD_PARTY_NOTICES.txt`.
-- Sin soporte linguistico: no es adecuado para tareas de texto, codigo, vision ni conversacion.
-- Informacion de entrenamiento incompleta: no se publican dataset, numero de posiciones, hiperparametros ni curvas de entrenamiento.
-- Metricas limitadas: solo hay Elo de round-robin interno, sin benchmarks publicos independientes ni mediciones de latencia.
+- Fuerza limitada: el mejor nivel (`979k`) alcanza 2.017 de Elo, por debajo del anclaje Lc0 T82 (2.292) y lejos de motores top con busqueda.
+- Ausencia de busqueda explicita: el rendimiento depende solo de la evaluacion de la red, lo que limita la profundidad tactica frente a motores con arbol de busqueda.
+- Precesion de la evaluacion: todos los Elo se midieron en `fp32`; la inferencia en `fp16` del navegador no se ha validado por separado.
+- Perdida de pesos al exportar: la exportacion a `fp16` ONNX redondea algunos pesos pequenos a cero (por ejemplo, de 16.498 a 16.434 pesos no nulos en el nivel `16k`).
+- Almacenamiento denso: tanto `.pt` como `.onnx` guardan los ceros de forma densa, por lo que el ahorro de parametros no nulos no se traduce en un ahorro equivalente de almacenamiento.
+- Licencia del profesor: los pesos se destilaron de la red BT4 de Leela Chess Zero, cuyos pesos originales no tienen licencia declarada; esto debe revisarse antes de un uso comercial o redistribucion.
+- Idiomas y contexto: no disponibles en la informacion; el modelo no es de proposito general.
+- Sin datos de adopcion: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia externa de uso en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/akritw/tiny-chess-networks
-- Codigo en GitHub: https://github.com/AkritW/tiny-chess-networks
+- Modelo en Hugging Face: https://huggingface.co/akritw/tiny-chess-networks
+- Articulo: https://arxiv.org/abs/2612.45989
+- Codigo: https://github.com/AkritW/tiny-chess-networks
 - Demo en navegador: https://chess.akritw.com
-- Licencia Apache 2.0: https://huggingface.co/akritw/tiny-chess-networks/blob/main/LICENSE
-- Avisos de terceros: https://huggingface.co/akritw/tiny-chess-networks/blob/main/THIRD_PARTY_NOTICES.txt
-- Checksums: https://huggingface.co/akritw/tiny-chess-networks/blob/main/SHA256SUMS.txt
+- Web del autor: https://akritw.com

@@ -1,84 +1,78 @@
 # SEAS-AI/LION
 
 ## Resumen
+LION-4B-V1.0 (Lightweight Input-to-Option Network) es un modelo de decision desarrollado por SEAS-AI que, dado un estado, una instruccion y un conjunto finito de alternativas, devuelve una probabilidad para cada alternativa. No es un modelo generativo autoregresivo: utiliza el backbone de texto Qwen3.5-4B con una cabecera de lectura de opciones compacta y puertas aprendidas.
 
-LION (Lightweight Input-to-Option Network) es un modelo desarrollado por SEAS-AI publicado en Hugging Face bajo licencia Apache 2.0. A diferencia de un modelo generativo convencional, LION es un modelo discriminativo de seleccion multiple: recibe una pregunta junto con un conjunto de opciones y asigna probabilidades a cada una de ellas. Se construye sobre un decoder de texto preentrenado afinado, al que se anaden un modulo compacto de lectura de opciones (option readout) y compuertas residuales aprendidas (learned residual gates).
+La release V1.0 empaqueta el checkpoint original de LION con una interfaz orientada a JevBench, manteniendo intactos los pesos, el tokenizador y la implementacion de inferencia original. Es relevante porque propone un patron distinto al de los LLM generativos para tareas de seleccion y puntuacion, con un limite de 32.768 tokens por prompt y soporte directo para hasta 255 candidatos.
 
-El checkpoint ocupa 8,4 GB en el repositorio y se distribuye en un unico archivo `LION.safetensors`, por lo que el formato de pesos disponible es safetensors. El modelo no es un generador de texto: sus pesos requieren el motor de inferencia propio de LION para ejecutarse. La arquitectura subyacente declara 32 capas de decoder, con un modo de inferencia por defecto (`passes=2`) en el que las capas 12 a 23 se ejecutan dos veces con compuertas aprendidas.
-
-Su relevancia practica radica en que plantea un enfoque especializado para tareas de evaluacion tipo test o seleccion entre alternativas, con un limite de 32.768 tokens por prompt formateado y entrenamiento realizado sobre 507.539 preguntas con probabilidades de profesor. No obstante, la ausencia de resultados publicados, de validacion independiente y de detalles sobre el modelo base limita seriamente su evaluacion.
+El modelo se distribuye bajo licencia Apache-2.0 y requiere un motor de inferencia incluido en el repositorio, con GPU NVIDIA compatible con BF16. El repositorio ocupa 8,4 GB y no registra descargas ni likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder de texto preentrenado afinado con option readout compacto y compuertas residuales aprendidas; 32 capas de decoder |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens por prompt formateado (limite de inferencia); entrenado hasta 8.192 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`LION.safetensors`) |
+| Arquitectura | Backbone de texto Qwen3.5-4B con cabecera de lectura de opciones y puertas aprendidas; sin generacion autoregresiva |
+| Parametros totales | 4B (derivado de Qwen/Qwen3.5-4B); numero exacto no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens de prompt como limite; presupuesto de lote de 8.192 tokens; entrenamiento hasta 8.192 tokens |
+| Tipos de cuantizacion | No disponible (inferencia descrita en BF16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (runtime con componentes MIT) |
+| Formato de pesos | safetensors, con codigo personalizado (custom-code) |
 
 ## Arquitectura y entrenamiento
+LION emplea el backbone de texto Qwen3.5-4B como codificador y anade una cabecera de lectura compacta para opciones junto con puertas aprendidas. Cada pregunta se codifica de forma independiente. La configuracion por defecto es de dos pasadas: las capas de decodificador 12 a 23 se ejecutan dos veces y el resto una sola vez, con temperatura 1,0 y promedio de orden de candidatos desactivado. El motor de Decision Index tambien expone inferencia de una sola pasada.
 
-LION parte de un decoder de texto preentrenado cuyos pesos originales han sido modificados durante el afinado. Sobre esa base se anaden dos componentes: un modulo compacto de lectura de opciones que transforma las representaciones del decoder en probabilidades por opcion, y compuertas residuales aprendidas que controlan el flujo de informacion entre capas. El motor de inferencia admite dos modos: `passes=1`, que ejecuta una sola pasada por las 32 capas del decoder, y `passes=2` (por defecto), en el que las capas 12 a 23 se ejecutan dos veces con las compuertas aprendidas mientras el resto se ejecuta una sola vez. Los indices de capa empiezan en cero.
-
-El entrenamiento se realizo sobre 507.539 preguntas con probabilidades de profesor, mezclando ejemplos procedentes de pools de benchmarks publicos. El autor advierte explicitamente de que los resultados obtenidos sobre esos benchmarks publicos no deben interpretarse como estimaciones independientes en un conjunto de validacion reservado. No se realizo validacion ni ajuste de temperatura para este checkpoint, y la temperatura es 1.0. Cada pregunta se codifica de forma separada, los prompts de mas de 8.192 tokens se procesan individualmente y el motor no trunca texto: si un prompt supera el limite de 32.768 tokens, la peticion completa se marca como no soportada. Los conjuntos de opciones demasiado grandes pueden resolverse mediante eliminacion agrupada (grouped elimination).
+La lectura de opciones admite directamente hasta 255 candidatos. Para conjuntos mayores se aplica una eliminacion por grupos con semilla, tamano de grupo 16, retencion de 2 y semilla 0. Si un prompt obligatorio no cabe, el motor rechaza la solicitud completa y nunca trunca la entrada. El entrenamiento se realizo con hasta 8.192 tokens; no se especifica el volumen de tokens, la composicion del dataset ni el uso de RLHF o DPO. Tampoco se ha establecido la precision en entradas mas largas que el maximo de entrenamiento.
 
 ## Capacidades
-
-- Asignacion de probabilidades a opciones en tareas de seleccion multiple, a partir de una pregunta y un conjunto de alternativas.
-- Modos de inferencia configurables (`passes=1` y `passes=2`) sobre el mismo archivo de pesos.
-- Manejo de prompts largos: hasta 32.768 tokens por prompt formateado, con procesamiento individual por encima de 8.192 tokens.
-- Eliminacion agrupada para conjuntos de opciones que exceden el limite en una sola pasada.
-- No es un generador de texto: no produce respuestas libres, solo probabilidades sobre opciones suministradas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
+- Puntuacion de alternativas: devuelve una probabilidad para cada candidato dado un estado, una instruccion y un conjunto finito de opciones.
+- Preguntas de tipo choice, noul y ordered score a traves del servidor incluido.
+- Soporte de hasta 255 candidatos directos y eliminacion por grupos para conjuntos mayores.
+- Procesamiento de prompts de hasta 32.768 tokens, con ejecucion individual para los que superan el presupuesto de lote de 8.192 tokens.
+- Integracion con JevBench mediante el CLI oficial (ruta `remote_inproc` en `http://127.0.0.1:8777`) y con Decision Index a traves de `lion_engine:LIONEngine`.
+- No realiza generacion autoregresiva de texto, tool calling, agentes ni razonamiento multi-paso generativo.
 
 ## Casos de uso
-
-- Evaluacion automatica de examenes tipo test: el modelo recibe el enunciado y las opciones y devuelve una distribucion de probabilidad por alternativa, lo que permite puntuar con incertidumbre calibrada en lugar de una respuesta unica.
-- Clasificacion de intenciones en chatbots: si se reformula la intencion del usuario como una pregunta con un conjunto cerrado de etiquetas candidatas, LION asigna probabilidades a cada etiqueta; el limite de 32.768 tokens permite incluir historial de conversacion extenso.
-- Enrutado de tickets de soporte: cada ticket se codifica junto con las categorias disponibles y las probabilidades resultantes permiten decidir la asignacion o escalar a revision humana cuando la distribucion es plana.
-- Sistemas de recomendacion con opciones cerradas: dado un contexto de usuario y un conjunto de items candidatos, el modelo puntua cada opcion; la eliminacion agrupada permite manejar catalogos grandes que no caben en un unico prompt.
-- Evaluacion de modelos y conjuntos de datos: al estar entrenado con probabilidades de profesor sobre preguntas de benchmarks publicos, puede emplearse como referencia para comparar distribuciones de respuesta, aunque no como estimador independiente de rendimiento.
-- Filtrado previo en pipelines de generacion: como etapa de seleccion entre borradores o respuestas candidatas generadas por otro modelo, asignando probabilidad a cada candidato antes de la verificacion final.
-- Analisis de encuestas y cuestionarios: procesamiento de respuestas de opcion multiple con contexto largo, aprovechando el soporte de hasta 32.768 tokens por prompt.
+- Seleccion entre opciones en pipelines de decision: el modelo puntua cada alternativa y permite escoger la de mayor probabilidad, con hasta 255 candidatos directos y eliminacion por grupos para conjuntos mayores.
+- Evaluacion reproducida con JevBench: el servidor expone `/v1/systemone` y la ruta `/run` del CLI, de modo que se pueden ejecutar los formatos de peticion del benchmark sobre el checkpoint publicado.
+- Ranking de respuestas candidatas: las preguntas de tipo ordered score permiten ordenar alternativas generadas por otro sistema antes de devolver la final.
+- Filtrado de opciones en entornos de laboratorio: con el limite de 32.768 tokens por prompt se pueden incluir contextos largos siempre que no se supere el presupuesto de lote de 8.192 tokens sin ejecucion individual.
+- Revision de prompts demasiado largos: el motor rechaza la peticion en lugar de truncar, lo que lo hace util como control de calidad previo en sistemas donde el truncado silencioso es inaceptable.
+- Reproduccion de resultados: la release incluye metadatos de version, hashes de ficheros y la ejecucion publica de Decision Index para replicar la evaluacion en una maquina con GPU BF16.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica ademas que el entrenamiento incluyo ejemplos de pools de benchmarks publicos y que los resultados sobre esos benchmarks no deben interpretarse como estimaciones independientes en datos reservados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una ejecucion publica de Decision Index Public 0.3 para reproducibilidad, pero advierte de que su puntuacion publica no debe interpretarse como una estimacion independiente de generalizacion. Los resultados oficiales de JevBench y la puntuacion privada de Decision Index Full corresponden a los mantenedores de cada benchmark.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa 8,4 GB en safetensors; en precision nativa (16 bits) los pesos rondarian los 8 GB, por lo que la inferencia requeriria al menos esa cantidad mas el espacio de activaciones del contexto.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Encaje en GPU de consumo: no confirmado por el autor; por tamano de pesos, tarjetas con 16 GB o mas de VRAM serian el minimo razonable en precision nativa, aunque no hay datos oficiales.
-- Opciones de despliegue: el autor indica explicitamente que los pesos requieren el motor de inferencia propio de LION. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. El modo `passes=2` ejecuta dos veces las capas 12 a 23, lo que implica un coste de computo adicional frente a `passes=1`.
+- VRAM estimada: no disponible de forma explicita; el autor indica que la ejecucion se probo en una RTX 4090 de 24 GiB en BF16.
+- GPU recomendadas: NVIDIA con soporte BF16; el unico equipo documentado es RTX 4090.
+- GPU de consumo: si, segun el autor cabe en una RTX 4090 con 24 GiB.
+- Opciones de despliegue: motor de inferencia incluido en el repositorio (`serve_jevbench.py`, `lion_engine:LIONEngine`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Entorno: host Linux, con `HF_HUB_OFFLINE=1`, `TOKENIZERS_PARALLELISM=false` y `OMP_NUM_THREADS=1` en el ejemplo de arranque; el servidor escucha solo en loopback.
 
 ## Comparativa con modelos similares
-
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa con alternativas de la misma categoria.
+No disponible. En la informacion proporcionada no se identifican modelos comparables de la misma categoria (modelos de decision con lectura de opciones sobre un backbone de texto).
 
 ## Limitaciones y advertencias
-
-- No es un generador de texto: solo asigna probabilidades a opciones suministradas; no puede producir respuestas libres.
-- Dependencia de un motor de inferencia propietario del autor: los pesos no son directamente utilizables en frameworks estandar como vLLM, llama.cpp, Ollama o TGI.
-- Limite estricto de 32.768 tokens por prompt formateado; el motor no trunca y marca como no soportadas las peticiones que lo exceden.
-- Entrenado hasta 8.192 tokens: la precision por encima de esa longitud no ha sido establecida.
-- Sin validacion ni ajuste de temperatura para este checkpoint; temperatura fija de 1.0.
-- Riesgo de sobreajuste a benchmarks: el entrenamiento incluyo ejemplos de pools de benchmarks publicos, por lo que los resultados publicos no son estimaciones independientes.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero la calibracion de las probabilidades por opcion no ha sido validada.
-- Idiomas soportados: no disponible.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios.
-- Cero descargas y cero likes en el momento de la consulta, sin pipeline declarado en Hugging Face: senal de un checkpoint muy reciente y sin adopcion verificable.
+- No es un modelo generativo: no produce texto libre ni soporta tool calling o flujos de agentes.
+- El limite de contexto es de 32.768 tokens y el presupuesto de lote de 8.192; el entrenamiento solo llego a 8.192 tokens y la precision en entradas mas largas no esta establecida.
+- El motor rechaza la peticion completa si un prompt obligatorio no cabe; no hay truncado.
+- La puntuacion publica de Decision Index no debe tomarse como estimacion independiente de generalizacion.
+- Idiomas soportados no disponibles; no se documenta cobertura multilingue.
+- Tipos de cuantizacion no disponibles; la inferencia documentada es en BF16.
+- Requiere el motor de inferencia incluido y codigo personalizado (custom-code), con dependencias propias descritas en INFERENCE.md.
+- Licencia Apache-2.0 para los pesos; el runtime incluye componentes MIT, con avisos en NOTICE.md y LICENSES/.
+- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/SEAS-AI/LION
+- Version metadata: version.json (en el repositorio)
+- File hashes: LION.release.json (en el repositorio)
+- Instrucciones de inferencia: INFERENCE.md
+- Instrucciones de JevBench: JEVBENCH.md
+- Referencias de evaluacion: SUBMISSION.md
+- Avisos de licencia: NOTICE.md y LICENSES/
+- Decision Index Public 0.3 run: https://huggingface.co/datasets/SEAS-AI/LION-decision-index-results/blob/d2f9560bed5ceb62add5ddef0101028deaf064a6/runs/LION/scores.json
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

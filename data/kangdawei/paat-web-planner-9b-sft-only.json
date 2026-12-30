@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "kangdawei/PAAT-Web-Planner-9B-SFT-only",
+  "slug": "kangdawei-paat-web-planner-9b-sft-only",
+  "author": "kangdawei",
+  "url": "https://huggingface.co/kangdawei/PAAT-Web-Planner-9B-SFT-only",
+  "created_at": "2026-12-30T06:51:31.000Z",
+  "updated_at": "2026-12-30T07:59:54.000Z",
+  "license": "tbd",
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "computer-use",
+    "gui-agent",
+    "paat",
+    "planner",
+    "web",
+    "conversational",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:finetune:Qwen/Qwen3.5-9B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9653104368,
+  "parameters_human": "9.65B",
+  "storage_bytes": 19326293061,
+  "storage_human": "19.3 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Negative Balance Protection Explained: Law vs Broker Policy",
+      "url": "https://brokereviewz.com/regulation/safety/negative-balance-protection/",
+      "snippet": "Jun 5, 2026 · Negative balance protection is law on FCA, EU and ASIC retail accounts and only a revocable promise offshore. What …"
+    }
+  ]
+}

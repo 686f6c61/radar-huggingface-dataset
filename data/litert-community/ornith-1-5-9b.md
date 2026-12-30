@@ -2,99 +2,109 @@
 
 ## Resumen
 
-Ornith-1.5-9B es un modelo de lenguaje de tipo denso de 9.653 millones de parametros en su release completa (8.954 millones en el decoder de texto que incluyen estos ficheros), desarrollado por ornith-ai como post-entrenamiento de Qwen/Qwen3.5-9B. El modelo se presenta como el miembro mas ligero de la familia Ornith-1.5, disenado para despliegue eficiente en una sola GPU, y forma parte de un enfoque de auto-mejora end-to-end en el que el propio modelo genera tareas de entrenamiento, descubre estrategias de resolucion y mejora su politica mediante aprendizaje por refuerzo.
+Ornith-1.5-9B es un modelo de lenguaje de 9B parámetros de la familia Ornith-1.5, desarrollado por ornith-ai y post-entrenado a partir de Qwen/Qwen3.5-9B. La versión aquí reseñada es la conversión que mantiene litert-community al formato LiteRT-LM (.litertlm) de Google para ejecución en dispositivo (on-device) y edge, con archivos int8, Mixed INT4 y variantes para GPU. Se trata de un modelo denso pensado para despliegue en una sola GPU, orientado a razonamiento y a tareas de codigo agente, con una ventana original de 262.144 tokens que en estos ficheros queda reducida a 4096.
 
-La ficha corresponde a la conversion comunitaria de litert-community al formato `.litertlm` de Google LiteRT-LM, un runtime orientado a dispositivos edge. Se ofrecen variantes int8 (9,20 GB) y una mezcla int4/fp16 para GPU (6,03 GB), con soporte de ejecucion en CPU y en la GPU de un Mac. Es relevante ahora porque permite ejecutar en local un modelo de razonamiento y codigo agente con un contexto de 262.144 tokens en el modelos original (4096 en estos ficheros) y con resultados reportados de 70,6 en SWE-bench Verified, sin depender de infraestructura en la nube.
+Su relevancia inmediata reside en dos factores: por un lado, Ornith describe el entrenamiento de Ornith-1.5 como un proceso de auto-mejora extremo a extremo en el que el propio modelo genera tareas de entrenamiento, descubre estrategias de resolución y mejora su política mediante aprendizaje por refuerzo; por otro, la conversión a LiteRT-LM permite ejecutar el modelo en portátiles con GPU Apple Silicon mediante la ruta GPU, algo que en la práctica lo acerca a flujos de desarrollo locales sin depender de APIs externas.
 
-La arquitectura es la hibrida de Qwen3.5: 32 capas, de las cuales 24 son GatedDeltaNet de atencion lineal y 8 de atencion completa, con tamano oculto 4096 y vocabulario de 248.320 tokens. La model card advierte que estos ficheros ejecutan el modelo con el modo de pensamiento desactivado de forma fija.
+La arquitectura subyacente es la híbrida de Qwen3.5: 32 capas, de las cuales 24 usan atención lineal GatedDeltaNet y 8 usan atención completa. Los pesos distribuidos aquí corresponden solo al decodificador de texto (8.953.803.264 de los 9.653.104.368 parámetros del release original), sin la torre de visión ni la cabeza de predicción multi-token. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrida: 24 capas GatedDeltaNet (atencion lineal) y 8 capas de atencion completa (una de cada cuatro), 32 capas en total |
-| Parametros totales | 9.653.104.368 en la release; 8.953.803.264 en el decoder de texto incluido en estos ficheros |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens en el modelo original; 4096 tokens en los ficheros `.litertlm` |
-| Tipos de cuantizacion | int8; mixed int4/fp16 (activaciones GPU en fp16) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer híbrido Qwen3.5: 32 capas (24 GatedDeltaNet de atención lineal + 8 de atención completa, una cada cuatro); hidden size 4096; 16 cabezas de atención con 4 KV de 256; atención lineal con 16 cabezas clave y 32 de valor de 128; vocabulario de 248.320 tokens con embeddings sin atar |
+| Parametros totales | 8.953.803.264 en estos ficheros (solo decodificador de texto); el release completo upstream suma 9.653.104.368 incluyendo torre de visión y cabeza MTP |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens en el modelo original; 4096 tokens en los ficheros LiteRT-LM |
+| Tipos de cuantizacion | int8, Mixed INT4 (int4 mixto con fp16 en la variante GPU composite v0200) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.litertlm` (LiteRT-LM); tamano de repo 66,9 GB |
+| Formato de pesos | .litertlm (LiteRT-LM); checkpoint upstream en safetensors (bf16, ~19 GB) |
 
 ## Arquitectura y entrenamiento
 
-El decoder de texto replica la configuracion y los nombres de pesos de Qwen3.5-9B: 32 capas, tamano oculto 4096, 16 cabezas de atencion con 4 cabezas KV de 256 dimensiones, y en las capas de atencion lineal 16 cabezas de clave y 32 de valor de 128 dimensiones. El vocabulario es de 248.320 tokens con embeddings no atados. Solo las 8 capas de atencion completa mantienen una cache KV creciente (con un presupuesto de 4096 tokens en estos ficheros); las 24 capas lineales llevan una convolucion de tamano constante y estado recurrente, lo que reduce la memoria de inferencia frente a un transformer denso convencional.
+El modelo emplea la arquitectura híbrida de Qwen3.5, en la que solo las 8 capas de atención completa mantienen un KV cache creciente (con presupuesto de 4096 tokens en estos ficheros), mientras que las 24 capas de atención lineal GatedDeltaNet mantienen un estado convolucional y recurrente de tamaño constante. Esta combinación reduce el coste de memoria del contexto frente a un transformer denso clásico y explica que el modelo pueda ejecutarse con cuantización int4 en GPU de consumo. El checkpoint upstream es multimodal y lleva una cabeza de predicción multi-token, pero la conversión LiteRT-LM conserva únicamente el decodificador de texto, con la misma carga textual que `Qwen3_5ForCausalLM`.
 
-El checkpoint original es multimodal e incluye una cabeza de prediccion multi-token, pero estos ficheros solo contienen el decoder de texto, con la misma carga texto-solo que `Qwen3_5ForCausalLM` en el repositorio upstream. En cuanto al entrenamiento, Ornith describe Ornith-1.5 como un avance hacia la auto-mejora end-to-end: el modelo genera sus propias tareas, descubre estrategias y actualiza su politica con RL. No se proporcionan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. La conversion a LiteRT-LM se realizo con litert-torch (commit 115a1360) y el parche para modelos hibridos Qwen3.5 de hf-to-litertlm, probada sobre litert-lm 0.18.0 en un Mac Studio M4 Max.
+Ornith-1.5 se describe como un paso hacia la construcción de modelos fundacionales mediante auto-mejora extremo a extremo: el modelo genera sus propias tareas de entrenamiento, descubre estrategias para resolverlas y mejora su política mediante aprendizaje por refuerzo. La documentación no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La conversión a LiteRT-LM se realizó con litert-torch (commit 115a1360) y el parche híbrido de Qwen3.5 de hf-to-litertlm, probada sobre litert-lm 0.18.0 en un Mac Studio M4 Max.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: es un modelo de razonamiento, aunque estos ficheros lo ejecutan con el bloque de pensamiento vacio de forma fija (escriben las etiquetas think vacias en cada turno del asistente y en el prompt de generacion, y las respuestas contenidas son solo la respuesta final).
-- Codigo y tareas agente: etiquetado como `agentic-coding`, con resultados reportados en SWE-bench Verified y Terminal-Bench 2.1.
-- Atencion lineal hibrida que reduce el coste de memoria de la cache KV a largo contexto.
-- Ejecucion en dispositivo: backend CPU (int8) y GPU (mixed int4/fp16) mediante LiteRT-LM.
-- Multilingue: no se especifican idiomas soportados en la informacion disponible.
-- Tool calling y function calling: no se documenta en la informacion disponible; la plantilla de chat de estos ficheros se corresponde byte a byte con la renderizacion de Ornith con `enable_thinking=False` en conversaciones sin herramientas.
+- Generación de texto y razonamiento: modelo de razonamiento cuyo turno del asistente abre por defecto con un bloque delimitado por etiquetas think; en estos ficheros el pensamiento se desactiva mediante la plantilla de chat, de modo que se escriben etiquetas think vacías y la respuesta contiene solo la contestación.
+- Codificación agente: etiquetado como `agentic-coding`, con resultados reportados por el vendedor en Terminal-Bench 2.1 y SWE-bench Verified.
+- Conversación multi-turno: la plantilla de chat reproduce byte a byte las representaciones de Ornith con `enable_thinking=False` en conversaciones sin herramientas.
+- Extracción de datos estructurados: el ejemplo propio de la model card propone extraer fechas de texto libre.
+- Despliegue on-device y edge: conversión específica con soporte de backend GPU y CPU.
+- Capacidades multilingües: no disponibles en la información proporcionada (el vocabulario de 248.320 tokens sugiere cobertura amplia, pero no se detallan idiomas).
+- Visión y predicción multi-token: presentes en el checkpoint upstream, ausentes en estos ficheros.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo "Ornith-1.5-9B-Mobile": mencionado en la documentación, aunque no existe repositorio público con ese nombre en el momento de escritura; estos ficheros no corresponden a dicha variante.
 
 ## Casos de uso
 
-- Asistente de codigo local en un portatil Mac: el fichero mixed int4/fp16 de 6,03 GB se ejecuta en la GPU del Mac (medido a 45,6 tok/s en un M4 Max) y permite autocompletar, explicar y refactorizar codigo sin conexion.
-- Agente de resolucion de incidencias en repositorios: con 70,6 en SWE-bench Verified reportado por el fabricante, es adecuado para bucles agente que localizan, parchean y verifican cambios sobre un checkout de codigo.
-- Extraccion de datos estructurados en el edge: el ejemplo de la propia model card (extraer fechas de un texto) ilustra su uso en pipelines de extraccion sobre dispositivo, sin enviar datos a la nube.
-- Automatizacion de terminal y CLI: con 46,2 en Terminal-Bench 2.1 (Terminus-2), puede emplearse en tareas guiadas en linea de comandos dentro de un entorno controlado.
-- Prototipado de agentes con contexto largo: aunque estos ficheros limitan el contexto a 4096 tokens, el modelo original soporta 262.144, por lo que conviene usar el checkpoint upstream si se requiere ventana amplia.
-- Generacion asistida en aplicaciones de escritorio: al ejecutarse con LiteRT-LM en CPU o GPU local, encaja en aplicaciones que necesitan privacidad y baja dependencia de infraestructura.
-- Evaluacion de rendimiento en hardware movil: la model card menciona estado en telefono bajo la seccion de rendimiento, aunque no se han publicado cifras concretas en la informacion disponible.
+- Asistencia en desarrollo local en portátiles con Apple Silicon: la variante `mixed_int4_fp16_gpu_composite_v0200.litertlm` (6,03 GB) se ejecuta sobre la GPU de un Mac con LiteRT-LM 0.20.0 o posterior; en el M4 Max referido se midieron 45,6 tok/s en decodificación con la variante mixed_int4.
+- Agentes de código en entornos acotados: los resultados del vendedor en SWE-bench Verified (70,6) y Terminal-Bench 2.1 (46,2) lo sitúan para tareas de parcheo de repositorio y ejecución terminal en un entorno con contexto de 4096 tokens.
+- Extracción de información de documentos cortos: el ejemplo de la propia model card (extraer fechas de una frase) refleja el uso típico con la ventana de 4096 tokens: extracción de entidades y campos de correos, notas o formularios.
+- Clasificación y resumen de texto en el dispositivo: al ejecutarse en CPU con int8 (fichero de 9,20 GB) mediante LiteRT-LM 0.19.x, resulta apto para pipelines de procesamiento por lotes sin conexión a servicios externos.
+- Generación de código asistida en el editor: con temperatura 0,6 y sin penalización de presencia (recomendación de Ornith para codificación precisa), el modelo puede integrarse como autocompletado o generación de funciones en un IDE local.
+- Prototipado de asistentes de chat sin flechas de pensamiento: la plantilla incluida devuelve directamente la respuesta, adecuada para interfaces donde no se quiere exponer el razonamiento intermedio pero sí aprovechar el post-entrenamiento en razonamiento.
+- Evaluación comparativa de cuantizaciones en edge: la colección de ficheros (int8, mixed int4, composites GPU) permite medir latencia y consumo de memoria sobre el mismo modelo base en distintos backends.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el fabricante (no ejecutados por el autor de la conversion), promediados sobre cinco ejecuciones:
+Resultados reportados por el vendedor (Ornith) y no verificados en la conversión LiteRT-LM; medias de cinco ejecuciones:
 
 | Benchmark | Ornith-1.5-9B | Ornith-1.0-9B | Qwen3.5-9B |
 |---|---:|---:|---:|
 | Terminal-Bench 2.1 (Terminus-2) | 46,2 | 43,1 | 21,3 |
 | SWE-bench Verified | 70,6 | 69,4 | 53,2 |
 
-Rendimiento de decodificacion medido en la conversion: 45,6 tok/s en GPU con `Ornith-1.5-9B_mixed_int4.litertlm` sobre un Mac Studio M4 Max (medicion del 2026-10-15). No hay datos publicados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+Rendimiento de inferencia medido en la conversión: 45,6 tok/s en decodificación con `Ornith-1.5-9B_mixed_int4.litertlm` sobre la GPU de un Mac Studio M4 Max con litert-lm 0.18.0 (medición del 15 de octubre de 2026). El estado de ejecución en teléfono se remite a la sección de rendimiento de la model card, no incluida en la información proporcionada.
+
+No se han publicado en la información disponible otros resultados (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- Memoria: el fichero int8 ocupa 9,20 GB en disco y el mixed int4/fp16 para GPU 6,03 GB; el consumo en memoria es coherente con esos tamanos mas el estado de las capas lineales y la cache KV de 4096 tokens de las 8 capas de atencion completa.
-- GPU recomendadas: GPU de Apple Silicon (medido en Mac Studio y MacBook con M4 Max); no se documentan requisitos para NVIDIA. El backend GPU de LiteRT-LM esta verificado sobre Mac.
-- Consumidor: si, cabe en un Mac con Apple Silicon; no se indica soporte para GPU consumer NVIDIA con este runtime.
-- Despliegue: LiteRT-LM 0.20.0 o superior para el fichero GPU `v0200`; LiteRT-LM 0.19.x para el fichero int8 de CPU. Ejemplo: `uvx --from litert-lm==0.21.0 litert-lm run --from-huggingface-repo=litert-community/Ornith-1.5-9B Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm --backend gpu --cache no --prompt "..."`.
-- Advertencia de version: en LiteRT-LM 0.19.x no deben usarse los tres ficheros `_v0200`; los dos antiguos devuelven texto corrupto en la GPU de 0.19.2 sin error y el fichero del 2026-12-24 no se probo alli.
-- Latencia y throughput: 45,6 tok/s en GPU en M4 Max (int4 mixto); sin datos de latencia para CPU ni para telefono.
+- GPU Apple Silicon (ruta recomendada para Mac): 6,03 GB de fichero para `mixed_int4_fp16_gpu_composite_v0200.litertlm`, con LiteRT-LM 0.20.0 o posterior; probabilidad alta de primera ejecución con descarga de 6,03 GB. Medido en M4 Max a 45,6 tok/s (con la variante mixed_int4).
+- CPU de propósito general: `Ornith-1.5-9B_int8.litertlm`, 9,20 GB, indicado para LiteRT-LM 0.19.x.
+- VRAM en bf16 (si se usase el checkpoint upstream en ese formato): aproximadamente 19 GB, según Ornith, con despliegue en una sola GPU.
+- GPU de consumo: no se detallan modelos concretos (RTX 4090, A100, H100) en la información proporcionada; la conversión está validada en Mac M4 Max y el autor solo indica que el 9B es "para despliegue eficiente en una sola GPU".
+- Aceleración de cuantización en contexto: solo las 8 capas de atención completa acumulan KV cache con presupuesto de 4096 tokens; las 24 lineales mantienen estado constante.
+- Opciones de despliegue: LiteRT-LM (librería `litert-lm`, versión 0.21.0 para la ejecución de ejemplo con `uvx`; 0.18.0 y 0.19.x en las pruebas). No hay indicios de soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Precauciones de versión: no usar los ficheros `_v0200` en LiteRT-LM 0.19.2; el antiguo `Ornith-1.5-9B_int8_gpu_composite_v0200.litertlm` devuelve texto ilegible en la GPU de esa versión sin dar error, y el fichero del 24 de diciembre de 2026 no se probó allí.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Ornith-1.5-9B (LiteRT-LM) | 9,65 B (8,95 B texto) | 4096 en estos ficheros (262.144 en el original) | Terminal-Bench 2.1: 46,2; SWE-bench Verified: 70,6 | MIT | Hugging Face (litert-community y ornith-ai) |
-| Ornith-1.0-9B | 9 B (no detallado) | No disponible en la informacion | Terminal-Bench 2.1: 43,1; SWE-bench Verified: 69,4 | No disponible | Hugging Face (conversion LiteRT-LM existente) |
-| Qwen3.5-9B | 9 B | 262.144 (no confirmado en la informacion) | Terminal-Bench 2.1: 21,3; SWE-bench Verified: 53,2 | No disponible en la informacion | Hugging Face (Qwen/Qwen3.5-9B) |
+| Modelo | Parámetros | Contexto | Benchmark reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ornith-1.5-9B (estos ficheros) | 8,95B densos (texto) / 9,65B release completo | 262.144 original; 4096 en conversión | Terminal-Bench 2.1: 46,2; SWE-bench Verified: 70,6 | MIT | .litertlm en Hugging Face (4229 descargas) |
+| Ornith-1.0-9B | 9B | no disponible | Terminal-Bench 2.1: 43,1; SWE-bench Verified: 69,4 | no disponible | Conversión en litert-community |
+| Qwen3.5-9B | 9B, misma arquitectura híbrida | no disponible en la información | Terminal-Bench 2.1: 21,3; SWE-bench Verified: 53,2 | no disponible | Upstream en Hugging Face |
+
+La conversión de Ornith-1.5-9B reutiliza la ruta de conversión de las versiones previas (Ornith-1.0-9B, Qwen3.5-4B, 2B y 0.8B), lo que permite comparar tamaños de la misma familia con el mismo runtime.
 
 ## Limitaciones y advertencias
 
-- El modo de pensamiento esta desactivado de forma fija en estos ficheros: la plantilla escribe etiquetas think vacias en todos los turnos del asistente, por lo que se pierde la capacidad de razonamiento explicito que el modelo soporta por defecto.
-- Contexto truncado a 4096 tokens en los ficheros `.litertlm`, frente a los 262.144 del modelo original: no son adecuados para tareas que requieran ventana amplia.
-- Solo se incluye el decoder de texto: la torre de vision y la cabeza de prediccion multi-token del checkpoint multimodal no estan presentes.
-- Riesgo de alucinacion: no hay datos de evaluacion de fidelidad ni de tasas de alucinacion en la informacion disponible.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Idiomas soportados: no documentados; la ausencia de esta informacion impide garantizar cobertura multilingue.
-- Incompatibilidad de versiones: los ficheros `_v0200` pueden devolver texto corrupto sin error en LiteRT-LM 0.19.2 en GPU.
-- Licencia MIT en la conversion y en los metadatos, pero la licencia del modelo base Qwen3.5-9B y las condiciones de uso de los pesos derivados no se detallan en la informacion disponible; conviene verificarlas antes de uso comercial.
-- La variante anunciada "Ornith-1.5-9B-Mobile" no tiene repositorio publico en el momento de redactar la model card y no corresponde a estos ficheros.
+- Contexto reducido en la conversión: la ventana de 262.144 tokens del modelo original queda en 4096 tokens en estos ficheros; no sirven para tareas de contexto largo.
+- Sin torre de visión ni cabeza de predicción multi-token: no hay capacidades multimodales en estos ficheros, aunque el checkpoint upstream las incluya.
+- Razonamiento desactivado: no existe interruptor de pensamiento en esta plantilla; el modelo responde directamente con el bloque de etiquetas think vacío, de modo que se pierde parte del comportamiento de razonamiento por defecto.
+- Riesgo de alucinación: como modelo generativo de texto sin datos de calibración, puede producir contenido incorrecto; el ejemplo de la model card y los benchmarks no sustituyen una evaluación propia.
+- Idiomas no documentados: no se especifican idiomas soportados; conviene validar el comportamiento en castellano antes de producción.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Comportamiento incompatible entre versiones del runtime: los ficheros `_v0200` fallan sin error visible en LiteRT-LM 0.19.2 (texto ilegible en GPU); usar la versión de runtime indicada en cada fichero.
+- Variante "Mobile" inexistente en repositorio público: la documentación la menciona, pero no hay artefacto verificable al respecto.
+- Licencia MIT: permite uso comercial sin restricciones de copyleft, sin obligación de publicar modificaciones, pero se recomienda revisar el aviso de copyright de la conversión.
+- Resultados de benchmark reportados por el vendedor y no reproducidos por litert-community; no hay verificación independiente.
 
 ## Enlaces
 
-- Hugging Face (conversion LiteRT-LM): https://huggingface.co/litert-community/Ornith-1.5-9B
+- Ficha en Hugging Face: https://huggingface.co/litert-community/Ornith-1.5-9B
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio del modelo Qwen base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Herramienta de conversion hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
-- Conversion Ornith-1.0-9B: https://huggingface.co/litert-community/Ornith-1.0-9B
-- Conversion Qwen3.5-4B: https://huggingface.co/litert-community/Qwen3.5-4B
-- Conversion Qwen3.5-2B: https://huggingface.co/litert-community/Qwen3.5-2B
-- Conversion Qwen3.5-0.8B: https://huggingface.co/litert-community/Qwen3.5-0.8B
+- Herramienta hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
 - uv: https://github.com/astral-sh/uv
+- Ficheros mencionados en la model card:
+  - https://huggingface.co/litert-community/Ornith-1.5-9B/blob/main/Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm
+  - https://huggingface.co/litert-community/Ornith-1.5-9B/blob/main/Ornith-1.5-9B_int8.litertlm
+  - https://huggingface.co/litert-community/Ornith-1.5-9B/blob/main/Ornith-1.5-9B_int8_gpu_composite_v0200.litertlm
+- Conversiones de la familia: https://huggingface.co/litert-community/Ornith-1.0-9B, https://huggingface.co/litert-community/Qwen3.5-4B, https://huggingface.co/litert-community/Qwen3.5-2B, https://huggingface.co/litert-community/Qwen3.5-0.8B

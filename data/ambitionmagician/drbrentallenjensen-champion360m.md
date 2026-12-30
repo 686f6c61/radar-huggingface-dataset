@@ -1,79 +1,87 @@
 # ambitionmagician/drbrentallenjensen-champion360m
 
 ## Resumen
-Champion 360M es un modelo de lenguaje pequeno de proposito general publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se distribuye unicamente como archivo GGUF cuantizado en Q4_K_M, pensado para ejecucion local y sin conexion en Ollama o cualquier runtime compatible con llama.cpp, sin necesidad de cuenta ni servicios en la nube.
 
-El modelo cuenta con 361.821.120 parametros (aproximadamente 362M) y un repositorio de 0,3 GB. Su propuesta es ofrecer un asistente de texto minimo para tareas cotidianas en una maquina local. La relevancia actual es acotada: se trata de un artefacto pequeno, de descargas reducidas (104 descargas registradas en el Hub), que compite en el nicho de modelos de menos de 500M de parametros ejecutables en CPU o GPU de gama baja.
+Champion 360M es un modelo de lenguaje generativo de pequeno tamano (aproximadamente 361,8 millones de parametros) publicado por el investigador independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research. Se distribuye unicamente como archivo GGUF cuantizado en Q4_K_M, pensado para ejecucion local y completamente offline mediante Ollama o cualquier runtime compatible con llama.cpp, sin dependencia de la nube ni de cuentas de usuario.
 
-No se documentan arquitectura interna, longitud de contexto, datos de entrenamiento ni resultados de evaluacion en la informacion disponible. El modelo esta etiquetado exclusivamente para ingles y bajo licencia Apache-2.0.
+El modelo se presenta como un modelo generalista de proposito cotidiano para uso local, con soporte exclusivo del idioma ingles segun los metadatos del Hub y la model card. Su relevancia practica reside en el formato: un unico archivo GGUF de aproximadamente 0,3 GB que se carga en hardware modesto y permite prototipar inferencia de texto sin infraestructura externa.
+
+No se publican en la informacion disponible detalles sobre la arquitectura concreta, los datos de entrenamiento, el proceso de alineacion ni el contexto maximo soportado, por lo que esta ficha refleja exclusivamente los datos verificables en el Hub y en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el autor solo indica que es un modelo de lenguaje GGUF ejecutable en llama.cpp) |
+| Arquitectura | no disponible |
 | Parametros totales | 361.821.120 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo de 0,3 GB) |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-La informacion disponible no detalla la arquitectura del modelo: la model card no indica si se trata de un transformer denso, un modelo hibrido u otra variante. Tampoco se especifica el numero de capas, la dimension del modelo, el mecanismo de atencion, el vocabulario ni si emplea un tokenizador concreto. La unica referencia tecnica verificable es el numero total de parametros (361.821.120) y el formato de distribucion (GGUF Q4_K_M).
 
-No hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, el metodo de alineacion (RLHF, DPO u otros) ni si se aplico alguna tecnica de destilacion. Tampoco consta informacion sobre decodificacion especulativa, atencion lineal u otras innovaciones. Cualquier afirmacion sobre estos puntos seria especulativa.
+No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de transformer, atencion, capas, dimensiones de embedding) en la informacion disponible. Los metadatos del Hub unicamente indican el recuento de parametros (361.821.120) y que la libreria asociada es `gguf`, lo que implica un artefacto de pesos preparado para llama.cpp.
+
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, si se aplico RLHF, DPO u otra tecnica de alineacion, ni innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion alternativa. Cualquier afirmacion al respecto seria especulativa y no se recoge en esta ficha.
 
 ## Capacidades
-- Generacion de texto en ingles: es la capacidad declarada por el pipeline (`text-generation`) y la unica documentada.
-- Uso conversacional y de asistencia simple: la model card menciona su empleo para "uso local cotidiano" y ofrece un prompt de ejemplo sobre diferencias entre sumario y esquema.
-- Ejecucion offline: al distribuirse como GGUF, puede ejecutarse sin conexion a Internet.
-- Compatibilidad con Ollama: el autor documenta el comando `ollama run ambitionmagician/drbrentallenjensen-champion360m`.
-- Tool calling / function calling: no disponible.
+
+- Generacion de texto en ingles, orientada a consultas cotidianas segun la descripcion del autor.
+- Ejemplo de prompt incluido en la model card: explicacion en lenguaje llano de la diferencia entre un resumen y un esquema.
+- Ejecucion local y offline mediante Ollama (`ollama run ambitionmagician/drbrentallenjensen-champion360m`) o cualquier runner compatible con llama.cpp.
+- Compatibilidad declarada con endpoints (tag `endpoints_compatible` en el Hub).
+- Soporte de tool calling / function calling: no disponible en la informacion.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el modelo esta etiquetado unicamente para ingles.
-- Vision, audio o modo thinking: no disponible.
+- Capacidades multilingues: no disponible; el modelo declara unicamente ingles.
+- Capacidades adicionales (modo pensamiento, vision, audio): no disponible.
 
 ## Casos de uso
-- Asistente conversacional local sin conexion: el modelo se puede ejecutar en Ollama en un portatil o estacion de trabajo y utilizarse para consultas sencillas en ingles sin exponer datos a servicios externos.
-- Prototipado rapido de pipelines de generacion de texto: al ser un GGUF de 0,3 GB y con el comando de Ollama documentado, sirve para validar integraciones antes de pasar a modelos mayores.
-- Generacion de textos cortos y borradores en ingles: para resumenes, esquemas o explicaciones simples, tal como sugiere el ejemplo de la model card (explicar la diferencia entre un sumario y un esquema).
-- Entorno educativo y pruebas de llama.cpp: adecuado como banco de pruebas para aprender a desplegar modelos en CPU/GPU de gama baja con cuantizacion Q4_K_M.
-- Evaluacion comparativa de modelos pequenos: como referencia de baseline para investigacion sobre modelos de ~360M de parametros en tareas en ingles.
-- Demos de espacio reducido: puede integrarse en aplicaciones de escritorio o contenedores minimos donde el tamano del artefacto (0,3 GB) es restrictivo.
 
-Nota: la model card advierte explicitamente de que el modelo "puede ser fluido y estar equivocado" y "no sustituye el juicio profesional autorizado", por lo que los casos de uso anteriores deben entenderse como escenarios exploratorios, no como aplicaciones en produccion sin validacion humana.
+- Asistente de escritura local en inglés: ejecutado con Ollama en un portatil sin GPU dedicada, el modelo puede proponer borradores, reescribir frases y explicar conceptos en lenguaje llano, aprovechando el archivo Q4_K_M de ~0,3 GB.
+- Prototipado de aplicaciones de texto sin nube: desarrolladores que necesitan validar un flow de generación de texto en local antes de migrar a un modelo mayor, usando el repo de 0,3 GB como dependencia ligera.
+- Entornos con restricciones de privacidad: al ejecutarse completamente offline con llama.cpp u Ollama, evita el envío de prompts a servicios externos, lo que encaja en pruebas de concepto sobre datos sensibles.
+- Educacion y demostraciones: su tamano permite mostrarlo y ejecutarlo en talleres o demos de formacion sobre modelos generativos en equipos de gama media.
+- Pruebas de infraestructura de inferencia: sirve para validar pipelines con Ollama, llama.cpp o wrappers compatibles antes de integrar modelos de mayor contexto o capacidades.
+- Laboratorio de evaluacion independiente: util como baseline minimo para comparar latencia y calidad en hardware modesto dentro de experimentos reproducibles.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: con Q4_K_M y 361.821.120 parametros, el archivo ocupa aproximadamente 0,3 GB (tamano del repo). La carga completa en memoria deberia situarse en un orden similar, aunque no se especifica el overhead exacto de runtime.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, el modelo es apto para GPU consumer de gama media y baja, pero el autor no publica recomendaciones.
-- Cabe en GPU consumer: si, atendiendo al tamano del archivo (0,3 GB en Q4_K_M). No se detallan modelos concretos.
-- Ejecucion en CPU: viable de forma razonable por tamano, segun la naturaleza de los GGUF en llama.cpp; no se publican cifras.
-- Opciones de despliegue: Ollama (documentado por el autor) y cualquier runtime compatible con llama.cpp. La tag del Hub incluye `endpoints_compatible`.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia: por debajo de 1 GB con la unica cuantizacion publicada (GGUF Q4_K_M; repo de 0,3 GB).
+- GPU recomendadas: no se especifican en la model card; por tamano y cuantizacion es asequible en GPU de consumo e incluso en CPU.
+- Cabe en GPU de consumo: sí, con amplio margen, en tarjetas con al menos 1 GB de VRAM.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-champion360m`) y cualquier runner compatible con llama.cpp.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Champion 360M (este modelo) | 361.821.120 | no disponible | Apache-2.0 | GGUF Q4_K_M | Publicado por investigador independiente; 104 descargas registradas |
-| Alternativas de ~360M | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de modelos comparables en la informacion disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Datos en esta ficha |
+|---|---|---|---|---|---|---|
+| Champion 360M (ambitionmagician) | 361.821.120 | no disponible | en | Apache-2.0 | GGUF Q4_K_M | Esta ficha |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | No constan datos verificados en la informacion proporcionada |
 
-No se dispone de informacion sobre modelos comparables en la misma categoria (modelos de ~360M de parametros) dentro de la informacion suministrada, por lo que la comparativa cuantitativa no puede elaborarse.
+No se dispone de datos verificados de modelos comparables en la informacion proporcionada, por lo que no se establece una comparativa cuantitativa. Por tamano, la comparativa natural seria con modelos de la franja 300M–400M en formato GGUF; no obstante, no se incluyen nombres ni cifras por no estar en las fuentes.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados, pero al no existir informacion sobre el dataset de entrenamiento no es posible descartar sesgos heredados del corpus.
-- Riesgo de alucinacion: la propia model card advierte de que el modelo "puede ser fluido y estar equivocado" y que no sustituye el juicio de un profesional autorizado. Recomienda verificar contra fuentes primarias.
-- Limitacion de idioma: etiquetado solo para ingles (`en`); no hay evidencia de soporte para castellano u otros idiomas.
-- Limitaciones de contexto: longitud de contexto no disponible; al ser un modelo de 360M no cabe esperar ventanas largas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero no consta la procedencia de los datos de entrenamiento, lo que puede ser relevante para auditorias.
-- Caveats para produccion: no hay benchmarks publicados, no hay informacion sobre arquitectura ni entrenamiento, y el autor es un investigador independiente sin proceso de evaluacion independiente documentado. No se recomienda su uso en produccion sin evaluacion propia.
-- Numero de descargas muy bajo (104) y cero likes, lo que indica adopcion minima y escasa validacion por la comunidad.
+
+- El propio autor advierte que es un modelo pequeno, capaz de ser "fluent and wrong" (fluido pero equivocado), y que no sustituye el juicio profesional licenciado.
+- Riesgo de alucinacion relevante dado el reducido numero de parametros; conviene verificar cualquier afirmacion critica contra fuentes primarias.
+- Limitacion de idioma: los metadatos del Hub y la model card declaran unicamente ingles, sin soporte documentado para castellano ni otros idiomas.
+- Longitud de contexto no documentada: no hay garantia publicada sobre el maximo de tokens de entrada/salida.
+- Licencia Apache-2.0: uso comercial permitido con atribucion y cumplimiento de las obligaciones de la licencia (incluida la de notificar cambios significativos en copias distribuidas).
+- Publicado por un investigador independiente, sin documentacion de entrenamiento publicada: auditar el origen de los datos antes de uso en produccion.
+- Unica cuantizacion publicada (Q4_K_M): no hay versiones de mayor precision ni pesos sin cuantizar en el repo.
+- La model card promociona materiales de pago (kit Pro en Gumroad): no afecta a la licencia del modelo, pero conviene separar el contenido del producto del artefacto tecnico.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-champion360m
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-champion360m
+- Tienda del autor (referenciada en la model card): https://drbrentallenjensen.gumroad.com
+- Repositorio de Ollama (runtime recomendado en la model card): no disponible en la informacion proporcionada
+- Paper, blog o demo: no disponible en la informacion proporcionada

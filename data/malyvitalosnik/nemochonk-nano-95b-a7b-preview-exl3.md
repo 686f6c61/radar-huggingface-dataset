@@ -2,105 +2,106 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-exl3 es una cuantización no oficial en formato EXL3/Shelf del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral AI, publicada por el usuario MalyVitalosnik. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 95.000 millones de parámetros totales y aproximadamente 6.700 millones activos por token, pensado para generación de texto en contextos muy largos.
+NemoChonk-Nano-95B-A7B-Preview-EXL3 es una cuantizacion comunitaria en formato EXL3 del modelo multimodal NemoChonk-Nano-95B-A7B-Preview de Mistral, publicada por el usuario MalyVitalosnik. El modelo original es un transformer MoE de tipo Mixtral 5 con vision, orientado a tareas image-text-to-text, que combina un encoder visual Pixtral en BF16 con un modelo de lenguaje de aproximadamente 6,7B de parametros activos por token.
 
-El paquete ofrece dos builds completas y alternativas: una de 2,1 bits por peso (26,66 GB) para una única GPU de 32 GB, y otra de 4,6 bits por peso (57,73 GB) para dos GPU de 32 GB. La versión de 4,6 bpw conserva los pesos de los expertos enrutados y la capa MTP en el formato MXFP4 original del modelo base, lo que minimiza la pérdida de calidad.
-
-La relevancia de esta publicación radica en que permite ejecutar un MoE de 95B con ventanas de contexto de hasta 524.288 tokens en hardware de consumo profesional (Radeon AI PRO R9700 de 32 GB) mediante el motor Shelf sobre ROCm. No obstante, se trata de builds no oficiales, solo texto (sin codificador visual) y limitadas al motor Shelf; no son compatibles con ExLlamaV3, TabbyAPI, Transformers, vLLM ni llama.cpp.
+La cuantizacion en EXL3 (formato de Shelf) reduce el peso del modelo para que pueda ejecutarse en GPU Radeon AI PRO R9700 (arquitectura gfx1201, ROCm). Se ofrecen dos variantes: 2.1bpw (30,05 GB, una tarjeta de 32 GB) y 3.94bpw (51,96 GB, dos tarjetas de 32 GB), ambas con el mismo encoder visual de 3,34 GB. La ficha es relevante para desarrolladores que quieran desplegar inferencia multimodal de Mistral en hardware AMD con soporte ROCm y memoria limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), con capa MTP (multi-token prediction) en el build de 4,6 bpw |
-| Parametros totales | 95.000 millones (95B) |
-| Parametros activos | Aproximadamente 6.700 millones (6,7B) por token |
-| Longitud de contexto | 393.216 tokens (build 2,1 bpw, una petición); 2 x 524.288 tokens (build 4,6 bpw, dos peticiones concurrentes) |
-| Tipos de cuantizacion | EXL3 en dos niveles: 2,13 bpw (decoder) y 4,62 bpw (decoder); embeddings y head de salida en int8; expertos enrutados y capa MTP en MXFP4 (build 4,6 bpw); KV cache en FP8 |
+| Arquitectura | Transformer MoE (Mixtral 5) con encoder visual Pixtral BF16, patch merger y adapter de lenguaje |
+| Parametros totales | 95B (segun el nombre del modelo base; no disponible en detalle) |
+| Parametros activos | ~6,7B por token (segun model card) |
+| Longitud de contexto | Hasta 411.648 tokens verificados en configuracion warm con MTP y KV cache FP8; 8.192 tokens en configuracion estandar verificada |
+| Tipos de cuantizacion | EXL3: 2.1 bits por peso (2.1bpw) y 3.94 bits por peso (3.94bpw); KV cache FP8 opcional con MTP |
 | Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | safetensors con cuantización EXL3 (formato Shelf, con etiquetas exl3, shelf y quantized) |
+| Licencia | mistral-5-ecosystem-open-weight-license (other) |
+| Formato de pesos | safetensors (exl3, shelf); vision.safetensors en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una arquitectura Mixture of Experts de Mistral AI con 95B de parámetros totales y unos 6,7B activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso equivalente. La model card menciona una capa MTP (multi-token prediction), presente en el build de 4,6 bpw, que se utiliza para decodificación especulativa con 3 drafts (`--mtp-drafts 3`).
+El modelo base NemoChonk-Nano-95B-A7B-Preview es un Mixtral 5 multimodal con arquitectura MoE (Mixture of Experts) de 95B de parametros totales y aproximadamente 6,7B activos por token. Integra un encoder visual Pixtral en BF16 junto con un patch merger y un adapter de lenguaje que trasladan las representaciones visuales al espacio del modelo de lenguaje. Soporta prediccion multi-token (MTP), funcionalidad que la cuantizacion 3.94bpw conserva y que la 2.1bpw no incluye.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. La cuantización EXL3 realizada por el autor no implica reentrenamiento: se trata de una compresión de pesos que, en el build de 4,6 bpw, mantiene el formato MXFP4 original en experto enrutados y capa MTP. La capa de embeddings y la head de salida se mantienen en int8 en ambos builds. Ambas builds eliminan el codificador visual y son exclusivamente de texto, aunque `config.json` conserva la configuración de visión del modelo original.
+La cuantizacion ha sido realizada por la comunidad para el runtime Shelf (kusuriya-labs/shelf), no por Mistral. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, si hubo RLHF o DPO, ni innovaciones de entrenamiento del modelo base. La model card indica que las pruebas realizadas por el cuantizador se limitaron a imagenes PNG sinteticas y a comprobaciones aritmeticas simples; no se han realizado benchmarks formales de precision ni evaluaciones con fotografias reales u OCR.
 
 ## Capacidades
 
-- Generación de texto en inglés (idiomas adicionales no disponibles).
-- Razonamiento de alto esfuerzo, con presupuesto de tokens de inferencia configurable (`--inference-budget-tokens` de hasta 131.072 tokens).
-- Conocimiento científico y razonamiento tipo GPQA Diamond, medido en 83,1% (2,1 bpw) y 87,3% (4,6 bpw) sobre 166 preguntas.
-- Procesamiento de contextos muy largos: 393.216 tokens en una GPU y 2 x 524.288 en dos GPU con KV cache FP8.
-- Decodificación especulativa mediante MTP con 3 drafts en el build de 4,6 bpw.
-- Procesamiento concurrente de peticiones: hasta 2 en el build 4,6 bpw y 1 en el build 2,1 bpw.
-- No incluye capacidades de visión (el codificador visual se ha eliminado y `--no-vision` es obligatorio).
-- No hay información disponible sobre tool calling, function calling ni uso agéntico.
+- Generacion de texto y razonamiento en modo multimodal image-text-to-text.
+- Entrada de imagenes y texto con salida de texto, incluyendo multiples imagenes por peticion.
+- Comprension visual basica verificada: identificacion de colores, patrones (rayas horizontales blanco y negro) y disposicion espacial.
+- Razonamiento aritmetico simple (verificado: `17 * 23 = 391`, `23 * 29 = 667`).
+- Tool calling / function calling: la model card confirma que el modelo devolvio correctamente una llamada a herramienta.
+- Streaming de respuestas.
+- Prediccion multi-token (MTP) en la variante 3.94bpw, con borrador de 3 tokens y KV cache FP8.
+- Contexto largo: hasta 411.648 tokens en configuracion verificada con dos tarjetas R9700.
+- Rechazo de datos de imagen malformados con HTTP 400 (comportamiento del servidor Shelf).
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Analisis de documentos largos: el modelo puede ingerir hasta 393.216 tokens en una única GPU de 32 GB (build 2,1 bpw), lo que permite analizar libros completos, expedientes o repositorios de código en una sola petición.
-- Investigación científica asistida: su resultado de 87,3% en GPQA Diamond (build 4,6 bpw) lo hace adecuado para responder preguntas de nivel posgrado en física, química y biología, con presupuesto de razonamiento alto.
-- Procesamiento de dos contextos simultáneos muy largos: el build 4,6 bpw soporta dos peticiones concurrentes de 524.288 tokens, útil para comparación de documentos, revisión de contratos o fusión de información entre dos fuentes extensas.
-- Generación de texto en entornos con restricciones de VRAM: el build 2,1 bpw cabe en una única GPU de 32 GB con un pico medido de 29,95 GB, permitiendo desplegar un MoE de 95B en hardware de una sola tarjeta.
-- Razonamiento en servidor local con privacidad: el despliegue mediante `shelf-server` en loopback sobre Radeon AI PRO R9700 permite ejecutar un modelo de 95B en infraestructura propia sin envío de datos a terceros.
-- Decodificación especulativa para reducir latencia: la capa MTP con 3 drafts del build 4,6 bpw acelera la generación en escenarios de razonamiento largo, donde el modelo consume una media de 5.869 tokens de salida por respuesta correcta en GPQA.
-- Validación de cuantizaciones: el repositorio incluye `SHA256SUMS` y`meta.yaml` para reproducibilidad, útil en entornos de evaluación de impacto de cuantización sobre calidad.
+- Atencion al cliente multimodal: el modelo gestiona conversaciones multi-turno con imagenes adjuntas (capturas, fotos de producto) y contexto largo de hasta 411.648 tokens, lo que permite mantener historial extenso sin truncar.
+- Procesamiento de documentos con imagenes en pipelines de vision: extraccion de informacion de capturas o imagenes sinteticas y respuesta textual, desplegable en una o dos Radeon R9700.
+- Razonamiento aritmetico asistido en entornos con restricciones de memoria: el modelo resuelve operaciones basicas verificadas y puede integrarse en asistentes de calculo sobre GPU AMD.
+- Agentes con tool calling: el soporte de function calling verificado permite construir agentes que invocan APIs externas y encadenan varios pasos de razonamiento.
+- Despliegue en infraestructura AMD con ROCm: alternativa para organizaciones con GPUs Radeon AI PRO R9700 que no quieren depender de CUDA, usando Shelf como servidor.
+- Prototipado de aplicaciones multimodal con contexto muy largo: la ventana de 411.648 tokens verificada con MTP y KV cache FP8 permite experimentar con tareas de recuperacion sobre corpus extensos.
+- Evaluacion comparativa de cuantizaciones EXL3: util para estudiar el compromiso entre bits por peso (2.1 vs 3.94) y calidad de inferencia en hardware de 32 GB.
 
 ## Benchmarks y rendimiento
 
-Resultados en GPQA Diamond (166 de las 198 preguntas, seed 0, Shelf, razonamiento alto, temperatura 1, `min_p` 0,005, hasta 32.768 tokens de salida):
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Build | Aciertos de 166 | Precision | Cortes | Tokens de salida por acierto | Media de tokens de salida |
-|---|---|---|---|---|---|
-| EXL3 2,1 bpw (26,66 GB) | 138 | 83,1% | 10 | 8.042 | 6.686 |
-| EXL3 4,6 bpw (57,73 GB) | 145 | 87,3% | 7 | 6.719 | 5.869 |
-| Original | 144 | 86,7% | 8 | 7.096 | 6.155 |
+La model card solo reporta verificaciones funcionales: identificacion de colores y patrones en imagenes sinteticas, dos multiplicaciones (`17 * 23 = 391`, `23 * 29 = 667`), devolucion de tool call, rechazo HTTP 400 ante imagen malformada y comprobacion de checksums. Tiempos de carga verificados:
 
-Diferencia frente al original en seed 0: el build 4,6 bpw se desvía +0,6 puntos porcentuales (-3,0 a +4,2) y el build 2,1 bpw se desvía -3,6 puntos (-7,8 a +0,6), con un ratio de tokens de salida por acierto de 1,13 (1,01 a 1,29) respecto al original.
-
-Con dos seeds (332 respuestas), el build 2,1 bpw obtuvo 274 aciertos (82,5%) con 18 cortes, frente a 257 aciertos (77,4%) de la cuantización UD-IQ2_XXS de Unsloth en `llama.cpp` (los datos adicionales sobre este último punto están truncados en la model card).
+| Variante | Hardware | Tiempo de carga | Contexto | Notas |
+|---|---|---|---|---|
+| 3.94bpw | 2 x Radeon AI PRO R9700 | 6 min 23 s (cold start) | 8.192 | --no-mtp, 1 peticion concurrente |
+| 3.94bpw | 2 x Radeon AI PRO R9700 | 2 min 22 s (warm start) | 411.648 | --mtp --mtp-drafts 3, KV FP8, 30,5 GiB arena por tarjeta |
+| 2.1bpw | 1 x Radeon AI PRO R9700 | 1 min 11 s | 8.192 | --no-mtp, 30,5 GiB arena |
 
 ## Requisitos de hardware
 
-- Build 2,1 bpw: 1 GPU de 32 GB; pico de VRAM de 29,95 GB con 4,25 GB libres, una petición de 393.216 tokens, KV cache FP8 y sin offload. Contenedor limitado a 46 GB de memoria con `memlock` ilimitado.
-- Build 4,6 bpw: 2 GPU de 32 GB; pico de 33,54 GB y 33,51 GB (unos 665 MB libres por tarjeta) con dos peticiones de 524.288 tokens, KV cache FP8 y MTP. Contenedor limitado a 60 GB de memoria.
-- GPU probadas: Radeon AI PRO R9700 (32 GB, gfx1201) con ROCm 7.2.4. No se han probado A100, H100 ni RTX 4090.
-- Motor requerido: Shelf en el commit `eecc10e745ab7da4465fd98f9ac83b0c9a5293e0`, compilado para gfx1201. ExLlamaV3, TabbyAPI, Transformers, vLLM y llama.cpp no están soportados y no deben cargar estos archivos.
-- Servidores: `shelf-server` (HTTP en loopback) probado con 2,1 bpw; `shelf-compute mistral5 --serve-stdio` (JSON Lines en stdin/stdout) probado con 4,6 bpw.
-- Throughput y latencia: no disponibles de forma explícita; la model card solo indica 6.719 y 8.042 tokens de salida por respuesta correcta en GPQA para los builds 4,6 y 2,1 respectivamente.
+- VRAM: 2.1bpw ocupa 30,05 GB en disco y cabe en una Radeon AI PRO R9700 de 32 GB con arena de 30,5 GiB; 3.94bpw ocupa 51,96 GB y requiere dos tarjetas de 32 GB (arena de 30,5 GiB por tarjeta).
+- GPU recomendada: Radeon AI PRO R9700 (gfx1201, ROCm 7.2.4) es el hardware validado. No hay datos para A100, H100 ni RTX 4090.
+- GPU consumer: no se dispone de verificacion en GPU consumer; el modelo completo no cabe en una consumer GPU de 24 GB en ninguna de las configuraciones publicadas.
+- Despliegue: Shelf (servidor `shelf-server`), revision concreta c1703f3fac, con dependencias Python (PyTorch, Pillow, NumPy, opencv-python-headless, safetensors, regex) para el encoder visual en CPU FP32 (tambien valido). Requiere aplicar el patch `shelf-mistral5-timeout.patch` y, con ROCm 7.2.4, el patch `shelf-rocm-7.2.4.patch`.
+- Latencia y throughput: no se han publicado mediciones; solo tiempos de carga como se indica en la seccion de benchmarks.
+- El modelo no se distribuye en GGUF, vLLM, Ollama ni TGI segun la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GPQA Diamond | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-exl3 (4,6 bpw) | 95B totales, 6,7B activos | 2 x 524.288 tokens | 87,3% (166 preguntas) | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| NemoChonk-Nano-95B-A7B-Preview-exl3 (2,1 bpw) | 95B totales, 6,7B activos | 393.216 tokens | 83,1% (166 preguntas) | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| NemoChonk-Nano-95B-A7B-Preview (original) | 95B totales, 6,7B activos | No disponible | 86,7% (166 preguntas) | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| Unsloth UD-IQ2_XXS GGUF (26,76 GB) | 95B totales, 6,7B activos | No disponible | 77,4% (332 respuestas, 2 seeds) | Sin datos (deriva del modelo base) | Hugging Face, llama.cpp |
+| NemoChonk-Nano-95B-A7B-Preview-EXL3 (este) | 95B totales, ~6,7B activos | Hasta 411.648 verificados | EXL3 2.1bpw / 3.94bpw | mistral-5-ecosystem-open-weight-license | Disponible (21 descargas, 0 likes) |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales, ~6,7B activos | No disponible | BF16 | mistral-5-ecosystem-open-weight-license | Disponible en Hugging Face |
+| Revision 4.6bpw (version anterior) | 95B totales, ~6,7B activos | No disponible | EXL3 4.6bpw (~61,1 GB estimado) | mistral-5-ecosystem-open-weight-license | Disponible en commit e64b6d19 |
+| Otros modelos MoE multimodales comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Builds no oficiales: ni Mistral ni los autores de Shelf han creado ni respaldado estas cuantizaciones.
-- Solo texto: el codificador visual está eliminado; es obligatorio usar `--no-vision` y no se pueden procesar imágenes.
-- Compatibilidad restringida: solo funcionan con el motor Shelf en el commit indicado sobre gfx1201 y ROCm 7.2.4; no cargan en ExLlamaV3, TabbyAPI, Transformers, vLLM ni llama.cpp.
-- MTP ausente en 2,1 bpw: es obligatorio pasar `--no-mtp` porque los tensores correspondientes no están en los archivos.
-- Pérdida de precisión: el build 2,1 bpw se desvía -3,6 puntos porcentuales en GPQA respecto al original y el autor advierte de una pequeña pérdida de precisión "probable".
-- Idiomas: no hay datos publicados sobre cobertura multilingüe; solo se ha verificado inglés.
-- Licencia: sujeta a mistral-5-ecosystem-open-weight-license; hay que revisar `LICENSE.md` antes de cualquier uso comercial.
-- Riesgo de alucinación: no se han publicado evaluaciones de tasas de alucinación ni de sesgos.
-- Hardware específico: no hay pruebas publicadas en GPU NVIDIA; los resultados y configuraciones están limitados a Radeon AI PRO R9700.
-- Repo de 84,4 GB: descargar sin filtros incluye ambas builds; es necesario usar `--include` para descargar solo una.
-- `SHA256SUMS` no cubre `README.md`.
+- Modelo cuantizado: la cuantizacion a 2.1 y 3.94 bits por peso introduce perdida de precision; el autor no ofrece evaluacion equiparable entre 3.94bpw y 4.6bpw, ni respecto al modelo BF16.
+- Las pruebas del autor se han realizado exclusivamente con imagenes PNG sinteticas. No se han probado fotografias reales ni OCR, por lo que su rendimiento en vision del mundo real esta sin verificar.
+- No hay resultados de benchmarks publicados (MMLU, HumanEval, GSM8K, etc.), lo que impide evaluar su calidad frente a alternativas.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no evaluado; no hay datos experimentales.
+- Soporte de idiomas: no disponible en la model card; no se puede asumir calidad en castellano.
+- Requiere entorno especifico: Shelf con revision fijada, parches para ROCm 7.2.4 y para el timeout de carga; fuera de ese entorno el despliegue puede fallar o no ser reproducible.
+- La licencia "mistral-5-ecosystem-open-weight-license" es de tipo "other"; es necesario revisar el archivo LICENSE.md del repo para conocer las restricciones de uso comercial antes de produccion.
+- Tamano del repositorio (136,4 GB) incluye todas las variantes y versiones anteriores; descargar solo la carpeta de la variante deseada.
+- La variante 2.1bpw no conserva MTP, por lo que no dispone de decodificacion especulativa ni del beneficio de la misma en contexto largo.
+- El modelo se publica con 21 descargas y 0 likes: es una cuantizacion muy reciente (creada el 24 de diciembre de 2026), sin adopcion comunitaria contrastada.
 
 ## Enlaces
 
-- Hugging Face (cuantización): https://huggingface.co/MalyVitalosnik/NemoChonk-Nano-95B-A7B-Preview-exl3
+- Hugging Face: https://huggingface.co/MalyVitalosnik/NemoChonk-Nano-95B-A7B-Preview-exl3
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Build 2,1 bpw: https://huggingface.co/MalyVitalosnik/NemoChonk-Nano-95B-A7B-Preview-exl3/tree/main/2.1bpw
-- Build 4,6 bpw: https://huggingface.co/MalyVitalosnik/NemoChonk-Nano-95B-A7B-Preview-exl3/tree/main/4.6bpw
-- Indice de tamanos (meta.yaml): https://huggingface.co/MalyVitalosnik/NemoChonk-Nano-95B-A7B-Preview-exl3/blob/main/meta.yaml
-- Motor Shelf: https://github.com/kusuriya-labs/shelf
-- GGUFs de Unsloth comparados: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/tree/230bd63684ec5070de38c6feecec8ce2767de429
-- Documentación de conteo de descargas de Hugging Face: https://huggingface.co/docs/hub/models-download-stats
+- Shelf (runtime): https://github.com/kusuriya-labs/shelf
+- Shelf, revision fijada: https://github.com/kusuriya-labs/shelf/tree/c1703f3faccdc88c3de31a3b357ada5a658805ae
+- Instrucciones de compilacion de Shelf: https://github.com/kusuriya-labs/shelf/blob/c1703f3faccdc88c3de31a3b357ada5a658805ae/docs/user/build.md
+- Dependencias del servidor Shelf: https://github.com/kusuriya-labs/shelf/blob/c1703f3faccdc88c3de31a3b357ada5a658805ae/docs/user/server.md
+- Patch de timeout: https://huggingface.co/MalyVitalosnik/NemoChonk-Nano-95B-A7B-Preview-exl3/blob/main/shelf-mistral5-timeout.patch
+- Patch ROCm 7.2.4: https://huggingface.co/MalyVitalosnik/NemoChonk-Nano-95B-A7B-Preview-exl3/blob/main/shelf-rocm-7.2.4.patch
+- Variante 2.1bpw: https://huggingface.co/MalyVitalosnik/NemoChonk-Nano-95B-A7B-Preview-exl3/tree/main/2.1bpw
+- Variante 3.94bpw: https://huggingface.co/MalyVitalosnik/NemoChonk-Nano-95B-A7B-Preview-exl3/tree/main/3.94bpw
+- Revision 4.6bpw anterior: https://huggingface.co/MalyVitalosnik/NemoChonk-Nano-95B-A7B-Preview-exl3/tree/e64b6d192038156fe7247a5dd58b22ab6726a78d/4.6bpw

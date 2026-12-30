@@ -1,105 +1,99 @@
 # dmztheone/transformer-forge-gpt1-2.7m
 
 ## Resumen
-Transformer Forge · GPT-1 Mini es un modelo de generacion de texto de tipo causal decoder presentado por el autor dmztheone en Hugging Face. Se trata de un proyecto educativo, entrenado desde cero en Python y Rust, que reproduce una version reducida de la arquitectura GPT-1 con 2.692.608 parametros y un checkpoint de 10,77 MB en precision FP32. Su proposito no es competir en capacidad general, sino servir como banco de pruebas reproducible para estudiar el entrenamiento, la inferencia y las diferencias entre implementaciones.
 
-El modelo se distribuye en cinco checkpoints: uno mas largo (stories-10k, 10.000 actualizaciones del optimizador) y cuatro cortos emparejados (baseline y lower-lr, en Python y Rust, con 300 actualizaciones). Todos comparten vocabulario y arquitectura GPT-1 reducida. El repo ocupa aproximadamente 0,1 GB y esta etiquetado como text-generation, en ingles, con soporte de SafeTensors.
+Transformer Forge · GPT-1 Mini es un modelo de generacion de texto de tipo GPT-1 entrenado desde cero por el autor dmztheone (dmoliveira) como proyecto educativo. Cuenta con 2.692.608 parametros y checkpoints de 10,77 MB en formato safetensors, y su proposito es servir como banco de pruebas reproducible para comparar tecnicas de entrenamiento (optimizadores, curricula, BPE-dropout, remuestreo de importancia) entre implementaciones en Python y Rust.
 
-Su relevancia es fundamentalmente didactica e investigadora: permite inspeccionar perdida de validacion/prueba, efecto de la tasa de aprendizaje y equivalencia numerica entre implementaciones Python y Rust sobre un modelo lo bastante pequeno para entrenarse y ejecutarse en CPU. No dispone de descargas ni likes, y la licencia no esta indicada.
+El modelo resuelve sobre todo una necesidad metodologica: permitir que desarrolladores e investigadores observen el efecto aislado de cada decision de entrenamiento en un transformer pequeno, entrenado integramente con codigo fuente abierto y sin pesos preentrenados. Es relevante ahora como referencia didactica de bajo coste, no como sustituto de modelos de produccion: la propia model card advierte de que es un predictor de siguiente token y que las continuaciones son imperfectas.
+
+Se publican varios checkpoints (stories-10k, blend12 y una serie de experimentos seleccionados por validacion), cada uno con su configuracion JSON asociada, de modo que se pueda comparar cada variante contra su control emparejado.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder causal tipo GPT-1 (transformer), pesos de embedding y salida atados |
-| Parametros totales | 2.692.608 (2,69 M) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer tipo GPT-1 (decoder-only), entrenado desde cero |
+| Parametros totales | 2.692.608 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en FP32; no se documentan formatos cuantizados) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | no disponible (solo safetensors en precision original; 10,77 MB por checkpoint) |
+| Idiomas soportados | ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | SafeTensors (FP32, pesos atados); requiere loader propio, no compatible con AutoModel de Transformers |
+| Formato de pesos | safetensors (configuraciones en JSON, checksums SHA256) |
 
 ## Arquitectura y entrenamiento
-El modelo es un decoder causal de tipo transformer con la arquitectura GPT-1 pero de dimension reducida, con los pesos de la capa de embedding y de la cabeza de salida atados (tied embedding and output weights). El vocabulario es el tokenizador GPT-1. No se documentan el numero de capas, cabezas de atencion, dimension oculta, longitud maxima de contexto ni la composicion exacta de tokens de entrenamiento en la informacion disponible.
 
-El entrenamiento se realizo desde cero en dos implementaciones (Python y Rust) con un protocolo de comparacion controlado. El checkpoint `stories-10k` realizo 10.000 actualizaciones con LR pico 0,002, muestreando 1,28 millones de objetivos de entrenamiento del primer shard de TinyStories, con ventanas de validacion propias y sin medicion en test. Los cuatro checkpoints cortos realizaron 300 actualizaciones, muestreando 38.400 objetivos de entrenamiento de cuatro shards de TinyStories y del primer shard de Wikipedia en ingles (20231101.en), con muestreo proporcional a las ventanas disponibles. La evaluacion empleo 32 ventanas de validacion fijas y 512 documentos de test independientes por fuente, con 32 objetivos de siguiente token por documento.
+La arquitectura es un transformer decoder-only de la familia GPT-1, con 2.692.608 parametros y checkpoints de 10,77 MB. El entrenamiento se hace integramente desde cero (from-scratch) con dos implementaciones del entrenador, una en Python/PyTorch y otra en Rust, lo que permite comparar el comportamiento de ambas.
 
-No se indica el uso de RLHF, DPO ni tecnicas de alineacion. Las innovaciones destacadas son de ingenieria y reproducibilidad: paridad numerica Python/Rust (coincidencia en 120 de 120 continuaciones sembradas tras corregir la semilla de muestreo de Rust) y medicion de latencia, throughput y memoria pico en CPU.
+Los datasets listados en la model card son: roneneldan/TinyStories, wikimedia/wikipedia, PleIAs/English-PD, HuggingFaceFW/fineweb-edu, openai/gsm8k, allenai/ai2_arc, MiniMaxAI/SynLogic, HuggingFaceTB/finemath, fla-hub/pg19 y nvidia/OpenMathInstruct-2. El numero total de tokens de entrenamiento no se indica en la informacion disponible.
+
+Los estudios publicados comparan tecnicas concretas: Adam proyectado, Adam factorizado, remuestreo de importancia (dsir), BPE-dropout y curricula adaptativa, cada uno con una semilla y un checkpoint de Python y otro de Rust. La seleccion de checkpoints se realiza mediante una muestra de validacion que elige una semilla por familia de modelo y estudio, e incluye regresiones, por lo que la model card recomienda contrastar siempre contra el control emparejado.
 
 ## Capacidades
-- Generacion de texto autoregresiva y completado de continuaciones en ingles (el modelo card lo describe como "English text completion").
-- Aprendizaje de estructuras narrativas sencillas a partir de TinyStories.
-- Ejecucion en CPU con cargadores propios en Python y Rust.
-- Inferencia determinista con semillas fijas para experimentos reproducibles.
-- No se documentan capacidades de razonamiento avanzado, codigo, matematicas, tool calling, agentes, vision, audio, modo de razonamiento con etiquetas think ni capacidades multilingues.
+
+- Generacion de texto y completado de siguiente token en ingles.
+- Especializacion en continuaciones de historias cortas con el checkpoint stories-10k (entrenado sobre TinyStories).
+- Exploracion de mezcla de dominios con blend12, que incorpora literatura, matematicas y ciencia en el entrenamiento.
+- Inferencia en navegador mediante playground web con inferencia JavaScript.
+- Inferencia local en Python y Rust con codigo fuente publicado, mas un servidor de streaming para generacion.
+- No dispone de soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
-- Laboratorio docente de transformers: usar el modelo como ejemplo minimo para explicar atencion causal, embeddings atados y perdida de entropia cruzada en clase, gracias a su tamano de 2,69 M de parametros y checkpoints de 10,77 MB.
-- Estudio comparativo de tasa de aprendizaje: comparar `baseline` (LR pico 0,002) y `lower-lr` (LR pico 0,001), donde el modelo card reporta que bajar la LR aumento la perdida de test en 0,145 nats y la perplejidad de 1.035,52 a 1.196,71.
-- Validacion de paridad entre implementaciones: comprobar que una implementacion Rust reproduce las salidas de una implementacion Python sobre las 120 continuaciones sembradas documentadas.
-- Experimentos de entrenamiento desde cero en CPU: reproducir el ciclo completo de entrenamiento en un entorno de recursos limitados, con la referencia de rendimiento documentada en el benchmark emparejado 001 (entre 4 m 17 s y 7 m 52 s por ejecucion).
-- Banco de pruebas de medidores de inferencia: usar las metricas publicadas (p95 de generacion de 979 a 2.391 ms y entre 17,44 y 29,25 tokens/s en CPU) para calibrar herramientas de benchmarking.
-- Demostracion interactiva en navegador: el playground publicado permite probar los checkpoints sin instalacion local.
+
+- Docencia y formacion en LLM: el modelo y sus scripts permiten mostrar en clase el ciclo completo de entrenamiento desde cero, desde la tokenizacion BPE hasta la generacion, con checkpoints de 10,77 MB faciles de inspeccionar.
+- Experimentos reproducibles de tecnicas de optimizacion: comparar Adam proyectado frente a Adam factorizado en la misma configuracion y semilla para medir el impacto real en la calidad.
+- Validacion cruzada de implementaciones Python frente a Rust: entrenar y ejecutar inferencia con ambos entrenadores para verificar que producen resultados equivalentes o medir sus diferencias.
+- Investigacion sobre curricula de datos: usar el estudio de curricula adaptativa para evaluar como el orden de exposicion a distintos dominios (stories, Wikipedia, matematicas) afecta a la perdida de validacion.
+- Pruebas de inferencia en navegador: integrar el checkpoint en el playground web para demostrar generacion de texto en cliente sin dependencias de servidor, util en talleres y demos.
+- Banco de pruebas para infraestructura de inferencia ligera: con 10,77 MB por checkpoint, es adecuado para validar pipelines de descarga, checksums SHA256 y servidores de streaming a escala minima.
+- Estudio de tecnicas de tokenizacion: el checkpoint de BPE-dropout permite analizar su efecto en la calidad generada en un modelo de tamano controlado.
 
 ## Benchmarks y rendimiento
-El modelo card publica resultados de validacion y test (entropia cruzada media en nats y Top-1 de siguiente token exacto), no benchmarks estandar tipo MMLU, HumanEval o GSM8K.
 
-| Checkpoint | Actualizaciones | LR pico | Perdida validacion | Perdida test | Top-1 |
-|---|---:|---:|---:|---:|---:|
-| stories-10k | 10.000 | 0,002 | 3,557 | no disponible | no disponible |
-| baseline-python | 300 | 0,002 | 6,560 | 6,943 | 7,11 % |
-| baseline-rust | 300 | 0,002 | 6,560 | 6,943 | 7,11 % |
-| lower-lr-python | 300 | 0,001 | 6,686 | 7,087 | 6,45 % |
-| lower-lr-rust | 300 | 0,001 | 6,686 | 7,087 | 6,45 % |
-
-Desglose por fuente en el benchmark emparejado 001:
-
-| Ejecucion | Perdida TinyStories | Perdida Wikipedia | Tiempo total | p95 de generacion | Tokens/s | RSS pico de entrenamiento |
-|---|---:|---:|---:|---:|---:|---:|
-| Baseline Python | 5,586 | 8,299 | 6 m 26 s | 2.391 ms | 17,44 | 410,5 MiB |
-| Baseline Rust | 5,586 | 8,299 | 5 m 05 s | 1.072 ms | 27,73 | 194,8 MiB |
-| Lower LR Python | 5,717 | 8,458 | 7 m 52 s | 1.777 ms | 24,11 | 431,6 MiB |
-| Lower LR Rust | 5,717 | 8,458 | 4 m 17 s | 979 ms | 29,25 | 195,6 MiB |
-
-Notas del propio autor: la perdida de validacion de `stories-10k` no es directamente comparable con la de los cuatro runs cortos porque usaron muestreos y ventanas distintos; las mediciones son de una sola ejecucion sobre CPU con carga concurrente variable, y no deben usarse para clasificar motores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza un informe interactivo de benchmarks y una pagina de lecciones y fallos, pero no incluye cifras tabuladas (MMLU, HumanEval, GSM8K u otros) en los datos proporcionados.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; el modelo esta pensado para CPU. Un checkpoint FP32 ocupa 10,77 MB y el modelo completo cabe en cualquier GPU consumer actual con holgura.
-- GPU recomendadas: no se especifican; cualquier GPU con al menos unas decenas de MB de memoria es suficiente. No se documentan pruebas en A100, H100 ni RTX 4090.
-- GPU consumer: cabe en cualquier GPU consumer, incluso integradas.
-- Despliegue: cargador propio en Python 3.12 y en Rust, mas un servidor de streaming (`playground.py`). No es compatible con AutoModel de Transformers; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en CPU, p95 de 979 a 2.391 ms y entre 17,44 y 29,25 tokens/s para una continuacion de 16 tokens a partir de 8 tokens de entrada, segun ejecucion y motor (Rust mas rapido y con menor RSS pico, entorno a 195 MiB frente a 410-432 MiB en Python).
+
+- VRAM estimada: no disponible; por tamano del checkpoint (10,77 MB en safetensors), la inferencia cabe con holgura en menos de 1 GB de VRAM en cualquier precision habitual.
+- GPU recomendadas: no disponible; no requiere GPU dedicada y puede ejecutarse en CPU.
+- GPU de consumo: cabe en cualquier GPU de consumo actual y en la mayoria de iGPUs; el playground del proyecto ejecuta la inferencia en navegador.
+- Opciones de despliegue: inferencia propia en Python (gpt/generate.py), inferencia en Rust (rust/src/main.rs), servidor de streaming (gpt/playground.py) y playground web en navegador. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---:|---|---|---|
-| Transformer Forge GPT-1 Mini | 2,69 M | no disponible | Educativo, from-scratch, Python y Rust | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
-No se han identificado en la informacion disponible modelos directamente comparables de la misma categoria y tamano para establecer una comparativa cuantitativa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Transformer Forge · GPT-1 Mini | 2,69 M | no disponible | GPT-1 educativo from-scratch (Python y Rust) | no disponible | Hugging Face, repo Git y playground web |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de modelos comparables documentados en la informacion proporcionada; los proyectos de referencia de este tipo de modelo educativo (por ejemplo, portes de nanoGPT o GPT-2 pequenos didacticos) no se citan en la model card ni se han podido contrastar con datos aqui.
 
 ## Limitaciones y advertencias
-- Capacidad muy limitada: con 2,69 M de parametros y perdidas de test del orden de 6,94 nats (perplejidad superior a 1.000), las continuaciones son de baja calidad y solo utiles para fines educativos o de experimentacion.
-- Entrenado exclusivamente en ingles; no hay soporte multilingue.
-- Riesgo alto de alucinacion y de continuaciones incoherentes, especialmente con los checkpoints de 300 actualizaciones.
-- Longitud de contexto no documentada; no debe asumirse una ventana amplia.
-- No compatible con la carga estandar de Transformers (`AutoModel`); requiere el cargador propio del repositorio, lo que anade friccion de integracion.
-- Licencia no disponible: no hay autorizacion explicita para uso comercial; conviene contactar con el autor o consultar el repositorio antes de reutilizarlo.
-- Las cifras de rendimiento proceden de una sola ejecucion sobre CPU con carga variable; no son comparables entre motores segun el propio autor.
-- La perdida de validacion de `stories-10k` no es comparable con la de los runs cortos por diferencias de protocolo.
-- No se documentan sesgos especificos mas alla de los derivados de TinyStories y de Wikipedia en ingles.
+
+- El propio autor advierte de que es un predictor de siguiente token y que las continuaciones deben esperarse imperfectas.
+- Con 2,69 M de parametros, la capacidad de razonamiento, conocimiento factual y coherencia a largo plazo es muy limitada.
+- Solo soporta ingles; no hay datos de comportamiento multilingue.
+- Riesgo alto de alucinacion y de deriva en textos largos, inherente a un modelo de este tamano.
+- La longitud de contexto no esta documentada, por lo que no se puede garantizar el comportamiento en conversaciones multi-turno extensas.
+- La licencia no aparece en la informacion disponible: no se puede asumir uso comercial libre sin consultar al autor.
+- Se publican multiples checkpoints con resultados que incluyen regresiones; la model card recomienda comparar cada estudio con su control emparejado antes de elegir un checkpoint en produccion.
+- No hay soporte de tool calling, agentes, vision ni audio, por lo que no es apto para tareas de automatizacion de produccion.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/dmztheone/transformer-forge-gpt1-2.7m
+- Repositorio de codigo (Python y Rust): https://github.com/dmoliveira/transformer-forge-llms-from-scratch
 - Playground en navegador: https://dmoliveira.github.io/transformer-forge-llms-from-scratch/playground.html
 - Informe interactivo de benchmarks: https://dmoliveira.github.io/transformer-forge-llms-from-scratch/benchmarks.html
-- Repositorio GitHub: https://github.com/dmoliveira/transformer-forge-llms-from-scratch
+- Lecciones y fallos: https://dmoliveira.github.io/transformer-forge-llms-from-scratch/lessons.html
+- Estudio de proyeccion (Adam proyectado): https://dmoliveira.github.io/transformer-forge-llms-from-scratch/projection.html#quality
+- Estudio de momentos (Adam factorizado): https://dmoliveira.github.io/transformer-forge-llms-from-scratch/moment.html#quality
+- Estudio de remuestreo de importancia (DSIR): https://dmoliveira.github.io/transformer-forge-llms-from-scratch/dsir.html#quality
+- Estudio de BPE-dropout: https://dmoliveira.github.io/transformer-forge-llms-from-scratch/bpe.html#quality
+- Estudio de curricula adaptativa: https://dmoliveira.github.io/transformer-forge-llms-from-scratch/curriculum.html#answers
 - Script de descarga: https://github.com/dmoliveira/transformer-forge-llms-from-scratch/blob/main/gpt/download.py
 - Inferencia en Python: https://github.com/dmoliveira/transformer-forge-llms-from-scratch/blob/main/gpt/generate.py
 - Inferencia en Rust: https://github.com/dmoliveira/transformer-forge-llms-from-scratch/blob/main/rust/src/main.rs
 - Servidor de streaming: https://github.com/dmoliveira/transformer-forge-llms-from-scratch/blob/main/gpt/playground.py
-- Protocolo de medicion: https://github.com/dmoliveira/transformer-forge-llms-from-scratch/blob/main/BENCHMARKS.md
-- Informe por fuente: https://dmoliveira.github.io/transformer-forge-llms-from-scratch/experiments/paired-001/report.json
-- Informes Python y Rust: https://dmoliveira.github.io/transformer-forge-llms-from-scratch/benchmarks-python.html y https://dmoliveira.github.io/transformer-forge-llms-from-scratch/benchmarks-rust.html
-- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Dataset Wikipedia en ingles: https://huggingface.co/datasets/wikimedia/wikipedia
+- Checksums de pesos: https://huggingface.co/dmztheone/transformer-forge-gpt1-2.7m/resolve/main/SHA256SUMS

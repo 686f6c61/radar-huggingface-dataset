@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "SC117/Agents-A1-MTP-APEX-GGUF",
+  "slug": "sc117-agents-a1-mtp-apex-gguf",
+  "author": "SC117",
+  "url": "https://huggingface.co/SC117/Agents-A1-MTP-APEX-GGUF",
+  "created_at": "2026-07-03T14:35:48.000Z",
+  "updated_at": "2026-12-30T06:42:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "gguf",
+    "qwen3_5_moe",
+    "qwen3_5",
+    "reasoning",
+    "agentic",
+    "mtp",
+    "apex",
+    "quantization",
+    "multimodal",
+    "text-generation",
+    "arxiv:2606.30616",
+    "base_model:InternScience/Agents-A1",
+    "base_model:quantized:InternScience/Agents-A1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 25,
+  "downloads_30d": 4033,
+  "trending_score": 0,
+  "parameters": 446571248,
+  "parameters_human": "446.6M",
+  "storage_bytes": 71966277664,
+  "storage_human": "72.0 GB",
+  "context_length": null,
+  "base_model": "InternScience/Agents-A1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ChainGPT Founder Expects AI Agent Adoption to Transform Crypto …",
+      "url": "https://beincrypto.com/ai-agent-adoption-in-crypto/",
+      "snippet": "Jan 25, 2025 · AI agents are poised to significantly impact crypto by enhancing trading strategies, improving DeFi efficiency, and …"
+    }
+  ]
+}

@@ -1,77 +1,87 @@
 # MrGaris/Tion-SLM-10M
 
 ## Resumen
-Tion-SLM-10M es un modelo de lenguaje de tipo small language model (SLM) de arquitectura Llama, desarrollado desde cero por el usuario MrGaris y publicado en Hugging Face. Con aproximadamente 9,48 millones de parametros, es un modelo extremadamente compacto orientado a generacion de texto en ingles, con una longitud de contexto de 8192 tokens y un tokenizador BPE disenado con vocabulario minimo (unos 8192 tokens de tipo BPE).
 
-El modelo sigue la arquitectura clasica de Llama moderno: RoPE (rotary positional embeddings), RMSNorm, activacion SwiGLU, atencion con GQA (grouped query attention) en relacion 8/4 y embeddings atados (tied embeddings). Se entreno desde cero sobre una mezcla de FineWeb-Edu, TinyStories y datos de aritmetica paso a paso. Es relevante ahora precisamente por su caracter de proyecto experimental y educativo: muestra el entrenamiento completo de un SLM desde cero con muy pocos recursos, aunque su estado actual (paso 30000 de 50000, con perdidas de entrenamiento y validacion de 3,123 y 3,057 respectivamente) indica que el entrenamiento aun no ha concluido.
+Tion-SLM-10M es un modelo de lenguaje de pequeno tamano (SLM) de arquitectura Llama entrenado desde cero por el autor independiente MrGaris. Con 9,48 millones de parametros, esta disenado como una prueba de concepto de entrenamiento completo de un transformer tipo Llama desde cero sobre datos publicos de calidad educativa (FineWeb-Edu), narrativa infantil (TinyStories) y aritmetica paso a paso.
 
-Su utilidad practica es limitada comparada con modelos de mayor escala, pero resulta interesante como referencia para estudiar el comportamiento de modelos de ~10M de parametros, su tokenizacion, y como base para fine-tuning o investigacion sobre scaling laws a muy baja escala.
+El modelo emplea los componentes clasicos de la familia Llama: embeddings atados, RoPE, RMSNorm, SwiGLU y atencion con GQA de 8 cabezas de consulta y 4 de clave/valor. Su tokenizador BPE de vocabulario muy reducido (8192 tokens, con digitos individuales) lo hace especialmente adecuado para tareas aritmeticas de digitos unicos y para entornos de recursos extremadamente limitados.
+
+Su relevancia actual radica en que demuestra que es posible entrenar y publicar un modelo Llama funcional con menos de 10 millones de parametros en un repositorio de 0,2 GB, lo que facilita experimentacion educativa, prototipado local en CPU y estudio de dinamicas de entrenamiento de transformers pequenos. El estado del entrenamiento se reporta como completado (50000/50000 pasos) con perdida de entrenamiento aproximada de 3,025 y de validacion de 2,996.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (RoPE + RMSNorm + SwiGLU + GQA 8/4, tied embeddings) |
-| Parametros totales | ~9.475.328 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se especifica GGUF ni cuantizaciones) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors |
+| Arquitectura | Llama (transformer decoder-only con RoPE, RMSNorm, SwiGLU y GQA 8/4, embeddings atados) |
+| Parametros totales | 9.475.328 (aproximadamente 9,48 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin cuantizaciones publicadas) |
+| Idiomas soportados | ingles (en) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
-Tion-SLM-10M sigue una arquitectura transformer de tipo Llama con normalizacion RMSNorm, activacion SwiGLU, embeddings atados entre entrada y salida y atencion con GQA en relacion 8 cabezas de query por 4 de key/value. El tokenizador es un BPE de vocabulario reducido (8192 tokens) construido a partir de digitos individuales. La ventana de contexto declarada es de 8192 tokens.
 
-El entrenamiento se realizo desde cero (from-scratch) sobre una mezcla de FineWeb-Edu, TinyStories y datos de aritmetica paso a paso. La model card indica que el entrenamiento esta en curso: paso 30000 de 50000, con perdida de entrenamiento de aproximadamente 3,123 y perdida de validacion de 3,057. No se menciona el uso de RLHF, DPO ni otras tecnicas de alineacion, ni el numero total de tokens de entrenamiento consumidos.
+Tion-SLM-10M utiliza una arquitectura transformer decoder-only de tipo Llama con 9,48 millones de parametros. Emplea RoPE (rotary positional embeddings) para la codificacion posicional, RMSNorm para la normalizacion, activaciones SwiGLU en el bloque feed-forward, atencion con GQA (grouped-query attention) con 8 cabezas de consulta y 4 de clave/valor, y embeddings atados entre la capa de entrada y la de salida. El tokenizador es un BPE de 8192 tokens con digitos individuales, lo que reduce el vocabulario y facilita el modelado de aritmetica simbolica.
+
+El entrenamiento se realizo desde cero sobre una mezcla de FineWeb-Edu (texto educativo web filtrado), TinyStories (narrativa infantil sintetica) y datos de aritmetica paso a paso "honesta". El autor reporta el entrenamiento completado a 50000 pasos con perdida de entrenamiento aproximada de 3,025 y de validacion aproximada de 2,996. No se documenta en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni el uso de tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto en ingles, a partir de prompts simples.
-- Capacidad basica de continuacion de texto y completado de frases.
-- Razonamiento aritmetico elemental (el entrenamiento incluye datos de aritmetica paso a paso), limitado por el tamano del modelo.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso complejo.
-- Soporte multilingue limitado: el modelo esta etiquetado solo para ingles.
-- Sin capacidades de vision, audio ni modo thinking.
+
+- Generacion de texto en ingles.
+- Razonamiento aritmetico de digitos unicos paso a paso, segun la composicion declarada del dataset de entrenamiento.
+- Generacion de narrativa breve y texto de estilo educativo, derivado de TinyStories y FineWeb-Edu.
+- Modelo base (no instruct), sin ajuste por instrucciones documentado.
+- No se documenta soporte de tool calling, function calling ni agentes.
+- No se documenta modo de razonamiento explicito ni etiquetas think.
+- Capacidad multilingue limitada al ingles (unico idioma declarado).
+- Sin capacidades de vision, audio ni multimodalidad.
 
 ## Casos de uso
-- Investigacion sobre scaling laws en modelos muy pequenos: sirve como punto de partida para estudiar como varian las perdidas y capacidades en el rango de ~10M de parametros sin necesidad de entrenar infraestructuras complejas.
-- Experimento educativo de entrenamiento from-scratch: util para demostrar en cursos y talleres el pipeline completo de tokenizacion, entrenamiento y evaluacion con un checkpoint reducido (repo de ~0,1 GB).
-- Fine-tuning especifico de dominio extremadamente estrecho: al ser tan ligero, puede reentrenarse rapidamente sobre corpus pequenos, aunque con capacidades de generacion muy limitadas.
-- Generacion de completados simples en entornos con restricciones de memoria: cabria en CPU y GPU de gama baja gracias a su tamano minimo.
-- Pruebas de pipeline de inferencia (transformers, TGI compatible): util para validar integraciones con text-generation-inference y endpoints compatible sin gastar recursos.
-- Benchmark de tokenizadores BPE de 8192 tokens: permite comparar la calidad de distintos disenos de tokenizadores sobre un mismo cuerpo de entrenamiento.
+
+- Prototipado educativo de transformers: sirve para ensenar el ciclo completo de entrenamiento e inferencia de un modelo tipo Llama con menos de 10 M de parametros, inspeccionando pesos y configuracion en un repositorio de 0,2 GB.
+- Generacion de historias cortas para pruebas de pipeline: la mezcla con TinyStories permite generar narrativa breve en ingles para validar rapidamente pipelines de text-generation sin coste de GPU.
+- Demostracion de aritmetica de digitos unicos: el tokenizador con digitos individuales y el dataset aritmetico permiten experimentar con tareas de suma/resta simple y estudiar como un modelo pequeno representa operaciones.
+- Evaluacion de tokenizadores BPE pequenos: con 8192 tokens, es un banco de pruebas para comparar eficiencia de tokenizacion frente a vocabularios mayores en tareas acotadas.
+- Test de integracion con text-generation-inference y endpoints compatibles: el modelo esta etiquetado como endpoints_compatible, por lo que puede usarse para validar despliegues de API sin consumir recursos significativos.
+- Investigacion de dinamicas de entrenamiento: los valores de perdida reportados (train ~3,025, val ~2,996) sirven como referencia para experimentos de escalado y comparacion de hiperparametros en modelos de juguete.
+- Inferencia en CPU y dispositivos de borde: por su tamano, puede ejecutarse en equipos sin GPU para pruebas locales de generacion de texto en ingles.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de entrenamiento (~3,123) y de validacion (~3,057) en el paso 30000 de 50000.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: por debajo de 1 GB en precisiones altas (fp16/BF16) dado que el modelo ronda los 9,48M de parametros; en fp32 serian ~38 MB de pesos.
-- GPU recomendadas: cualquier GPU consumer, incluso integrada; tambien es viable en CPU.
-- Cabe sin problema en GPUs consumer como RTX 3060, RTX 4090, GTX 1060 o incluso Raspberry Pi.
-- Opciones de despliegue: transformers (libreria declarada en la model card) y text-generation-inference compatible; no se documentan GGUF ni soporte nativo de llama.cpp o Ollama, aunque por arquitectura Llama seria tecnologicamente posible la conversion.
-- Latencia y throughput estimados: no disponible (no hay mediciones publicadas).
+
+- VRAM estimada para inferencia en FP32: aproximadamente 38 MB solo de pesos (9,48 M x 4 bytes), mas activaciones y cache KV; en la practica cabe en cualquier GPU consumer con varios GB de VRAM.
+- VRAM estimada en FP16/BF16: aproximadamente 19 MB de pesos, mas overhead de runtime.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU, en GPUs integradas y en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) sobrada de recursos.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo, incluida ejecucion en CPU.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference y endpoints compatibles segun las etiquetas del Hub; no se documenta soporte de llama.cpp, Ollama ni TGI mas alla de las etiquetas.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Tion-SLM-10M | ~9,48M | 8192 | No disponible | en | Hugging Face |
-| TinyStories-1M | ~1M | no disponible | no disponible | en | Hugging Face |
-| TinyStories-33M | ~33M | no disponible | no disponible | en | Hugging Face |
+| Tion-SLM-10M | 9,48 M | no disponible | no disponible | Hugging Face (MrGaris/Tion-SLM-10M) | Llama from-scratch, ingles, BPE 8192 |
+| TinyStories-1M (alternativa tipica) | ~1 M | no disponible | no disponible | Hugging Face | Narrativa infantil, arquitectura GPT-Neo |
+| Modelos SLM de ~10 M tipo pythia-14m | ~14 M | no disponible | no disponible | Hugging Face | Base en ingles, entrenamiento en The Pile |
 
-Tion-SLM-10M se situa entre los TinyStories de menor y mayor tamano. Frente a TinyStories-1M ofrece mayor capacidad potencial por tener mas parametros y contexto de 8192 tokens; frente a TinyStories-33M arriesga menor fluidez por menor escala. No hay datos de benchmarks que permitan comparar rendimiento cuantitativamente.
+Los datos de los modelos comparables no estan verificados en la informacion proporcionada; se listan como referencias de categoria y deben confirmarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
-- Modelo extremadamente pequeno (~10M de parametros): espere generacion muy limitada, falta de coherencia en frases largas y降低 de calidad frente a modelos de miles de millones de parametros.
-- El entrenamiento no esta finalizado (paso 30000 de 50000): el checkpoint actual es intermedio y puede mejorar con posteriores pasos, pero los resultados actuales son provisionales.
-- Riesgo elevado de alucinaciones y de respuestas factualmente incorrectas por falta de conocimiento enciclopedico.
-- Solo soporta ingles; el rendimiento en castellano no esta garantizado.
-- La licencia no esta especificada: no se puede asumir uso comercial sin contactar al autor.
-- No se documentan filtros de contenido ni alineacion (sin RLHF/DPO), por lo que puede generar contenido inapropiado si se le induce.
-- El contexto declarado de 8192 tokens no necesariamente se aprovecha de forma efectiva por el tamano del modelo; el comportamiento en ventanas largas no esta evaluado.
-- La tokenizacion con vocabulario de 8192 tokens puede penalizar la eficiencia en textos con vocabulario amplio.
+
+- Tamano muy reducido: con 9,48 M de parametros, la calidad de generacion es limitada y no es comparable a modelos de miles de millones de parametros.
+- Solo ingles: no hay soporte multilingue declarado.
+- Modelo base sin alineacion: no se documenta ajuste por instrucciones, RLHF ni DPO, por lo que no debe esperarse comportamiento de asistente.
+- Riesgo de alucinacion alto en tareas fuera de la distribucion de entrenamiento (texto educativo, narrativa infantil y aritmetica simple).
+- Longitud de contexto no documentada: no se puede asumir una ventana concreta sin consultar la configuracion del repositorio.
+- Licencia no disponible: la ausencia de licencia explicita impide confirmar condiciones de uso comercial; debe consultarse al autor antes de cualquier despliegue en produccion.
+- Cuantizaciones no publicadas: no hay GGUF ni formatos cuantizados oficiales en la informacion disponible.
+- Uso en produccion no recomendado para tareas criticas: se trata de un modelo experimental de investigacion y aprendizaje.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/MrGaris/Tion-SLM-10M
-- Resultado de busqueda web no relevante (Twitch login): https://www.twitch.com/login

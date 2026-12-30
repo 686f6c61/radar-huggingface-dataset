@@ -35,7 +35,7 @@
   "base_model": "ARTPARK-IISc/SraVaani-1.0",
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

@@ -1,113 +1,97 @@
 # Mitzeee/Ornith-1.5-9B-Heretic-Dynamic6GB-MTP
 
 ## Resumen
+Ornith-1.5-9B-Heretic-Dynamic6GB-MTP es una build GGUF de precisión mixta del modelo Ornith-1.5-9B-heretic (abliterado sobre Ornith-1.5-9B), publicada por Mitzeee en diciembre de 2026. El objetivo es permitir la ejecución en GPUs de gama doméstica con 6 GB de VRAM sin sacrificar en exceso calidad: el autor cifra el archivo en 4.926 GiB y 2 guantes de rendimiento medidos directamente en una RTX 4050 Laptop.
 
-Ornith-1.5-9B-Heretic-Dynamic6GB-MTP es una redistribucion cuantizada en GGUF de Ornith-1.5-9B-Heretic, una variante "abliterada" (sin rechazos) del modelo multimodal Ornith-1.5-9B de ornith-ai, construida por el usuario Mitzeee mezclando tensores de precision mixta para caber en 6 GB de VRAM. El modelo parte de la cuantizacion Q4_K_S de Thunder13240 y le injerta la cabeza Multi-Token Prediction (MTP) oficial de ornith-ai/Ornith-1.5-9B-GGUF, sin re-cuantizar el modelo completo.
+El modelo hereda la base conversacional de 9B parámetros de ornith-ai, conserva el proyector de visión (`mmproj`) del fork Heretic y le injerta la cabeza oficial de Multi-Token Prediction (MTP) del repositorio `ornith-ai/Ornith-1.5-9B-GGUF` para acelerar la decodificación mediante draft-mtp. Con cuantización en q4_0 de clave/valor y ventana de 60K tokens declarada por el autor en una tarjeta de 6 GB.
 
-La relevancia de esta build es de ingenieria: logra un archivo de 5.103 GiB con mejor perplejidad que la base Q4_K_S uniforme (4.6201 frente a 4.6760) y con la cabeza MTP oficial intacta para decodificacion especulativa, todo en una GPU de portatil de 6 GB. El pipeline declarado es image-text-to-text, coherente con el soporte multimodal del modelo base mediante un proyector mmproj separado.
-
-Se trata de un modelo derivado de la rama Qwen3.5 (tag qwen3_5), por lo que su arquitectura base es la hibrida de Qwen3.5 con estado recurrente DeltaNet, a la que se anade la cabeza MTP de prediccion multiple de tokens.
+Es relevante para quienes quieren ejecutar un modelo de 9B multimodal con contexto mucho mayor que el habitual en hardware consumer, incluyendo thinking y llamadas a herramientas, sin necesidad de GPU profesional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Qwen3.5 (tag `qwen3_5`, con estado recurrente DeltaNet) con cabeza Multi-Token Prediction (MTP, `blk.32.*`) |
-| Parametros totales | 9B (segun el nombre del modelo; recuento sin verificar) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens verificados en la configuracion recomendada (`-c 32768` con KV en `q8_0`) |
-| Tipos de cuantizacion | Mezcla de `Q4_K_S`, `IQ4_XS` y `Q6_K`; KV cache en `q8_0`; proyector multimodal en `f16` (mmproj) |
+| Arquitectura | Transformer denso Qwen 3.5 (segmento `qwen35`, 33 bloques) con cabeza MTP (`qwen35.nextn_predict_layers = 1`) |
+| Parametros totales | 9B (denominacion del modelo base; recuento oficial no disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 60K tokens declarados por el autor en 6 GB VRAM (stress test real a 54,4K) |
+| Tipos de cuantizacion | GGUF mixta: 184 F32, 148 IQ4_XS, 64 Q4_K, 36 Q5_K, 8 IQ3_S, 2 Q6_K (más 15 tensores del head MTP) |
 | Idiomas soportados | no disponible |
-| Licencia | `mitnc-1.0` (MIT + No Claude License) para la build; pesos upstream bajo MIT |
-| Formato de pesos | GGUF (5.103 GiB en total) |
+| Licencia | MITNC-1.0 (MIT + No Claude License); pesos base bajo MIT |
+| Formato de pesos | GGUF (`Ornith-1.5-9B-mx4900-MTP.gguf`, 4.926 GiB) y `mmproj-Ornith-1.5-9B-heretic-f16.gguf` para visión |
 
 ## Arquitectura y entrenamiento
+Se trata de un transformer denso de la familia Qwen 3.5 de 9B parámetros, ajustado por `ornith-ai` como modelo conversacional y multimodal (pipeline `image-text-to-text`). Sobre esta base, el fork `Thunder13240/Ornith-1.5-9B-heretic-GGUF` aplica técnicas de abliteración ("heretic") para reducir rechazos, con `0/100` rechazos declarados y divergencia KL de `0.0376` frente al modelo base.
 
-La build no entrena ningun modelo: recombina tensores de dos checkpoints GGUF existentes mediante splicing por byte-range HTTP. Sobre la base `Q4_K_S` de Thunder13240/Ornith-1.5-9B-heretic-GGUF (4.98 GiB, sin cabeza MTP) se injertan 15 tensores `blk.32.*` (144,0 MiB) procedentes de ornith-ai/Ornith-1.5-9B-GGUF sin modificar, ajustando `qwen35.block_count = 33` y `qwen35.nextn_predict_layers = 1` para habilitar la prediccion multi-token.
-
-Ademas, se aplican tres ajustes de precision: 24 tensores de las 8 capas de atencion completa (`attn_k`, `attn_v`, `attn_output`) suben a `Q6_K` (+49,0 MiB); dos tensores de frontera (`blk.0.ffn_down` y `blk.31.ffn_down`) suben a `Q6_K` (+23,2 MiB); y 60 tensores intermedios (`blk.1` a `blk.30`, `ffn_gate` y `ffn_up`) bajan a `IQ4_XS` (-90,0 MiB). El resultado son 101 tensores empalmados y un archivo 2 MiB menor que un `Q4_K_S + MTP` uniforme.
-
-La variante "heretic" procede de la ablación de rechazos realizada por Thunder13240, con `0/100` rechazos y una divergencia KL de 0,0376 respecto al modelo base, segun la model card. Los cuantizados de Thunder13240 usan matrices de importancia (imatrix).
+Esta build concreta de Mitzeee reconstruye el checkpoint en precisión mixta a partir del BF16 del fork, empleando una matriz de importancia (`llama-imatrix`) generada sobre un corpus mixto de 395.000 caracteres que cubre módulos de código, prosa, JSON, YAML, tablas Markdown, diffs unificados y trazas de tool-calls. La cuantización se hace con `llama-quantize --target-size 4900MiB --target-scoring estimated`, dejando margen para injertar 15 tensores `blk.32.*` (144 MiB) procedentes del MTP oficial de `ornith-ai`, restaurando así la cabeza de decodificación especulativa Multi-Token Prediction. No hay evidencia en la información proporcionada de RLHF/DPO adicional por parte del cuantizador.
 
 ## Capacidades
 
-- Generacion de texto conversacional multirrumo, con plantilla Jinja (`--jinja`).
-- Razonamiento con modo thinking activable (la model card menciona las etiquetas think; la configuracion recomendada incluye `--no-reasoning-preserve`).
-- Capacidades multimodales de imagen a texto mediante proyector `mmproj-Ornith-1.5-9B-heretic-f16.gguf` (pipeline `image-text-to-text`).
-- Generacion de codigo verificada en `ornith-bench-v2` sobre 5 bugs multiproceso en Python, con 6/6 tests pasando.
-- Tool calling y function calling con salida JSON bien formada (0 errores de JSON en la verificacion de 10 pasos de herramienta).
-- Razonamiento en varios pasos y bucles de herramientas multidiscursivos.
-- Decodificacion especulativa nativa mediante la cabeza MTP (`--spec-type draft-mtp,ngram-mod --spec-draft-n-max 4`, 50,3 % de aceptacion).
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional multi-turno con modo de razonamiento (bloques "think").
+- Comprensión de imágenes (image-text-to-text) mediante `mmproj` del fork Heretic.
+- Generación y edición de código, incluidos diffs y edición literal sobre trazas de herramientas.
+- Tool calling / function calling con validación de JSON en pruebas del autor.
+- Agentes y razonamiento multi-paso con memoria de prompt y caché en disco.
+- Decodificación especulativa MTP (`draft-mtp` + `ngram-mod`) con aceptación observada del 62% al 88%.
+- Comportamiento "uncensored"/abliterado: menor tasa de rechazos en prompts sensibles (0/100 declarados).
+- Capacidades multilingües: no documentadas en la información disponible.
 
 ## Casos de uso
 
-- Asistente de codigo local en portatil con GPU de 6 GB: la build cabe en 5.741 de 6.141 MiB con 32K de contexto y KV `q8_0`, y resuelve bugs multiproceso en Python con tool calling funcional.
-- Agente de escritorio con bucles de herramientas multidiscursivos: el MTP con 50,3 % de aceptacion aporta decodificacion especulativa sin salir del presupuesto de VRAM, util en entornos sin GPU de datacenter.
-- Asistente multimodal ligero: con `mmproj` en CPU (`--no-mmproj-offload`) se puede describir imagenes, leer capturas o transcribir texto visible sin cargar el proyector en VRAM.
-- Generacion de codigo en pipelines de CI/CD: los 6/6 tests pasados en `ornith-bench-v2` y la ausencia de rechazos permiten automatizar parches sobre repositorios sin intervencion humana por politicas de contenido.
-- Prototipado de chat sin filtros en investigacion de seguridad: el modelo abliterado con `0/100` rechazos y KL 0,0376 frente al base sirve para estudiar comportamiento de modelos sin alineamiento de rechazo.
-- Servidor local compatible con OpenAI (`endpoints_compatible`): se despliega con `llama-server --jinja` y se expone a una aplicacion cliente sin cambiar el codigo de integracion.
-- Evaluacion comparativa de cuantizaciones: la receta de splicing por precision mixta (Q6_K en atencion y frontera, IQ4_XS en medio) permite reproducir mediciones de perplejidad en otras configuraciones.
+- Asistentes de código en local: gracias al contexto de hasta 60K tokens y a la edición literal (DRY en 0,0), el modelo puede reescribir módulos completos o aplicar diffs sobre repositorios pequeños en un portátil con 6 GB de VRAM.
+- Atención al cliente multimodal: el `mmproj` permite adjuntar capturas o fotos de productos y mantener conversaciones largas sin salir de la tarjeta.
+- Agentes con tool-call en CI/CD: los `llama-server` con `--jinja` y JSON validado permiten orquestar llamadas a APIs en pipelines locales, como generación de changelogs o resúmenes de PRs.
+- Depuración de prompts y trazas: la potente cobertura de calibración (JSON, YAML, diffs, tool-calls) favorece tareas de análisis de logs estructurados y generación de informes técnicos.
+- Prototipado de asistentes de visión en periferia: escenarios como lectura de facturas o extracción de tablas en Edge sin GPU profesional, con el proyector cargado en CPU.
+- Evaluación de técnicas de decodificación especulativa: al incorporar MTP oficial y un benchmark público de aceptación, sirve como base reproducible para investigar `draft-mtp` y `ngram-mod` en llama.cpp.
+- Asistentes personales sin censura: el perfil abliterado (KL 0.0376 frente a base) es adecuado para dominios creativos o análisis sensible donde otros modelos rechazan por precaución excesiva.
 
 ## Benchmarks y rendimiento
 
-Multi-domain 8-chunk perplexity sobre 28.236 bytes (modulos de la stdlib de Python y prosa tecnica en Markdown), `c=2048`, `-fa on`, en RTX 4050 Laptop 6 GB con `llama.cpp b13678`:
+Resultados declarados por el autor en RTX 4050 Laptop 6 GB, 16 GB DDR5, `llama.cpp b13678`, con `-ngl 99 -np 1 --spec-type draft-mtp,ngram-mod --spec-draft-n-max 4 --no-reasoning-preserve -fa on -ctk q4_0 -ctv q4_0 -c 61440`, `mmproj` en CPU y DRY desactivado:
 
-| Build | Tamano | PPL 8 chunks | Velocidad por pasada | Notas |
-|---|---:|---:|---:|---|
-| `Q4_K_S + IQ4_XS MTP` uniforme | 5.105 GiB | 4,6760 ± 0,226 | 1,90 s/pass | Base injertada |
-| `Q4_K_S + Q6_K Attn + MTP oficial` | 5.173 GiB | 4,6413 ± 0,223 | 1,91 s/pass | Solo aditivo (+68 MiB) |
-| `Dynamic6GB-MTP` (este archivo) | 5.103 GiB | 4,6201 ± 0,221 | 1,79 s/pass | Menor tamano y menor PPL |
-
-Verificacion en vivo de agente de codigo (`ornith-bench-v2`, 5 bugs multiproceso en Python, Thinking ON, KV `q8_0` de 32K y `mmproj` en CPU):
-
-| Metrica | Resultado |
-|---|---|
-| Tests `unittest` | 6/6 (codigo de salida 0) |
-| Errores de JSON en tool calls | 0 |
-| Velocidad de decodificacion | 56,0 tok/s promedio |
-| Aceptacion de borrador MTP | 50,3 % en 10 pasos de herramienta |
-| Ocupacion de VRAM | 5.741 / 6.141 MiB (180 MiB libres a 32.768 de contexto) |
-
-No hay resultados tipo MMLU, HumanEval ni GSM8K en la informacion disponible.
+| Metrica | Resultado | Notas |
+|---|---:|---|
+| HumanEval completo (164 tareas) | 131 / 164 | Mejora a `Auto4500` (118/164), `Mixed4850` (126/164) y `pf4900` (126/164) |
+| PPL held-out (código / prosa) | 2.7315 / 2.9460 | Calibración mixta evita degradación en prosa |
+| Decode de código corto | 64,6–65,1 tok/s | Aceptación MTP 62,7%–64,4% |
+| Thinking + herramientas multi-turno | 73–83 tok/s | Aceptación MTP 75%–88%, JSON de tool-calls válido |
+| Prompt dual-needle 28,5K | 1.700 pp / 58,3–60,4 tg | 81,3% aceptación MTP, recall exacto, 5.829 MiB VRAM |
+| Stress 54,4K | 1.511 pp / 38,0 tg | Recall dual-needle exacto, 5.841 MiB VRAM (79 MiB libres) |
+| Reanudación de caché en disco (23,5K) | 0,72 s carga (1,92 s total) | Frente a 14,54 s de prefill en frío |
 
 ## Requisitos de hardware
 
-- VRAM: aproximadamente 5,1 GiB de pesos en disco; 5.741 MiB ocupados en produccion a 32K de contexto con KV `q8_0` (`-ctk q8_0 -ctv q8_0`), que deja 180 MiB libres sobre una GPU de 6.141 MiB.
-- GPU de referencia medida: NVIDIA RTX 4050 Laptop GPU de 6 GB, con `llama.cpp b13678` y `-ngl 99 -np 1`.
-- Encaje en consumer GPU: si, en tarjetas de 6 GB o superiores (RTX 2060 6 GB, RTX 3060 6 GB, RTX 4050 Laptop, RTX 4060 8 GB, entre otras).
-- Despliegue: `llama-server` y, por dependencia del formato, otras herramientas compatibles con GGUF como `llama.cpp` u Ollama; el proyector multimodal se carga con `--mmproj` y `--no-mmproj-offload` para dejarlo en CPU.
-- Latencia y rendimiento: 1,79 s/pass en el benchmark de perplejidad y 56,0 tok/s de decodificacion con MTP (`--spec-draft-n-max 4`) en una RTX 4050 Laptop de 6 GB.
-- Ajuste de contexto: el uso de `--no-cache-prompt` evita el rollback del estado recurrente DeltaNet de Qwen3.5 en bucles de herramientas multidiscursivos dentro de `llama.cpp`.
+- VRAM: ~4,93 GiB solo para pesos; el autor reporta 5,83–5,84 GiB pico con KV en q4_0 y 54,4K de contexto.
+- GPU objetivo: RTX 4050 Laptop 6 GB (verificado por el autor); cabe también en RTX 3060 6 GB/12 GB, RTX 4060 8 GB, RTX 4070 y superiores. No se recomienda A100/H100 como objetivo principal, aunque puede ejecutarse.
+- CPU: `mmproj` puede cargarse en CPU (`--no-mmproj-offload`) liberando VRAM; se recomienda ≥16 GB DDR5 como en el setup de referencia.
+- Opciones de despliegue: `llama.cpp`/`llama-server` (comando recomendado en el README con `-fa on -ctk q4_0 -ctv q4_0 -c 61440 --cache-disk`), compatible con endpoints de tipo OpenAI; Ollama/vLLM no documentados en la información disponible.
+- Throughput: 64–83 tok/s generación en 6 GB; 1.511–1.700 tok/s en prefill según longitud.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Params | Contexto típico | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-9B-Heretic-Dynamic6GB-MTP (este) | 5.103 GiB | 32.768 | PPL 4,6201; 56,0 tok/s con MTP | MITNC-1.0 | Hugging Face (0 descargas) |
-| `Q4_K_S + IQ4_XS MTP` uniforme | 5.105 GiB | 32.768 | PPL 4,6760; 1,90 s/pass | MIT (upstream) | Hugging Face |
-| `Q4_K_S + Q6_K Attn + MTP oficial` | 5.173 GiB | 32.768 | PPL 4,6413; 1,91 s/pass | MIT (upstream) | Hugging Face |
-| Thunder13240/Ornith-1.5-9B-heretic-GGUF (sin MTP) | 4,98 GiB | no disponible | no disponible | MIT | Hugging Face |
-
-Las alternativas comparadas son las tres builds de la misma familia que aparecen en la model card; no se han publicado comparativas frente a modelos de otros autores en la informacion disponible.
+| Ornith-1.5-9B-Heretic-Dynamic6GB-MTP (esta build) | 9B | hasta 60K en 6 GB | HumanEval 131/164, 64–83 tok/s | MITNC-1.0 (pesos base MIT) | GGUF en HF, peso 4,93 GiB |
+| `Auto4500` (variante auto-quant mencionada por el autor) | 9B | no disponible | HumanEval 118/164 | no disponible | GGUF |
+| `Mixed4850` / `pf4900` (variantes auto-quant mencionadas) | 9B | no disponible | HumanEval 126/164 | no disponible | GGUF |
+| Ornith-1.5-9B-heretic-GGUF (fuente) | 9B | depende de config llama.cpp | no disponible | MIT (según autor) | GGUF |
+| Ornith-1.5-9B base (`ornith-ai`) | 9B | no disponible | no disponible | MIT | BF16/GGUF en HF |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la ablacion de rechazos reduce las barreras de seguridad, por lo que conviene evaluar su salida antes de exponerlo a usuarios finales.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; el modo thinking y el uso de herramientas agravan la necesidad de validar sus salidas.
-- La licencia MITNC-1.0 (MIT + No Claude) restringe el uso comercial en relacion con Claude; revisar el archivo `LICENSE` antes de integrarlo en productos.
-- El modelo base y los pesos upstream estan bajo MIT con atribucion obligatoria a ornith-ai y Thunder13240.
-- La longitud de contexto maxima del modelo no esta verificada mas alla de 32.768 tokens; no hay datos de idiomas soportados.
-- Arquitectura hibrida DeltaNet: en `llama.cpp` el estado recurrente puede sufrir rollback en bucles de herramientas multidiscursivos, por lo que la model card recomienda `--no-cache-prompt`.
-- El recuento de parametros de 9B proviene del nombre del modelo y no esta verificado; no debe inferirse VRAM a partir de el.
-- El repositorio tiene 0 descargas y 0 likes y fue creado y actualizado el 2026-12-24, sin batalla de uso comunitario; el soporte a largo plazo es incierto.
-- El proyector multimodal (`mmproj`, 180 MiB en la medicion) queda fuera de la VRAM solo con `--no-mmproj-offload`; sin esa bandera puede exceder el presupuesto de 6 GB.
+- Al ser una cuantización mixta a ~4,9 GiB, la degradación frente al BF16 es medible aunque acotada (KL 0.0376 frente al base según el autor); los benchmarks proceden del propio autor y no están reproducidos de forma independiente.
+- La licencia MITNC-1.0 restringe el uso con herramientas de la familia Claude: revisar detenidamente el `LICENSE` antes de emplear este checkpoint en producción.
+- Modelo "uncensored": la abliteración reduce rechazos, pero no elimina el riesgo de contenido inapropiado, sesgos o alucinaciones; no se debe usar sin moderación en aplicaciones expuestas al público.
+- La ventana de 60K es una cifra declarada para 6 GB con KV en q4_0; en configuraciones distintas (fp16 KV, batch grande) será menor y la precisión decae con contexto muy largo aunque el recall con `needle` haya sido exacto.
+- Riesgo de degradación en idiomas distintos del inglés y del chino: la información proporcionada no documenta idiomas soportados.
+- El head MTP proviene del GGUF oficial, no del fork Heretic; pequeñas desviaciones estilísticas entre cabeza y modelo base son posibles.
+- `DRY` debe permanecer a 0,0: el autor advierte que penalizar repeticiones rompe las ediciones literales y las trazas de herramientas.
+- Con `--cache-disk`, cerrar `llama-server` limpiamente para volcar la caché; de lo contrario se pierde el ahorro de prefill.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/Mitzeee/Ornith-1.5-9B-Heretic-Dynamic6GB-MTP
+- Hugging Face del modelo: https://huggingface.co/Mitzeee/Ornith-1.5-9B-Heretic-Dynamic6GB-MTP
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- GGUF oficial con cabeza MTP: https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF
-- Cuantizaciones heretic e imatrix: https://huggingface.co/Thunder13240/Ornith-1.5-9B-heretic-GGUF
-- Licencia: https://huggingface.co/Mitzeee/Ornith-1.5-9B-Heretic-Dynamic6GB-MTP/blob/main/LICENSE
+- GGUF oficial con MTP: https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF
+- Fork Heretic y `mmproj`: https://huggingface.co/Thunder13240/Ornith-1.5-9B-heretic-GGUF

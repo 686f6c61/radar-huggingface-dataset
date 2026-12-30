@@ -2,90 +2,85 @@
 
 ## Resumen
 
-DCM-A3B-LoRA-v1 es un adaptador LoRA de dominio desarrollado por 醒鹿 / Deerway dentro de su pipeline ContentForge, orientado a flujos de trabajo de SEO (Search Engine Optimization) y GEO (Generative Engine Optimization) que exigen un enfoque basado en evidencia. No es un modelo independiente: funciona sobre el modelo base congelado mlx-community/Qwen4-35B-A3B-4bit-text, una variante cuantizada a 4 bits en formato MLX pensada para ejecutarse en Apple Silicon. El adaptador se distribuye como LoRA para MLX-LM e incluye una conversión con nomenclatura PEFT para herramientas compatibles.
+DCM-A3B-LoRA-v1 es un adaptador LoRA de dominio desarrollado por 醒鹿 / Deerway dentro de su pipeline ContentForge, orientado a flujos de trabajo de SEO (Search Engine Optimization) y GEO (Generative Engine Optimization) con enfoque en evidencia verificable. No es un modelo independiente, sino un adaptador que se ejecuta sobre el modelo base congelado Qwen4-35B-A3B en formato MLX 4-bit, y se distribuye como adaptador MLX-LM con una conversión compatible con PEFT para otras herramientas.
 
-El problema que aborda es el de estructurar y verificar evidencia en tareas de posicionamiento: interpretar intención de búsqueda, auditar afirmaciones contra fuentes suministradas, comparar candidatos a cita y redactar briefs técnicos revisables. Su principio operativo, "evidence before assertion", obliga a separar observaciones medidas de recomendaciones y suposiciones, y a señalar qué falta por verificar. Resulta relevante para equipos bilingües inglés-chino que necesitan un flujo local de SEO/GEO sobre hardware Apple, aunque su licencia de investigación y su estado de primera publicación pública limitan su uso en producción.
+El adaptador resuelve un problema concreto: estructurar y revisar afirmaciones técnicas de SEO/GEO apoyándose en fuentes suministradas (extractos, URLs, instantáneas de SERP), separando hechos documentados de recomendaciones, hipótesis y desconocidos. Su principio operativo es "evidencia antes que afirmación", con instrucciones explícitas para no inventar volúmenes de búsqueda, rankings, tráfico, citas ni métricas.
 
-Se trata de la primera release pública del pipeline pure LoRA de ContentForge. Los parámetros exactos del adaptador no están disponibles en la información proporcionada, y el tamaño del repositorio aparece como 0.0 GB.
+Es relevante ahora como primer lanzamiento público del pipeline LoRA de ContentForge y porque demuestra un caso de especialización por adaptador sobre un modelo MoE de 35B con 3B activos en el ecosistema MLX de Apple Silicon, con soporte bilingual inglés/chino. El repositorio es de tamaño 0.0 GB (solo metadatos de adaptador), por lo que el modelo base debe descargarse por separado.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer MoE (Qwen4-35B-A3B, cuantizado a 4 bits) |
-| Parámetros totales | No disponible (adaptador LoRA; el modelo base Qwen4-35B-A3B tiene 35B en total) |
-| Parámetros activos | No disponible (el modelo base indica A3B, aproximadamente 3B activos) |
+| Arquitectura | Adaptador LoRA sobre modelo base Qwen4-35B-A3B (MoE, inferido por el nombre y la nomenclatura MLX); detalles internos no disponibles |
+| Parametros totales | 35B en el modelo base (adaptador LoRA: no disponible) |
+| Parametros activos | A3B sugiere 3B activos en el base; confirmación no disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | Modelo base en 4 bits (MLX); el adaptador se distribuye en safetensors |
-| Idiomas soportados | en, zh |
-| Licencia | deerway-research-preview-1.0 (archivo LICENSE en el repo) |
-| Formato de pesos | safetensors (LoRA MLX-LM con conversión de nomenclatura PEFT) |
+| Tipos de cuantizacion | Modelo base en 4-bit (MLX); cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | deerway-research-preview-1.0 (licencia "other" personalizada) |
+| Formato de pesos | Safetensors (adaptador MLX-LM con conversión nominada PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre mlx-community/Qwen4-35B-A3B-4bit-text en una revisión concreta del modelo base (a273992c21ffb7ce7fdfd67c360a6497d5bb364f), que permanece congelado. El modelo base responde a la nomenclatura Qwen4-35B-A3B, lo que sugiere una arquitectura de mezcla de expertos con aproximadamente 35 mil millones de parámetros totales y unos 3 mil millones activos por token, cuantizada a 4 bits para ejecución local en Apple Silicon mediante la librería MLX. El adaptador en sí es un LoRA (Low-Rank Adaptation) que ajusta el comportamiento del modelo base hacia tareas de SEO y GEO sin modificar los pesos originales.
+El adaptador se monta sobre Qwen4-35B-A3B MLX 4-bit en su revisión `a273992c21ffb7ce7fdfd67c360a6497d5bb364f`, modelo base congelado. Al tratarse de una LoRA, los pesos del base no se modifican y el adaptador aporta la especialización en SEO/GEO. La librería declarada es MLX, orientada a ejecución en Apple Silicon. No se han publicado en la model card datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas específicas del adaptador.
 
-No se dispone de información detallada sobre la composición del dataset de entrenamiento, el número de tokens utilizados, ni sobre si se emplearon técnicas de RLHF o DPO. El autor describe el trabajo como parte de un pipeline "pure LoRA" de ContentForge. La innovación técnica destacable no está en la arquitectura del adaptador, sino en el contrato de salida que impone: estructura las respuestas en torno a evidencia suministrada, con veredictos explícitos (Supported, Partially supported, Mismatch, Unsupported, Unverifiable, Scope or date conflict) y separación entre hechos documentados y recomendaciones prácticas.
+El comportamiento inducido por el adaptador se centra en contratos de salida estructurados, veredictos de verificación de afirmaciones (Supported, Partially supported, Mismatch, Unsupported, Unverifiable, Scope or date conflict), selección de fuentes de cita y análisis de intención de búsqueda a partir de instantáneas de SERP. La salida por defecto es primero en inglés y después en chino.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino, con convención de respuesta bilingüe: inglés primero y chino después, manteniendo términos técnicos en inglés entre paréntesis cuando aporta precisión.
-- Organización y análisis de evidencia SEO/GEO: explicar URLs canónicas, hreflang, directivas robots, sitemaps XML, datos estructurados, políticas de crawlers de IA, señales de entidad, intención de búsqueda y preparación para citas.
-- Verificación de afirmaciones contra fuentes suministradas, con veredicto estructurado, pasaje de apoyo o conflicto, problemas de alcance/fecha/definición y evidencia faltante.
-- Selección de fuentes candidatas a cita, evaluando directness, autoridad, recencia, ajuste de evidencia y estado de verificación.
-- Interpretación de instantáneas SERP: intención dominante y secundaria, formatos de página recurrentes, brechas de evidencia y preguntas probables del usuario.
-- Redacción de briefs de contenido técnicos revisables y reescrituras seguras para publicación.
-- Restricción explícita contra la invención de volumen de búsqueda, posiciones de ranking, tráfico, citas, requisitos de política o métricas de empresa.
-- No se mencionan capacidades de tool calling, function calling, agentes autónomos, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información proporcionada.
+- Generación de texto estructurado para análisis técnico de SEO/GEO.
+- Auditoría de afirmaciones contra fuentes suministradas con veredicto y pasaje de soporte o conflicto.
+- Selección y comparación de fuentes de cita según directness, authority, recency, evidence fit y verification status.
+- Interpretación de instantáneas de SERP: intención dominante y secundaria, formatos recurrentes, huecos de evidencia y briefs de contenido.
+- Explicación de conceptos técnicos de SEO: URLs canónicas, hreflang, directivas robots, sitemaps XML, datos estructurados, políticas de crawlers de IA y señales de entidad.
+- Capacidad bilingüe inglés/chino con término técnico en inglés entre paréntesis cuando mejora la precisión.
+- No se documentan en la model card capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de thinking. No disponibles.
 
 ## Casos de uso
 
-- Auditoría de afirmaciones antes de publicación: el adaptador compara una afirmación factual con un extracto de fuente suministrado y devuelve un veredicto (Supported, Mismatch, Unverifiable, etc.) junto con el pasaje de apoyo y una reescritura segura. Es adecuado porque su principio "evidence before assertion" evita reescribir con confianza basándose en la memoria del modelo.
-- Control de calidad técnica de SEO: explicar el mecanismo de URLs canónicas o hreflang con definición, ejemplo de implementación HTML, errores comunes y pasos de verificación, separando hechos documentados de recomendaciones prácticas.
-- Selección de fuentes para citas en GEO: dado un conjunto de fuentes A–E y una consulta, el adaptador elige el candidato más directo y explica autoridad, recencia, ajuste de evidencia y estado de verificación, sin tratar fuentes inaccesibles como verificadas.
-- Interpretación de SERP para planificación de contenido: analizar una instantánea SERP concreta (query, ubicación, dispositivo y fecha) para identificar intención dominante, formatos recurrentes y brechas de evidencia antes de redactar un brief.
-- Documentación bilingüe para equipos de marketing: preparar materiales de revisión en inglés y chino con el contrato de salida bilingüe del adaptador, útil para equipos distribuidos.
-- Flujo local en Apple Silicon: ejecutar el pipeline SEO/GEO íntegramente en un Mac con MLX, sin depender de APIs externas, lo que permite trabajar con material de cliente sensible.
-- Investigación y análisis estructurado: separar hechos, observaciones, hipótesis y desconocidos en informes técnicos, tarea para la que el adaptador está explícitamente diseñado.
+- Auditoría previa a publicación de contenido: se suministra la afirmación, el extracto de la fuente y la fecha, y el adaptador devuelve veredicto, pasaje de evidencia, problemas de alcance o fecha y una reescritura segura de publicación. Adecuado porque su contrato de salida está diseñado explícitamente para evitar afirmaciones no respaldadas.
+- Selección de fuentes para citas: en un artículo con candidatos A–E, el adaptador compara directness, autoridad, actualidad y verificabilidad, y marca explícitamente las fuentes inaccesibles como no verificadas.
+- Análisis de intención de búsqueda a partir de SERP: se pega una instantánea de resultados y el adaptador devuelve intención dominante y secundaria, formatos de página recurrentes, huecos de evidencia y un brief cauteloso.
+- Formación y QA técnico para equipos de SEO: preguntas sobre URLs canónicas, hreflang, sitemaps o directivas robots con salida en cinco secciones (definición, por qué importa, ejemplo de implementación, errores comunes, pasos de verificación).
+- Flujos locales en Apple Silicon: despliegue MLX en Mac con el modelo base Qwen4-35B-A3B 4-bit y el adaptador LoRA, útil para equipos que no quieren enviar datos de SERP o contenido a servicios en la nube.
+- Material de revisión bilingüe para equipos de marketing en inglés y chino, con salida en inglés primero y chino después.
+- Separación de hechos, observaciones, hipótesis y desconocidos en informes analíticos de SEO, útil para investigadores que requieren trazabilidad de evidencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador se ejecuta sobre el modelo base Qwen4-35B-A3B en cuantización 4 bits MLX, por lo que el requisito real de memoria lo determina el modelo base, no el LoRA.
-- VRAM/memoria unificada estimada: no disponible de forma explícita; un modelo MoE de 35B totales en 4 bits requiere del orden de 18–20 GB de pesos, pero esta cifra es una estimación general y no procede de la información proporcionada.
-- Hardware objetivo: Apple Silicon (MLX), dado que la librería declarada es mlx y el modelo base es una variante MLX 4-bit.
-- No cabe en GPUs consumer NVIDIA con menos de 24 GB salvo cuantizaciones adicionales; la información disponible no confirma compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
-- Opciones de despliegue: MLX-LM (biblioteca declarada); existe una conversión con nomenclatura PEFT para herramientas compatibles, aunque no se detallan las opciones concretas.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA en sí es pequeño (repositorio de 0.0 GB, solo metadatos), pero requiere cargar el modelo base Qwen4-35B-A3B en MLX 4-bit.
+- VRAM/unified memory estimada para el base 4-bit: no disponible en la información proporcionada; el nombre del base indica 4-bit y 35B/A3B.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente para un modelo MoE 4-bit; GPU NVIDIA (A100, H100, RTX 4090) no confirmadas porque la librería declarada es MLX.
+- Opciones de despliegue: MLX-LM como librería de referencia; conversión PEFT incluida para herramientas compatibles. vLLM, llama.cpp, Ollama y TGI no confirmados para este adaptador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DCM-A3B-LoRA-v1 | LoRA sobre Qwen4 MoE | Adaptador (base 35B/A3B) | No disponible | deerway-research-preview-1.0 | Hugging Face, 0 descargas |
-| Qwen4-35B-A3B-4bit-text (base) | Modelo completo MoE cuantizado | 35B totales / ~3B activos | No disponible | No disponible | mlx-community en Hugging Face |
-| Otros LoRA de SEO/GEO | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de comparativas con alternativas equivalentes en la información proporcionada. Se indica "no disponible" para modelos comparables de adaptadores SEO/GEO sobre bases MoE.
 
-No se han identificado en la información proporcionada modelos comparables específicos de SEO/GEO con adaptadores LoRA sobre Qwen4. La única referencia directa es el propio modelo base, sobre el que este adaptador añade especialización en dominio sin cambiar el tamaño.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DCM-A3B-LoRA-v1 | Adaptador LoRA sobre base 35B/A3B | No disponible | deerway-research-preview-1.0 | Hugging Face (huifer/DCM-A3B-LoRA-v1) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia deerway-research-preview-1.0: por su nombre y categoría ("research preview"), no debe asumirse uso comercial sin revisar el archivo LICENSE del repositorio.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia pública de validación por la comunidad.
-- El adaptador solo cubre inglés y chino; no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinación mitigado por diseño (el adaptador está entrenado para no inventar métricas), pero no eliminado: las respuestas deben revisarse contra las fuentes suministradas.
-- Dependencia estricta del modelo base y de su revisión concreta (a273992c21ffb7ce7fdfd67c360a6497d5bb364f); usar otra revisión o cuantización puede degradar el comportamiento.
-- Requiere hardware Apple Silicon con MLX; no hay constancia de soporte en ecosistemas CUDA.
-- La información disponible no detalla el dataset de entrenamiento ni el número de tokens, lo que dificulta evaluar sesgos y cobertura.
-- El tamaño del repositorio aparece como 0.0 GB, lo que puede indicar que los pesos del adaptador no están materializados o que el cálculo no se ha actualizado; conviene verificar los archivos antes de descargar.
+- Licencia beerway-research-preview-1.0 (licencia "other"): debe revisarse el archivo LICENSE antes de cualquier uso comercial; es una licencia de preview de investigación.
+- El adaptador no es un modelo autónomo: requiere el modelo base Qwen4-35B-A3B MLX 4-bit en la revisión indicada, y la ausencia de pesos en el repo (0.0 GB) obliga a descargar el base aparte.
+- Idiomas limitados a inglés y chino; no se documenta soporte de castellano.
+- Riesgo de alucinación mitigado por diseño (principio de evidencia antes que afirmación), pero la model card advierte explícitamente contra inventar volúmenes de búsqueda, rankings, tráfico, citas o métricas, lo que implica que el modelo puede hacerlo si no se le proporciona evidencia.
+- Dependencia de evidencia suministrada: si el prompt no incluye extractos, fechas o condiciones de medición, la calidad del análisis cae y debe marcarse como no verificable.
+- Licencia de preview de investigación y versión v1: sin garantías de estabilidad en producción; recomendación de revisión humana de las salidas.
+- Sin datos de benchmarks ni de latencia: no se puede estimar rendimiento empírico antes de desplegarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/huifer/DCM-A3B-LoRA-v1
 - Modelo base: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text
-- README en chino: README.zh-CN.md (enlazado desde la model card)
-- Repositorio ContentForge: enlace genérico https://github.com/ incluido en la model card, sin ruta específica
-- Licencia: archivo LICENSE en el repositorio de Hugging Face
+- Versión en chino del README: README.zh-CN.md (enlazada desde la model card, sin URL absoluta en la información)
+- Repositorio ContentForge: https://github.com/ (enlace genérico en la model card, sin ruta específica)

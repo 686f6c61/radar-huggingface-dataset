@@ -2,54 +2,55 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-Hermes3-ROSE es un modelo de lenguaje de 8.030 millones de parámetros publicado por el usuario 10arjan en Hugging Face el 22 de diciembre de 2026. Se trata de una fusión de pesos (weight merge) entre Meta Llama 3.1 8B Instruct y Nous Research Hermes 3 Llama 3.1 8B, generada con el método ROSE (Row-space Oriented Shrinkage Estimator) en la herramienta KinetixisMM, tomando como referencia el modelo base meta-llama/Llama-3.1-8B.
+Llama-3.1-8B-Instruct-Hermes3-ROSE es un modelo de lenguaje de 8.030.261.248 parametros resultante de la fusion de pesos (weight merge) de dos modelos: meta-llama/Llama-3.1-8B-Instruct y NousResearch/Hermes-3-Llama-3.1-8B. Lo publica el usuario 10arjan en Hugging Face y emplea el metodo ROSE (Row-space Oriented Shrinkage Estimator) implementado en la herramienta KinetixisMM. El objetivo es combinar las capacidades de instruccion y alineamiento de Llama 3.1 8B Instruct con el comportamiento conversacional y de razonamiento de Hermes 3 en un unico checkpoint.
 
-El objetivo del merge es combinar las capacidades de instrucción y seguridad ajustadas de Llama 3.1 8B Instruct con el ajuste conversacional y de formato ChatML de Hermes 3, añadiendo la diferencia combinada de ambos modelos respecto al base sin tener que ajustar densidades ni tasas de descarte. La relevancia es limitada: el repositorio tiene 0 descargas y 1 like, no incluye evaluación propia y el propio autor advierte de que el comportamiento de seguridad de los modelos originales puede no conservarse.
+El modelo mantiene la arquitectura original de Llama 3.1 8B (transformer denso, 8.000 millones de parametros, ventana de contexto de 128.000 tokens segun la familia base) y hereda el tokenizador y el formato de chat de Hermes 3, basado en ChatML. Se distribuye en formato safetensors con precision bfloat16 y un tamano de repositorio de 16,1 GB, lo que implica pesos en dos precisiones o checkpoints duplicados.
 
-Arquitectura transformer decoder-only con 8.030.261.248 parámetros totales, pesos en bfloat16 (repositorio de 16,1 GB en safetensors), tokenizador y plantilla de chat heredados de Hermes 3 (ChatML). La ventana de contexto no está documentada en la información disponible, aunque los modelos base de Llama 3.1 soportan 128 000 tokens.
+Su relevancia es metodologica: ROSE propone una fusion basada en regresion ridge sobre las direcciones de entrada que cada experto utiliza (leidas de su task vector), sin necesidad de ajustar tasas de densidad o drop rate. El autor reporta que ROSE supera a metodos clasicos de merging como TIES, DARE-TIES, SLERP o Task Arithmetic en un test separado de fusion de habilidades, aunque el modelo en si no ha sido evaluado en benchmarks publicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), fusión de pesos por el método ROSE |
+| Arquitectura | Transformer denso (Llama 3.1 8B) |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la ficha del repositorio (los modelos base Llama 3.1 declaran 128 000 tokens) |
-| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16; no se listan repositorios GGUF ni AWQ/GPTQ) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1 8B; no verificada en la model card del merge) |
+| Tipos de cuantizacion | No disponible en la model card; el checkpoint se publica en bfloat16 y es convertible a GGUF/AWQ/GPTQ con herramientas estandar |
 | Idiomas soportados | No disponible |
-| Licencia | llama3.1 (Llama 3.1 Community License) |
-| Formato de pesos | safetensors (librería transformers, bfloat16) |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se entrena desde cero: es una combinación de pesos (task-vector merge) entre meta-llama/Llama-3.1-8B-Instruct y NousResearch/Hermes-3-Llama-3.1-8B, con meta-llama/Llama-3.1-8B como base de referencia. ROSE calcula, por cada matriz de pesos, una pequeña regresión ridge usando las direcciones de entrada en las que cada experto se apoya (leídas de su task vector); las habilidades que no se solapan se suman y las que compiten se promedian. Los ajustes usados son los valores por defecto: energía 0,95, ridge 0,1, rango máximo 512, ponderación igual de ambos modelos y salida en bfloat16. La suma de la diferencia combinada se reincorpora al modelo base.
+El modelo no se entrena desde cero: es una fusion de pesos de dos checkpoints derivados de meta-llama/Llama-3.1-8B. La arquitectura subyacente es la de Llama 3.1 8B, un transformer denso con atencion por grupos (GQA) y RoPE, con 8.030.261.248 parametros. El metodo ROSE opera sobre la diferencia de cada modelo respecto al base (task vector) y combina los cambios mediante una regresion ridge por matriz de pesos, usando las direcciones de entrada que cada experto emplea. Los hiperparametros reportados son energy 0.95, ridge 0.1 y max rank 512 (valores por defecto), con ponderacion igual entre ambos modelos y salida en bfloat16.
 
-No se publican datos de entrenamiento propios: no hay tokens de preentrenamiento, composición de dataset ni etapas de RLHF/DPO específicas de este merge. El tokenizador y el formato de chat provienen de Hermes 3 (ChatML). El autor incluye en la model card una comparativa del método ROSE frente a otros métodos de fusión (RegMean, WUDI, TSV-M, Task Arithmetic, DELLA, DARE-TIES, TIES, SLERP) con puntuaciones de precisión media entre 0,23 y 0,75; esa tabla evalúa el método de merge, no este modelo concreto.
+El tokenizador y la plantilla de chat provienen de Hermes 3 y usan ChatML con los tokens especiales de inicio y fin de turno. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO en el merge; esas caracteristicas son las heredadas de los modelos fuente (Llama 3.1 8B Instruct y Hermes 3 8B), no documentadas en esta model card.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato ChatML (roles system/user/assistant).
-- Instrucciones generales y ajuste conversacional combinando la orientación a instrucciones de Llama 3.1 8B Instruct con el ajuste de Hermes 3.
-- Razonamiento y matemáticas heredados de los modelos base (sin datos de evaluación específicos del merge).
-- Generación de código heredada de los modelos base, sin benchmarks publicados para este merge.
-- Soporte de tool calling y function calling: no documentado en la información disponible.
-- Razonamiento multi-paso y comportamiento agéntico: no documentado en la información disponible.
-- Capacidades multilingües: no documentadas en la información disponible.
-- Capacidad especial de "thinking mode", visión o audio: no disponible.
+- Generacion de texto conversacional en formato ChatML con roles system, user y assistant.
+- Razonamiento e instrucciones generales, heredados de Llama 3.1 8B Instruct y Hermes 3 8B.
+- Generacion de codigo y matematicas (capacidades de la familia Llama 3.1 8B; no verificadas especificamente en este merge).
+- Soporte de conversaciones multi-turno con ventana de contexto larga (hasta 128.000 tokens en la familia base).
+- Capacidad multilingue heredada de Llama 3.1 (8 idiomas oficiales en la familia base; no documentada en esta ficha).
+- No se documenta soporte explicito de tool calling, function calling, modo thinking, vision ni audio en la model card del merge.
 
 ## Casos de uso
 
-- Asistente conversacional en local: el modelo usa ChatML y cabe en una GPU de 24 GB en bfloat16, por lo que es adecuado para prototipos de chatbot multi-turno ejecutados en una RTX 4090 con transformers y device_map="auto".
-- Servicio de generación de texto detrás de una API compatible con TGI: los tags del repositorio incluyen text-generation-inference y endpoints_compatible, lo que permite desplegarlo como endpoint de chat sin adaptar el tokenizador.
-- Base para nuevas fusiones o ajustes: al estar publicado como merge reproducible con ajustes por defecto, sirve como punto de partida para experimentos de task arithmetic o DPO posteriores sobre un modelo con tokenizador ChatML.
-- Evaluación comparativa de métodos de fusión: útil como caso práctico en estudios que comparen regresiones ridge y task vectors frente a SLERP o TIES sobre una misma familia de 8B.
-- Prototipado de instrucciones generales en investigación: el modelo combina dos ajustes distintos de 8B, lo que permite medir la deriva de comportamientos de instrucción tras un merge antes de invertir en ajuste propio.
-- Generación de texto en entornos con requisitos de licencia Llama 3.1: al heredar la Llama 3.1 Community License, se integra en flujos que ya cumplen la Acceptable Use Policy de Meta y permite reutilizar el stack de herramientas existente (Ollama, llama.cpp si se convierte a GGUF, vLLM).
+- Asistente conversacional general: el modelo puede gestionar dialogos multi-turno en formato ChatML gracias a la ventana de contexto de la familia Llama 3.1 8B, adecuado para prototipos de chatbots y asistentes internos.
+- Evaluacion de tecnicas de model merging: sirve como caso practico para investigar el metodo ROSE y comparar su comportamiento frente a TIES, DARE-TIES o SLERP en tareas concretas.
+- Generacion de codigo en pipelines de desarrollo: al heredar capacidades de Llama 3.1 8B Instruct, puede integrarse en asistentes de autocompletado o revision de codigo, aunque requiere validacion propia al no estar benchmarkeado.
+- Fine-tuning posterior: al ser un checkpoint de 8B en safetensors y bfloat16, es una base manejable para LoRA o QLoRA en una unica GPU consumer o de gama media.
+- Despliegue en entornos con recursos limitados: cuantizado a 4 bits ocupa aproximadamente 5 GB, lo que permite inferencia local en GPUs consumer para tareas de generacion de texto.
+- Investigacion academica sobre fusion de modelos: permite reproducir el pipeline ROSE con los hiperparametros por defecto (energy 0.95, ridge 0.1, max rank 512) y analizar el efecto en las habilidades de los modelos fuente.
+- Generacion de texto en aplicaciones de bajo trafico: con 195 descargas y un checkpoint pequeno, es adecuado para experimentacion y demos, no para produccion critica sin evaluacion previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que el modelo no ha sido evaluado ("This model has not been benchmarked"). La tabla de puntuaciones de la model card corresponde a la comparativa del método ROSE y no a este modelo:
+No se han publicado resultados de benchmarks del modelo en la informacion disponible. El autor indica explicitamente que el modelo no ha sido benchmarkeado y que la fusion puede alterar las capacidades y el comportamiento de seguridad de los modelos fuente.
+
+La model card incluye una tabla comparativa del metodo ROSE frente a otros metodos de merging, pero corresponde a un test separado de fusion de habilidades (4-8 habilidades fusionadas, 20 ejecuciones con semillas nuevas), no al rendimiento de este modelo concreto:
 
 | Metodo | Muestras por experto | Puntuacion |
 |---|---|---|
@@ -64,41 +65,44 @@ No se han publicado resultados de benchmarks en la información disponible. La m
 | TIES | Ninguna | 0,31 |
 | SLERP | Ninguna | 0,23 |
 
-Referencia del autor: el modelo base puntúa 0,18 y los expertos individuales 0,96 en ese mismo test de métodos de fusión.
+Como referencia, el modelo base puntua 0,18 y los expertos por separado 0,96 en ese mismo test.
 
 ## Requisitos de hardware
 
-- En bfloat16 (formato publicado), 8,03 mil millones de parámetros ocupan aproximadamente 16,1 GB de pesos, más la caché KV; se necesita algo más de 18 GB de VRAM para inferencia con contexto moderado.
-- GPU recomendadas: A100 40 GB o 80 GB, H100 80 GB, L40S 48 GB; también funciona con una RTX 4090 24 GB o una RTX 3090 24 GB en bfloat16 con contexto corto.
-- En consumer GPU: sí, en tarjetas de 24 GB (RTX 3090, 4090) con bfloat16 y contexto limitado; para 12-16 GB sería necesaria una cuantización, que no está publicada en el repositorio.
-- Opciones de despliegue: transformers con `device_map="auto"` (procedimiento documentado en la model card), text-generation-inference (tag `text-generation-inference`) y endpoints compatibles; llama.cpp u Ollama requerirían convertir el modelo a GGUF, no incluido.
-- Latencia y throughput: no disponibles; el autor no publica mediciones.
+- VRAM estimada en bfloat16: aproximadamente 16 GB para los pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 20-24 GB.
+- VRAM estimada en cuantizacion 4 bits: aproximadamente 5-6 GB de pesos, con overhead adicional segun longitud de contexto.
+- GPU recomendadas para bfloat16: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para contexto moderado.
+- GPU consumer: cabe en RTX 3090, RTX 4090 y, cuantizado a 4 bits, en GPUs de 8-12 GB como RTX 3060 12 GB o RTX 4070.
+- Opciones de despliegue: transformers (libreria indicada en la model card), text-generation-inference (tag text-generation-inference), endpoints compatibles; tambien es convertible a GGUF para llama.cpp u Ollama y a formatos AWQ/GPTQ para vLLM.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.1-8B-Instruct-Hermes3-ROSE | 8,03 B | No disponible en la ficha (base 128 000 tokens) | No evaluado | Llama 3.1 Community License | Hugging Face, 0 descargas, 1 like |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 128 000 tokens | Benchmarks oficiales publicados por Meta | Llama 3.1 Community License | Hugging Face (modelo oficial) |
-| NousResearch/Hermes-3-Llama-3.1-8B | 8,03 B | 128 000 tokens | Evaluado por Nous Research | Llama 3.1 Community License | Hugging Face |
-| meta-llama/Llama-3.1-8B (base) | 8,03 B | 128 000 tokens | Puntuacion 0,18 en el test de ROSE | Llama 3.1 Community License | Hugging Face |
+| Llama-3.1-8B-Instruct-Hermes3-ROSE | 8,03B | 128.000 (heredado) | No benchmarkeado | Llama 3.1 Community License | Hugging Face, 195 descargas |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 128.000 | Benchmarks publicados por Meta | Llama 3.1 Community License | Hugging Face, ampliamente usado |
+| NousResearch/Hermes-3-Llama-3.1-8B | 8,03B | 128.000 | Benchmarks publicados por Nous Research | Llama 3.1 Community License | Hugging Face |
+| Qwen2.5-7B-Instruct | 7,6B | 128.000 | Benchmarks publicados por Alibaba | Apache 2.0 (segun version) | Hugging Face |
+
+El merge combina dos modelos con licencia Llama 3.1 y hereda sus restricciones; a diferencia de alternativas como Qwen2.5-7B-Instruct, no ofrece una licencia permisiva tipo Apache. Frente a sus dos modelos fuente, no presenta mejoras documentadas ni evaluaciones que justifiquen su uso sobre ellos en produccion.
 
 ## Limitaciones y advertencias
 
-- El autor indica que el modelo puede producir texto incorrecto, sesgado o dañino.
-- El comportamiento de seguridad de Llama 3.1 8B Instruct puede no conservarse tras la fusión; hay que añadir salvaguardas propias en aplicaciones de cara al usuario.
-- Riesgo de alucinación no caracterizado: no hay evaluaciones de fidelidad ni benchmarks publicados para este merge.
-- No se documentan idiomas soportados ni la longitud de contexto efectiva tras la fusión; solo se conoce la del modelo base.
-- No se ha publicado tokenizador alternativo ni cuantizaciones; el uso en hardware de menos de 24 GB requiere conversión manual.
-- Licencia llama3.1: el uso comercial está permitido bajo la Llama 3.1 Community License, condicionado a cumplir la Acceptable Use Policy de Meta y a mantener la atribución "Built with Llama".
-- Repositorio con 0 descargas y 1 like: no hay usuarios que hayan validado su calidad en producción; el autor recomienda evaluarlo en tareas propias antes de confiar en él.
-- La tabla de benchmarks de la model card evalúa el método ROSE frente a otros métodos de fusión, no las capacidades de generación de este modelo.
+- El modelo no ha sido evaluado en benchmarks; su rendimiento real es incierto y puede diferir del de los modelos fuente.
+- La fusion de pesos puede degradar o alterar el comportamiento de seguridad de Llama 3.1 8B Instruct; el autor recomienda anadir salvaguardas propias para uso orientado a usuarios.
+- Riesgo de generar texto incorrecto, sesgado o danino, comun en modelos de lenguaje de este tamano.
+- La licencia Llama 3.1 Community License impone restricciones de uso comercial y obliga a cumplir la Acceptable Use Policy de Meta; no es una licencia permisiva.
+- No se documentan idiomas soportados ni evaluaciones multilingues especificas del merge.
+- El repositorio tiene 16,1 GB para un modelo de 8B, lo que sugiere pesos duplicados o en varias precisiones; conviene revisar los archivos antes de descargar.
+- El modelo tiene muy poca traccion (195 descargas, 1 like) y no cuenta con soporte comunitario ni mantenimiento documentado.
+- El metodo ROSE se presenta como disponible en KinetixisMM (https://kinetixis.com/), una herramienta de terceros; no hay documentacion independiente del metodo en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/10arjan/Llama-3.1-8B-Instruct-Hermes3-ROSE
-- Modelo base (fusión): https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Modelo base (fusión): https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B
-- Modelo base de referencia: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Licencia Llama 3.1 Community: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/blob/main/LICENSE
-- Política de uso aceptable de Meta: https://llama.meta.com/llama3_1/use-policy
+- Hugging Face: https://huggingface.co/10arjan/Llama-3.1-8B-Instruct-Hermes3-ROSE
+- Modelo base 1: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Modelo base 2: https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B
+- Licencia Llama 3.1: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/blob/main/LICENSE
+- Acceptable Use Policy de Meta: https://llama.meta.com/llama3_1/use-policy
+- Herramienta KinetixisMM: https://kinetixis.com/

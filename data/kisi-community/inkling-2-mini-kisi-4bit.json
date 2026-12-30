@@ -9,18 +9,18 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "bihaba-serve",
   "languages": [
     "en"
   ],
   "tags": [
+    "bihaba-serve",
     "kisi",
     "kisi4",
     "inkling2",
     "inkling2_loop",
     "moe",
     "apple-silicon",
-    "bihaba-serve",
     "image-text-to-text",
     "en",
     "base_model:thinkingmachines/Inkling-2-Mini",

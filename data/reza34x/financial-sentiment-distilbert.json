@@ -5,13 +5,14 @@
   "author": "Reza34x",
   "url": "https://huggingface.co/Reza34x/financial-sentiment-distilbert",
   "created_at": "2026-12-26T03:02:41.000Z",
-  "updated_at": "2026-12-26T03:02:41.000Z",
+  "updated_at": "2026-12-29T06:28:49.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "safetensors",
     "region:us"
   ],
   "likes": 1,
@@ -19,11 +20,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 5329,
-  "storage_human": "5329 B",
+  "storage_bytes": 5463,
+  "storage_human": "5463 B",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

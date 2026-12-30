@@ -2,108 +2,105 @@
 
 ## Resumen
 
-SVARANVA-1 Voice es un modelo de síntesis de voz (text-to-speech) ultraligero desarrollado por el usuario Abhitodan y publicado en Hugging Face con licencia Apache 2.0. Su propuesta principal es ejecutar síntesis de voz neural de calidad razonable completamente en CPU, sin GPU, sin nube y sin conexión a internet, con un footprint de solo 2,585 MB de pesos. Está pensado para entornos de edge AI y aplicaciones con restricciones de recursos o requisitos de privacidad.
+SVARANVA-1 es un modelo de síntesis de voz (text-to-speech, TTS) de tipo tiny, desarrollado por el usuario Abhitodan y publicado en Hugging Face con licencia Apache-2.0. El modelo base es sahilmahendrakar/Paradee-8M-v1.3, y los pesos completos declarados en los metadatos del Hub ascienden a 7.812.254 parámetros. La voz principal ocupa 2,59 MB, de modo que el repositorio completo mide aproximadamente 0,1 GB.
 
-El modelo se distribuye en formato ONNX y se ejecuta mediante ONNX Runtime, con soporte declarado para inglés, español e hindi. Genera audio mono a 24 kHz y expone controles continuos de expresión (velocidad, tono, dispersión de tono y energía). Los metadatos del Hub indican 7.812.254 parámetros de pesos completos, aunque la model card destaca un tamaño de artefacto de 2,59 MB, lo que sugiere cuantización o almacenamiento en precisión reducida.
-
-Su relevancia radica en ocupar un nicho extremo de eficiencia: frente a modelos TTS de decenas de millones de parámetros, SVARANVA-1 compite en latencia de primer audio (84,3 ms p50) y velocidad de síntesis (40,88× en un solo hilo de CPU), manteniendo una puntuación UTMOS22 de 4,503 reportada por el autor.
+Su propuesta técnica consiste en inferencia sobre CPU, sin GPU y sin conexión a internet, mediante ONNX Runtime (~126× más pequeño que Kokoro-82M, según la model card). Incluye cinco voces en inglés (Svaranva, Clara, Daniel, Kavya y Arjun) y etiquetas en línea para controlar estilo, velocidad, pausas y pronunciación IPA. El autor declara un 1,19 % de word error rate y una velocidad de `126×–165×` tiempo real en su aplicación nativa en Rust, con salida WAV a 24 kHz.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo TTS neural; la model card no detalla la arquitectura interna) |
-| Parámetros totales | 7.812.254 (metadatos del Hub); footprint declarado de 2,585 MB |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (se distribuye en ONNX; no se detallan niveles de cuantización) |
-| Idiomas soportados | Inglés, español, hindi |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX, safetensors |
-| Runtime de inferencia | ONNX Runtime |
-| Frecuencia de muestreo | 24 kHz, mono |
-| Cómputo | CPU de un solo hilo |
-| Conectividad | Inferencia totalmente offline |
+| Arquitectura | no disponible (modelo de síntesis de voz; librería de inferencia: onnxruntime) |
+| Parámetros totales | 7.812.254 (metadatos del Hub) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (modelo text-to-speech, no generativo de texto) |
+| Tipos de cuantización | cuantizado (etiqueta `quantized`; no se detalla el esquema exacto, p. ej. INT8/INT4) |
+| Idiomas soportados | inglés (en); metadatos del Hub: en, es, hi |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors y ONNX (ONNX Runtime) |
+
+Modelo base: `sahilmahendrakar/Paradee-8M-v1.3` (con versión cuantizada del mismo). Dataset declarado: `Salesforce/wikitext`. Etiquetas relevantes: tts, text-to-speech, speech-synthesis, cpu, offline, on-device, edge, tiny, quantized, knowledge-distillation, indian-english.
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna del modelo (tipo de red, mecanismo de atención, componentes de vocoder o encoder de texto). Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras etapas de ajuste. La información disponible se limita a las características de despliegue: ejecución sobre ONNX Runtime, orientación a CPU de un solo hilo y ausencia de dependencias GPL/LGPL, de espeak-ng y de pesos no comerciales.
+La información disponible no describe la arquitectura interna del sintetizador (tipo de red, componente acústico, vocoder ni mecanismo de condicionamiento por voz o estilo). Los metadatos indican que se trata de un modelo compacto de aproximadamente 7,8 millones de parámetros, derivado de Paradee-8M-v1.3 y etiquetado con `knowledge-distillation` y `quantized`, lo que sugiere un proceso de destilación y posterior cuantización para inferencia en CPU.
 
-Como innovación destacable, el autor enfatiza la eficiencia extrema: el modelo ocupa 2,59 MB y reporta una síntesis 40,88× más rápida que tiempo real en CPU. También expone cuatro parámetros continuos de control expresivo (`rate`, `pitch`, `pitch spread` y `energy`), lo que permite modular la prosodia sin cambiar de modelo ni de voz.
+No se detallan el número de tokens o horas de audio de entrenamiento, la composición del dataset audio, ni si se aplicó RLHF, DPO o algún ajuste por preferencias humanas. Tampoco se especifican innovaciones técnicas concretas como decodificación especulativa o atención lineal; el enfoque diferencial declarado es la compacidad del modelo y la ejecución local mediante ONNX Runtime.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) offline a 24 kHz mono.
-- Control expresivo mediante parámetros continuos: velocidad (`rate`, rango `[-1, 1]`), tono, dispersión de tono y energía.
-- Registros expresivos diferenciados: calmado, curioso y enfático, según las demos publicadas.
-- Normalización de texto complejo: fechas, horas, temperaturas, unidades, abreviaturas y símbolos (según el ejemplo de la model card).
-- Soporte multilingüe declarado: inglés, español e hindi.
-- Ejecución en CPU de un solo hilo, sin GPU ni conexión a red.
-- No se documenta soporte de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
+- Síntesis de voz a partir de texto en inglés, con salida WAV a 24 kHz.
+- Cinco voces predefinidas: Svaranva (principal, mujer estadounidense), Clara (mujer estadounidense), Daniel (hombre estadounidense), Kavya (mujer india) y Arjun (hombre indio).
+- Normalización de lectura de números, horas, precios, porcentajes y nombres propios según la model card.
+- Cuatro estilos de habla con velocidades declaradas: normal (181 palabras por minuto), calmado (162), animado (194) y rápido (220).
+- Etiquetas en línea auditables: `[lively]`, `[calm]`, `[slow]`, `[brisk]`, `[whisper]`, `[warm]`, `[firm]`, `[sad]`, `[fearful]`, `((stress))`, `[pause:0.4]` y `[word](/ipa/)`.
+- Modo «Dialogue Script» multívoz en la aplicación de escritorio: mezcla de varios hablantes con estilos y pausas por línea en un único WAV, más subtítulos SRT sincronizados por palabra.
+- Ejecución offline en CPU, sin GPU ni conexión de red, incluida dentro de un ejecutable único de Windows (18,3 MB).
+- No se declaran capacidades de vision, audio de entrada (ASR), tool calling, agentes ni razonamiento multi-paso: es un modelo estrictamente text-to-speech.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos edge: el modelo puede integrarse en Raspberry Pi, móviles o wearables para leer respuestas en local gracias a su footprint de 2,59 MB y a la ejecución en un solo hilo de CPU, sin depender de la nube.
-- Lectura de notificaciones y accesibilidad: aplicaciones de lectura en pantalla para personas con discapacidad visual que requieren funcionar sin conexión y con baja latencia de primer audio (84,3 ms p50).
-- Sistemas empotrados con privacidad estricta: dispositivos médicos, industriales o de domótica donde el texto no puede salir del dispositivo; la inferencia offline elimina la exposición de datos a servicios externos.
-- Voice UI en automoción o kioscos: interfaces de voz locales que deben responder con rapidez y sin cobertura de red, usando los controles de velocidad y tono para adaptarse al entorno.
-- Prototipado y demos de aplicaciones TTS: al no requerir GPU ni infraestructura, permite iterar en portátiles y entornos de CI con coste computacional mínimo.
-- Sistemas de anuncios y navegación por voz en tiempo real: la velocidad de síntesis superior a 40× tiempo real en CPU facilita generar avisos dinámicos con margen amplio de latencia.
-- Aplicaciones multilingües básicas en inglés, español e hindi: útil para contenidos educativos o informativos en esos tres idiomas con un único artefacto ligero.
+- Accesibilidad y lectura en voz alta en escritorio: el modelo convierte documentos o notas en audio offline en equipos sin GPU, con latencia baja y sin enviar el texto a servidores externos.
+- Audiolibros y narración de contenidos: el modo multi-voz y las etiquetas de estilo permiten generar diálogos con varios personajes y cambios de ritmo en un único WAV a 24 kHz.
+- Generación de subtítulos y vídeo: la sincronización por palabra y la exportación de SRT facilitan la producción de locuciones con subtítulos alineados.
+- Aplicaciones de borde (edge) y dispositivos empotrados: al ocupar 2,59 MB la voz principal y funcionar con ONNX Runtime, es viable integrarlo en Raspberry Pi, wearables o electrodomésticos con CPU modesta.
+- Privacidad y cumplimiento normativo: al operar sin red, encaja en entornos sanitarios, jurídicos o corporativos donde el texto no puede salir del perímetro.
+- Aprendizaje de idiomas y pronunciación: la etiqueta `[word](/ipa/)` permite forzar transcripciones fonéticas concretas, útil para practicar pronunciación o generar material didáctico.
+- Prototipado rápido de interfaces de voz: su tamaño y su licencia permisiva lo hacen adecuado para pruebas de UX de voz en MVP sin coste de infraestructura.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card:
+Los únicos datos publicados en la información disponible son los de la model card, sin comparativa formal con otros sistemas:
 
-| Métrica | Valor |
+| Métrica | Valor declarado |
 |---|---|
-| Footprint del modelo | 2,585 MB |
-| Velocidad de síntesis en CPU | 40,88× tiempo real |
-| Latencia de primer audio (p50) | 84,3 ms |
-| UTMOS22 | 4,503 |
-| DNSMOS (demos) | 3,355 – 3,508 según muestra |
-| Velocidad en demos (1 hilo CPU) | 26,8× – 33,3× |
+| Word error rate (reconocimiento posterior de la síntesis) | 1,19 % |
+| Velocidad en CPU (una hora de audio) | ~90 s en un núcleo |
+| Tiempo real en aplicación nativa (Rust) | `126×–165×` |
+| Tamaño de la voz principal | 2,59 MB |
+| Tamaño relativo frente a Kokoro-82M (327 MB) | ~126× menor |
+| Velocidad por estilo (palabras por minuto) | normal 181; calmado 162; animado 194; rápido 220 |
 
-Comparativas declaradas por el autor:
-
-| Comparación | Frente a Kokoro-82M | Frente a Paradee-8M |
-|---|---:|---:|
-| Menor footprint | 126,3× | 3,09× |
-| Ratio de velocidad de síntesis en CPU | 7,49× | 1,24× |
-| Ratio de latencia de primer audio | 10,11× | 1,62× |
-
-No se han publicado resultados de benchmarks estándar adicionales (por ejemplo, MOS de evaluación independiente, WER de inteligibilidad o comparativas en idiomas distintos del inglés) en la información disponible. Las cifras anteriores proceden únicamente de la model card del autor y no han sido verificadas de forma independiente.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible; estas métricas no aplican a un modelo de síntesis de voz.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB; el modelo está diseñado para ejecutarse en CPU.
-- GPU recomendadas: no requiere GPU. Funciona en CPU de un solo hilo.
-- Cabe en cualquier equipo consumer: portátiles, Raspberry Pi y dispositivos embebidos, dado el footprint de 2,59 MB.
-- Opciones de despliegue: ONNX Runtime (runtime declarado); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput: latencia de primer audio de 84,3 ms (p50) y velocidad de síntesis de 40,88× tiempo real en CPU de un solo hilo, según el autor.
+- Inferencia en CPU como escenario principal: la model card indica ejecución sin tarjeta gráfica y con aproximadamente un núcleo por cada flujo de audio.
+- VRAM estimada: no disponible; no se requiere GPU por diseño.
+- GPUs recomendadas: no aplica; el modelo está orientado a CPU mediante ONNX Runtime. Puede ejecutarse en GPU con proveedores de ejecución de ONNX, pero no se publican requisitos ni rendimiento en ese caso.
+- Uso en consumer GPU: innecesario; cabe en cualquier CPU x86 o ARM con ONNX Runtime, incluido el ejecutable de Windows 10/11 de 18,3 MB.
+- Opciones de despliegue: ONNX Runtime (librería declarada), aplicación nativa en Rust con ejecutable Windows y el código del repositorio de GitHub.
+- Latencia y throughput: ~90 s para una hora de audio en un núcleo de CPU y `126×–165×` tiempo real en la aplicación nativa, según el autor. No se publican cifras de latencia por petición ni throughput bajo concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros / footprint | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parámetros / tamaño | Idiomas | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SVARANVA-1 Voice | 7,8 M parámetros; 2,59 MB | No disponible | UTMOS22 4,503; 40,88× en CPU | Apache 2.0 | Hugging Face, ONNX |
-| Kokoro-82M | 82 M parámetros (referencia citada por el autor) | No disponible | El autor reporta footprint 126,3× mayor y síntesis 7,49× más lenta en CPU | No disponible en la información | No disponible en la información |
-| Paradee-8M | 8 M parámetros (referencia citada por el autor) | No disponible | El autor reporta footprint 3,09× mayor y síntesis 1,24× más lenta en CPU | No disponible en la información | No disponible en la información |
+| SVARANVA-1 | 7,8 M params; 2,59 MB (voz principal) | en (metadatos: en, es, hi) | Apache-2.0 | Hugging Face y app Windows | Inferencia en CPU, 5 voces, etiquetas de estilo |
+| Kokoro-82M | 82 M; 327 MB citados por el autor | no disponible aquí | no disponible | referenciado en la model card como término de comparación de tamaño | ~126× mayor en tamaño según el autor |
+| Paradee-8M-v1.3 | ~8 M params | no disponible | no disponible | Hugging Face (modelo base) | Base de distilación de SVARANVA-1 |
 
-La comparativa se basa exclusivamente en las referencias incluidas en la model card; no se dispone de datos independientes sobre los modelos alternativos en la información proporcionada.
+No se dispone en la información proporcionada de resultados comparativos de calidad subjetiva (MOS) entre estos modelos; la única ventaja acreditada documentalmente es el tamaño y la ejecución en CPU. Para el resto de criterios, no disponible.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks (UTMOS22, DNSMOS, velocidad, latencia) son autoinformados por el autor y no consta verificación independiente.
-- No se documenta la arquitectura, los datos de entrenamiento ni el proceso de ajuste, lo que dificulta evaluar sesgos y robustez.
-- Riesgo de alucinación o errores de pronunciación en texto complejo no cubierto por los ejemplos; la normalización de texto solo está demostrada en inglés en las muestras publicadas.
-- El soporte de español e hindi está declarado, pero no se aportan muestras ni métricas específicas para esos idiomas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 27 de diciembre de 2026: es un artefacto muy reciente y sin validación comunitaria.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar que los pesos distribuidos no incorporen componentes con restricciones adicionales, dado que la model card afirma ausencia de pesos no comerciales sin detallar su procedencia.
-- No se especifican límites de longitud de texto de entrada ni comportamiento en entradas muy largas.
+- La model card y los ejemplos de audio están orientados a inglés; aunque los metadatos del Hub declaran en, es, hi, no se documentan muestras ni calidad en español ni en hindi. La etiqueta `indian-english` sugiere acento indio del inglés, no cobertura de idiomas adicionales.
+- Los únicos datos de calidad son el 1,19 % de WER declarado por el autor; no hay evaluación independiente ni medidas de naturalidad (MOS).
+- No se detalla el dataset de audio de entrenamiento, por lo que no se puede evaluar el sesgo de hablantes, acentos o dominios.
+- Riesgo de alucinación acústica: como todo TTS, puede generar artefactos en nombres propios, siglas o texto fuera de distribución; la normalización de números y nombres solo está respaldada por ejemplos del autor.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base (Paradee-8M-v1.3) tiene licencia no disponible en la información proporcionada; conviene verificar su compatibilidad antes de desplegar en producción.
+- El modelo es muy pequeño (7,8 M de parámetros), por lo que cabe esperar menor expresividad y prosodia que modelos de decenas o cientos de millones de parámetros.
+- No incluye control de clonación de voz ni hablantes nuevos fuera de los cinco declarados.
+- Metadatos contradictorios a vigilar: `language: en` en la model card frente a `en, es, hi` en el Hub; y el dataset declarado (`Salesforce/wikitext`) es de texto, no de audio.
+- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, con creación el 27 de diciembre de 2026; es un proyecto muy reciente y sin validación de la comunidad.
+- La inferencia óptima está ligada a la aplicación nativa en Rust/Windows; para otros sistemas hay que integrar ONNX Runtime por cuenta propia, sin guías publicadas en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Abhitodan/svaranva-1-voice
-- Muestras de audio: https://huggingface.co/Abhitodan/svaranva-1-voice/resolve/main/samples/01_intro_honest.wav (y resto de archivos `01` a `10` en la carpeta `samples/`)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos externas en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/Abhitodan/svaranva-1-voice
+- Repositorio en GitHub: https://github.com/Abhitodan/svaranva-tts
+- Ejecutable Windows: https://github.com/Abhitodan/svaranva-tts/releases/latest/download/Svaranva.exe
+- Modelo base: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3
+- Dataset declarado: https://huggingface.co/datasets/Salesforce/wikitext
+- Muestras de audio: https://huggingface.co/Abhitodan/svaranva-1-voice/resolve/main/samples/01_hello.wav y variantes `voice_american_woman.wav`, `voice_american_man.wav`, `voice_indian_woman.wav`, `voice_indian_man.wav`, `app_4voice_dialogue.wav`, `app_tagged_performance.wav`, `02_numbers.wav`, `05_names.wav`, `style_normal.wav`, `style_calm.wav`, `style_lively.wav`, `style_brisk.wav`
+- Vídeos de demostración: https://huggingface.co/Abhitodan/svaranva-1-voice/resolve/main/assets/launch.mp4 y https://huggingface.co/Abhitodan/svaranva-1-voice/resolve/main/assets/app-showcase.mp4

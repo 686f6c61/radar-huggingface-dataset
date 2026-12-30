@@ -2,98 +2,110 @@
 
 ## Resumen
 
-GigaEdge-TTS-GGUF es una conversión al formato GGUF del componente de síntesis de voz del modelo ai-sage/GigaEdge-Models, publicada por la comunidad amx-community para su uso con la librería audio.cpp. Se trata de un modelo TTS compacto de la familia VITS, especializado en ruso, que incorpora características de prosodia basadas en BERT y dos voces integradas (voice_1 femenina, voice_2 masculina). El paquete incluye su propia capa de preparación de texto en ruso: normalización de números, fechas, unidades, abreviaturas, palabras latinas, acentuación, homógrafos y pausas.
+GigaEdge-TTS-GGUF es la conversion a formato GGUF del componente de sintesis de voz de ai-sage/GigaEdge-Models, una familia VITS compacta para ruso con caracteristicas de prosodia extraidas de un modelo BERT. Incluye dos voces integradas (`voice_1` femenina y `voice_2` masculina) y un modulo propio de preparacion de texto en ruso que normaliza numeros, fechas, unidades, abreviaturas, palabras en latin, acentos y homografos. La conversion la mantiene amx-community y esta integrada en audio.cpp (familia `gigaedge_tts`) desde el PR #1488, con soporte para descarga de paquetes y caches de grafo acotadas en el PR #1514.
 
-El modelo resuelve el problema de disponer de síntesis de voz rusa de calidad en CPU sin GPU, con un peso reducido (306 MB en F32, 208 MB en F16) y un factor de tiempo real de 0.080 a 1 hilo y 0.031 a 4 hilos en un Xeon Gold 5412U. Es relevante porque permite integrar TTS ruso en entornos sin acelerador hardware, con licencia MIT para la mayor parte de los componentes y verificación numérica contra el SDK original del fabricante (correlación ≥ 0.999998 extremo a extremo).
-
-La conversión se ha validado contra el SDK salute-developers/giga-edge-sdk con ONNX Runtime: duraciones idénticas en 2228 de 2228 casos por voz y L2 relativa de audio ≤ 4e-5 etapa por etapa. La salida es mono a 24 kHz. Es importante señalar que los GGUF no incluyen dos diccionarios bajo CC BY-SA 4.0 (yo.dict y morph.dict), que deben descargarse por separado del repositorio original.
+El paquete ocupa 0,6 GB en el repositorio y ofrece tres variantes: el modelo completo en F32 (306 MB, recomendado), F16 (208 MB) y una variante solo de texto en ruso (108 MB). El modelo esta pensado para inferencia en CPU sin GPU: con 4 hilos sobre un Xeon Gold 5412U alcanza un factor de tiempo real de 0,031 (0,080 con 1 hilo), mas rapido que el SDK original de ONNX Runtime. Su relevancia actual radica en que permite ejecutar TTS ruso de calidad en hardware modesto con dependencias minimas y licencias permisivas (MIT en los pesos de voz).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (familia) con características de prosodia BERT (primera capa de ai-forever/ruBert-base) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no generativo de texto) |
-| Tipos de cuantizacion | F32 (precisión del checkpoint, por defecto) y F16 (matrices F16, vectores F32) |
-| Idiomas soportados | ruso (ru) |
-| Licencia | MIT (con componentes Apache-2.0, MIT y BSD en el NOTICE embebido) |
-| Formato de pesos | GGUF (dos ficheros: gigaedge-tts-f32.gguf de 306 MB y gigaedge-tts-f16.gguf de 208 MB) |
+| Arquitectura | VITS (familia de sintesis extremo a extremo) con caracteristicas de prosodia BERT (primera capa de ruBert-base) |
+| Parametros totales | No disponible (no se indica el recuento en la informacion proporcionada) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de TTS, no de lenguaje) |
+| Tipos de cuantizacion | F32 (precisión original) y F16 (matrices F16, vectores F32) |
+| Idiomas soportados | Ruso (`ru`) |
+| Licencia | MIT (pesos de voz, modelo de pausas, configuracion, reglas y tablas de texto); componentes Apache-2.0 y MIT en el BERT y modelos de acento/homografos |
+| Formato de pesos | GGUF (compatible con libreria audio.cpp) |
+| Tamano del repositorio | 0,6 GB |
+| Frecuencia de muestreo de salida | 24 kHz mono |
+| Voces integradas | `voice_1` (femenina), `voice_2` (masculina) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un TTS de la familia VITS, compacto, con dos voces integradas y una etapa de prosodia basada en BERT (concretamente la primera capa de ai-forever/ruBert-base y su vocabulario, bajo Apache-2.0). La preparación de texto en ruso es propia e incluye normalización de números, fechas, unidades, abreviaturas, palabras latinas, acentuación, homógrafos y pausas. Los datos de acentuación y homógrafos provienen de RUAccent (Denis Petrov, MIT) y del modelo de homógrafos de Silero Stress (Silero Team, MIT); english.dict deriva del CMU Pronouncing Dictionary (BSD) y de nombres de Wikidata (CC0 1.0).
+El modelo es una sintetizador VITS (arquitectura de texto a mel-espectrograma a forma de onda en un solo paso, con flujo normalizador y decodificador de voz) que incorpora un modulo BERT para modelar la prosodia. Ese modulo usa la primera capa de `ai-forever/ruBert-base` y su vocabulario bajo licencia Apache-2.0. El backend incluye tambien tablas de texto en ruso, un modelo de pausas, reglas de interrogacion y modelos de acento y homografos procedentes de RUAccent (MIT) y Silero Stress (MIT). Los datos y pesos de voz se distribuyen bajo licencia MIT, igual que el modelo base `ai-sage/GigaEdge-Models`.
 
-La conversión a GGUF se realizó con tools/gguf/gigaedge_tts_convert.py de audio.cpp: lectura de inicializadores ONNX sin ejecutar código del modelo, nombrado de pesos anónimos por capa, dequantización de los pesos int8 de los modelos de texto y datos de texto como sidecars. La verificación contra el SDK del fabricante (salute-developers/giga-edge-sdk 2b6ffad3, ONNX Runtime) con ambas escalas de ruido a 0 arroja duraciones idénticas en 2228 de 2228 por voz, L2 relativa de audio ≤ 4e-5 etapa por etapa y, extremo a extremo en 12 frases × 2 voces, misma longitud y correlación ≥ 0.999998. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF/DPO en la información proporcionada.
+Los datos exactos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. La conversion a GGUF se realizo con `tools/gguf/gigaedge_tts_convert.py` de audio.cpp: se leyeron inicializadores ONNX sin ejecutar codigo del modelo, se nombraron los pesos anonimos por capa, se des-cuantizaron los pesos int8 de los modelos de texto y los datos textuales se almacenaron como sidecars. La validacion frente al SDK oficial de Salute Developers con ONNX Runtime mostro igualdad de duraciones en 2228 de 2228 casos por voz, error relativo L2 en audio de como maximo 4e-5 por etapa y correlacion de como minimo 0,999998 de extremo a extremo en 12 frases con 2 voces. La versión F16 difiere de F32 en un 2-3 % de error relativo L2 en el audio, con las mismas duraciones y correlacion de como minimo 0,9994, y no es mas rapida en CPU.
 
 ## Capacidades
 
-- Síntesis de voz en ruso con dos voces integradas: voice_1 (femenina) y voice_2 (masculina).
-- Normalización de texto ruso: números, fechas, unidades, abreviaturas, palabras latinas, acentuación, homógrafos y pausas.
-- Control de prosodia mediante opciones de petición: voice_id, speed, gain_db, noise_scale, noise_scale_w, seed y sentence_pause_ms.
-- Marcado de acentuación forzada: el símbolo + antes de una vocal fuerza el acento.
-- Salida de audio mono a 24 kHz.
-- Inferencia en CPU sin GPU, con backend cpu y control de hilos.
-- No dispone de tool calling, function calling, capacidades de agente ni razonamiento multi-paso (es un modelo TTS, no un LLM).
-- Capacidad multilingüe limitada al ruso, con tratamiento de palabras latinas en el texto de entrada.
+- Sintesis de voz en ruso con dos voces integradas (`voice_1` femenina y `voice_2` masculina).
+- Normalizacion automatica de texto ruso: numeros, fechas, unidades, abreviaturas, palabras en latin, acentuacion, homografos y pausas.
+- Control de prosodia mediante opciones de peticion: `voice_id`, `speed`, `gain_db`, `noise_scale`, `noise_scale_w`, `seed` y `sentence_pause_ms`.
+- Acento forzado en texto mediante el prefijo `+` delante de la vocal correspondiente.
+- Salida de audio a 24 kHz mono en formato WAV.
+- Modo solo texto (`gigaedge-text-ru-f32.gguf`) que prepara texto ruso (normalizacion y marcas de acento U+0301) para otros modelos como Qwen3-TTS o CosyVoice3, sin generar voz.
+- Ejecucion en CPU sin GPU con `audiocpp_cli` (familia `gigaedge_tts`), con soporte de hilos configurable.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso, vision, audio de entrada ni modo thinking: es un modelo de sintesis de voz puro.
 
 ## Casos de uso
 
-- Lectura de notificaciones y alertas en ruso: el modelo normaliza fechas, horas y unidades, por lo que puede convertir mensajes como "Встреча назначена на 25 ноября в 14:30" en audio inteligible sin preprocesado adicional.
-- Asistentes de voz embebidos en dispositivos sin GPU: con 306 MB en F32 y un factor de tiempo real de 0.080 a 1 hilo, cabe en entornos de CPU modesta y permite síntesis en tiempo real con 4 hilos.
-- Audiolibros y contenido largo en ruso: la ventana de contexto no aplica, pero la gestión de pausas (sentence_pause_ms) y la normalización de texto facilitan la lectura por lotes de párrafos completos.
-- Accesibilidad y lectores de pantalla: la salida mono a 24 kHz y el control de velocidad permiten adaptar la locución a preferencias del usuario, con dos voces disponibles.
-- Generación de avisos automatizados en telecomunicaciones o banca: la normalización de números y unidades reduce errores en la lectura de importes, fechas y cantidades.
-- Pruebas y desarrollo de pipelines TTS en CI: el formato GGUF y la integración en audio.cpp permiten ejecutar pruebas de regresión de audio sin dependencias de GPU ni servicios externos.
-- Doblaje y prototipado de contenidos en ruso: la posibilidad de forzar el acento con + antes de una vocal ayuda a corregir pronunciaciones en nombres propios y términos técnicos.
+- Narracion de contenido en ruso para audiolibros y articulos: el modelo convierte texto normalizado (incluyendo fechas y numeros) a voz con dos timbres disponibles, ejecutandose en CPU a un factor de tiempo real de 0,03-0,08, lo que permite generar horas de audio en hardware sin GPU.
+- Asistentes de voz locales en espanol-agnosticos, despliegues en entornos sin GPU como mini-PCs o servidores ARM: la dependencia es minima (audio.cpp), sin necesidad de Python ni de frameworks pesados.
+- Generacion de avisos y notificaciones habladas en aplicaciones de produccion (alarmas, recordatorios, resumenes): el modelo normaliza fechas, horas y cantidades, y permite ajustar velocidad y pausas por frase.
+- Prototipado de pipelines de TTS multilingue: el paquete `gigaedge-text-ru-f32.gguf` se puede configurar como normalizador de texto para CovyVoice3 o Qwen3-TTS (este ultimo requiere un adaptador entrenado en marcas de acento), reutilizando el trabajo de normalizacion rusa.
+- Evaluacion de modelos TTS en investigacion: con precision F32 y validacion documentada contra el SDK de referencia (L2 <= 4e-5 por etapa, correlacion >= 0,999998), sirve como linea base reproducible para comparar otras aproximaciones.
+- Despliegue de locutor virtual en aplicaciones de juego o simulacion: dos voces integradas y control de `noise_scale` y `seed` permiten generar variacion de entonacion y reproducir la misma locucion de forma determinista.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al tratarse de un modelo TTS. Los datos de validación disponibles son los siguientes:
-
-| Metrica | Resultado |
+| Prueba | Resultado |
 |---|---|
-| Duraciones idénticas vs SDK (por voz) | 2228 / 2228 |
-| L2 relativa de audio etapa por etapa | ≤ 4e-5 |
-| Correlación extremo a extremo (12 frases × 2 voces) | ≥ 0.999998 |
-| Factor de tiempo real, Xeon Gold 5412U, 1 hilo | 0.080 (SDK: 0.128) |
-| Factor de tiempo real, Xeon Gold 5412U, 4 hilos | 0.031 (SDK: 0.090) |
-| Factor de tiempo real, Ryzen 9 5950X, 1 hilo | 0.108 (SDK: 0.147) |
-| Factor de tiempo real, Ryzen 9 5950X, 4 hilos | 0.039 (SDK: 0.097) |
-| RSS pico | 0.50 GB |
-| Diferencia F16 vs F32 | 2-3 % L2 relativa en audio, mismas duraciones, correlación ≥ 0.9994; no más rápido en CPU |
+| Igualdad de duraciones frente al SDK | 2228 / 2228 casos por voz |
+| Error relativo L2 de audio por etapa | <= 4e-5 |
+| Correlacion de extremo a extremo (12 frases x 2 voces) | >= 0,999998 |
+| Eficiencia de F16 frente a F32 | Error relativo L2 2-3 %, mismas duraciones, correlacion >= 0,9994 |
+| Velocidad de sintesis (1 hilo, Xeon Gold 5412U) | Factor de tiempo real 0,080 (SDK: 0,128) |
+| Velocidad de sintesis (4 hilos, Xeon Gold 5412U) | Factor de tiempo real 0,031 (SDK: 0,090) |
+| Velocidad de sintesis (1 hilo, Ryzen 9 5950X) | Factor de tiempo real 0,108 (SDK: 0,147) |
+| Velocidad de sintesis (4 hilos, Ryzen 9 5950X) | Factor de tiempo real 0,039 (SDK: 0,097) |
+| Memoria residua maxima (RSS) | 0,50 GB |
+
+No se han publicado resultados de benchmarks estandar (como MOS, UTMOS, CER o WER) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica, el modelo está pensado para inferencia en CPU; el RSS pico medido es de 0.50 GB.
-- GPU recomendadas: no disponibles; el backend documentado es cpu.
-- Cabe en cualquier CPU consumer moderna; no requiere GPU dedicada.
-- Opciones de despliegue: audio.cpp (familia gigaedge_tts), con audiocpp_cli y backend cpu; integrado en upstream 0xShug0/audio.cpp desde el PR #1488 y con cachés de grafo acotadas y descarga del paquete desde este repo en el PR #1514.
-- Latencia y throughput: factor de tiempo real de 0.080 (1 hilo) y 0.031 (4 hilos) en Xeon Gold 5412U; 0.108 y 0.039 en Ryzen 9 5950X. El SDK original es más lento (0.128/0.090 y 0.147/0.097 respectivamente).
-- Descarga: los ficheros GGUF están en este repositorio; los diccionarios CC BY-SA deben descargarse aparte de ai-sage/GigaEdge-Models en la revisión d73a095e41605a0c943b3058d37b63e62c77fb5f.
+- VRAM para inferencia: no aplica en el caso previsto (inferencia en CPU). En GPU no se documentan requisitos; el modelo completo en F32 ocupa 306 MB en disco y en memoria el proceso completo ronda 0,50 GB de RSS.
+- GPU recomendadas: no se especifican; la conversion esta orientada a CPU. Cualquier GPU con soporte de audio.cpp se podria usar, pero no hay datos publicados de rendimiento.
+- Comportamiento en GPU de consumo: no disponible.
+- Despliegue: `audiocpp_cli` (libreria audio.cpp, familia `gigaedge_tts`); tambien en la rama `amx` del fork amx-community/audio.cpp. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este formato VITS.
+- Latencia y throughput: factor de tiempo real de 0,031 (4 hilos) y 0,080 (1 hilo) en Xeon Gold 5412U; 0,039 y 0,108 en Ryzen 9 5950X. El SDK de ONNX Runtime da 0,090/0,128 y 0,097/0,147 en las mismas configuraciones.
+- Configuracion recomendada: precision F32, ya que F16 reduce el tamano (208 MB frente a 306 MB) pero no acelera la inferencia en CPU y degrada entre un 2 % y un 3 % la fidelidad del audio.
+- Nota sobre los diccionarios CC BY-SA: los GGUF no incluyen `yo.dict` ni `morph.dict`; si se desea el modo estricto de normalizacion hay que descargar la revision `d73a095e` del repositorio original y apuntar `gigaedge_tts.text_data_path` al directorio correspondiente. Sin ellos, en 4 de 462 frases de texto ruso mixto el resultado difiere en la mascara de "ё" o en la concordancia de numerales.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos sobre modelos TTS rusos comparables (parámetros, contexto, rendimiento y licencia) que permitan una comparativa rigurosa. La única referencia directa es el SDK original salute-developers/giga-edge-sdk, del que este GGUF es una conversión verificada: mismo modelo subyacente, misma calidad de audio (correlación ≥ 0.999998) y mayor velocidad en CPU (factor de tiempo real 0.031 frente a 0.090 a 4 hilos en Xeon Gold 5412U). Para el resto de alternativas, no disponible.
+| Modelo | Tipo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GigaEdge-TTS-GGUF | VITS + prosodia BERT (TTS ruso) | 306 MB (F32) | No aplica | RMT 0,031-0,080 en CPU (datos del autor) | MIT (componentes Apache-2.0 y MIT) | Hugging Face, audio.cpp |
+| GigaEdge-Models (original, ai-sage) | Mismo modelo en formato original (ONNX) | No disponible | No aplica | SDK: RMT 0,090-0,128 | MIT | Hugging Face |
+| Silero Stress | Modelo de acentos/homografos (sin voz) | No disponible | No aplica | No disponible | MIT | Uso como componente |
+| Qwen3-TTS-12Hz-1.7B (con adaptador de acento ruso) | TTS generativo ruso | 1.700 millones de parametros (adaptador LoRA mencionado) | No aplica | No disponible | No disponible | Hugging Face |
+
+Los modelos comparables de la misma categoria no estan documentados en la informacion proporcionada; las filas de Silero Stress y Qwen3-TTS solo se mencionan como componentes o consumidores del normalizador de texto de este paquete.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ruso; no es un modelo multilingüe pese a tratar palabras latinas en la entrada.
-- Los GGUF no incluyen los diccionarios yo.dict y morph.dict bajo CC BY-SA 4.0. Sin ellos, la etapa de texto funciona en modo suave: en 462 frases de texto ruso mixto, 4 salieron diferentes (sin 'ё' en dos palabras y con concordancia de numerales más débil en dos).
-- Riesgo de pronunciación incorrecta en nombres propios y términos no cubiertos por los diccionarios; se mitiga parcialmente forzando el acento con + antes de la vocal.
-- El modo F16 no es más rápido que F32 en CPU y añade 2-3 % de L2 relativa en el audio; se recomienda F32.
-- La licencia MIT aplica al conjunto, pero el NOTICE embebido describe componentes con licencias Apache-2.0, MIT, BSD y CC0; los diccionarios CC BY-SA 4.0 quedan fuera de los ficheros GGUF y su uso conjunto debe respetar la licencia share-alike.
-- Ningún autor de las fuentes respalda esta conversión.
-- No dispone de tool calling, agentes ni razonamiento; no debe evaluarse como un LLM.
-- No hay información publicada sobre sesgos del modelo más allá de las fuentes de datos de texto indicadas.
+- Idioma: el modelo esta entrenado solo para ruso; no se documenta soporte para otros idiomas.
+- Sin diccionarios CC BY-SA: los GGUF no incluyen `yo.dict` ni `morph.dict` porque su licencia CC BY-SA 4.0 obligaria a extenderla a la base de datos derivada. Sin ellos, la normalizacion funciona en modo suave con diferencias menores (4 de 462 frases).
+- Requisito de revision fija: el comando de descarga del modelo base necesita `--revision d73a095e...` para obtener los datos de texto originales; otras revisiones podrian cambiar.
+- Riesgo de alucinacion y errores de pronunciacion: al ser un sintetizador, no aplica la alucinacion de contenido, pero si puede producir lecturas incorrectas de homografos y abreviaturas cuando el texto no recibe las marcas de acento o se usa sin los diccionarios completos.
+- Etiquetas de formato: los acentos forzados se indican con `+` delante de la vocal y las marcas de acento se codifican como U+0301; los modelos consumidores deben soportarlas o fallaran (Qwen3-TTS requiere un adaptador entrenado en ellas).
+- Licencia: el paquete de pesos es MIT, pero las atribuciones de los componentes originales (BERT Apache-2.0, RUAccent MIT, Silero Stress MIT, diccionarios derivados de OpenCorpora/Wiktionary/Hunspell/FrequencyWords) deben conservarse segun el `NOTICE` embebido.
+- No es un modelo de lenguaje: no permite generacion de texto, razonamiento, codigo ni tool calling; no debe evaluarse con benchmarks de LLM.
+- Entorno de ejecucion: la variante solo de texto para Qwen3-TTS y Qwen-TTS funciona unicamente en el fork amx-community/audio.cpp (rama `amx`), no en audio.cpp upstream.
+- Rendimiento de F16: reduce el tamano un 22 % pero no acelera en CPU y degrada el audio entre un 2 % y un 3 %; se recomienda quedarse con F32.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/amx-community/GigaEdge-TTS-GGUF
-- Modelo base: https://huggingface.co/ai-sage/GigaEdge-Models
+- Repositorio en Hugging Face: https://huggingface.co/amx-community/GigaEdge-TTS-GGUF
+- Modelo base original: https://huggingface.co/ai-sage/GigaEdge-Models
 - Repositorio audio.cpp upstream: https://github.com/0xShug0/audio.cpp
-- PR de integración: https://github.com/0xShug0/audio.cpp/pull/1488
-- PR de cachés y descarga del paquete: https://github.com/0xShug0/audio.cpp/pull/1514
-- Fork amx-community de audio.cpp: https://github.com/amx-community/audio.cpp
-- SDK del fabricante: https://github.com/salute-developers/giga-edge-sdk
+- Fork amx-community/audio.cpp (rama `amx`): https://github.com/amx-community/audio.cpp
+- Pull request de integracion #1488: https://github.com/0xShug0/audio.cpp/pull/1488
+- Pull request de caches y descarga #1514: https://github.com/0xShug0/audio.cpp/pull/1514
+- SDK de referencia de Salute Developers: https://github.com/salute-developers/giga-edge-sdk
+- Documentacion del modelo en audio.cpp: `docs/models/gigaedge_tts.md`
+- Documentacion de normalizacion de texto del fork: `docs/framework/text_normalization.md`
+- Adaptador de acento ruso para Qwen3-TTS: https://huggingface.co/siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf

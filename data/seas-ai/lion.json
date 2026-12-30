@@ -5,13 +5,20 @@
   "author": "SEAS-AI",
   "url": "https://huggingface.co/SEAS-AI/LION",
   "created_at": "2026-12-21T03:54:37.000Z",
-  "updated_at": "2026-12-21T03:59:10.000Z",
+  "updated_at": "2026-12-29T06:35:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "decision-model",
+    "jevbench",
+    "decision-index",
+    "safetensors",
+    "custom-code",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
     "license:apache-2.0",
     "region:us"
   ],
@@ -23,16 +30,24 @@
   "storage_bytes": 8434218911,
   "storage_human": "8.4 GB",
   "context_length": null,
-  "base_model": null,
-  "formats": [],
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "SEAS-AI/LION-4B-V1.0",
+  "renamed_at": "2026-12-30T06:13:46.487Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "21 Budget Home Office Ideas That Look Expensive - The Spruce",
+      "url": "https://www.thespruce.com/budget-home-office-on-a-shoestring-1977401",
+      "snippet": "Feb 27, 2023 · You don't need to spend a fortune to set up a budget home office that looks like a million bucks. Here are some ideas …"
+    }
+  ]
 }

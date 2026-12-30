@@ -1,94 +1,129 @@
 # JacobLinCool/TEA-ASR-2612-exp-Nano
 
 ## Resumen
-TEA-ASR-2612-exp-Nano es un modelo experimental de reconocimiento automático del habla (ASR), desarrollado por JacobLinCool, especializado en mandarín de Taiwán y en habla con alternancia de idiomas entre mandarín e inglés (code-switching). Es un ajuste fino (fine-tune) del checkpoint CohereLabs/cohere-transcribe-2.0-nano y cuenta con 455.948.663 parámetros en pesos BF16, con una arquitectura basada en el encoder-decoder de Cohere ASR v2 (`cohere_asr_v2`) disponible en la librería Transformers.
 
-El modelo resuelve dos problemas concretos del ASR en mandarín de Taiwán: la salida directa en escritura tradicional (sin necesidad de conversión posterior mediante OpenCC) y la transcripción de fragmentos bilingües donde el inglés debe conservarse en su forma original. Sobre 5.499 clips de evaluación reservados de Common Voice zh-TW, el modelo reporta un error mixto sensible al script del 11,54 %, usando el mismo prompt automático de idioma y modo verbatim que el modelo base para la comparativa.
+TEA-ASR-2612-exp-Nano es un modelo de reconocimiento automático del habla (ASR) especializado en mandarín de Taiwán (臺灣華語) con transcripción a chino tradicional que preserva los términos en inglés dentro de la misma frase. Lo desarrolla JacobLinCool y se obtiene por ajuste fino (fine-tuning) del modelo base CohereLabs/cohere-transcribe-2.0-nano, sobre el que publica un check­point experimental con 455.985.527 parámetros de pesos (es decir, aproximadamente 456 M) en un repositorio de 1,9 GB en safetensors.
 
-Su relevancia actual reside en la combinación de tres capacidades poco frecuentes en modelos de este tamaño: transcripción en streaming de baja latencia (P95 de primera visualización de 1,294 s en una A100 tras el calentamiento), aplicación de hotwords personalizadas en tiempo de decodificación y salida incremental con prefijo comprometido frente a texto parcial revisable. El repositorio incluye un runtime propio (`tea_asr`) que añade decodificación contextual e inferencia incremental, además de la carga estándar mediante Transformers para transcripción offline.
+El problema que aborda es el cambio de código (code-switching) chino-inglés en entornos reales taiwaneses: reuniones, clases magistrales y discusiones técnicas donde los hablantes alternan mandarín y términos ingleses en una misma oración. El modelo resuelve la transcripción en una sola pasada con un único fichero de pesos, carga directa desde Transformers y capacidad opcional de vocabulario personalizado (hotwords) y transcripción incremental en streaming por ventanas de 12 segundos con solapamiento de 2,4 segundos.
+
+Es relevante ahora porque democratiza el ASR de mandarín taiwanés en modelos pequeños: la arquitectura de 456 M parámetros lo hace desplegable en GPUs de consumo o incluso CPU, mientras que el modelo hermano de 2B va dirigido a entornos con más recursos. La licencia Apache-2.0 permite uso comercial y modificación sin restricciones de redistribution más allá de las obligaciones habituales de atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder `cohere_asr_v2` (familia Cohere Transcribe 2.0); detalles internos de capas y dimensiones de atención no disponibles |
-| Parametros totales | 455.948.663 (metadatos del Hub); el 2B de la misma familia no se detalla aquí |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el checkpoint se distribuye en BF16; no se documentan cuantizaciones GGUF, int8 ni int4) |
-| Idiomas soportados | zh (mandarín de Taiwán, escritura tradicional) y en; soporte de code-switching mandarín-inglés |
+| Arquitectura | no disponible (modelo de tipo encoder-decoder para speech seq2seq, `cohere_asr_v2` según tags de Hub; uso de `AutoModelForSpeechSeq2Seq` en Transformers) |
+| Parametros totales | 455.985.527 (≈456 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (límite de generación por segmento de 512 tokens, incluyendo prompt) |
+| Tipos de cuantizacion | no disponible en la información; el ejemplo oficial usa `dtype=torch.bfloat16` |
+| Idiomas soportados | zh (mandarín de Taiwán), en (inglés); detección automática con `language=None` |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (checkpoint BF16 autocontenido; tamaño del repositorio 0,9 GB) |
+| Formato de pesos | safetensors (`use_safetensors=True`), un único fichero de pesos |
+| Librería | Hugging Face `transformers` (versión recomendada 5.27.1), PyTorch 2.9.1, `torchaudio`, `soundfile` |
+| Pipeline | `automatic-speech-recognition` |
+| Modelo base | CohereLabs/cohere-transcribe-2.0-nano (finetune) |
+| Repositorio | https://huggingface.co/JacobLinCool/TEA-ASR-2612-exp-Nano |
 
 ## Arquitectura y entrenamiento
-El modelo parte de CohereLabs/cohere-transcribe-2.0-nano (clave de checkpoint `d99838e261282b5198596c33d7a106ca66230ff0`) y hereda la arquitectura `cohere_asr_v2` registrada en el Hub. El ajuste fino se ha realizado sobre un conjunto de datos mixto que combina JacobLinCool/TEA-ASR-Synthetic-Speech (habla sintética en mandarín de Taiwán), JacobLinCool/common_voice_19_0_zh-TW, CAiRE/ASCEND (habla bilingüe espontánea con alternancia mandarín-inglés), openslr/librispeech_asr y google/fleurs. No se documenta el número total de tokens ni horas de audio empleadas, ni si se aplicaron fases de RLHF o DPO.
 
-Las innovaciones técnicas destacables están en el runtime y en el procedimiento de decodificación más que en el encoder o decoder en sí. El runtime `tea_asr` implementa un decodificador que admite hotwords en tiempo de ejecución (refuerza continuaciones plausibles de tokens y suprime refuerzos repetidos; una lista vacía desactiva el sesgo) y produce salida dual en streaming: `committed_delta`, un prefijo que el usuario debe añadir de forma aditiva, y `partial`, un texto revisable que se reemplaza en cada actualización. Además, la decodificación emplea búsqueda con 3 haces, parada temprana y penalización de longitud 0,0, e impide dentro de cada generación que se repita una secuencia de 12 tokens, lo que limita la salida desbocada a costa de bloquear repeticiones legítimas. El modelo también acepta `language=None` para activar el modo automático de idioma y `transcript_mode="verbatim"`, que son las opciones recomendadas por el autor.
+La model card identifica el modelo como un fine-tune de CohereLabs/cohere-transcribe-2.0-nano, con tag de arquitectura `cohere_asr_v2`, y lo describe como un modelo de speech seq2seq que se carga con `AutoModelForSpeechSeq2Seq`. No se detalla en la información disponible la arquitectura interna (encoder de audio, número de capas, mecanismo de atención, tipo de decodificador, etc.). El ejemplo oficial utiliza atención escalada de punto-producto (`attn_implementation="sdpa"`), `dtype=torch.bfloat16` y desactiva kernels personalizados (`use_kernels=False`).
+
+En cuanto al entrenamiento, la model card enumera los datasets utilizados en el ajuste: TEA-ASR-Synthetic-Speech, common_voice_19_0_zh-TW, ASCEND, librispeech_asr, google/fleurs, ML2021_ASR_ST y AISHELL-4. No se proporciona el número total de tokens, la composición exacta por idioma ni detalles sobre etapas de RLHF o DPO. El modelo incluye un procesador específico que gestiona la segmentación de audio largo y la fusión de segmentos mediante `audio_chunk_index`. La generación funciona con tres haces (beam search) por defecto en la evaluación offline; no se detalla decodificación especulativa ni atención lineal. Existe un módulo opcional de "guardia UTF-8" para restringir secuencias de bytes durante la generación y hotwords con boost de logits sobre prefijos de tokens del vocabulario.
 
 ## Capacidades
-- Transcripción de mandarín de Taiwán con salida directa en escritura tradicional, sin postprocesado OpenCC ni conversión de script.
-- Alternancia de idiomas mandarín-inglés dentro de una misma locución, conservando los fragmentos en inglés en su forma original.
-- Hotwords personalizadas en tiempo de ejecución (nombres propios, términos técnicos, expresiones cortas) con refuerzo de su probabilidad de decodificación.
-- Streaming de baja latencia con dos flujos de salida: prefijo comprometido (`committed_delta`) y texto parcial revisable (`partial`).
-- Modo offline sencillo mediante `AutoModelForSpeechSeq2Seq` y `AutoProcessor.apply_transcription_request` (WAV o FLAC mono a 16 kHz, float32 al decodificador).
-- Entrada por stdin como PCM con signo de 16 bits, mono, little-endian a 16 kHz para transcripción en directo.
-- Soporte de modo automático de idioma (`language=None`) y modo verbatim.
-- No se documentan capacidades de visión, audio de otro tipo (música, diarización) ni tool calling.
+
+- Reconocimiento de voz a texto en mandarín de Taiwán con salida en chino tradicional.
+- Preservación de términos en inglés dentro de frases mixtas (code-switching), incluida la measurement de error por palabras inglesas (WER inglés separado).
+- Detección automática de idioma (`language=None`) frente a especificación manual.
+- Transcripción verbatim y otros modos controlables mediante el prompt `apply_transcription_request`.
+- Hotwords / vocabulario personalizado: refuerzo de logits para prefijos de tokens que coinciden con términos dados, con intensidad configurable (por defecto 2,0) y carga desde fichero UTF-8.
+- Streaming incremental: entrada PCM mono 16 kHz 16-bit LE, ventanas de hasta 12 s con solapamiento de 2,4 s y actualizaciones cada 0,48 s, con campos `committed_delta`, `partial`, `final`, `truncated`.
+- Decodificación restringida a UTF-8 estricto mediante `UTF8Guard` para evitar secuencias de bytes inválidas durante la generación.
+- Segmentación automática de audio largo en el procesador y fusión de segmentos.
+- No se describe soporte de visión, audio generativo, tool calling ni agentes en la información disponible.
 
 ## Casos de uso
-- Subtitulado y transcripción de reuniones en Taiwán: el modelo genera escritura tradicional directamente, evitando la conversión OpenCC posterior, y el runtime `tea_asr` admite hotwords como "臺積電" o "新竹科學園區" para nombres propios y productos.
-- Transcripción en directo de conferencias y clases: el modo `--stream` con `--cuda-graph --delta` permite consumir PCM de 16 kHz por stdin y publicar un prefijo comprometido estable más un parcial revisable, con un objetivo de primera visualización de 1-2 s (P95 medido de 1,294 s en una A100).
-- Atención al cliente con pistas de audio bilingües: escenarios reales en Taiwán mezclan mandarín e inglés en una frase; este modelo transcribe ambos segmentos en la misma locución sin cambiar de modelo.
-- Normalización de grabaciones de Contact Center para analítica: el checkpoint BF16 se carga mediante SSH (AutoModelForSpeechSeq2Seq) sin código extra de proyecto, lo que simplifica pipelines batch de transcripción sobre ficheros de gran lote.
-- Sistemas de búsqueda y archivado por texto de audio de medios en Taiwán: la salida directa en escritura tradicional permite indexar documentos sin normalización de glifos ni riesgo de inconsistencia entre conversiones OpenCC.
-- Evaluación y comparación de ASR para equipos de lingüística: el repositorio publica `evaluation.json` y `provenance.json` con resultados en 5.499 clips reservados de Common Voice zh-TW (error mixto del 11,54 %) y la comparativa frente al modelo base, útil como referencia reproducible.
-- Prototipado y demo con sesiones por worker CUDA: el runtime crea sesiones independientes por audio, lo que facilita servidores concurrentes con un recognizer por worker CUDA.
+
+- **Transcripción de reuniones técnicas con términos ingleses intercalados**: uso del prompt de transcripción en modo verbatim con `language=None` y segmentación automática de audio larga; adecuado porque el modelo está entrenado específicamente en cambio de código chino-inglés y reporta MER de 4,53% en su set de prueba sintético de código mixto.
+- **Generación de actas de clases universitarias en Taiwán**: la tarjeta reporta evaluación sobre "臺大課程中英混語" (862 segmentos, MER 12,36%); útil para notas de clase donde el docente alterna mandarín y terminología técnica inglesa.
+- **Streaming de subtítulos en directo**: con ventanas de 12 s y actualizaciones cada 0,48 s, el modelo encaja en pipelines donde se necesita texto parcial incremental con `partial`/`committed_delta`; está pensado para audio PCM mono 16 kHz.
+- **Personalización de vocabulario por dominio (asistencia legal, sanitaria o técnica)**: el mecanismo de hotwords permite sesgar el decodificador hacia jerga específica sin reentrenar. Ejemplo en la tarjeta: términos como "臺積電", "PyTorch", "GPU" con `--hotword`.
+- **Despliegue en dispositivos de recursos limitados**: 456 M de parámetros en bfloat16 (≈0,9 GB de pesos) y un único safetensors permiten ejecución en CPU o GPU de consumo, útil para captura de voz en local (offline) con privacidad de datos.
+- **Transcripción en inglés puro como subproducto**: la tarjeta reporta WER de 1,94% sobre LibriSpeech (2.420 segmentos), lo que permite usar el mismo modelo en flujos bilingües sin cambiar de check­point.
+- **Procesamiento por lotes de音频 de centros de llamadas**: el procesador permite agrupar y segmentar por lotes con una sola llamada a `generate` por lote, reduciendo overhead en pipelines de transcripción masiva.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | TEA-ASR-2612-exp-Nano | Base Nano + OpenCC s2tw |
-|---|---|---|
-| Common Voice zh-TW, 5.499 clips reservados, error mixto sensible a script | 11,54 % | Valores no disponibles en la información proporcionada para esta columna |
-| Primera visualización en streaming (P95, una A100, tras calentamiento) | 1,294 s | No disponible |
-| Objetivo de primera visualización *en diseño* | 1-2 s | No disponible |
+Resultados publicados en la model card (búsqueda en haz nativa de tres haces, sin hotwords ni guardia UTF-8; los tres errores son cuanto más bajos mejor). MER de contenido aplica normalización NFKC, minúsculas y descarta puntuación y espacios; WER inglés se mide por separado.
 
-Las condiciones de la comparativa indicada en la model card son: mismo prompt automático de idioma, modo verbatim, búsqueda con 3 haces con parada temprana, penalización de longitud 0,0, BF16, lotes de 48 y sin hotwords. No se han publicado resultados de MMLU, GSM8K, HumanEval ni WER numéricos por condición fuera de las cifras anteriores en la información disponible; no se inventan valores.
+| Evaluación | Segmentos | MER contenido | MER preservando grafía | WER inglés |
+|---|---:|---:|---:|---:|
+| TEA 合成語音 | 4.824 | 5,23% | 5,30% | 3,32% |
+| TEA 正常音 | 2.412 | 3,05% | 3,12% | 2,90% |
+| TEA 氣音 | 2.412 | 7,41% | 7,48% | 3,74% |
+| TEA 中英混語 | 2.302 | 4,53% | 4,59% | 3,04% |
+| TaiMECS | 100 | 3,81% | 4,01% | 7,58% |
+| TaiMECS 真人 | 20 | 3,33% | 3,48% | — |
+| TaiMECS 合成 | 80 | 3,93% | 4,14% | 8,95% |
+| 臺大課程中英混語 | 862 | 12,36% | 12,37% | 27,23% |
+| CSZS | 3.176 | 18,23% | 30,85% | 15,22% |
+| CSZS (≥8 palabras en inglés seguidas) | 1.173 | 20,26% | 27,39% | 14,72% |
+| ASCEND 中英混語 | 379 | 15,55% | 36,74% | 35,64% |
+| ASCEND 單句 | 488 | 15,68% | 35,70% | 32,44% |
+| ASCEND 接續語段 | 146 | 13,08% | 33,03% | 25,68% |
+| AISHELL-4 遠場會議 | 800 | 17,84% | 29,89% | — |
+| 雙人輪替 | 384 | 20,25% | 27,30% | 9,47% |
+| 重疊語音 (solo locutor en primer plano) | 128 | 45,94% | 50,81% | 46,41% |
+| LibriSpeech inglés | 2.420 | 1,95% | 1,95% | 1,94% |
+
+No se han publicado comparativas numéricas con modelos similares en la información disponible. Los datos de streaming y hotwords solo se describen cualitativamente: la tarjeta indica que una prueba funcional en GPU con 6 segmentos de dos hablantes bajo hotwords y restricción UTF-8 terminó correctamente, pero aclara que esa prueba solo valida formato y condiciones de terminación.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en BF16: aproximadamente 1 GB de pesos, más activaciones y el grafo CUDA cuando se habilita (`--cuda-graph`); no se documenta un valor numérico oficial de VRAM total.
-- GPU recomendadas: el texto cita rigurosamente una A100 como entorno de referencia para las mediciones de streaming; el modelo debe cargarse con una GPU NVIDIA con soporte BF16. No se documentan H100, RTX 4090 ni otras tarjetas concretas.
-- Cabe en GPU de consumo: el tamaño de pesos (0,46 B) sugiere viabilidad en tarjetas con BF16 y al menos 1-2 GB libres, pero el autor no lo confirma explícitamente; no se dispone de dato oficial.
-- Opciones de despliegue: `tea_asr` (runtime propio del repositorio) para streaming y hotwords; Transformers 5.27.1 con PyTorch 2.9.1 y CUDA 12.9 para offline; `python -m tea_asr` como CLI. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: primera visualización P95 de 1,294 s en una A100 con `--cuda-graph` tras calentamiento; no se documenta throughput (RTF ni factor de tiempo real).
-- Restricción práctica: un recognizer por worker CUDA concurrente y una sesión nueva por cada audio; los cortes o `flush` pueden cerrar la locución y las actualizaciones truncadas pueden perder texto (comprobar `event.truncated`).
+
+- VRAM estimada para inferencia: pesos en bfloat16 de ~0,9 GB (455,98 M parámetros × 2 bytes); con KV cache, activaciones y procesador de audio, el consumo efectivo será ligeramente superior, pero del orden de 1–2 GB. No se proporcionan cifras oficiales de memoria.
+- GPU recomendadas: no se especifican oficialmente. Dado el tamaño, cualquier GPU con ≥2 GB de VRAM es suficiente (RTX 3060, RTX 4090, A100, H100); el ejemplo oficial usa `--device cuda` y, opcionalmente, CUDA graphs para decodificación.
+- Cabe en GPU de consumo: sí; también ejecutable en CPU (`--device cpu`, retirando `--cuda-graph` en los ejemplos).
+- Opciones de despliegue: la tarjeta recomienda `transformers` 5.27.1 con PyTorch 2.9.1 y `soundfile` para carga local; también `hf download` para descarga íntegra del repositorio. No se menciona soporte oficial de vLLM, llama.cpp, Ollama ni TGI (registrados como no disponibles).
+- Latencia y throughput: no se han publicado cifras de latencia ni de tokens por segundo. En streaming se indica una cadencia de actualización de 0,48 s por ventana de hasta 12 s con solapamiento de 2,4 s; no se especifica hardware de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TEA-ASR-2612-exp-Nano (este) | 455.948.663 (BF16) | No disponible | Mandarín de Taiwán + en (code-switching) | Apache-2.0 | Hugging Face, Transformers + `tea_asr` |
-| CohereLabs/cohere-transcribe-2.0-nano | No disponible en la información | No disponible | Multilingüe base (variante nano) | Consultar la ficha del base | Hugging Face |
-| TEA-ASR-2612-exp-2B (hermano de familia) | No disponible en la información | No disponible | Mandarín de Taiwán + en | Apache-2.0 presumible por familia (no confirmado) | Hugging Face (interfaz compartida) |
-| Bases genéricas de ASR para zh-TW | No disponible en la información | No disponible | zh, en | Variable | No disponible |
+No hay datos comparativos publicados con modelos de la misma categoría en la información disponible. Sí se menciona el modelo hermano **TEA-ASR-2612-exp-2B** (https://huggingface.co/JacobLinCool/TEA-ASR-2612-exp-2B) como alternativa para despliegues con más recursos de cálculo, pero sin resultados numéricos comparativos.
 
-La comparativa directa más cercana es con el checkpoint base `cohere-transcribe-2.0-nano`, del que este modelo es un ajuste fino. La diferencia medible reportada es la salida directa en escritura tradicional sin OpenCC (con error mixto del 11,54 % en 5.499 clips), además del runtime de streaming y hotwords que el base no documenta. El resto de modelos comparables dentro de la misma categoría (ASR para mandarín de Taiwán en versión reducida) no está documentado con cifras en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Idiomas | Disponibilidad |
+|---|---:|---|---|---|---|
+| TEA-ASR-2612-exp-Nano | ≈456 M | no disponible (límite de generación 512 tokens) | Apache-2.0 | zh, en | Hugging Face (JacobLinCool) |
+| TEA-ASR-2612-exp-2B | no disponible | no disponible | no disponible | no disponible | Hugging Face (JacobLinCool) |
+| CohereLabs/cohere-transcribe-2.0-nano | no disponible | no disponible | no disponible | no disponible | Hugging Face (base) |
+| Alternativas comerciales de ASR | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- El modelo es experimental ("exp") y su versión corresponde a una revisión de 2026-12-26; el autor no garantiza estabilidad de la interfaz ni del comportamiento.
-- El pipeline genérico `automatic-speech-recognition` de Transformers, en la versión probada (5.27.1), omite el prompt de decoder requerido por el modelo. Hay que usar `AutoProcessor.apply_transcription_request` o el runtime `tea_asr`.
-- La restricción de no repetir una secuencia de 12 tokens dentro de una generación limita el desbocamiento de salida, pero interfiere con repeticiones legítimas (por ejemplo, listas o locuciones con eco).
-- Las actualizaciones truncadas pueden perder texto; en producción hay que comprobar `event.truncated` antes de dar por cerrado un segmento.
-- Sesgos por dominios de entrenamiento: los datos mixtos proceden principalmente de corpus sintéticos y de Common Voice zh-TW, ASCEND, LibriSpeech y FLEURS; la cobertura de acentos, jerga, audio con ruido o hablas de otras variedades del chino no está documentada.
-- Riesgo de alucinación: el decodificador verbatim y las hotwords pueden inducir a veces tokens plausibles no presentes en el audio; la model card no reporta tasas de alucinación medidas.
-- La longitud de contexto no está documentada, lo que impide establecer límites seguros de duración de audio por llamada sin pruebas propias.
-- Licencia Apache-2.0 permite uso comercial, pero el checkpoint hereda las obligaciones del modelo base; conviene revisar la ficha de `CohereLabs/cohere-transcribe-2.0-nano` antes de llevarlo a producción.
-- El conjunto de datos y los metadatos de evaluación (`evaluation.json`, `provenance.json`) son del propio autor; la comparativa de rendimiento se limita a las condiciones declaradas (sin hotwords, BF16, lotes de 48) y no cubre las condiciones de despliegue que el usuario final vaya a tener.
+
+- **Riesgo de alucinación controlada por hotwords**: la propia tarjeta advierte que una preferencia de hotwords demasiado fuerte puede introducir palabras que no se dijeron en el audio. El valor por defecto es 2,0 y conviene calibrarlo por dominio.
+- **Límite de 512 tokens por segmento**: las secuencias generadas por segmento se limitan a 512 tokens (incluido el prompt); si un segmento es demasiado largo, la última frase puede quedar incompleta. Se recomienda segmentar por pausas y revisar el final de la transcripción.
+- **Degradación en escenarios difíciles**: en ASCEND (código mixto) la MER sube al 15–16% (y 33–37% si se preserva la grafía); en reuniones remotas de larga distancia (AISHELL-4) la MER es del 17,84%; con hablantes solapados la MER alcanza el 45,94% (solo se cuenta al locutor en primer plano). El rendimiento cae notablemente en audio con superposiciones.
+- **Reconocimiento del inglés en entornos mixtos**: en el corpus universitario de código mixto el WER inglés es del 27,23%; en ASCEND llega al 35,64%. Aunque el modelo está orientado a preservar términos ingleses, la precisión en palabras inglesas dentro de habla mixta es inferior a la del inglés puro (LibriSpeech: 1,94% de WER).
+- **Dependencia del procesador oficial**: la tarjeta exige usar el procesador incluido para recomponer los segmentos (`audio_chunk_index`); usar otro tokenizador o decodificador puede romper la reanudación de segmentos largos.
+- **Calidad del audio de entrada**: asume PCM mono a 16 kHz; el ejemplo comprueba explícitamente rate==16000 y audio 1D y lanza `ValueError` en caso contrario.
+- **Modo UTF-8 estricto**: la guardia UTF-8 inspecciona todos los tokens candidatos en cada paso y puede aumentar el tiempo de cómputo o alterar el resultado; requiere mantener el prompt estándar y un `max_length` coherente.
+- **Licencia Apache-2.0**: permite uso comercial y modificación; incluye obligaciones de atribución y conservación de avisos. No hay restricciones conocidas de tipo no comercial, pero sí que revisar atribuciones de datasets y modelo base en cascada.
+- **Estado experimental** ("exp" en el nombre y marca de tiempo 2612): sin garantías de estabilidad de API, ni de resultados reproducibles a largo plazo, ni de soporte mantenido.
+- **No se han documentado sesgos demográficos, dialectales ni de género** en la información disponible; el entrenamiento incluye corpora de Taiwán, China continental y audio sintético, por lo que puede haber degradación sobre otros dialectos del chino.
 
 ## Enlaces
-- Hugging Face del modelo: https://huggingface.co/JacobLinCool/TEA-ASR-2612-exp-Nano
+
+- Modelo en Hugging Face: https://huggingface.co/JacobLinCool/TEA-ASR-2612-exp-Nano
 - Modelo hermano 2B: https://huggingface.co/JacobLinCool/TEA-ASR-2612-exp-2B
-- Evaluación del autor: ./evaluation.json (dentro del repositorio del modelo)
-- Procedencia de pesos: ./provenance.json (dentro del repositorio del modelo)
-- Runtime `tea_asr`: https://huggingface.co/JacobLinCool/TEA-ASR-2612-exp-Nano/tree/main/tea_asr
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/tree/d99838e261282b5198596c33d7a106ca66230ff0
-- Datasets: https://huggingface.co/datasets/JacobLinCool/TEA-ASR-Synthetic-Speech , https://huggingface.co/datasets/JacobLinCool/common_voice_19_0_zh-TW , https://huggingface.co/datasets/CAiRE/ASCEND , https://huggingface.co/datasets/openslr/librispeech_asr , https://huggingface.co/datasets/google/fleurs
+- Fichero de requisitos: https://huggingface.co/JacobLinCool/TEA-ASR-2612-exp-Nano/blob/main/requirements.txt
+- Configuración de generación: https://huggingface.co/JacobLinCool/TEA-ASR-2612-exp-Nano/blob/main/generation_config.json
+- Ejemplos locales (hotwords, streaming, guardia UTF-8): https://huggingface.co/JacobLinCool/TEA-ASR-2612-exp-Nano/tree/main/examples
+- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Datasets citados:
+  - https://huggingface.co/datasets/JacobLinCool/TEA-ASR-Synthetic-Speech
+  - https://huggingface.co/datasets/JacobLinCool/common_voice_19_0_zh-TW
+  - https://huggingface.co/datasets/CAiRE/ASCEND
+  - https://huggingface.co/datasets/openslr/librispeech_asr
+  - https://huggingface.co/datasets/google/fleurs
+  - https://huggingface.co/datasets/ky552/ML2021_ASR_ST
+  - https://huggingface.co/datasets/shenyunhang/AISHELL-4

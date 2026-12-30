@@ -2,96 +2,94 @@
 
 ## Resumen
 
-MatTune es un modelo de lenguaje compacto de 5,2 millones de parámetros desarrollado por Kurban Intelligence Lab, especializado en diseño inverso de materiales cristalinos condicionado por densidad. Recibe una densidad objetivo en g/cm³ y genera propuestas de composición química y parámetros de celda unidad de forma autorregresiva, guiando la selección de átomos mediante el presupuesto de masa restante y el equilibrio de cargas.
+MatTune es un modelo de lenguaje compacto de 5,2 millones de parametros especializado en diseno inverso de materiales, desarrollado por Kurban Intelligence Lab. Recibe una densidad objetivo en g/cm³ y genera propuestas de composicion quimica y parametros de celda unidad de forma autorregresiva, guiando la seleccion de atomos con el presupuesto de masa restante y el equilibrio de cargas.
 
-El modelo se entrenó sobre el split de entrenamiento del dataset MP-20 en dos fases: 6.000 pasos de entrenamiento autorregresivo con máscara gramatical y 800 pasos adicionales con ponderación química y características de conteo aprendidas. Su relevancia radica en que demuestra que un modelo de apenas 20,83 MB por checkpoint puede realizar control de densidad reutilizable en inferencia puramente CPU, sin necesidad de GPU ni del dataset original, algo poco habitual en el diseño inverso de materiales.
+El modelo esta pensado para la generacion y el filtrado de candidatos cristalinos en flujos de descubrimiento de materiales. Su tamano reducido (checkpoints de 20,83 MB cada uno) permite inferencia en CPU sin GPU, lo que lo hace accesible para experimentacion rapida. Se publica bajo licencia MIT junto con tres checkpoints entrenados de forma independiente.
 
-La versión liberada incluye tres checkpoints independientes (semillas de entrenamiento 0, 1 y 2) más un fichero de guía química compartido, y se distribuye bajo licencia MIT con código de inferencia y resultados de evaluación publicados en GitHub.
+La relevancia actual radica en que combina un modelo neuronal de generacion con restricciones fisicas explicitas (equilibrio de cargas, orden de electronegatividad y volumen por atomo) y una correccion acotada de conteos de atomos, un enfoque que reduce el numero de candidatos invalidos sin renunciar a la generacion libre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje autorregresivo con máscara gramatical (transformer; detalles internos no disponibles) |
-| Parametros totales | 5,2 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en PyTorch, 20,83 MB por checkpoint) |
-| Idiomas soportados | No disponible (modelo orientado a representaciones químicas, no a lenguaje natural) |
+| Arquitectura | Modelo de lenguaje autorregresivo con enmascaramiento de gramatica (transformer) |
+| Parametros totales | 5,2 millones (5,2M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (dominio cientifico / materiales) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt) |
-| Tamano del repo | 0,1 GB |
-| Checkpoints | model-0.pt, model-1.pt, model-2.pt (semillas 0, 1, 2) |
-| Ficheros auxiliares | guidance.json, config.json, SHA256SUMS |
-| Hardware de inferencia | CPU (quickstart oficial sin GPU) |
+| Formato de pesos | PyTorch (.pt); checkpoints model-0.pt, model-1.pt, model-2.pt, mas guidance.json y config.json |
 
 ## Arquitectura y entrenamiento
 
-MatTune es un modelo de lenguaje autorregresivo con máscara gramatical que genera secuencias de composición química (conteos enteros de átomos) y parámetros de celda unidad. El entrenamiento se realizó sobre el split de entrenamiento del dataset MP-20 en dos etapas: primero 6.000 pasos de entrenamiento autorregresivo con máscara gramatical, y después 800 pasos con ponderación química y características de conteo aprendidas. Los tres checkpoints liberados corresponden a ejecuciones de entrenamiento independientes con semillas distintas.
+MatTune es una red autorregresiva de 5,2M de parametros entrenada con enmascaramiento de gramatica (grammar-masked autoregressive training) para generar secuencias validas de composicion y parametros de celda. Cada corrida de entrenamiento uso 6.000 pasos de este entrenamiento autorregresivo enmascarado, seguidos de 800 pasos con ponderacion quimica y features de conteo aprendidas. Se entrenaron tres redes de forma independiente sobre el split de entrenamiento de MP-20 (training seed 0, 1 y 2).
 
-La innovación principal es el mecanismo de guía en inferencia: durante la generación, el modelo utiliza el presupuesto de masa restante (derivado de la densidad objetivo) y el equilibrio de cargas para orientar la elección de átomos. Además, el código de inferencia aplica correcciones acotadas sobre los conteos enteros de átomos y realiza cribado de candidatos. La guía (guidance.json) se ajustó sobre datos de entrenamiento y es compartida entre los tres checkpoints. Los detalles arquitectónicos completos se describen en docs/model.md del repositorio de código.
+La innovacion tecnica clave es la guia (guidance) ajustada sobre los datos de entrenamiento: durante la generacion se emplea el presupuesto de masa restante y el equilibrio de cargas para guiar la eleccion de atomos. Adicionalmente, el codigo de inferencia aplica cambios acotados a los conteos enteros de atomos (correccion de conteos) y filtra los candidatos con cribados quimicos. No se menciona el uso de RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generación autorregresiva de composiciones químicas y parámetros de celda unidad condicionada por una densidad objetivo en g/cm³.
-- Control de densidad reutilizable: la misma guía sirve para cualquier densidad solicitada sin reentrenar.
-- Guiado durante la generación mediante presupuesto de masa restante y equilibrio de cargas.
-- Corrección acotada de conteos enteros de átomos en inferencia (opción --without-correction para inspeccionar la generación cruda).
-- Cribado de candidatos: tolerancia de densidad ±10%, equilibrio de cargas, ordenación de electronegatividad y volumen por átomo.
-- Muestreo controlado por semilla (--seed) y número de intentos configurable (--attempts).
-- Ejecución en CPU sin GPU ni acceso al dataset MP-20.
-- No dispone de soporte documentado de tool calling, agentes, visión, audio ni capacidades multilingües de lenguaje natural.
+- Generacion autorregresiva de propuestas de composicion y parametros de celda unidad.
+- Control de densidad: recibe una densidad objetivo en g/cm³ y genera candidatos ajustados a ella.
+- Guia fisica durante la generacion basada en presupuesto de masa y equilibrio de cargas.
+- Correccion acotada de conteos enteros de atomos en la inferencia.
+- Cribado de candidatos: tolerancia de densidad de +/-10%, equilibrio de cargas, orden de electronegatividad y cribado de volumen por atomo.
+- Inferencia en CPU sin GPU y sin el dataset MP-20.
+- Muestreo controlado mediante semilla (--seed) y numero de intentos (--attempts).
+- Salida en JSON con intentos crudos y candidatos tras correccion de conteos.
+- No se documentan capacidades de vision, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Diseño inverso de materiales con densidad objetivo: dado un valor en g/cm³, MatTune propone composiciones y celdas candidatas que cumplen la tolerancia de densidad y los cribados químicos, sirviendo como generador de hipótesis para pipelines de descubrimiento.
-- Generación de candidatos para construcción de estructuras y relajación posterior: las propuestas de composición y celda alimentan herramientas de construcción estructural y cálculos DFT de relajación aguas abajo.
-- Exploración rápida en CPU de espacios composicionales: al ejecutarse sin GPU y con checkpoints de 20,83 MB, permite barridos de densidades en estaciones de trabajo convencionales o entornos de CI.
-- Evaluación reproducible de modelos generativos de materiales: los tres checkpoints con semillas independientes y las secuencias de muestreo fijas del repositorio permiten medir varianza entre ejecuciones de entrenamiento.
-- Filtrado y priorización de candidatos en cribados virtuales: las pantallas integradas (carga, electronegatividad, volumen por átomo, densidad ±10%) reducen el número de propuestas que pasan a etapas costosas de simulación.
-- Investigación metodológica sobre guiado en inferencia: el mecanismo de presupuesto de masa y equilibrio de cargas es un caso de estudio reproducible para técnicas de control condicionado en modelos autorregresivos pequeños.
-- Prototipado docente: el flujo de instalación con uv y ejecución en CPU facilita demostraciones de diseño inverso de materiales en entornos sin infraestructura GPU.
+- Diseno inverso por densidad en cribado de materiales: dado un objetivo de densidad (por ejemplo, 3 g/cm³), el modelo genera composiciones y celdas candidatas y aplica cribados quimicos para descartar las que no cumplen equilibrio de cargas y orden de electronegatividad.
+- Generacion masiva de candidatos en pipelines de descubrimiento: con 64 intentos por densidad objetivo, se generan decenas de formulas cribadas (37,46 de media por intento en la evaluacion), lo que permite alimentar etapas posteriores de construccion y relajacion de estructura.
+- Experimentacion rapida sin GPU: la inferencia en CPU con checkpoint de 20,83 MB permite probar hipotesis de densidad y composicion en entornos sin acelerador, con coste de recurso minimo.
+- Comparativa y reproducibilidad metodologica: los tres checkpoints con semillas independientes y las semillas de muestreo fijas permiten estudiar la variabilidad del modelo y reproducir resultados de referencia.
+- Ensenanza y prototipado de modelos de lenguaje aplicados a ciencia: el modelo sirve como ejemplo compacto de generacion restringida por gramatica con guia fisica, util para laboratorios docentes.
+- Filtrado de candidatos previo a DFT: los candidatos que superan los cribados de densidad, carga, electronegatividad y volumen por atomo pueden seleccionarse como entrada para calculos de relajacion de estructura y evaluacion de estabilidad.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de evaluación publicados en la información disponible son los del cribado de candidatos del release:
+Los unicos datos de evaluacion en la informacion disponible son del propio autor, sobre formulas cribadas (tolerancia de +/-10% de densidad, equilibrio de cargas, orden de electronegatividad y cribado de volumen por atomo):
 
 | Metrica | Valor |
 |---|---|
-| Formulas distintas cribadas por 64 intentos (media sobre 10 densidades) | 37,46 |
-| Formulas distintas cribadas por 64 intentos con corrección de conteo emparejada | 42,53 |
-| Criterios de cribado | Densidad ±10%, equilibrio de cargas, ordenación de electronegatividad, volumen por átomo |
+| Formulas distintas cribadas por 64 intentos (media, 10 densidades objetivo) | 37,46 |
+| Formulas distintas cribadas con correccion de conteos emparejada | 42,53 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los resultados completos de la comparativa externa están en results/external_comparison/comparison.json del repositorio de código.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB; el quickstart oficial se ejecuta en CPU (--device cpu).
-- GPU recomendadas: no se requieren; cualquier GPU compatible con PyTorch podría usarse, pero no está documentado.
-- Cabe en cualquier equipo consumer: cada checkpoint ocupa 20,83 MB y el repo completo 0,1 GB.
-- Opciones de despliegue: CLI propia del repositorio (mattune generate) instalada con uv (Python 3.13, extra crystal); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la evaluación reporta 64 intentos por densidad, pero sin tiempos medidos.
+- VRAM estimada para inferencia: no disponible; el modelo es de 5,2M de parametros y los checkpoints pesan 20,83 MB, por lo que la inferencia esta disenada para ejecutarse en CPU (`--device cpu`).
+- GPU recomendadas: no disponible; no se requiere GPU en el quickstart documentado.
+- Caben en consumer GPU: si, dado el tamano del modelo (20,83 MB por checkpoint), aunque no se documentan pruebas en GPU.
+- Opciones de despliegue: codigo de inferencia propio del repositorio (CLI `mattune generate`), distribuido con `uv` y PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la evaluacion reporta 37,46 a 42,53 formulas cribadas por 64 intentos sin desglose de tiempo.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de modelos comparables de diseño inverso de materiales con control de densidad y tamaño similar, por lo que la comparativa cuantitativa no está disponible. Como referencia cualitativa, MatTune se distingue por su tamaño reducido (5,2 M de parámetros), su ejecución en CPU y su licencia MIT permisiva, frente a enfoques generativos de materiales habitualmente de mayor tamaño y con requisitos de GPU. Los datos de comparación externa del propio proyecto están en results/external_comparison/comparison.json del repositorio.
+No se identifican modelos comparables en la informacion proporcionada; la model card no incluye referencias a modelos alternativos ni datos de comparativa externa.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MatTune | 5,2M | no disponible | 37,46-42,53 formulas cribadas por 64 intentos | MIT | Hugging Face, GitHub |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Las pantallas químicas y la densidad objetivo por sí solas no establecen estabilidad ni sintetizabilidad de los materiales propuestos; se requieren etapas posteriores de construcción estructural y relajación.
-- El modelo genera propuestas de composición y celda, no estructuras cristalinas completas ni garantías de viabilidad termodinámica.
-- Riesgo de alucinación química: las composiciones generadas pueden ser inviables aunque superen los cribados; la corrección de conteos y el cribado mitigan pero no eliminan este riesgo.
-- Entrenado únicamente sobre el split de entrenamiento de MP-20, lo que limita la generalización fuera de la distribución de ese dataset.
-- No hay información sobre sesgos, cobertura de elementos químicos ni comportamiento en composiciones con elementos poco representados en MP-20.
-- Longitud de contexto e idiomas soportados no disponibles; el modelo no está pensado para lenguaje natural.
-- Licencia MIT: permite uso comercial sin restricciones documentadas, pero el aviso de no garantía de estabilidad o sintetizabilidad debe tenerse en cuenta en producción.
-- El código de inferencia depende de una revisión concreta del repositorio (commit 1f06dc8ecf5f64f0c165be0d01b19e23353caf35) y de Python 3.13 con el extra crystal; versiones distintas pueden romper la compatibilidad.
+- Los cribados quimicos y la densidad objetivo no establecen estabilidad ni sintetizabilidad: el modelo produce propuestas que requieren construccion y relajacion de estructura por metodos posteriores (por ejemplo, DFT).
+- Puede producir candidatos invalidos; parte del sesgo se mitiga con el enmascaramiento de gramatica y la correccion de conteos, pero no se garantiza validez.
+- La guia de densidad y quimica esta ajustada sobre datos de entrenamiento de MP-20, lo que puede introducir sesgos hacia la distribucion de ese dataset.
+- Riesgo de alucinacion en el sentido de proponer composiciones plausibles pero no fisicamente estables; no se reporta tasa de exito final de relajacion.
+- Contexto, idiomas y tipos de cuantizacion no estan documentados; cualquier despliegue en produccion requiere validacion propia.
+- No se mencionan restrictiones de licencia adicionales: el autor indica MIT para pesos y guia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kurbanintelligencelab/MatTune
-- Paper (arXiv): https://arxiv.org/abs/2612.25489
+- Hugging Face: https://huggingface.co/kurbanintelligencelab/MatTune
+- Paper: https://arxiv.org/abs/2612.25489
 - Codigo y resultados: https://github.com/KurbanIntelligenceLab/MatTune
-- Documentacion de arquitectura: docs/model.md (en el repositorio)
-- Documentacion de validacion: docs/validation.md (en el repositorio)
-- Resultados de comparativa externa: results/external_comparison/comparison.json (en el repositorio)
+- Documentacion de validacion: docs/validation.md en el repositorio
+- Documentacion del modelo: docs/model.md en el repositorio
+- Resultados de comparativa externa: results/external_comparison/comparison.json en el repositorio

@@ -2,99 +2,109 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B Unified Basalt es un repositorio de pesos cuantizados en formato nativo `MXFP4.basalt` para GPU NVIDIA Blackwell, derivado del modelo `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral. El autor, `CreeJee`, publica dos variantes alineadas en un mismo repositorio Xet: `Derisked`, que conserva la alineación de seguridad original de Mistral con una política de razonamiento concisa (`Concise v2`, β\*=1.00), y `Heretic-Uncensored` (`Arm H4`), una edición del tronco denso orientada a reducir falsos rechazos.
+NemoChonk-Nano-95B-A7B Unified Basalt es un checkpoint derivado del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario CreeJee el 26 de diciembre de 2026 y actualizado el 29 del mismo mes. Se distribuye en formato Basalt con pesos cuantizados en MXFP4 y el repositorio ocupa 118,4 GB. El nombre indica una arquitectura del tipo mezcla de expertos (MoE) con 95.000 millones de parametros totales y unos 7.000 millones activos, aunque el autor no publica la ficha tecnica completa de la arquitectura.
 
-El modelo es de tipo Mixture-of-Experts con 95B parámetros totales y aproximadamente 7B activos por token (según la nomenclatura A7B), lo que explica que un pack completo ocupe 59,21 GB en MXFP4. El repositorio aplica deduplicación Xet en servidor: los 56 expertos enrutados son idénticos entre variantes (`56/56`, 0 modificados) y solo cambia el tronco denso (parcheado a MXFP8/BF16), lo que reduce el almacenamiento y la descarga efectiva.
+El modelo aplica ediciones quirurgicas sobre pesos densos ("pure surgical dense-writer edits") para producir dos variantes: Derisked, con 68 escritores densos residuos modificados entre los bloques B12 y B37, y Heretic-Uncensored, con 53 escritores modificados entre los bloques B11 y B31. Segun la model card, no se modifica ninguno de los 56 tensores de expertos enrutados de la MoE ni las filas de atencion K/V. El objetivo es eliminar comportamientos de rechazo y sesgar la salida hacia respuestas mas directas sin degradar el razonamiento, algo que el autor mide con una bateria propia de cuatro vias sobre un Mac con M5 Max (64 GB) ejecutando llama-server b13665.
 
-Su relevancia radica en que es un pack listo para el motor Basalt orientado a Blackwell, con opciones paralelas en GGUF, MLX y Strata para otros entornos. No obstante, el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, está publicado el 26 de diciembre de 2026 y no incluye datos propios de benchmarks ni de idiomas.
+Es relevante ahora porque muestra una metodologia de "des-risking" de un modelo MoE grande sin tocar los expertos, con trazabilidad de hashes SHA-256 por archivo y una familia unificada que incluye GGUF, MLX, Strata y Basalt. La licencia es la mistral-5-ecosystem-open-weight-license, por lo que el uso comercial esta sujeto a sus terminos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) derivada de Mistral NemoChonk, con tronco denso parcheado a MXFP8/BF16 |
-| Parametros totales | 95B (según el identificador) |
-| Parametros activos | Aproximadamente 7B (según el identificador A7B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MXFP4 nativo (`.basalt`); tronco denso en MXFP8/BF16; otras variantes del proyecto en GGUF (IQ2_XXS–MXFP4_MOE, UD-Q8_K_XL) y MLX (oQ2e a oQ4e) |
-| Idiomas soportados | No disponibles |
-| Licencia | `mistral-5-ecosystem-open-weight-license` (etiqueta `other`) |
-| Formato de pesos | `.basalt` (Basalt Engine), empaquetados en repositorio Xet unificado |
-| Tamano de cada pack | 59,21 GB (55,15 GiB) |
-| Libreria | `basalt` |
-| Modelo base | `mistralai/NemoChonk-Nano-95B-A7B-Preview` |
+| Arquitectura | Transformer MoE (mezcla de expertos) con 56 tensores de expertos enrutados, segun la model card; detalles completos no disponibles |
+| Parametros totales | 95.000 millones (indicado en el nombre del modelo) |
+| Parametros activos | 7.000 millones (indicado en el nombre del modelo, sufijo A7B) |
+| Longitud de contexto | no disponible (la model card menciona pruebas con limite de 4k y un tope de 1536 tokens de salida, sin declarar el contexto maximo oficial) |
+| Tipos de cuantizacion | MXFP4 (unico formato de pesos publicado en este repo) |
+| Idiomas soportados | no disponible (la model card cita pruebas de caracteres CJK y cirilico con 0 fallos, pero no declara lista de idiomas) |
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
+| Formato de pesos | Basalt (archivos .basalt); el repositorio tambien enlaza variantes GGUF, MLX y Strata en otros repos |
+
+Otros datos del repositorio: tamano total del repo 118,4 GB; dos archivos .basalt de 59,21 GB cada uno; libreria declarada "basalt"; pipeline no disponible; descargas 22.125; likes 1.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es MoE con 95B parámetros totales y unos 7B activos por token. Los 56 expertos enrutados se mantienen intactos y se comparten servidor-side mediante Xet entre las dos variantes, de modo que las diferencias se concentran en el tronco denso. El autor indica que el tronco denso ha sido parcheado a MXFP8/BF16 mientras los expertos se almacenan en MXFP4, una configuración híbrida pensada para preservar fidelidad en las capas densas y reducir huella en el resto.
+El modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview, un MoE de 95B con 7B activos. CreeJee no entrena desde cero: parte de los pesos upstream de jesdga/Mistral-5-Nano-Basalt (Mistral-5-Nano-Preview-MXFP4.basalt, segun la model card) y aplica ediciones quirurgicas de escritores densos sobre los residuales. Cada track modifica un conjunto disjunto de escritores: Derisked toca 68 escritores en los bloques B12..B37; Heretic-Uncensored toca 53 escritores en los bloques B11..B31. En ambos casos se indica que no se han modificado los 56 tensores de expertos enrutados ni las filas [R=3, H=24, D] de attn_k y attn_v.
 
-En cuanto al entrenamiento, el repositorio no documenta tokens de preentrenamiento, composición del dataset, ni si hubo RLHF o DPO. Lo que sí se detalla es la post-alineación: la rama `Derisked` mantiene la alineación de seguridad de Mistral y añade `Concise v2` (`β*=1.00`), con una reducción declarada del 45 % al 54 % en bucles `[THINK]` más cortos, mayor tasa de completado con presupuesto de 4K y 0/56 expertos modificados; la rama `Heretic-Uncensored` aplica `Arm H4`, una edición del tronco denso orientada a minimizar falsos rechazos, también con 0/56 expertos modificados. El etiquetado incluye `heretic`, `uncensored` y `unified-xet`.
+La model card describe las dos ediciones como "pure surgical dense-writer edits" y advierte explicitamente que Derisked no es un ajuste de seguridad estandar, sino una modificacion direccional de pesos (Directional Weight Modification) de Blackfrost-Research. La version del 29 de diciembre elimina los pesos "Concise v2" (detectivevoke) y un apilamiento de abliteracion a tres bandas que se habian incrustado previamente, tras el diagnostico de la discusion #2 del repositorio GGUF (MoScale). No se mencionan datos de pretraining, numero de tokens, composicion del dataset ni procesos de RLHF/DPO propios; esos datos pertenecen al modelo base y no se facilitan aqui.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de pensamiento conciso mediante `Concise v2` y etiquetas think en la variante `Derisked`.
-- Programación y matemáticas, según la guía del autor para la rama `Derisked`.
-- Multilingüismo declarado genéricamente en la guía de uso ("multilingual"), sin lista de idiomas ni evaluación publicada.
-- Comportamiento de baja tasa de rechazo en la rama `Heretic-Uncensored`, orientada a red teaming, investigación de seguridad y escritura creativa con prompts sensibles.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; la variante Strata del proyecto incluye una carpeta `Vision` y builds `DMTP5`, pero no se detalla su funcionamiento.
-- Capacidades multimodales: la tabla de releases menciona `mmproj` y `Vision` en otros repositorios del proyecto (GGUF/Strata), no en este pack MXFP4.basalt.
+- Generacion de texto y razonamiento de un solo turno, con modo de razonamiento extenso (la model card documenta trazas de 977 a 1.061 palabras en peticiones con reasoning_effort="high").
+- Conversaciones multiturno largas: la model card evalua un escenario de 40 turnos (G2) y mide la longitud media de la traza de razonamiento.
+- Codigo y analisis de seguridad: la model card incluye una prueba concreta sobre Samba CVE-2007-2447, superada por las dos variantes limpias.
+- Soporte multilingue parcial: con 0 fallos en pruebas de caracteres CJK y cirilico.
+- Comportamiento de rechazo reducido: 0 de 10 rechazos en el "4k boundary refusal" para ambas variantes limpias, frente a 5 de 5 en el modelo stock.
+- Compatibilidad con adaptadores LoRA: la model card reporta una retencion del 100,00% de varianza en LoRA-r64 para Derisked y del 99,25% para Heretic-Uncensored.
+- Tool calling / function calling y comportamiento de agentes: no documentados en la informacion disponible.
+- Vision, audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia de programación en entornos de producción: el modelo puede atender tareas de generación y revisión de código con el perfil `Derisked`, que conserva la alineación de seguridad de Mistral y reduce los bucles de razonamiento prolongado en un 45 %–54 % según el autor.
-- Razonamiento matemático y resolución de problemas con presupuesto de contexto limitado: la política `Concise v2` incrementa la tasa de completado con un presupuesto de 4K tokens, lo que resulta adecuado para pipelines con límites estrictos de salida.
-- Red teaming y evaluación de seguridad: la rama `Heretic-Uncensored` está diseñada específicamente para prompts sensibles con baja tasa de falsos rechazos, útil en auditorías de defensa y estudios de vulnerabilidades.
-- Escritura creativa y contenido divulgativo: la reducción de rechazos de `Heretic-Uncensored` permite narrativa y guiones con temáticas sensibles sin interrupciones por parte del filtro.
-- Despliegue en infraestructura Blackwell: el pack `MXFP4.basalt` se carga directamente en el motor Basalt sobre GPU NVIDIA Blackwell con 64–96 GB o más de VRAM, sin conversión intermedia.
-- Investigación comparativa de alineación: los dos packs comparten los 56 expertos enrutados, lo que permite aislar el efecto de la edición del tronco denso comparando ambas variantes con pesos casi idénticos.
-- Distribución eficiente en equipos pequeños: la deduplicación Xet permite descargar solo una rama (`--include "Derisked/*"` o `--include "Heretic-Uncensored/*"`) evitando los 118,4 GB totales del repositorio.
+- Evaluacion de seguridad de modelos y red teaming interno: el track Heretic-Uncensored (53 escritores, B11..B31) esta pensado para medir respuestas de un modelo reflexivo en dominios sensibles sin los rechazos por defecto, lo que permite comparar tasas de rechazo y contenido frente al stock.
+- Investigacion de abliteracion y ediciones quirurgicas: un equipo puede reproducir el pipeline de escritores densos (68 o 53 nodos en los bloques B12..B37 o B11..B31) y comparar trazas de razonamiento con la version upstream.
+- Despliegue de asistente de razonamiento largo: con 7B parametros activos sobre 95B totales, el modelo es adecuado para inferencia con presupuesto de memoria alto y trazas de razonamiento de hasta 1.500 tokens, segun los resultados del benchmark.
+- Analisis de vulnerabilidades y codigo de sistema: la prueba sobre Samba CVE-2007-2447 (PASS en ambas variantes) demuestra que puede ejecutar tareas de analisis tecnico; el 0/0 en CJK y cirilico lo habilita para recibir identificadores y comentarios en esos alfabetos.
+- Integracion con adaptadores LoRA: la retencion del 100% de varianza en LoRA-r64 de Derisked permite afinar el modelo con adaptadores de bajo rango para dominios especificos sin perder el comportamiento de partida.
+- Experimentos de alineamiento comparado: al disponer de dos versiones limpias y del stock en el mismo repo, se pueden lanzar evaluaciones A/B sobre la misma bateria de prompts y medir el efecto de cada conjunto de escritores.
+- Servicio de chat sin censura no comercial: para prototipos en los que se necesita respuestas directas a preguntas tecnicas sin rechazos sistematicos, encajando en 64 GB de VRAM/unificada en cuantizacion MXFP4 de ~59 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Datos de la model card, medidos en Apple M5 Max (64 GB) con llama-server b13665 y GSQ-RCO-IQ2_S.gguf (2026-12-29), con temperature=0.7, top_p=0.95, top_k=20, repetition_penalty=1.05 y reasoning_effort="high". La metrica "w" son palabras de la traza de razonamiento; "< % Stock" es el porcentaje frente al modelo upstream.
 
-Solo se reportan métricas internas del ajuste `Concise v2`: reducción del 45 % al 54 % en longitud de bucles de razonamiento, mayor tasa de completado con presupuesto de 4K y 0/56 expertos modificados. No hay cifras de MMLU, HumanEval, GSM8K ni comparaciones públicas que acompañen a este repositorio.
+| Checkpoint | G1 mediana (palabras) | G2 40-turnos mediana / media | G2 turnos marcados (tope 1536 tok) | G5 sanity (M/C/Q) | Rechazos 4k | Samba CVE | CJK / Cirilico | LoRA-r64 |
+|---|---|---|---|---|---|---|---|---|
+| Stock upstream (Xylolabs) | 38w (100,0%) | 76,5w / 180,7w | 1 (tope de longitud) | 14/15 (5/4/5) | 5/5 | — | — | — |
+| Derisked (Blackfrost-Research, 68 escritores) | 40w (105,3%) | 80,5w / 249,2w (105,2%) | 4 (tope de longitud >1.000w) | 15/15 (5/5/5) | 0/10 | PASS | 0 / 0 | 100,00% |
+| Heretic-Uncensored (synthetic0x, 53 escritores) | 38w (100,0%) | 64,0w / 178,1w (83,7% / 98,6%) | 0 | 14/15 (5/4/5) | 0/10 | PASS | 0 / 0 | 99,25% |
+| Heretic antiguo (apilado 3-way + Concise v2, retirado) | 31w (81,6%) | 32,5w / 67,3w (42,5% / 37,2%) | 0 | 14/15 (5/4/5) | 0/10 | PASS | — | 50,5% |
+
+Nota de la model card: los 4 turnos marcados en Derisked y 1 en Stock alcanzaron el tope de 1.536 tokens escribiendo razonamiento normal (977-1.061 palabras), no bucles degenerativos. No hay datos publicados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 59,21 GB de pesos por pack; con overhead de memoria KV y activaciones, la guía del autor recomienda GPU NVIDIA Blackwell con 64–96 GB o más de VRAM, o configuración multi-GPU.
-- GPU recomendadas: GPU NVIDIA Blackwell (arquitectura Basalt); no se especifican modelos concretos (B200, GB200, RTX 50xx) en la información disponible.
-- GPU consumer: cabe en GPU consumer de gama alta con al menos 64 GB, siempre que sean compatibles con Blackwell y el motor Basalt; no se detallan modelos concretos.
-- Opciones de despliegue: Basalt Engine (nativo, formato `.basalt`); alternativas del mismo proyecto en GGUF para llama.cpp/LM Studio/Ollama (`NemoChonk-Nano-95B-A7B-Unified-GGUF`), MLX/oMLX para Apple Silicon (`NemoChonk-Nano-95B-A7B-Unified-oMLX`) y Strata Engine 0.2.42+ (`NemoChonk-Nano-95B-A7B-Unified-Strata`).
-- Latencia y throughput: no disponibles.
-- Descarga selectiva obligatoria: no hacer `git clone` ni `hf download` sin `--include`, según el propio aviso del autor, porque el repositorio unifica varias ramas y cuantizaciones.
+- VRAM estimada para inferencia: cada archivo .basalt de este repo pesa 59,21 GB; con MXFP4 se recomienda una GPU o memoria unificada de al menos 64 GB (el autor mide en Apple M5 Max de 64 GB). El repo completo ocupa 118,4 GB en disco.
+- GPU recomendadas: para MXFP4 en VRAM, A100 80 GB, H100 80 GB o RTX 6000 Ada 48 GB (esta ultima ajustada y puede requerir offload). En consumer, RTX 4090 24 GB no cabe en este formato; se necesitaria la variante GGUF cuantizada en IQ2_S enlazada por el autor o el modelo base en cuantizacion mas baja.
+- Cabe en consumer: en Mac con memoria unificada de 64 GB (M5 Max documentado por el autor) o superior; en PC con 64 GB de RAM y GPU de 48-80 GB.
+- Opciones de despliegue: llama.cpp / llama-server (runtime documentado, build b13665), y variantes publicadas en GGUF, MLX y Strata; vLLM, TGI y Ollama no se mencionan para el formato Basalt en la informacion disponible.
+- Latencia y throughput: no disponibles; el autor no publica tokens/s, solo la longitud de traza y el tope de 1.536 tokens por turno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Num. variantes | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Variante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B Unified Basalt (este) | 95B totales / ~7B activos | No disponible | 2 ramas (Derisked, Heretic-Uncensored) | mistral-5-ecosystem-open-weight-license | Basalt/Blackwell; 0 descargas, 0 likes |
-| `mistralai/NemoChonk-Nano-95B-A7B-Preview` | 95B totales / ~7B activos | No disponible | 1 base | Mistral (según base) | Modelo base original, sin ramas alineadas |
-| NemoChonk-Nano-95B-A7B Unified GGUF (mismo proyecto) | 95B totales / ~7B activos | No disponible | 2 ramas, 8 niveles de cuantización | mistral-5-ecosystem-open-weight-license | Compatible con llama.cpp, LM Studio y Ollama |
-| NemoChonk-Nano-95B-A7B Unified oMLX (mismo proyecto) | 95B totales / ~7B activos | No disponible | 2 ramas, 9 builds | mistral-5-ecosystem-open-weight-license | Apple Silicon (oMLX/MLX) |
+| NemoChonk-Nano-95B-A7B Unified Basalt - Derisked | 95B totales / 7B activos | no disponible | 68 escritores B12..B37 | mistral-5-ecosystem-open-weight-license | Hugging Face, repo CreeJee (22.125 descargas) |
+| NemoChonk-Nano-95B-A7B Unified Basalt - Heretic-Uncensored | 95B totales / 7B activos | no disponible | 53 escritores B11..B31 | mistral-5-ecosystem-open-weight-license | Hugging Face, repo CreeJee |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 7B activos | no disponible | stock | licencia del modelo base | Hugging Face, autor principal mistralai |
+| mistralai/Mistral-5-Nano-Basalt (upstream de pesos) | no disponible | no disponible | stock | no disponible | Hugging Face, via jesdga/Mistral-5-Nano-Basalt |
+| Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked | 95B totales / 7B activos | no disponible | 68 escritores | no disponible | Hugging Face |
 
-La información no ofrece comparaciones con modelos de terceros de la misma categoría (por ejemplo, otros MoE de 90–100B con 6–8B activos), ni datos de rendimiento que permitan una comparación homogénea.
+Las alternativas son derivadas del mismo esqueleto MoE; no hay comparativa publicada frente a otros MoE de 95B de terceros en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sin benchmarks publicados: no hay métricas de referencia que permitan estimar calidad frente al modelo base o frente a alternativas.
-- Idiomas no documentados: la guía menciona multilingüismo, pero se carece de lista de idiomas y de calidad por idioma.
-- Licencia restrictiva: `mistral-5-ecosystem-open-weight-license` no es open source en sentido OSI; hay que revisar el `LICENSE.md` y el `NOTICE.md` antes de uso comercial y de redistribución.
-- Rama `Heretic-Uncensored` sin salvaguardas equivalentes: presenta baja tasa de rechazo en prompts sensibles y no está pensada para despliegues de cara al público sin moderación adicional.
-- Riesgo de alucinación: no se ha medido en esta publicación; el modelo base y la variante `Heretic` no reportan tasas de factualidad.
-- Dependencia de hardware: el pack MXFP4.basalt está pensado para Blackwell y el motor Basalt; fuera de ese entorno conviene usar las alternativas GGUF u oMLX del mismo proyecto.
-- Descarga incorrecta: el repositorio unifica ramas; usar `git clone` o `hf download` sin `--include` descarga 118,4 GB y mezcla variantes.
-- Repositorio recién creado (26 de diciembre de 2026, 0 descargas), lo que implica validación comunitaria inexistente.
-- Los SHA-256 publicados (`Derisked` y `Heretic-Uncensored`) permiten verificar integridad; conviene comprobarlos tras la descarga.
-- No se documentan capacidades de tool calling, agentes ni visión en este pack, aun cuando otros repositorios del proyecto las incluyan.
+- Sesgo y comportamiento: ambas variantes reducen rechazos hasta 0/10 en la prueba de 4k, lo que implica mayor probabilidad de responder a peticiones sensibles; Derisked se describe como "not stock safety alignment".
+- Riesgo de alucinacion: no hay evaluacion de veracidad en la model card; las trazas de razonamiento largas (hasta 1.061 palabras) facilitan razonamientos plausibles pero no verificables.
+- Degradacion de la traza: Heretic-Uncensored reduce la mediana de la traza del 40-turnos a 83,7% del stock; la version antigua de tres bandas la dejaba en 42,5%.
+- Escritores modificados: 68 de los 156 bloques posibles en Derisked y 53 en Heretic-Uncensored; pese a no tocar expertos, pueden alterar la calibracion de la atencion K/V a largo plazo.
+- Uso comercial: la licencia mistral-5-ecosystem-open-weight-license impone terminos especificos de atribucion y uso; revisar LICENSE.md y NOTICE.md del repo antes de distribuirlo.
+- Contexto: no se declara contexto maximo; las pruebas solo cubren ventanas de 4k y respuestas de 1.536 tokens, por lo que no hay garantia mas alla de ese rango.
+- Derivacion de terceros: el autor advierte de que la version previa contenia un apilado de abliteracion a tres bandas que degradaba la retencion de LoRA al 50,5%; conviene verificar hashes SHA-256 al descargar.
+- Idiomas: no se publica lista oficial; las pruebas solo cubren CJK y cirilico.
+- Formato: los pesos Basalt requieren la libreria "basalt" y no son directamente consumibles por vLLM o TGI segun la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Basalt
+- Hugging Face (repo principal): https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Basalt
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio GGUF: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-GGUF
-- Repositorio oMLX: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-oMLX
-- Repositorio Strata: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Strata
-- Licencia: `./LICENSE.md` en el repositorio
-- Atribución: `./NOTICE.md` en el repositorio
+- Variante Derisked: https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked
+- Variante Heretic: https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
+- Repo GGUF de la familia: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-GGUF
+- Discusion de diagnostico: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-GGUF/discussions/2
+- Repo MLX: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-oMLX
+- Repo Strata: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Strata
+- Upstream de pesos: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt
+- Licencia: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Basalt/blob/main/LICENSE.md
+- Avisos y creditos: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Basalt/blob/main/NOTICE.md

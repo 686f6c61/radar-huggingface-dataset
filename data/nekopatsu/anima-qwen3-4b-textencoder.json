@@ -5,7 +5,7 @@
   "author": "NekoPatsu",
   "url": "https://huggingface.co/NekoPatsu/Anima-Qwen3-4B-TextEncoder",
   "created_at": "2026-12-13T09:10:11.000Z",
-  "updated_at": "2026-12-21T23:09:10.000Z",
+  "updated_at": "2026-12-23T09:44:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,7 +14,10 @@
   "tags": [
     "text-encoder",
     "qwen3",
+    "qwen3-0.6b",
+    "qwen3-4b",
     "anima",
+    "bridge",
     "quantization",
     "comfy-kitchen",
     "forge-neo",
@@ -26,7 +29,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -42,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "NekoPatsu/Qwen3-0.6B-to-4B-TextEncoder",
+  "renamed_at": "2026-12-30T05:19:45.066Z",
   "benchmarks": [],
   "sources": [
     {

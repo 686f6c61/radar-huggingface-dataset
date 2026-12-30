@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/multilingual-e5-large-CoreML",
   "created_at": "2026-12-27T20:50:18.000Z",
-  "updated_at": "2026-12-27T20:50:48.000Z",
+  "updated_at": "2026-12-29T09:41:22.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

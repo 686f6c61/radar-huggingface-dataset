@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "sync-strata/Sync-v2-shared",
+  "slug": "sync-strata-sync-v2-shared",
+  "author": "sync-strata",
+  "url": "https://huggingface.co/sync-strata/Sync-v2-shared",
+  "created_at": "2026-12-30T08:23:45.000Z",
+  "updated_at": "2026-12-30T08:35:27.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "sync-strata",
+    "fitq-v2",
+    "moe",
+    "sync-v2",
+    "qwen3.8-flash-next",
+    "base_model:Qwen/Qwen3.8-Flash-Next",
+    "base_model:quantized:Qwen/Qwen3.8-Flash-Next",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4947698560,
+  "parameters_human": "4.95B",
+  "storage_bytes": 33977285580,
+  "storage_human": "34.0 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Secure Cloud Storage & Internet Storage Services | Sync",
+      "url": "https://www.sync.com/",
+      "snippet": "We started Sync in 2011 with the goal of creating a secure cloud storage platform designed to protect your privacy. Sync has grown …"
+    },
+    {
+      "title": "Sync | Download Sync",
+      "url": "https://www.sync.com/install",
+      "snippet": "Upload, sync, and share files from your Windows desktop, laptop or tablet. Supports Windows 10+, including CloudFiles. Download …"
+    },
+    {
+      "title": "Sync - Sign In",
+      "url": "https://spin.sync.com/",
+      "snippet": "Authenticate using @sync.com Sign in with a Google Account"
+    },
+    {
+      "title": "sync. labs - ai lipsync and visual dubbing",
+      "url": "https://sync.so/",
+      "snippet": "sync. labs is an ai video lipsync and visual dubbing platform. generate studio-grade lipsync for films, ads, and content via api or web …"
+    },
+    {
+      "title": "Best HWID Spoofer for Gamers | Sync Spoofer",
+      "url": "https://sync.top/",
+      "snippet": "Dec 23, 2026 · Sync Spoofer — the safest, fully undetected HWID spoofer trusted by over 20,000 gamers. Bypass HWID bans and …"
+    }
+  ]
+}

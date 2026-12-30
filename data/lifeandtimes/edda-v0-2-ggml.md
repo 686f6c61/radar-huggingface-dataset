@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Edda v0.2 GGML es una distribucion de pesos en formato GGML del modelo Edda v0.2, publicada por el usuario lifeandtimes en Hugging Face. Su relevancia practica radica en que el formato GGML permite ejecutar el modelo en CPU y en GPUs de gama consumer mediante herramientas basadas en llama.cpp, algo especialmente util para desarrolladores que quieren probar modelos sin infraestructura de centro de datos.
+Edda v0.2 GGML es la conversion al formato whisper.cpp (ggml) del modelo de reconocimiento automatico del habla danes `danish-foundation-models/edda-v0.2`, desarrollado por los autores de Danish Foundation Models y entrenado por el Alexandra Institute en el marco del proyecto CoRal. El repositorio, publicado por `lifeandtimes`, distribuye una copia sin modificar de los pesos originales cuantizados a q5_0 para su uso local en aplicaciones de transcripcion de audio.
 
-La ficha publica en Hugging Face (ID `lifeandtimes/edda-v0.2-ggml`) es minima: apenas incluye la etiqueta de licencia Apache 2.0 y la region `us`. En el momento de la consulta (27 de diciembre de 2026, fecha de creacion y ultima actualizacion) registra 0 descargas y 0 likes. No se especifican arquitectura, numero de parametros, longitud de contexto, idiomas ni resultados de benchmarks.
+El modelo resuelve la transcripcion de voz en danes en entornos de escritorio, concretamente en macOS, sin enviar audio a servicios externos. Al derivar de `openai/whisper-large-v3-turbo` (MIT), hereda la arquitectura encoder-decoder de Whisper con atencion, optimizada para inferencia rapida, y se distribuye con licencia Apache 2.0.
 
-Dado que la model card no aporta documentacion tecnica, todos los datos no verificables se marcan como "no disponible". Se recomienda consultar el repositorio original del modelo Edda v0.2 (no enlazado en la informacion disponible) antes de considerarlo para produccion.
+Su relevancia radica en ser una distribucion lista para `whisper.cpp` de un modelo ajustado especificamente para danes, empaquetada como dependencia estable para la aplicacion Life & Times. El repositorio tiene un tamano de 1,1 GB y el archivo q5_0 concreto ocupa 574.041.195 bytes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Whisper (encoder-decoder transformer), derivada de openai/whisper-large-v3-turbo |
+| Parametros totales | no disponible (corresponde a la familia whisper-large-v3-turbo) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGML (niveles concretos no disponibles) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | q5_0 (formato GGML para whisper.cpp) |
+| Idiomas soportados | danes (da) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGML |
+| Formato de pesos | GGML, archivo `ggml-edda-v0.2-q5_0.bin` |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura del modelo base Edda v0.2. El repositorio solo publica la conversion a formato GGML, que implica pesos cuantizados pensados para inferencia en CPU/GPU con llama.cpp y derivados. No se detalla si el modelo base es un transformer denso, MoE o hibrido, ni el tamano de parametros o la ventana de contexto.
+El modelo subyacente es un ajuste fino de `openai/whisper-large-v3-turbo`, un modelo encoder-decoder de tipo transformer disenado para reconocimiento automatico del habla, con atención estandar (no lineal) y soporte de traduccion/transcripcion multilingue en su version base. El ajuste fino fue realizado por el Alexandra Institute dentro del proyecto CoRal para especializarlo en danes.
 
-Tampoco hay informacion sobre el dataset de entrenamiento, numero de tokens, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas especificas.
+Esta copia concreta no modifica los pesos: es una conversion a formato GGML y una cuantizacion a q5_0 realizada para `whisper.cpp`. No se proporcionan detalles sobre el volumen de datos de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla del pipeline de cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto: inferida por el tipo de artefacto (modelo de lenguaje en GGML), pero no confirmada en la model card.
-- Razonamiento, codigo, matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Transcripcion de audio a texto en danes (automatic speech recognition).
+- Ejecucion local en Mac mediante whisper.cpp, sin salida de datos a la nube.
+- Inferencia sobre un unico archivo GGML cuantizado (q5_0).
+- Procesamiento de audio procedente de videos y notas de voz.
+- No se documentan capacidades de tool calling, agentes, vision ni modo thinking.
+- Capacidad multilingue limitada al danes segun la model card.
 
 ## Casos de uso
 
-- Inferencia local en portatil: al distribuirse en GGML, el modelo puede cargarse con llama.cpp o bindings compatibles para pruebas locales sin GPU dedicada; el rendimiento concreto dependera del tamano y cuantizacion, no publicados.
-- Prototipado en CPU: util para integrar un LLM en scripts de linea de comandos o servidores sin GPU, siempre que el caso de uso no requiera latencias bajas ni contextos muy largos.
-- Pruebas de integracion en CI: ejecutar generaciones deterministas en runners de CPU para comprobar que un pipeline de prompts y postprocesado funciona.
-- Evaluacion comparativa interna: usar el cuantizado GGML como referencia base al comparar cuantizaciones o motores de inferencia.
-- Despliegue en edge en entornos sin CUDA: Raspberry Pi, mini-PC o contenedores sin GPU pueden ejecutar modelos GGML con llama.cpp si el tamano lo permite.
-- Educacion e investigacion: experimentar con formatos de cuantizacion y motores de inferencia open source con una licencia permisiva (Apache 2.0).
+- Transcripcion local de notas de voz en Mac: el usuario graba audio y el modelo lo convierte a texto sin conexion, adecuado por su distribucion en whisper.cpp y la ausencia de envio de datos.
+- Subtitulado de videos en danes: integracion en pipelines de edicion para generar transcripciones de video de forma local.
+- Aplicaciones de accesibilidad: dictado por voz para usuarios con dificultades de escritura en entorno danes.
+- Procesamiento por lotes de archivos de audio: transcripcion desatendida de grabaciones archivadas, ejecutable con `whisper.cpp` en CPU o GPU.
+- Integracion en apps de escritorio: dependencia estable empaquetada por Life & Times para evitar depender de mirrors de terceros.
+- Investigacion sobre ASR en danes: uso como punto de partida reproducible para evaluar o reajustar el modelo.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del tamano de parametros y del nivel de cuantizacion GGML, que no se especifican.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: habitable en principio gracias al formato GGML, pero no se puede confirmar sin conocer el tamano del modelo.
-- Opciones de despliegue: llama.cpp y bindings compatibles con GGML (llama-cpp-python, Ollama si existe adaptador, etc.); vLLM y TGI no soportan GGML de forma nativa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el archivo q5_0 ocupa 574.041.195 bytes (unos 0,57 GB), por lo que la inferencia cabe en memoria modesta.
+- GPU recomendadas: no disponible. El empaquetado esta orientado a Mac (whisper.cpp), que utiliza CPU y Metal segun la plataforma.
+- Cabe en GPU de consumo: si, dado el tamano del archivo cuantizado; no se especifican modelos concretos.
+- Opciones de despliegue: `whisper.cpp` (formato nativo); potencialmente herramientas compatibles con GGML.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Edda v0.2 GGML | no disponible | no disponible | Apache 2.0 | GGML | Hugging Face (0 descargas, 0 likes) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Edda v0.2 GGML q5_0 (este) | 574.041.195 bytes | no disponible | no disponible | Apache 2.0 | Hugging Face (lifeandtimes, ladll, Angel-Freak) |
+| danish-foundation-models/edda-v0.2 | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| openai/whisper-large-v3-turbo | no disponible | no disponible | no disponible | MIT | Openai / Hugging Face |
 
-No se dispone de informacion suficiente para identificar modelos directamente comparables por categoria, tamano o tarea.
+No se dispone de datos de benchmark para comparar el rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: no hay model card tecnica, lo que impide validar calidad, tamano, contexto o idiomas antes de desplegar.
-- Repositorio sin traccion: 0 descargas y 0 likes sugieren ausencia de validacion comunitaria.
-- Riesgo de alucinacion: no evaluado; al no haber benchmarks ni evaluaciones publicadas, debe asumirse el riesgo habitual de un LLM sin validar.
-- Sesgos conocidos: no disponible.
-- Limites de contexto o idioma: desconocidos; no se puede planificar un caso de uso multi-turno o multilingue sin estos datos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero se debe conservar el aviso de licencia y el archivo NOTICE si aplica.
-- Formato GGML: los pesos cuantizados no se pueden reconvertir a precision completa sin el modelo original; la precision y el rendimiento pueden degradarse respecto a los pesos FP16/BF16.
-- Para produccion: no se recomienda usar este repositorio como unico artefacto de referencia; localizar primero la ficha del modelo base Edda v0.2.
+- Restringido al idioma danes; no se garantiza un rendimiento adecuado en otros idiomas.
+- Al ser una cuantizacion q5_0, puede existir una perdida minima de precision frente a los pesos originales en punto flotante.
+- Riesgo de alucinacion en audio con ruido o baja calidad, propio de los modelos ASR tipo Whisper.
+- No hay resultados de benchmarks publicados que respalden su calidad frente a alternativas.
+- Es una copia de terceros (`lifeandtimes`), no el repositorio oficial del modelo base; conviene verificar los checksums (SHA-256 `9bdfd79be6fad58b0a6f273526fe7e3fdc856bea7b31c19d032c8352d0bf0197`).
+- Licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Whisper (MIT), cuyas condiciones tambien deben respetarse.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/lifeandtimes/edda-v0.2-ggml
+- Modelo base: https://huggingface.co/danish-foundation-models/edda-v0.2
+- Modelo original de Whisper: https://huggingface.co/openai/whisper-large-v3-turbo
+- Copias independientes: https://huggingface.co/ladll/edda-v0.2-ggml y https://huggingface.co/Angel-Freak/edda-v0.2-ggml
+- Proyecto whisper.cpp: no disponible en la informacion proporcionada
+- Aplicacion Life & Times: https://lifeandtimes.me

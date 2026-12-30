@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "peter220569/Qwen4-35B-A3B-CyberSec-Nokeepai",
+  "slug": "peter220569-qwen4-35b-a3b-cybersec-nokeepai",
+  "author": "peter220569",
+  "url": "https://huggingface.co/peter220569/Qwen4-35B-A3B-CyberSec-Nokeepai",
+  "created_at": "2026-12-30T08:26:28.000Z",
+  "updated_at": "2026-12-30T08:32:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "basalt",
+  "languages": [],
+  "tags": [
+    "basalt",
+    "qwen4",
+    "qwen4_moe",
+    "cybersecurity",
+    "lora",
+    "unsloth",
+    "nokeepai-unbound",
+    "nvfp4",
+    "base_model:nokeepai/Qwen4-35B-A3B-Unbound",
+    "base_model:adapter:nokeepai/Qwen4-35B-A3B-Unbound",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "nokeepai/Qwen4-35B-A3B-Unbound",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Qwen/Qwen4-35B-A3B · Hugging Face",
+      "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+      "snippet": "Dec 4, 2026 · Efficient model architecture design: Built on a hybrid of linear attention and sparse attention, the Qwen4 architecture …"
+    },
+    {
+      "title": "nokeepai/Qwen4-35B-A3B-Unbound-Basalt · Hugging Face",
+      "url": "https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt",
+      "snippet": "Choose one NVFP4 pack for Basalt on NVIDIA Blackwell. Each pack includes the vision tower, 1207 MTP and DFlash 2. The smaller …"
+    },
+    {
+      "title": "Run Qwen4 35B A3B on AMD Ryzen™ AI Max Agentic PCs and …",
+      "url": "https://www.amd.com/en/blogs/2026/run-qwen4-35b-a3b-on-amd-ryzen-ai-max-agentic-and-pcs-radeon-gpus.html",
+      "snippet": "Dec 4, 2026 · Qwen4 35B A3B launched with Day 0 support from AMD, giving users a way to run the latest Qwen model locally on …"
+    },
+    {
+      "title": "GitHub - Oathbreaker-AI/qwen4-35b-a3b-abliterated: Qwen 4 …",
+      "url": "https://github.com/Oathbreaker-AI/qwen4-35b-a3b-abliterated",
+      "snippet": "Dec 5, 2026 · Qwen4-35B-A3B is the Qwen team's open-weight mixture-of-experts model, released on 4 December 2026 under …"
+    },
+    {
+      "title": "nokeepai/Qwen4-35B-A3B-Unbound-LoRA · Hugging Peers",
+      "url": "https://huggingpeers.co/models/nokeepai/Qwen4-35B-A3B-Unbound-LoRA",
+      "snippet": "Dec 5, 2026 · nokeepai/Qwen4-35B-A3B-Unbound-LoRA — model card, files, and related papers on Hugging Peers."
+    }
+  ]
+}

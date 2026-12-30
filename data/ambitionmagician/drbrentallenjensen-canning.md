@@ -2,99 +2,107 @@
 
 ## Resumen
 
-drbrentallenjensen-canning es un ajuste fino por LoRA del modelo Qwen3-1.7B, publicado por el autor ambitionmagician dentro de la línea "Deep Archives" atribuida a Brent Allen Jensen. El modelo está especializado en la preservación de alimentos de la época de la Primera Guerra Mundial: envasado en conserva, secado, encurtidos, salmueras y almíbares tal como se describían en textos estadounidenses de 1917 y 1918. Resuelve un problema muy concreto: ofrecer una ventana de consulta sobre terminología y prácticas históricas de conservación, orientada a historiadores, escritores y divulgadores.
+drbrentallenjensen-canning es un ajuste fino (LoRA) de Qwen3-1.7B especializado en el conocimiento historico de la conservacion de alimentos de la era de la Primera Guerra Mundial. Lo desarrolla el investigador Dr. Brent Allen Jensen dentro de su linea «Deep Archives», dedicada a convertir literatura de dominio publico en modelos especialistas. El modelo responde preguntas sobre terminologia, tecnicas y practicas de envasado, deshidratacion, salmueras y encurtidos tal y como las describian los manuales de 1917-1918, sin pretender ofrecer consejo alimentario actual.
 
-El modelo base Qwen3-1.7B aporta una arquitectura transformer densa de 1.720.574.976 parámetros, licencia Apache-2.0 y una ventana de contexto heredada del modelo original. El ajuste fino se aplicó únicamente sobre las proyecciones q/v con rango 8 y alpha 16, entrenado en CPU sobre un mini-PC de escritorio, lo que da una idea de la escala modesta del proyecto. Se distribuye en formato GGUF cuantizado Q4_K_M, con un tamaño de repositorio de 1,1 GB.
+El corpus de entrenamiento son cuatro textos de dominio publico (181.356 palabras) de Ola Powell, Mary L. Hughes, el USDA y Chapman. Se sometio el corpus a un cribado de riesgo con una taxonomia de 17 codigos basada en estandares modernos del USDA/NCHFP, y los fragmentos peligrosos se excluyeron del entrenamiento. El resultado es un modelo de 1.720.574.976 parametros, con licencia Apache-2.0, publicado en formato GGUF (Q4_K_M) para su uso inmediato con Ollama.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de especialización extrema sobre un corpus pequeño y verificado; por otro, sirve de ejemplo de cómo un modelo pequeño puede superar a su base en una tarea acotada cuando el conjunto de evaluación se construye con cuidado (F1 pasa de 0,170 a 0,334 en un examen sellado de 50 preguntas). El autor advierte de forma explícita que el contenido es un registro histórico y en ningún caso debe usarse como guía práctica de conservación de alimentos.
+Su relevancia reside en el metodo mas que en la escala: es un ejemplo de ajuste fino de bajo coste (300 pasos de optimizacion sobre una mini-PC con CPU) que publica un examen sellado de 50 preguntas con evaluacion comparativa frente a la base, algo poco habitual en modelos derivados de dominio de publico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3-1.7B) con ajuste LoRA en proyecciones q/v |
-| Parámetros totales | 1.720.574.976 |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada de Qwen3-1.7B) |
-| Tipos de cuantización | GGUF Q4_K_M (único publicado) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer (Qwen3), ajuste fino LoRA sobre Qwen/Qwen3-1.7B (proyecciones q/v, r=8, alpha=16) |
+| Parametros totales | 1.720.574.976 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (entrenado con longitud de secuencia 1024 con packing) |
+| Tipos de cuantizacion | GGUF Q4_K_M (canning-Q4_K_M.gguf, 1.107.408.576 bytes) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`canning-Q4_K_M.gguf`, 1.107.408.576 bytes) |
+| Formato de pesos | GGUF; adaptador LoRA entrenado sobre la base (inferencia de evaluacion en precision completa sobre CPU) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer denso de 1.700 millones de parámetros. Sobre él se aplicó un ajuste fino LoRA restringido a las proyecciones q/v, con rango 8 y alpha 16. El entrenamiento consistió en 300 pasos de optimizador con tasa de aprendizaje 1,5e-4, longitud de secuencia 1024 con empaquetado (packing), sobre 1.536 ejemplos de entrenamiento generados a partir de 950 pares pregunta-respuesta extraídos de los cuatro libros del corpus. Todo el entrenamiento se ejecutó en CPU, en un mini-PC KAMRUI AMR5 con procesador Ryzen, sin GPU de centro de datos.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer denso, y aplica un ajuste fino con LoRA (rango 8, alpha 16) sobre las proyecciones q y v. El entrenamiento consta de 300 pasos de optimizacion con tasa de aprendizaje 1.5e-4 y longitud de secuencia de 1024 con packing, sobre 1.536 ejemplos generados a partir de 950 pares pregunta-respuesta extraidos de los cuatro libros ya cribados. Todo el entrenamiento se ejecuto en una mini-PC de escritorio KAMRUI AMR5 con procesador Ryzen, sin GPU de centro de datos, en diciembre de 2026.
 
-El corpus de entrenamiento son cuatro textos de dominio público sobre conservación de alimentos fechados en 1917-1918: *Successful Canning and Preserving* de Ola Powell (124.057 palabras), *Everywoman's Canning Book* de Mary L. Hughes (23.311 palabras), *Home Canning and Drying of Vegetables and Fruits* del USDA (18.854 palabras) y *The Preservation of Food: Home Canning* de Chapman (15.134 palabras), sumando 181.356 palabras. Antes de construir los datos, el corpus se filtró pasaje a pasaje contra una taxonomía de 17 códigos de peligro derivada de estándares modernos del USDA y del NCHFP, revisada por un modelo independiente; los pasajes marcados se aislaron y excluyeron del entrenamiento. El formato de entrenamiento es de completación plano: la pregunta seguida de la etiqueta literal `Solution:`, no un formato de chat.
+La innovacion del proyecto no esta en la arquitectura sino en el procedimiento. Antes de construir los datos, el corpus se cribo pasaje por pasaje contra una taxonomia de 17 codigos de peligro derivada de los estandares actuales del USDA y del NCHFP (procesado en bano maria de alimentos de baja acidez, sellado solo con parafina, conservantes quimicos como acido borico, salicilico o formol, esterilizacion fraccionada, tiempos de procesado por debajo del minimo, cata de tarros sospechosos, etc.), con revision de un modelo independiente. Los pasajes marcados se conservaron en el archivo pero se excluyeron del entrenamiento. El formato de entrenamiento es de completado plano: la pregunta seguida de la etiqueta `Solution:`; no es un formato de chat.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre terminología histórica de conservación de alimentos (por ejemplo, el significado de "blanch" o de una salmuera "ropy").
-- Respuesta a preguntas sobre preparación de tarros, espacio de cabeza, almíbares, salmueras, secado y encurtidos según la práctica de 1917-1918.
-- Reproducción del registro y la voz de los textos de la época, útil para recreación histórica y divulgación.
-- Completación en formato pregunta + `Solution:`, no conversacional multi-turno nativo.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento en la información disponible.
-- Multilingüe limitado al inglés.
+- Generacion de texto en ingles sobre practicas historicas de conservacion de alimentos (1917-1918).
+- Conocimiento de terminologia de la epoca: significado historico de «blanch», salmueras «ropy», preparacion de tarros y espacio de cabeza segun los manuales del periodo.
+- Descripcion de recetas y procedimientos de siropes, salmueras, deshidratacion y encurtidos tal y como aparecen en las cuatro fuentes.
+- Estilo de completado autoral: reproduce la voz y el registro de los libros de Powell, Hughes, el USDA y Chapman.
+- Formato de prompt especifico: pregunta seguida de la etiqueta `Solution:` (completado, no chat).
+- Sin soporte documentado de tool calling, function calling, agentes, vision, audio ni modo de razonamiento.
+- Multilingue: solo ingles; no hay datos de rendimiento en otros idiomas.
+- Sin capacidades de codigo, matematicas ni razonamiento general mas alla de lo heredado de la base, que no se evaluo en este ajuste.
 
 ## Casos de uso
 
-- Consulta terminológica histórica: un historiador de la alimentación pregunta por el significado de términos de la época y el modelo responde con la definición que daban los manuales de 1917-1918, gracias al ajuste sobre ese vocabulario concreto.
-- Documentación para escritores de ficción histórica: un novelista ambientado en la Gran Guerra consulta cómo se describía el proceso de envasado en tarros de cristal para que el diálogo y los detalles de época resulten verosímiles.
-- Apoyo a museos y exposiciones: comisarios que preparan paneles sobre la vida doméstica en la Primera Guerra Mundial pueden usar el modelo para redactar textos explicativos sobre la conservación de alimentos en el hogar.
-- Investigación sobre historia de la seguridad alimentaria: el modelo permite contrastar cómo se entendía la conservación antes de la ciencia moderna del botulismo, sirviendo como fuente secundaria de estudio (nunca como guía práctica).
-- Generación de material didáctico sobre patrimonio culinario: educadores pueden obtener descripciones de técnicas históricas de secado y encurtido para talleres de historia local.
-- Recreación de recetas y métodos históricos con fines documentales: el modelo puede describir el método tal como aparecía en los textos, siempre acompañado de la advertencia de que no debe reproducirse en la práctica.
-- Prototipado de asistentes temáticos de bajo coste: al ser un GGUF Q4_K_M de 1,1 GB, cabe en hardware modesto y permite desplegar un chatbot especializado en historia de la conservación sin infraestructura de GPU.
+- Investigacion historica sobre alimentacion: consultar como se describia el procesado de conservas en manuales de 1917-1918 y contrastar terminologia del periodo con fuentes primarias, aprovechando que el modelo reproduce el vocabulario de las cuatro obras.
+- Documentacion y ensayos: un historiador o escritor puede generar borradores de dialogo o descripcion tecnica ambientados en la epoca para comprobar fidelidad de registro antes de redactar.
+- Curaduria de archivos digitales: usar el modelo para normalizar preguntas frecuentes sobre los textos, generar metadatos tematicos o glosarios de terminos antiguos a partir de pares pregunta-respuesta.
+- Docencia universitaria en historia de la tecnologia alimentaria: ilustrar como las recomendaciones de conservacion han cambiado con la ciencia de la seguridad alimentaria, usando las respuestas como material de contraste guiado.
+- Museos y exposiciones sobre la Primera Guerra Mundial: generar fichas explicativas sobre la conservacion domestica en el frente interno, con la advertencia explicita de que se trata de registro historico.
+- Auditoria de procedimientos de cribado: el propio proyecto sirve como caso de estudio reproducible para disenar filtros de seguridad en corpus historicos y evaluar su efecto en el rendimiento del ajuste.
+- Evaluacion metodologica de ajustes LoRA de bajo coste: comparar curvas de F1 en puntos de control (paso 200 frente a 250 y 300) y reproducir el examen sellado como referencia de un fine-tune realizado en CPU.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de un examen sellado de 50 preguntas, con pasajes reservados antes de construir el paquete de entrenamiento para garantizar cero filtración. La barra de aprobado se fijó de antemano en base + 0,05. Se puntuaron tres checkpoints y se seleccionó el de 200 pasos. La evaluación se hizo en CPU a plena precisión (base + adaptador), con decodificación greedy, en el formato de entrenamiento.
+Examen sellado del autor: 50 preguntas reservadas antes de construir los datos de entrenamiento, sin fuga verificada, decodificacion greedy, precision completa en CPU (base + adaptador) y formato de entrenamiento. El umbral de aprobado se fijo a priori en base + 0.05.
 
-| Métrica | Base | Ajustado (paso 200) |
+| Modelo / punto de control | F1 en examen |
+|---|---|
+| Qwen3-1.7B (base) | 0.170 |
+| drbrentallenjensen-canning (paso 200, publicado) | 0.334 |
+| drbrentallenjensen-canning (paso 250) | 0.331 |
+| drbrentallenjensen-canning (paso 300) | 0.331 |
+
+| Fuente | F1 base | F1 ajustado |
 |---|---|---|
-| F1 global (50 preguntas) | 0,170 | 0,334 |
-| Chapman — *The Preservation of Food* (1917) | 0,194 | 0,418 |
-| USDA — *Home Canning and Drying* (1918) | 0,161 | 0,413 |
-| Powell — *Successful Canning and Preserving* (1917) | 0,182 | 0,315 |
-| Hughes — *Everywoman's Canning Book* (1918) | 0,130 | 0,282 |
+| Chapman, The Preservation of Food (1917) | 0.194 | 0.418 |
+| USDA, Home Canning and Drying (1918) | 0.161 | 0.413 |
+| Powell, Successful Canning and Preserving (1917) | 0.182 | 0.315 |
+| Hughes, Everywoman's Canning Book (1918) | 0.130 | 0.282 |
 
-Comparativa cara a cara en las 50 preguntas: el modelo ajustado gana 42, el base gana 4 y hay 4 empates. Checkpoints puntuados: paso 200 → 0,334 (publicado), paso 250 → 0,331, paso 300 → 0,331. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparacion cara a cara en las 50 preguntas: 42 victorias del modelo ajustado, 4 de la base y 4 empates. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 1,1 GB en Q4_K_M para los pesos; con overhead de contexto, cabe holgadamente en 2-4 GB de memoria.
-- GPU recomendadas: no requiere GPU de centro de datos; funciona en CPU. Cualquier GPU consumer con 4 GB o más (por ejemplo, GTX 1650, RTX 3050, RTX 4060) es suficiente.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU dedicada moderna e incluso en iGPU con memoria compartida suficiente.
-- Opciones de despliegue: Ollama (comando documentado por el autor), llama.cpp y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM o TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento se completó en CPU sobre un mini-PC Ryzen, lo que sugiere que la inferencia es viable en hardware de escritorio modesto.
+- Inferencia con el GGUF Q4_K_M de 1.107.408.576 bytes: alrededor de 1,1 GB de memoria para los pesos, mas la cache KV correspondiente al contexto que se use; cabe holgadamente en una GPU de consumo de 4 GB o menos.
+- GPU recomendadas: cualquier GPU de consumo reciente con 4 GB o mas de VRAM; no requiere A100 ni H100. Tambien opera en CPU, dado que el entrenamiento y la evaluacion del autor se hicieron integramente en CPU.
+- Despliegue: Ollama (comando publicado en la model card), llama.cpp y cualquier runtime compatible con GGUF; el tag endpoints_compatible del Hub indica compatibilidad con endpoints de inferencia. No hay datos publicados sobre vLLM o TGI para esta variante.
+- Latencia y throughput: no disponibles. El autor solo documenta que la evaluacion se ejecuto en CPU a precision completa con decodificacion greedy, sin cifras de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Especializacion | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-canning | 1,72 B | No disponible | Conservación histórica de alimentos (1917-1918) | Apache-2.0 | GGUF Q4_K_M |
-| Qwen/Qwen3-1.7B (base) | 1,72 B | No disponible | Propósito general | Apache-2.0 | Safetensors, GGUF |
-| drbrentallenjensen-homesteading | No disponible | No disponible | Vida autosuficiente histórica (misma línea Deep Archives) | No disponible | No disponible |
-| drbrentallenjensen-old-recipes | No disponible | No disponible | Recetas antiguas (misma línea Deep Archives) | No disponible | No disponible |
+| drbrentallenjensen-canning | 1.720.574.976 | no disponible | Apache-2.0 | Conservacion historica 1917-1918 | GGUF en Hub y Ollama |
+| Qwen/Qwen3-1.7B (base) | 1.720.574.976 | no disponible en la informacion | Apache-2.0 | Proposito general, multilingue | Pesos completos en Hub |
+| drbrentallenjensen-smollm2-homesteading (misma linea) | no disponible | no disponible | no disponible | Homesteading | Hub y Ollama |
+| drbrentallenjensen-old-recipes (misma linea) | no disponible | no disponible | no disponible | Recetas antiguas | Hub y Ollama |
 
-La comparación más directa es con su propio modelo base: el ajuste mejora el F1 de 0,170 a 0,334 en el examen específico, a costa de perder generalidad fuera del dominio. Los modelos hermanos de la línea Deep Archives comparten enfoque metodológico (ajuste sobre textos de dominio público y evaluación con examen sellado), pero no se dispone de sus especificaciones en la información proporcionada.
+Frente a la base, el ajuste mejora el F1 de 0.170 a 0.334 en el dominio y gana 42 de 50 preguntas, pero pierde las capacidades generales de un modelo multilingue de proposito general. Frente a otros modelos de la linea Deep Archives, las especificaciones de esos modelos no estan disponibles en la informacion proporcionada, por lo que no se puede establecer una comparacion numerica.
 
 ## Limitaciones y advertencias
 
-- Riesgo grave para la seguridad: el contenido describe prácticas de conservación anteriores a la ciencia moderna del botulismo (envasado a baño maría de alimentos poco ácidos, sellos de parafina, esterilización fraccionada) que pueden ser letales si se siguen hoy. El propio autor lo advierte de forma explícita.
-- El modelo es un registro histórico, no una guía práctica; no debe usarse para conservar alimentos reales.
-- El filtro de peligro reduce el riesgo pero no lo elimina: el corpus original contiene prácticas inseguras y el modelo puede reproducirlas en otros contextos.
-- Riesgo de alucinación: al ser un ajuste sobre un corpus pequeño (181.356 palabras) y 950 pares pregunta-respuesta, es probable que invente detalles fuera del dominio o cuando se le pregunta por prácticas no cubiertas.
-- Formato de prompt rígido: espera pregunta + `Solution:`; su uso como chatbot conversacional puede degradar la calidad de las respuestas.
-- Solo inglés; no hay soporte multilingüe documentado.
-- Contexto limitado al del modelo base; no se documenta la longitud exacta.
-- Licencia Apache-2.0 permite uso comercial, pero el contenido histórico y las advertencias de seguridad deben acompañar cualquier despliegue.
-- Proyecto de muy baja adopción (0 descargas, 0 likes en el momento de la consulta); sin garantías de mantenimiento.
-- La evaluación se limita a 50 preguntas de un examen propio; no hay validación con benchmarks estándar ni evaluación independiente.
+- **Riesgo para la salud**: la propia model card advierte de que el contenido es un registro historico y nunca consejo actual. Los metodos de la epoca (envasado en olla abierta, bano maria para alimentos de baja acidez, sellado con parafina) pueden causar botulismo. No debe usarse el modelo para conservar alimentos; la referencia vigente es el USDA o el National Center for Home Food Preservation.
+- Sesgos conocidos: el corpus refleja el punto de vista doméstico estadounidense de 1917-1918 y su lenguaje y encuadre de genero; los pasajes con mayor peligro se excluyeron, de modo que el modelo no reproduce fielmente todo el contenido de los libros originales.
+- Alucinacion: es un ajuste LoRA sobre un modelo de 1,7B entrenado con 950 pares de preguntas; el F1 en el examen sellado (0.334) indica respuestas parciales o incorrectas en aproximadamente dos tercios de la evaluacion estandarizada.
+- Idioma: solo ingles y solo vocabulario del periodo; no hay evaluacion fuera de las cuatro fuentes.
+- Formato de prompt: esta entrenado como completado con la etiqueta «Solution:»; usarlo en un formato de chat generico degrada la calidad esperada.
+- Longitud de contexto: la secuencia de entrenamiento es 1024 con packing y no se ha publicado la longitud de contexto efectiva del GGUF; conviene no asumir ventanas largas.
+- Licencia: Apache-2.0, compatible con uso comercial, pero la advertencia de seguridad del autor no es una restriccion legal y el contenido sigue siendo potencialmente peligroso si se toma como instrutivo.
+- Caveat de produccion: el cribado de 17 codigos reduce el riesgo pero no lo elimina; el autor lo declara explicitamente. Cualquier despliegue deberia incluir un aviso visible al usuario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-canning
+- Ejecucion con Ollama: `ollama run ambitionmagician/drbrentallenjensen-canning`
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Repositorio de la línea Deep Archives (referenciado en la model card, sin URL directa): modelos drbrentallenjensen-homesteading, drbrentallenjensen-smollm2-homesteading, drbrentallenjensen-bright-boy, drbrentallenjensen-perfumery, drbrentallenjensen-chocolate, drbrentallenjensen-candy, drbrentallenjensen-old-recipes, drbrentallenjensen-woodwork, drbrentallenjensen-metalwork, drbrentallenjensen-sewing.
-- Referencia de seguridad alimentaria citada por el autor: USDA / National Center for Home Food Preservation (sin URL directa en la información disponible).
+- Modelos relacionados de la misma linea: drbrentallenjensen-homesteading, drbrentallenjensen-smollm2-homesteading, drbrentallenjensen-bright-boy, drbrentallenjensen-perfumery, drbrentallenjensen-chocolate, drbrentallenjensen-candy, drbrentallenjensen-old-recipes, drbrentallenjensen-woodwork, drbrentallenjensen-metalwork, drbrentallenjensen-sewing (disponibles en el mismo perfil de Hugging Face y en Ollama)
+- Fuentes del corpus: Powell, Successful Canning and Preserving (1917); Hughes, Everywoman's Canning Book (1918); USDA, Home Canning and Drying of Vegetables and Fruits (1918); Chapman, The Preservation of Food: Home Canning (1917), todas de dominio publico
+- Papers, blogs y demos adicionales: no disponibles en la informacion proporcionada
+- SHA256 del GGUF: abdf9a7fda360bb73d74678c5d03f5b82672af32bf9f4e61da881352735f9949

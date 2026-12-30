@@ -5,7 +5,7 @@
   "author": "Provider",
   "url": "https://huggingface.co/Provider/Hy4.1-flash-Uncensored-GGUF",
   "created_at": "2026-12-25T00:05:41.000Z",
-  "updated_at": "2026-12-26T02:25:20.000Z",
+  "updated_at": "2026-12-29T21:03:03.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 1035,
+  "downloads_30d": 1070,
   "trending_score": 0,
   "parameters": 218938353741,
   "parameters_human": "218.94B",
@@ -49,5 +49,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "provider - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/provider.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"provider\" – Dictionnaire français-anglais et moteur de recherche de …"
+    },
+    {
+      "title": "service provider - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/service+provider.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"service provider\" – Dictionnaire français-anglais et moteur de recherche …"
+    },
+    {
+      "title": "PROVIDER | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/provider",
+      "snippet": "PROVIDER definition: 1. someone who provides something: 2. someone who provides something: 3. a company or…. Learn more."
+    },
+    {
+      "title": "Traduction : provider - Dictionnaire anglais-français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/anglais-francais/provider/604624",
+      "snippet": "provider - Traduction Anglais-Français : Retrouvez la traduction de provider, mais également sa prononciation, des exemples avec le …"
+    }
+  ]
 }

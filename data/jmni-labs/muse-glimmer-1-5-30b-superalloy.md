@@ -2,109 +2,133 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Superalloy es una distribucion cuantizada y optimizada de Muse-Glimmer-1.5-30B, publicada por JMNI-Labs como "ingot" nativo para Superalloy, un motor de inferencia basado en Metal 4 y MSL 4.1. El paquete combina el modelo base de 29,6B parametros densos (52 capas hibridas: 39 de atencion local SWA-2048 con RoPE y 13 de atencion global NoPE) con un cabezal asistente/drafter DFlash2 de 5 capas y K=15 para decodificacion especulativa. El objetivo es ejecutar un modelo de casi 30B en Apple Silicon de gama alta (M5 Ultra, macOS 27.x, Apple10 NAX) con pesos cuantizados W8A8 INT8, cabezal `lm_head` en Q8_0 y cache KV en FP8.
+Muse-Glimmer-1.5-30B-Superalloy es un "ingot" de Superalloy, un formato de distribucion firmado y listo para produccion, generado por JMNI-Labs a partir de `meta-models/Muse-Glimmer-1.5-30B` y su modelo asistente `meta-models/Muse-Glimmer-1.5-30B-assistant`. El pack combina el modelo principal de 30B con el asistente de 5 capas para habilitar decodificacion especulativa integrada, todo compilado especificamente para Apple Silicon (M5 Ultra con 96 GB o mas de memoria unificada, macOS 27.x).
 
-El modelo resuelve un problema muy concreto: servir un modelo de contexto largo (1M de tokens) con latencia baja y sin swap en memoria unificada, mediante kernels Metal precompilados, cuantizacion por canal, atencion GQA-2 en prefill y un bucle especulativo de draft/verify/commit residente en GPU. Los datos publicados recogen un rendimiento de 2.629 tok/s de prefill a 128K y decodificacion de ~97,6 tok/s en ese contexto, con hasta ~836 tok/s agregados a concurrencia 32. El repositorio ocupa 32,2 GB y se distribuye bajo licencia Apache 2.0.
+El artefacto principal emplea cuantizacion W8A8 (pesos y activaciones en 8 bits) con una huella de 29,97 GiB de pesos, carga en frio de aproximadamente 8 segundos y una ventana de contexto maxima de 1M tokens, con capacidad para 5,52M tokens de KV en FP8 en configuracion de 74 GB de limite de memoria. Existe ademas una variante de 4 bits (NVFP4-QAD v2) de 19,73 GiB en la rama `nvfp4-qad` del repositorio.
 
-La relevancia actual es doble: por un lado, muestra que un modelo denso de ~30B con contexto de un millon de tokens puede ejecutarse en un Mac Studio sin crecimiento de swap; por otro, evidencia una tecnica de cuantizacion que conserva calidad (KL 0,00034 frente a BF16). La ficha debe interpretarse como una instantanea muy reciente (creada el 27 de diciembre de 2026) sin descargas ni validacion externa.
+Su relevancia actual radica en que permite servir un modelo de 30B con contexto de un millon de tokens y concurrencia de hasta 32 flujos sobre un unico Mac Studio M5 Ultra, con rendimiento agregado de 859-917 tok/s a C=32 y una retencion del 92,6% de la velocidad de decodificacion entre 8K y 128K de contexto. La licencia Apache 2.0 facilita su uso comercial, aunque el despliegue esta limitado al runtime Superalloy y a hardware Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido denso: 52 capas, 39 de atencion local SWA-2048 con RoPE y 13 de atencion global NoPE, mas drafter DFlash2 de 5 capas |
-| Parametros totales | 29,6B (modelo base); no se detalla el conteo del drafter adicional |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1M de tokens (contexto sin recorte); se reportan hasta 5,52M de tokens KV vivos en cache |
-| Tipos de cuantizacion | W8A8 / W8A16 INT8 por canal (i8pc), `lm_head` en Q8_0, cache KV global en FP8 |
+| Arquitectura | Transformer (base Muse-Glimmer-1.5-30B) con asistente especulativo de 5 capas; detalles arquitectonicos del modelo base no disponibles |
+| Parametros totales | 30B (segun el nombre del modelo; recuento de parametros no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1M tokens |
+| Tipos de cuantizacion | W8A8 (int8, build principal); NVFP4-QAD v2 de 4 bits (rama `nvfp4-qad`); KV cache en FP8 |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (orientado a Superalloy/Metal 4; no se indica conversión a GGUF) |
+| Licencia | Apache 2.0 (`LICENSE.md`) |
+| Formato de pesos | Ingot de Superalloy (safetensors etiquetado en Hugging Face); repo de 52,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 29,6B parametros organizado en 52 capas con un diseno hibrido de atencion: 39 capas utilizan ventana deslizante de 2048 tokens con RoPE y las 13 restantes emplean atencion global sin posiciones (NoPE), combinadas con un esquema de cuatro normalizaciones en sandwich y una puerta sigmoide de atencion. Sobre esa base se superpone un asistente DFlash2 de 5 capas con K=15 como drafter de decodificacion especulativa, dotado de un CandidateSelector bilineal de rango 256 y verificacion estocastica top-16 sin perdida. En inferencia se aplica atencion GQA-2 (dos cabezas Q por carga KV) en prefill de 128K.
+El paquete publicado no es un entrenamiento propio de JMNI-Labs, sino una compilacion firmada ("ingot") de dos modelos de meta-models: el modelo base `Muse-Glimmer-1.5-30B` y su asistente `Muse-Glimmer-1.5-30B-assistant`. La innovacion principal reside en el runtime Superalloy, orientado a Apple Silicon, que integra un asistente especulativo de 5 capas para acelerar la decodificacion mediante decodificacion especulativa y soporta hasta C=32 flujos concurrentes con KV cache en FP8 gestionada por memoria.
 
-La informacion disponible no detalla volumen de tokens de entrenamiento, composicion del dataset ni procesos de alineacion como RLHF o DPO para el modelo base. La contribucion de esta publicacion es de ingenieria de despliegue: 66 kernels (PSO) MSL 4.1 precompilados sin JIT, arranque en 8 segundos y cuantizacion W8A8 por canal con KL 0,00034 frente a BF16, un Split-K de 8 vias que alcanza 1.013–1.481 GB/s efectivos en los 80 nucleos GPU del M5 Ultra y 243 TOPS INT8 en prefill. La cache KV se almacena en FP8 en las 13 capas globales y el bucle especulativo mantiene anillos de cache `state.draft_kv_ring_{k,v}` con pipeline de dos fotogramas en Metal 4.
+El ingot principal cuantiza pesos y activaciones a 8 bits (W8A8), reduciendo la huella a 29,97 GiB, mientras que la rama alternativa `nvfp4-qad` ofrece un build de 4 bits (QAD v2) de 19,73 GiB. La carga en frio del W8A8 es de unos 8 segundos sin crecimiento de swap medido (0,00 MB). No se han publicado datos sobre el numero de tokens de entrenamiento del modelo base, la composicion de su dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en registro de prosa, negocio, STEM y programacion.
-- Contexto largo real: verificacion con marcadores (*needle-checksum*, *estonia* a ~135K y *lavd*) con 4/4, 4/4 y 2/2 de aciertos.
-- Razonamiento multi-paso y verificacion agentica de largo contexto.
-- Llamada a herramientas mediante la etiqueta `<atem:function_calls>`, con evaluacion *hotel* al 100 %.
-- Decodificacion especulativa integrada (DFlash2, K=15) para reducir latencia en tareas de codigo y agentes.
-- Capacidad declarada de contexto de hasta 1M de tokens sin recorte (5,52M de tokens KV en memoria).
-- Servicio multi-cliente con concurrencia verificada hasta C=32.
-- Soporte multilingue: no disponible en la informacion.
+- Generacion de texto en dominios de prosa, negocios, STEM y programacion (los benchmarks de decodificacion cubren explicitamente esas cuatro categorias).
+- Razonamiento de contexto muy largo: ventana de 1M tokens con 5,52M tokens de KV en FP8 en el build W8A8 (7,62M en NVFP4-QAD v2).
+- Decodificacion especulativa integrada mediante asistente de 5 capas.
+- Servicio concurrente multiusuario de hasta 32 flujos simultaneos.
+- Capacidades del modelo base (tool calling, agentes, vision, thinking mode) no disponibles en la informacion proporcionada; la model card no las documenta para este ingot.
+- Soporte multilingue no disponible.
+- Compatibilidad con el runtime Superalloy, que expone un servidor HTTP local con opciones de limite de memoria y concurrencia.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones largas de cliente con historial extenso, degradando solo un 7,4 % de rendimiento de decodificacion entre 8K y 128K (105,4 frente a 97,6 tok/s), lo que permite servir hilos reales sin recortar contexto.
-- Analisis de codigo y revision sobre repositorios completos: con 128K de contexto y prefill de 2.629 tok/s, se puede cargar un modulo o fichero extenso y obtener revisiones o parches en tiempos interactivos.
-- Agentes con herramientas en produccion: la llamada de funciones con `<atem:function_calls>` al 100 % en la prueba *hotel* y la verificacion agentica *lavd* (100 %) lo hacen apto para flujos que encadenan consultas y verificaciones.
-- Busqueda y recuperacion sobre corpus de mas de un millon de tokens: la ventana sin recorte y la cache KV en FP8 permiten operar como motor de question-answering sobre documentacion tecnica o legal extensa.
-- Resumen y sintesis de documentacion normativa o tecnica: con 4/4 en *needle-checksum* y 4/4 en la prueba *estonia*, mantiene la fidelidad de marcadores en textos muy largos.
-- Inferencia local en Mac Studio para desarrollo de prototipos: soporte nativo en Apple Silicon con arranque en 8 segundos y sin swap permite experimentar con un modelo de ~30B en una estacion de escritorio.
-- Serving multi-usuario en un unico nodo de memoria unificada: hasta 836 tok/s agregados y 26,2 tok/s por peticion con C=32 y un ITL p95 de 37,4 ms, adecuado para equipos internos pequenos.
+- Analisis de documentos extensos (informes legales, manuals tecnicos, libros completos): la ventana de 1M tokens y la alta retencion de velocidad en contexto profundo (97,6 tok/s a 128K, 92,6% respecto a 8K) permiten procesar documentos enteros sin troceado ni tecnicas de RAG complejas.
+- Asistentes de programacion sobre repositorios completos: con 1M de contexto el modelo puede recibir un arbol de codigo amplio en una sola pasada; en el benchmark de categoria Coding alcanza 176,0 tok/s en regimen C=1.
+- Servidores de chatbots para equipos pequenos en entorno local: a C=8 sostenido entrega 462-521 tok/s agregados (57,8-65,1 tok/s por peticion), suficiente para equipos de trabajo sin depender de la nube.
+- Generacion con latencia reducida en escritorio: TTFT de 92-101 ms con prefijo caliente y 12,7-15,3x de aceleracion por decodificacion especulativa en entradas de 4K.
+- Inferencia en borde o sin conectividad: el build NVFP4-QAD v2 de 19,73 GiB con 7,62M tokens de KV cabe en un Mac Studio de 96 GB, permitiendo despliegue completamente local con datos sensibles.
+- Procesamiento por lotes en estaciones de trabajo Apple Silicon: a C=32 el modelo sostiene 859-917 tok/s agregados con W8A8 (hasta 1.148 tok/s con NVFP4-QAD v2), adecuado para pipelines de extraccion y resumen masivos.
+- Validacion de coherencia en contextos muy largos: las pruebas needle-checksum (4/4) y estonia con ~135K de contexto (4/4) muestran que el modelo mantiene la informacion enterrada en ventanas largas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion proporcionada. Las cifras disponibles son mediciones propias del autor en un Mac Studio M5 Ultra de 96 GB con `--memory-limit 74G`:
+Rendimiento en un Mac Studio M5 Ultra de 96 GB con `--memory-limit 74G`:
 
-| Contexto / regimen | Prefill | TTFT | Decodificacion |
+| Metrica | Valor |
+|---|---:|
+| Prefill en frio a 8K | 3.700 tok/s (TTFT 2,20 s) |
+| Prefill en frio a 128K | 2.621 tok/s (TTFT 50,0 s) |
+| Decodificacion en contexto profundo C=1 (8K) | 105,4 tok/s |
+| Decodificacion en contexto profundo C=1 (128K) | 97,6 tok/s (retencion 92,6%) |
+| TTFT con prefijo caliente a 4K | 92-101 ms |
+| Decodificacion C=1 (Prose / Business / STEM / Coding) | 113,5 / 151,7 / 126,5 / 176,0 tok/s |
+| Agregado C=4 sostenido (W8A8) | 267,3-323,5 tok/s |
+| Agregado C=8 sostenido (W8A8) | 462,2-520,8 tok/s |
+| Agregado C=16 sostenido (W8A8) | 602,5-633,1 tok/s |
+| Agregado C=32 sostenido (W8A8) | 859,3-860,9 tok/s |
+| Agregado C=32 overlap (W8A8) | 888,1-917,1 tok/s |
+| Agregado C=32 sostenido (NVFP4-QAD v2) | 991,7-1.066,6 tok/s |
+| Agregado C=32 overlap (NVFP4-QAD v2) | 1.118,4-1.148,3 tok/s |
+
+Sanity evals publicados:
+
+| Eval | Resultado |
+|---|---|
+| needle-checksum | 4/4 (100%, 12,2 s) |
+| lavd | 1/2 (50%) en el build actual con tope de 16K tokens; 2/2 en el build anterior |
+| estonia (~135K de contexto) | 4/4 (100%) |
+| hotel | 100% finalizado |
+
+Comparativa publicada 1x Apple M5 Ultra vs 2x NVIDIA DGX Spark (GB10 TP=2):
+
+| Metrica | 1x M5 Ultra | 2x DGX Spark | Delta |
 |---|---:|---:|---:|
-| 4K (prefijo caliente) | — | 92–101 ms (12,7–15,3x) | — |
-| 8K | 3.695–3.720 tok/s | 2,20 s | 105,4 tok/s |
-| 128K | 2.629,4 tok/s | 48,18 s | 97,6 tok/s (retencion 92,6 %) |
+| Huella de pesos | 29,97 GiB (W8A8) / 19,73 GiB (NVFP4-QAD v2) | 25,66 GiB almacenados | No disponible |
+| Arranque en frio | ~8 s | 21,8 s | ~2,7x mas rapido |
+| Ancho de banda de memoria | ~1,12 TB/s | ~546 GB/s | ~2,0x |
+| KV FP8 viva | 5,52M (W8A8) / 7,62M (NVFP4-QAD v2) | 30,56M solo VRAM | 4,01x GB10 |
+| Agregado C=4 | W8A8 267,3-323,5; NVFP4-QAD v2 342,9-384,7 tok/s | 141,5 tok/s | M5 Ultra mas rapido |
+| Agregado C=32 | W8A8 859,3-860,9; NVFP4-QAD v2 991,7-1.066,6 tok/s | 610,4 (post-TTFT) / 509,9 (wall) | 1,88x post / 2,25x wall (NVFP4-QAD v2) |
 
-| Regimen | Throughput agregado | Por peticion | ITL p95 |
-|---|---:|---:|---:|
-| C=1, 256 tok (prosa / negocio / STEM / codigo) | 158,1 / 144,5 / 127,8 / 118,7 tok/s | 118,7–158,1 tok/s | 38,4 ms |
-| C=1, 1024 tok | 74,0–101,4 tok/s | 74,0–101,4 tok/s | 37,6 ms |
-| C=2 (spec_b2_d15) | 137,7–184,3 tok/s | 70,5–94,0 tok/s | 41,0 ms |
-| C=16 (decode_b16) | 445,6–447,7 tok/s | 28,0 tok/s | 35,4 ms |
-| C=32 (decode_b32) | 813,2–836,3 tok/s | 26,2 tok/s | 37,4 ms |
-
-Resultados de evaluacion de calidad mencionados: *needle-checksum* 4/4 (α = 8,77), *estonia* (~135K) 4/4 en 172,3 s, *lavd* 2/2 a 100,4 tok/s y *hotel* (tool calling) 100 %.
+No hay datos de benchmarks estandar de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. La nota de equidad del autor indica que la comparativa usa los mismos pesos NVFP4-QAD en ambos brazos, que el build DG10 incluye Vision de 50 capas activada y un sidecar de steering, y que los builds de M5 Ultra son solo texto dentro de `--memory-limit 74G`.
 
 ## Requisitos de hardware
 
-- **VRAM / UMA**: pesos de 29,97 GiB en el paquete W8A8; el autor ejecuta con `--memory-limit 74G` para mantener 5,52M tokens KV en cache.
-- **GPU objetivo**: Apple M5 Ultra con 96 GB de memoria unificada o superior, bajo macOS 27.x y arquitectura Apple10 (NAX). Es la unica configuracion verificada.
-- **GPU NVIDIA/AMD**: no disponible; el paquete es nativo de Metal 4 / MSL 4.1 y no incluye rutas CUDA.
-- **Consumer GPU**: no consta soporte para GPUs de consumo; el modelo esta empaquetado para memoria unificada de Apple, no para VRAM discreta.
-- **Despliegue**: exclusivamente via Superalloy (`superalloy run ./muse-glimmer-1.5-30b-w8a8-dflash2-fp8kv` con `--trust-file`, `--memory-limit 74G`, `--kv-cache-limit memory`, `--max-concurrency 32`). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- **Latencia y throughput**: TTFT de 2,20 s a 8K y 48,18 s a 128K; decodificacion de 74–158 tok/s en C=1 y hasta ~836 tok/s agregados a C=32, con ITL p95 de ~35–41 ms.
-- **Arranque**: 8 segundos con 66 kernels precompilados y 0,00 MB de crecimiento de swap.
+- Hardware objetivo oficial: Apple Silicon M5 Ultra con 96 GB o mas de memoria unificada y macOS 27.x. No se documenta soporte para CUDA, ROCm ni CPU x86.
+- Huella de pesos: 29,97 GiB en W8A8; 19,73 GiB en NVFP4-QAD v2.
+- KV cache: 5,52M tokens FP8 en W8A8 y 7,62M en NVFP4-QAD v2 con `--memory-limit 74G` en un Mac de 96 GB. Para un millon de tokens de contexto completo no se indica el limite exacto de memoria.
+- No cabe, en la configuracion publicada, en GPUs de consumo tipo RTX 4090 (24 GB): el build mas ligero son 19,73 GiB solo de pesos, pero el runtime requerido es Superalloy sobre Apple Silicon, no llama.cpp ni vLLM.
+- Opciones de despliegue: exclusivamente el runtime Superalloy. El comando publicado es `superalloy run . --trust-file ./publisher.json --host 127.0.0.1 --port 8000 --memory-limit 74G --kv-cache-limit memory --max-concurrency 32`. No se documenta integracion con Ollama, TGI, vLLM ni llama.cpp.
+- Latencia medida: TTFT 92-101 ms con prefijo caliente a 4K; ITL p95 de 38,4-38,7 ms en C=1 y 34,9-35,0 ms en C=32 sostenido.
+- Throughput: 113,5-176,0 tok/s por peticion en C=1 y hasta 917,1 tok/s agregados (W8A8) o 1.148,3 tok/s (NVFP4-QAD v2) en C=32.
+- Carga en frio: ~8 s sin crecimiento de swap (0,00 MB medidos).
 
 ## Comparativa con modelos similares
 
-No hay datos publicados sobre modelos comparables en la informacion disponible. El autor no ofrece tablas frente a otros modelos en la model card; solo se reportan mediciones internas y la ascendencia respecto a `meta-models/Muse-Glimmer-1.5-30B`.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponible |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Superalloy (W8A8) | 30B | 1M tokens | 859-917 tok/s agregado C=32 en M5 Ultra; decodificacion 97,6-176,0 tok/s C=1 segun regimen | Apache 2.0 | Hugging Face + Superalloy (solo Apple Silicon) |
+| Muse-Glimmer-1.5-30B-Superalloy (NVFP4-QAD v2) | 30B | 1M tokens | 991,7-1.148,3 tok/s agregado C=32; huella 19,73 GiB | Apache 2.0 | Rama `nvfp4-qad` del mismo repo |
+| 2x NVIDIA DGX Spark (GB10 TP=2, build comparable) | No disponible | No disponible | 509,9-610,4 tok/s agregado C=32; arranque 21,8 s | No disponible | Referencia en la propia model card |
+| Muse-Glimmer-1.5-30B (modelo base) | 30B | 1M tokens (heredado) | No disponible | Apache 2.0 (segun el ingot) | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---:|---:|---|---|
-| Muse-Glimmer-1.5-30B-Superalloy | 29,6B (denso) | 1M | Apache 2.0 | Hugging Face, solo Superalloy/Metal |
-| Muse-Glimmer-1.5-30B (base) | 29,6B (denso) | no disponible | Apache 2.0 | Hugging Face |
-| Muse-Glimmer-1.5-30B-assistant | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+No se dispone de comparativas publicadas con modelos de 30B de otros fabricantes (Llama, Qwen, Mistral) ni con build estandar de llama.cpp o vLLM, ya que la model card solo mide frente al par de DGX Spark.
 
 ## Limitaciones y advertencias
 
-- El repositorio no registra descargas ni likes en la informacion disponible; no hay validacion independiente.
-- Las cifras de rendimiento y calidad provienen exclusivamente del autor y de un hardware concreto (M5 Ultra de 96 GB, macOS 27.x); en otros equipos no hay datos.
-- El empaquetado es especifico de Metal 4 / MSL 4.1: fuera de Superalloy y Apple Silicon los pesos no son directamente utilizables sin conversion.
-- La model card no indica idiomas soportados; no se puede garantizar un rendimiento multilingue uniforme.
-- Licencia Apache 2.0 permite uso comercial, pero obliga a conservar el aviso de licencia y el fichero `LICENSE.md`; conviene verificar ademas las condiciones del modelo base.
-- Un contexto de 1M de tokens en inferencia tiene coste de prefill relevante (48,18 s a 128K), por lo que no es adecuado para peticiones interactivas cortas sobre ese contexto.
-- El bucle de decodificacion especulativa depende de kernels y del drafter propietarios del paquete; versiones futuras de Superalloy o del driver podrian cambiar los resultados.
-- No se detalla el proceso de entrenamiento ni las evaluaciones de sesgos o alucinacion; como en cualquier modelo generativo, requiere mitigaciones de verificacion en produccion.
-- La informacion disponible no permite estimar calidad en idiomas distintos del usado en las pruebas.
+- Hardware restringido: el ingot solo esta compilado para Apple Silicon (M5 Ultra, 96 GB+ UMA, macOS 27.x); no hay builds para NVIDIA, AMD ni x86.
+- Cautividad de runtime: requiere el runtime Superalloy y un `publisher.json` de confianza; no es compatible con vLLM, llama.cpp, OLlama ni TGI segun la informacion disponible.
+- La comparativa contra 2x DGX Spark no es estrictamente homogenea: el brazo GB10 incluye Vision de 50 capas y un sidecar de steering, y los builds de M5 Ultra son solo texto, lo que puede favorecer relativamente a uno u otro brazo.
+- Eval `lavd` en regresion: el build actual obtiene 1/2 (50%) por truncamiento a 16.384 tokens, frente al 2/2 del build anterior; conviene verificar la longitud de salida en tareas que requieran respuestas largas.
+- No se publican tamanos de entrenamiento, composicion del dataset, idiomas soportados ni si hubo RLHF/DPO; el riesgo de alucinacion y los sesgos heredados del modelo base no estan documentados.
+- El recuento de parametros de 30B proviene del nombre y esta marcado como no verificado en la ficha de Hugging Face; no debe usarse para inferir VRAM de forma independiente.
+- Repositorio con 0 descargas y 0 likes en el momento de la ficha (creado el 27 de diciembre de 2026), sin adopcion publica que permita contrastar las cifras de rendimiento.
+- Aunque la licencia Apache 2.0 permite uso comercial, la dependencia del modelo base y del proyecto Superalloy puede introducir condiciones adicionales en los repositorios upstream que deben revisarse antes de produccion.
+- La variante NVFP4-QAD v2 es de solo 4 bits, por lo que puede sufrir mayor degradacion de calidad que el build W8A8; no se han publicado comparativas de calidad entre ambos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-Superalloy
+- Hugging Face (repo principal W8A8): https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-Superalloy
+- Rama NVFP4-QAD v2: https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-Superalloy/tree/nvfp4-qad
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Asistente/drafter: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Motor Superalloy: https://github.com/nero-/superalloy
-- Licencia: `LICENSE.md` en el repositorio de Hugging Face
+- Modelo asistente: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Repositorio Superalloy: https://github.com/nero-/superalloy
+- Grafica W8A8 vs NVFP4-QAD v2 (M5 Ultra): `benchmark_w8a8_vs_nvfp4_qad_m5u.png` en el repositorio del modelo
+- Grafica M5 Ultra vs 2x DGX Spark: `benchmark_m5u_vs_2x_gb10_tp2.png` en el repositorio del modelo

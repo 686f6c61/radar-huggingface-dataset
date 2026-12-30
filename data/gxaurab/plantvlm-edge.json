@@ -5,7 +5,7 @@
   "author": "gxaurab",
   "url": "https://huggingface.co/gxaurab/PlantVLM-Edge",
   "created_at": "2026-12-18T20:20:54.000Z",
-  "updated_at": "2026-12-18T20:24:48.000Z",
+  "updated_at": "2026-12-30T07:09:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,19 +14,20 @@
   "tags": [
     "safetensors",
     "qwen3_vl",
+    "pyt",
     "license:apache-2.0",
     "compressed-tensors",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": 2127532032,
   "parameters_human": "2.13B",
   "storage_bytes": 2174706678,
   "storage_human": "2.2 GB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "Qwen3VL-2B",
   "formats": [
     "safetensors"
   ],

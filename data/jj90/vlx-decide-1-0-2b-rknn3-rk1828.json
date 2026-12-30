@@ -28,8 +28,8 @@
     "fp16",
     "text-classification",
     "en",
-    "base_model:omlab/VLX-Decide-1.0-2B",
-    "base_model:quantized:omlab/VLX-Decide-1.0-2B",
+    "base_model:om-ai-lab/VLX-Decide-1.0-2B",
+    "base_model:quantized:om-ai-lab/VLX-Decide-1.0-2B",
     "license:other",
     "model-index",
     "region:us"

@@ -1,12 +1,11 @@
 # Orion8537/SurgHorizon
 
 ## Resumen
+SurgHorizon es un modelo publicado en Hugging Face bajo el identificador Orion8537/SurgHorizon por el usuario Orion8537. El repositorio declara la librería `surghorizon` y una licencia Apache 2.0, con un tamaño de repositorio de 0,3 GB. La model card no incluye descripción funcional, datos de arquitectura, ni documentación técnica adicional.
 
-SurgHorizon es un modelo publicado en Hugging Face por el usuario Orion8537 bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción funcional, arquitectónica ni de entrenamiento: únicamente incluye la declaración de licencia. Por tanto, no es posible determinar con rigor qué tipo de modelo es, qué problema resuelve ni en qué se diferencia de alternativas existentes.
+Por el momento, la información pública disponible es mínima: no se especifican parámetros, contexto, idiomas ni pipeline de inferencia. Dado que el pipeline aparece como "no disponible" y el modelo no cuenta con descargas ni likes en el momento de la consulta, no es posible determinar con rigor qué problema resuelve ni su idoneidad para casos de uso concretos sin documentación adicional.
 
-El repositorio tiene un tamaño de 0,3 GB, lo que sugiere pesos de pequeño tamaño (compatible con modelos de aproximadamente 100-300 millones de parámetros en precisión reducida, o con un conjunto de pesos cuantizados), aunque esta estimación es especulativa y no está confirmada por el autor. No se declaran idiomas soportados, pipeline de inferencia ni resultados de evaluación.
-
-El modelo no registra descargas ni likes en el momento de redactar esta ficha, y el nombre "SurgHorizon" podría sugerir un enfoque hacia el ámbito quirúrgico o médico, pero se trata de una inferencia basada únicamente en el nombre y no en información verificable. Se recomienda precaución antes de cualquier uso en producción.
+Su relevancia actual es limitada desde el punto de vista de evaluación técnica: se trata de un repositorio recién publicado (creado el 3 de diciembre de 2026 y actualizado el 30 de diciembre de 2026) sin métricas, benchmarks ni ejemplos de uso verificables.
 
 ## Especificaciones tecnicas
 
@@ -18,65 +17,59 @@ El modelo no registra descargas ni likes en el momento de redactar esta ficha, y
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 0,3 GB; el formato concreto no se especifica) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (tamaño de repo: 0,3 GB) |
 
 ## Arquitectura y entrenamiento
+No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No hay datos sobre el número de parámetros, el tipo de bloque (transformer, MoE, SSM o híbrido), la longitud de contexto, ni sobre el proceso de entrenamiento (tokens de entrenamiento, composición del dataset, RLHF, DPO u otras técnicas de alineación).
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM, híbrida u otra). La model card no describe capas, dimensión de hidden state, número de cabezas de atención ni ningún otro parámetro estructural.
-
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF, DPO o SFT. No se documenta ninguna innovación técnica (decodificación especulativa, atención lineal, etc.). Toda la información disponible se limita a la licencia Apache 2.0 y a las etiquetas del repositorio (`region:us`).
+La única referencia técnica visible es la etiqueta `library_name: surghorizon`, que indica una librería específica no estándar. No se dispone de documentación sobre sus características, innovaciones o requisitos de ejecución. Tampoco se han publicado resultados de evaluación ni detalles sobre decodificación especulativa, atención lineal u otras optimizaciones.
 
 ## Capacidades
+- Generación de texto: no confirmada por la documentación disponible.
+- Razonamiento y matemáticas: no confirmado.
+- Generación de código: no confirmada.
+- Visión, audio u otras modalidades: no confirmadas.
+- Tool calling / function calling: no confirmado.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingües: no confirmadas.
+- Capacidades especiales (modo thinking, etiquetas think, etc.): no confirmadas.
 
-- No se documenta ninguna capacidad específica en la model card.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de soporte para agentes o razonamiento multi-paso.
-- No se declaran capacidades multilingües ni idiomas concretos.
-- No se declaran capacidades especiales (modo thinking, visión, audio, etc.).
-- Cualquier afirmación sobre sus capacidades requeriría una evaluación empírica directa por parte del usuario.
+No se puede afirmar ninguna capacidad concreta del modelo a partir de la información pública disponible.
 
 ## Casos de uso
+No es posible recomendar casos de uso concretos sin documentación técnica que acredite capacidades, contexto, idiomas o formato de entrada/salida. A modo orientativo, si el modelo confirmara las capacidades habituales de un modelo de lenguaje, podría plantearse en escenarios como los siguientes, siempre sujetos a validación previa:
 
-Dado que no se documentan capacidades, los siguientes casos son hipotéticos y requieren validación previa:
+- Atención al cliente automatizada: solo si se confirma soporte multilingüe y una ventana de contexto suficiente para conversaciones multi-turno.
+- Generación de código en producción: solo si se verifica soporte de tool calling y calidad en benchmarks de código.
+- Procesamiento de documentos largos: solo si se documenta una longitud de contexto adecuada.
+- Sistemas de preguntas y respuestas sobre conocimiento específico: solo tras evaluar el riesgo de alucinación.
+- Asistentes internos con integración en pipelines: solo tras verificar el formato de pesos y la compatibilidad con motores de inferencia.
+- Investigación y prototipado: el modelo puede servir como base experimental si se publica documentación suficiente.
 
-- Evaluación exploratoria: cargar los pesos en un entorno aislado para determinar la arquitectura real y el tipo de tareas para las que fue entrenado, antes de considerar cualquier uso.
-- Investigación sobre modelos de pequeño tamaño: si el tamaño de 0,3 GB corresponde a un modelo compacto, podría servir como objeto de estudio en experimentos de cuantización o destilación, previa verificación de su naturaleza.
-- Pruebas de integración en pipelines de inferencia: validar si los pesos son compatibles con frameworks como transformers, llama.cpp o vLLM, lo que permitiría determinar su viabilidad técnica.
-- Análisis de licencia y cumplimiento: al estar bajo Apache 2.0, el modelo puede inspeccionarse y modificarse libremente, lo que facilita auditorías internas de seguridad y procedencia.
-- Docencia y experimentación académica: útil como ejemplo de repositorio con documentación mínima para enseñar buenas prácticas de publicación de modelos.
-- Prototipado interno condicionado: solo tras una evaluación empírica que confirme comportamiento aceptable en la tarea objetivo, podría considerarse para prototipos no críticos.
-
-No se recomienda ningún caso de uso en producción sin una evaluación previa completa.
+En todos los casos, la ausencia de benchmarks y de ejemplos de uso impide garantizar idoneidad.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible con precisión. El tamaño del repositorio (0,3 GB) sugiere que los pesos podrían cargarse en GPUs consumer con 4-8 GB de VRAM, pero esto depende del formato y la precisión reales, que no se especifican.
-- GPU recomendadas: no disponible. Cualquier GPU consumer moderna (por ejemplo, RTX 3060 en adelante) podría ser suficiente si el modelo es realmente compacto, pero no hay confirmación.
-- Compatibilidad con GPU consumer: probable por el tamaño del repositorio, no confirmada.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni ningún otro framework.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,3 GB) sugiere un modelo de pequeña escala o pesos parciales, pero no permite estimar con fiabilidad los requisitos de VRAM sin conocer la arquitectura y el formato de pesos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: la librería declarada es `surghorizon`; no se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI u otros motores estándar.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-No disponible. La ausencia de información sobre arquitectura, tamaño y tarea impide identificar modelos comparables de forma rigurosa.
+No disponible. No se dispone de información suficiente sobre arquitectura, tamaño o rendimiento para identificar modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
-
-- Documentación prácticamente inexistente: la model card solo contiene la licencia, lo que impide conocer el propósito, el entrenamiento y las capacidades del modelo.
-- Riesgo elevado de alucinación y comportamiento impredecible al no existir información sobre alineación o evaluación.
-- Sesgos desconocidos: sin datos sobre el corpus de entrenamiento no es posible evaluar sesgos de género, raza, idioma o dominio.
-- Idiomas no declarados: no se puede asumir soporte de castellano ni de ningún otro idioma.
-- Sin métricas de rendimiento: no hay benchmarks que permitan comparar su calidad con alternativas.
-- Sin tracción comunitaria: cero descargas y cero likes, lo que reduce la probabilidad de que existan informes independientes de uso.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero ello no exime de validar el comportamiento del modelo ni de cumplir normativas sectoriales si se aplica en dominios regulados (por ejemplo, sanitario).
-- El nombre del modelo podría inducir a asumir un enfoque médico o quirúrgico; no hay ninguna evidencia en la documentación que respalde esa interpretación.
+- Sesgos conocidos: no documentados.
+- Riesgo de alucinación: no evaluado; sin benchmarks ni ejemplos, no puede descartarse.
+- Limitaciones de contexto o idioma: no disponibles; los idiomas figuran como "no disponibles".
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial y modificación, siempre que se cumplan las condiciones de atribución y aviso de cambios.
+- Caveats para producción: la ausencia de documentación, benchmarks, pipeline declarado y ejemplos de uso hace que el modelo no sea apto para producción sin una evaluación propia exhaustiva. La librería `surghorizon` no es un estándar conocido, lo que puede complicar la integración.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Orion8537/SurgHorizon
 - No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

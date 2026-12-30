@@ -5,7 +5,7 @@
   "author": "bucks-labs",
   "url": "https://huggingface.co/bucks-labs/bucks-nexus-secops-gemma4-e2b-v0.1",
   "created_at": "2026-12-19T03:43:28.000Z",
-  "updated_at": "2026-12-19T05:55:52.000Z",
+  "updated_at": "2026-12-29T19:30:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,6 +24,7 @@
     "apache-2.0",
     "bucks-labs",
     "text-generation",
+    "en",
     "base_model:unsloth/gemma-4-E2B-it",
     "base_model:quantized:unsloth/gemma-4-E2B-it",
     "license:apache-2.0",
@@ -57,7 +58,7 @@
     {
       "title": "The Official Site of the Milwaukee Bucks - NBA.com",
       "url": "https://www.nba.com/bucks/",
-      "snippet": "4 days ago · The official site of the Milwaukee Bucks, featuring news, scores, highlights, schedules, tickets, statistics, photos and video."
+      "snippet": "1 day ago · The official site of the Milwaukee Bucks, featuring news, scores, highlights, schedules, tickets, statistics, photos and video."
     },
     {
       "title": "Bucks de Milwaukee — Wikipédia",
@@ -70,14 +71,14 @@
       "snippet": "The Milwaukee Bucks are an American professional basketball team based in Milwaukee. The Bucks compete in the National …"
     },
     {
-      "title": "NBA → Milwaukee Bucks → NBA Actus, rumeurs, effectif et stats",
-      "url": "https://www.basketusa.com/equipe/milwaukee/",
-      "snippet": "1 day ago · Retrouvez sur cette page toutes les actualités sur l'équipe de NBA des Milwaukee Bucks, l'effectif complet et les …"
+      "title": "Milwaukee Bucks Team Info and News | NBA.com",
+      "url": "https://www.nba.com/team/1610612749/bucks",
+      "snippet": "3 days ago · View the Milwaukee Bucks's Official NBA Schedule, Roster & Standings. Watch Milwaukee Bucks's Games with NBA …"
     },
     {
-      "title": "Roster | Milwaukee Bucks - NBA.com",
-      "url": "https://www.nba.com/bucks/roster",
-      "snippet": "Check out the current Milwaukee Bucks roster and learn more about your favorite players with access to bios, photos, and stats."
+      "title": "NBA → Milwaukee Bucks → NBA Actus, rumeurs, effectif et stats",
+      "url": "https://www.basketusa.com/equipe/milwaukee/",
+      "snippet": "2 days ago · Toutes les actualités NBA sur les Milwaukee Bucks, l'effectif complet et les statistiques. Retrouvez les dernières …"
     }
   ]
 }

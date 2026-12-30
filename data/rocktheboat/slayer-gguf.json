@@ -14,13 +14,13 @@
   "tags": [
     "gguf",
     "quantization",
-    "base_model:SlayerLab/Slayer1B-1.10-Instruct-30.11",
-    "base_model:quantized:SlayerLab/Slayer1B-1.10-Instruct-30.11",
+    "base_model:FabrykaAI/Slayer1B-1.10-Instruct-30.11",
+    "base_model:quantized:FabrykaAI/Slayer1B-1.10-Instruct-30.11",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 3145,
+  "downloads_30d": 3146,
   "trending_score": 0,
   "parameters": 1073912851,
   "parameters_human": "1.07B",

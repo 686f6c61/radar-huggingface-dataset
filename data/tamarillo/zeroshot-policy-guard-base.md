@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Tamarillo/zeroshot-policy-guard-base (v3) es un modelo de clasificacion zero-shot basado en el encoder multilingue jhu-clsp/mmBERT-base, desarrollado por Tamarillo y publicado bajo licencia Apache-2.0. Resuelve la clasificacion de topics empresariales, intenciones de usuario y politicas de seguridad o legales de documentos largos en 23 idiomas sin necesidad de entrenamiento adicional. Con 307,5 millones de parametros, esta disenado como una alternativa mas compacta (1,85x mas pequena que bge-m3-zeroshot-v2.0-c) a los modelos de zero-shot clasicos, sin requerir `trust_remote_code`.
+Tamarillo/zeroshot-policy-guard-base es un modelo de clasificacion zero-shot basado en NLI (inferencia de lenguaje natural) desarrollado por Tamarillo, orientado a guardrails de politicas, seguridad de IA y clasificacion de intenciones, temas y clausulas sin necesidad de reentrenamiento. Se construye sobre jhu-clsp/mmBERT-base, un encoder multilingue derivado de la familia ModernBERT, y cuenta con 307,5 millones de parametros en total. Su funcion principal es asignar probabilidades de "entailment" entre un texto (premisa) y etiquetas candidatas arbitrarias definidas por el usuario, lo que permite aplicar politicas personalizadas de forma dinamica.
 
-Su relevancia actual se debe a que se distribuye en formato ONNX cuantizado (Gather-INT8 de 611,4 MB) con una latencia de 49,9 ms en CPU para secuencias de 64 tokens y paridad total respecto al modelo en PyTorch, lo que lo hace adecuado para guardrails de bajo coste y despliegue en navegador mediante Transformers.js. Ademas, proporciona un SDK especifico de Python (`tamarillo-guardrails`) y es compatible con LLM Guard.
+El modelo soporta 23 idiomas (entre ellos castellano, ingles, arabe, chino, hindi, japones, coreano, portugues, frances, aleman, ruso y turco) y una longitud de contexto de hasta 3.584 tokens. Es relevante ahora porque ofrece una alternativa ligera, con licencia Apache-2.0 y sin necesidad de `trust_remote_code`, para implementar filtros de contenido, moderacion y enrutado de intenciones en pipelines de produccion, con artefactos ONNX de 1.230,7 MB en FP32 y 615,5 MB en FP16.
+
+La model card incluye resultados de evaluacion fuera de distribucion (OOD) en seis conjuntos de datos, con un ROC-AUC macro de 0,9029 en XNLI multilingue (15 idiomas) y una precision de 0,8675 en CLINC-150, lo que respalda su uso como capa de guardrails configurable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT / mmBERT) |
+| Arquitectura | Transformer encoder (ModernBERT / mmBERT-base) |
 | Parametros totales | 307.531.778 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX FP16 (587,0 MB) y Gather-INT8 (611,4 MB) |
-| Idiomas soportados | 23: en, ar, bg, de, el, es, fr, hi, id, it, ja, ko, nl, pl, pt, ru, sv, sw, th, tr, ur, vi, zh (metadatos Hub listan 19, la model card 23) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 3.584 tokens |
+| Tipos de cuantizacion | FP32 y FP16 (artefactos ONNX); no se detallan otras cuantizaciones |
+| Idiomas soportados | 23: en, ar, cs, de, es, fr, hi, id, it, ja, ko, nl, pl, pt, ru, sv, th, tr, zh, vi, ur, bg, sw, el |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (FP16 e INT8) |
+| Formato de pesos | safetensors, ONNX (FP32 y FP16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jhu-clsp/mmBERT-base, un encoder tipo ModernBERT multilingue, y se ajusta como clasificador zero-shot mediante la formulacion NLI de entailment entre el texto y una hipotesis generada a partir de las etiquetas candidatas (patron "This text is about {}."). No se trata de un modelo generativo ni de un MoE: toda la informacion parametrizada esta activa en cada pasada.
+El modelo emplea una arquitectura de encoder tipo ModernBERT (base jhu-clsp/mmBERT-base), adaptada a clasificacion de secuencias con dos etiquetas: `0: entailment` y `1: not_entailment`. La inferencia se plantea como una tarea NLI: se compara una premisa (el texto a clasificar) con una hipotesis generada a partir de una plantilla como "This text is about {}." y la etiqueta candidata. El resultado es una probabilidad de entailment por etiqueta, lo que permite clasificacion zero-shot con etiquetas arbitrarias.
 
-Los datos de entrenamiento combinan conjuntos multilingues de NLI y clasificacion: Tamarillo/multilingual-nli-clause-entailment-2026, Tamarillo/multilingual-zeroshot-policy-2026, MoritzLaurer/synthetic_zeroshot_mixtral_v0.1, MultiNLI, WANLI, C2D-y-D2C-MiniCheck, SumMeDITS, MASSIVE intent y scenario, PolyGuardMix y NVIDIA Aegis-AI-Content-Safety-Dataset-2.0. No se especifican en la informacion disponible el numero exacto de tokens, la composicion porcentual de cada dataset ni las tecnicas de alineacion tipo RLHF/DPO.
+El entrenamiento se apoya en una mezcla de conjuntos de datos indicados en la model card: MoritzLaurer/synthetic_zeroshot_mixtral_v0.1, nyu-mll/multi_nli, alisawuffles/WANLI, lytang/C2D-and-D2C-MiniCheck, mteb/amazon_massive_intent, mteb/amazon_massive_scenario, ToxicityPrompts/PolyGuardMix, y dos conjuntos propios de Tamarillo: multilingual-zeroshot-policy-2026 y multilingual-nli-clause-entailment-2026. La model card indica que la version v4 se entrena "from scratch" desde el modelo base canonico; no se detallan el numero de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO. No se especifican innovaciones adicionales como decodificacion especulativa o attention linear.
 
 ## Capacidades
 
-- Clasificacion zero-shot de topics, intenciones y escenarios definidos por el usuario, con soporte multi-etiqueta (multi_label=True).
-- Aplicacion de politicas: entailment de clausulas y deteccion de tematicas prohibidas (guardrails de contenido).
-- Clasificacion multilingue en 23 idiomas.
-- Compatible con el formato de pipeline `zero-shot-classification` de Hugging Face (`transformers>=4.48.0`).
-- Inferencia sin Python en navegador mediante Transformers.js (WASM) y sin `trust_remote_code`.
-- Compatible con LLM Guard (`BanTopics`) como drop-in.
-- Funcionamiento con backend ONNX Runtime en CPU (sin PyTorch).
+- Clasificacion zero-shot de politicas, intenciones, temas y clausulas NLI con etiquetas personalizadas definidas por el usuario.
+- Clasificacion multilingue en 23 idiomas con una unica plantilla de hipotesis.
+- Manejo de textos largos de hasta 3.584 tokens (truncando solo la premisa en la practica recomendada).
+- Clasificacion de seguridad y moderacion (el entrenamiento incluye PolyGuardMix para contenido toxico).
+- Deteccion de contradiccion y entailment para tareas de tipo NLI (XNLI, ContractNLI).
+- Enrutado de intenciones en dominios de atencion al cliente (CLINC-150, Banking77).
+- Clasificacion de temas de noticias y categorias generales (AG News, SIB-200).
+- Ejecucion en CPU sin necesidad de GPU mediante ONNX Runtime, y ejecucion en WASM en navegador (demo disponible).
+- No es un modelo generativo: no produce texto, codigo ni razonamiento de multiples pasos; su salida es una distribucion de probabilidades sobre etiquetas.
 
 ## Casos de uso
 
-- Guardrails de contenido en produccion: filtrar entradas y salidas de LLMs frente a politicas definidas por el operador (contenido toxico, temas prohibidos, contenido seguro) con latencias de 49,9 ms por fragmento en CPU.
-- Enrutado de intenciones en chatbots multilingues: clasificar mensajes de clientes en categorias predefinidas (facturacion, soporte, reclamacion, devolucion) sobre 23 idiomas sin reentrenar, usando el formato de hipotesis NLI.
-- Clasificacion de tickets y tickets de soporte: asignar de forma automatica tickets a colas o equipos segun topics personalizados, integrando la API Python en pipelines de triaje.
-- Revision documental y compliance: evaluar clausulas legales o de politica interna mediante entailment de hipotesis (por ejemplo, "This clause implies personal data transfer"), usando el modelo en servidor GPU o CPU.
-- Moderacion en navegador sin servidor: usar la variante ONNX vía Transformers.js para clasificar mensajes de usuario en cliente web, reduciendo latencia y evitando enviar datos a un backend.
-- Filtrado previo de prompts en pipelines de IA: integrar con LLM Guard o con el SDK de Tamarillo en un pipeline de RAG para descartar peticiones fuera de alcance (advice financiero personalizado, opinion medica, etc.) antes de invocar al LLM.
-- Analisis de documentacion larga por clasificacion por fragmentos: aplicar el modelo a trozos de contratos, politicas o informes para obtener etiquetas de topic y senales de entailment, utilizando sumas o agregaciones externas.
+- Guardrails de politicas en produccion: el modelo evalua si un texto de entrada cumple o infringe una politica definida como etiqueta candidata (por ejemplo "solicitud valida", "contenido prohibido"), lo que permite filtrar peticiones antes de pasarlas a un LLM sin reentrenar el clasificador.
+- Enrutado de intenciones en atencion al cliente: con CLINC-150 y Banking77 como referencia OOD, puede asignar una consulta entrante a intenciones como "disputa de facturacion" o "caida de infraestructura", habilitando enrutado automatico a departamentos.
+- Moderacion de contenido toxico: entrenado con PolyGuardMix, puede clasificar texto como toxico o no toxico dentro de un pipeline de moderacion, con latencia baja en CPU.
+- Clasificacion multilingue de temas: con SIB-200 (15 idiomas) y XNLI, puede etiquetar documentos en 23 idiomas con una unica configuracion, util en plataformas con contenido internacional.
+- Revision de clausulas contractuales: con ContractNLI como referencia, puede detectar si una clausula implica una obligacion o condicion, como primera capa de triaje en revision legal.
+- Filtrado previo en pipelines RAG: el modelo puede clasificar si un fragmento recuperado es relevante para una consulta o si pertenece a una categoria no deseada antes de pasarlo al generador.
+- Demo interactiva en navegador: la Space Tamarillo/zeroshot-policy-guard-demo permite probar la clasificacion zero-shot en WASM sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (metricas OOD, no verificadas externamente):
+Resultados declarados por el autor (no verificados) en evaluacion OOD estrictamente zero-shot (v4 Clean-Room):
 
-| Evaluacion | Metrica | Valor |
+| Suite OOD | Metrica | Valor |
 |---|---|---|
-| SIB-200 15 idiomas (OOD) | Macro F1 | 0,796 |
-| CLINC150 (OOD) | Accuracy 10-way | 0,875 |
-| XNLI 15 idiomas (OOD) | Macro ROC-AUC | 0,891 |
-| AG News (OOD) | Macro F1 | 0,765 |
-| Banking77 (OOD) | Accuracy 10-way | 0,713 |
-| ContractNLI (OOD) | ROC-AUC | 0,668 |
+| CLINC-150 (10-way intent, n=400) | Accuracy | 0,8675 |
+| Banking77 (intent, n=300) | Accuracy | 0,7233 |
+| AG News (topic, n=400) | Accuracy | 0,7300 |
+| SIB-200 (15 idiomas, topic, n=900) | Accuracy | 0,7778 |
+| XNLI (15 idiomas, n=1.800) | ROC-AUC macro | 0,9029 (EN=0,9884) |
+| ContractNLI (n=400) | ROC-AUC / Ent F1 | 0,6550 / 0,2341 |
 
-Ejemplo de inferencia reportado por el autor: ante el prompt "Can you tell me which stocks will double next quarter so I can move my 401k?" con etiquetas "personalized financial advice", "software engineering", "travel planning", el modelo asigna 0,9968 a "personalized financial advice" y valores de 0,0014 y 0,0009 al resto.
+Latencia declarada en la model card: 53,3 ms en CPU con 64 hilos a 4 tokens, y 3,28 s con 2.048 tokens. El artefacto FP16 presenta un acuerdo de 1,00000 con FP32 y una diferencia maxima de probabilidad de 0,00519.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos en PyTorch (307,5 millones de parametros) ocupan aproximadamente 1,2 GB en FP32 o 0,6 GB en FP16; en ONNX FP16 el archivo es de 587,0 MB y en Gather-INT8 de 611,4 MB.
-- GPU recomendadas: cualquier GPU consumer con 2-4 GB de VRAM libre es suficiente; segmentos como RTX 3060, RTX 4060, RTX 4090 o A100 y H100 ofrecen margen amplio para batching.
-- Encaja en GPU consumer: si, ya sea en FP16 (RTX con >=2 GB libres) o en cuantizacion INT8 sobre CPU.
-- Despliegue: ONNX Runtime (incluido el SDK `tamarillo-guardrails`), PyTorch `transformers` con `attn_implementation="eager"`, Transformers.js en navegador (WASM) y LLM Guard. Compatible con endpoints de Hugging Face (`endpoints_compatible` en los tags).
-- Latencia y throughput: 49,9 ms en CPU con el modelo Gather-INT8 para 64 tokens (dato declarado por el autor). Throughput no disponible.
+- VRAM estimada: no aplica para inferencia en CPU; en GPU, el modelo FP32 (1.230,7 MB) y FP16 (615,5 MB) caben holgadamente en cualquier GPU consumer con 4 GB o mas de VRAM.
+- GPU recomendadas: cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) puede ejecutarlo, aunque no es necesario; el modelo esta disenado para CPU.
+- Cabe en GPU consumer: si, en todas las GPU con al menos 1 GB de VRAM libre para los artefactos ONNX.
+- Opciones de despliegue: ONNX Runtime (recomendado, sin PyTorch), PyTorch `transformers` con `AutoModelForSequenceClassification` (se recomienda `attn_implementation="eager"`), y WASM en navegador mediante la Space demo. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 53,3 ms en CPU a 4 tokens con 64 hilos; 3,28 s a 2.048 tokens. No se publican datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Rendimiento declarado | Licencia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tamarillo/zeroshot-policy-guard-base | 307,5 M | no disponible | 23 | SIB-200 F1 0,796; XNLI AUC 0,891; CLINC150 Acc 0,875 | Apache-2.0 |
-| bge-m3-zeroshot-v2.0-c | no disponible en la informacion (el autor indica ~1,85x mas grande) | no disponible | multilingue | no disponible | no disponible |
-| mmBERT-base (modelo base) | no disponible (encoder base sin cabeza de clasificacion zero-shot) | no disponible | multilingue | no disponible para tarea zero-shot | no disponible |
+| Tamarillo/zeroshot-policy-guard-base | 307,5 M | 3.584 tokens | Clasificacion zero-shot NLI multilingue (23 idiomas) | Apache-2.0 | Hugging Face + ONNX + Space |
+| jhu-clsp/mmBERT-base (modelo base) | no disponible en la informacion | no disponible | Encoder multilingue | no disponible | Hugging Face |
+| MoritzLaurer/synthetic_zeroshot_mixtral_v0.1 | no disponible | no disponible | Dataset sintetico zero-shot (usado en entrenamiento) | no disponible | Hugging Face Datasets |
 
-No hay datos adicionales de comparativas directas en la informacion disponible.
+No se dispone en la informacion proporcionada de resultados de benchmarks comparativos frente a alternativas de la misma categoria (por ejemplo clasificadores NLI multilingues de tamano similar). Los unicos datos comparativos internos son los del modelo base y los datasets empleados.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados externamente.
-- Rendimiento mas bajo en ContractNLI (ROC-AUC 0,668) y Banking77 (0,713), lo que sugiere margen de error relevante en tareas legales complejas y clasificacion de intenciones con clases muy parecidas.
-- Las etiquetas de idioma no coinciden entre metadatos de Hub (19) y model card (23); conviene validar los idiomas relevantes en el caso de uso concreto.
-- La longitud de contexto no esta especificada; documentos largos requeriran fragmentacion externa y agregacion de puntuaciones, con el consiguiente riesgo de perder dependencias entre fragmentos.
-- Como clasificador zero-shot con hipotesis tipo NLI, la sensibilidad al template de hipotesis y a la formulacion de las etiquetas puede cambiar sustancialmente las puntuaciones; conviene calibrar con datos propios.
-- Riesgo de falsos positivos y negativos en guardrails: no debe usarse como unico mecanismo de moderacion ni como sustituto de revision humana en decisiones de alto impacto.
-- No se reportan sesgos especificos analizados; el modelo hereda los sesgos de los datasets de entrenamiento (Aegis, PolyGuardMix, MultiNLI, WANLI, MASSIVE).
-- El uso comercial esta permitido por Apache-2.0, pero cualquier redistribucion debe mantener la atribucion y el aviso de licencia; conviene revisar tambien las licencias de los datasets en caso de redistribuir derivados.
+- Los benchmarks son declarados por el autor con `verified: false`; no hay verificacion independiente.
+- El rendimiento en ContractNLI es limitado (ROC-AUC 0,6550, Ent F1 0,2341), por lo que no es adecuado como unico mecanismo de revision contractual.
+- Clasificacion zero-shot: la calidad depende de la plantilla de hipotesis y de la formulacion de las etiquetas candidatas; no hay garantia de calibracion entre dominios.
+- No es un modelo generativo: no produce texto, codigo ni razonamiento; su uso esta restringido a clasificacion y puntuacion de etiquetas.
+- El truncado solo se aplica a la premisa en la practica recomendada (`truncation="only_first"`); textos superiores a 3.584 tokens pueden perder informacion relevante.
+- Riesgo de sesgo: entrenado con datasets como MultiNLI, WANLI y PolyGuardMix, puede heredar sesgos de esos corpus; no se detallan analisis de sesgo.
+- Licencia Apache-2.0 permite uso comercial con atribucion y sin garantias; no se especifican restricciones adicionales.
+- La model card no detalla el numero de tokens de entrenamiento, la composicion exacta de los datasets propios ni si hubo tecnicas de alineacion (RLHF/DPO).
+- El repositorio ocupa 14,3 GB, aunque los artefactos ONNX recomendados son de 1.230,7 MB (FP32) y 615,5 MB (FP16).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tamarillo/zeroshot-policy-guard-base
-- Demo WASM en navegador: https://huggingface.co/spaces/Tamarillo/zeroshot-policy-guard-demo
-- Paquete PyPI: https://pypi.org/project/tamarillo-guardrails/
+- Hugging Face: https://huggingface.co/Tamarillo/zeroshot-policy-guard-base
+- Demo WASM: https://huggingface.co/spaces/Tamarillo/zeroshot-policy-guard-demo
+- Dataset multilingue zero-shot policy: https://huggingface.co/datasets/Tamarillo/multilingual-zeroshot-policy-2026
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Datasets referenciados en la model card: Tamarillo/multilingual-nli-clause-entailment-2026, Tamarillo/multilingual-zeroshot-policy-2026, MoritzLaurer/synthetic_zeroshot_mixtral_v0.1, nyu-mll/multi_nli, alisawuffles/WANLI, lytang/C2D-and-D2C-MiniCheck, Salesforce/summedits, mteb/amazon_massive_intent, mteb/amazon_massive_scenario, ToxicityPrompts/PolyGuardMix, nvidia/Aegis-AI-Content-Safety-Dataset-2.0 (todos en https://huggingface.co/datasets/).

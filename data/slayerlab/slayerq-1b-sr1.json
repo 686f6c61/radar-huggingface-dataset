@@ -28,8 +28,8 @@
     "conversational",
     "pl",
     "en",
-    "base_model:SlayerLab/SlayerQ-1B-SFT",
-    "base_model:finetune:SlayerLab/SlayerQ-1B-SFT",
+    "base_model:FabrykaAI/SlayerQ-1B-SFT",
+    "base_model:finetune:FabrykaAI/SlayerQ-1B-SFT",
     "license:apache-2.0",
     "region:us"
   ],
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/SlayerQ-1B-SR1",
+  "renamed_at": "2026-12-30T06:30:02.991Z",
   "benchmarks": [],
   "sources": []
 }

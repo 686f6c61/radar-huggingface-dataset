@@ -2,119 +2,127 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-EMEANS es un conjunto de tres cuantizaciones GGUF del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un transformer de tipo MoE (mixture of experts) de 95.193.471.631 parámetros totales con 6,7B activos y 512 expertos enrutados (10 activos por token), publicado por el usuario olnnn. El modelo base lo desarrolla Mistral AI y emplea expertos enrutados en formato nativo MXFP4.
+NemoChonk-Nano-95B-EMEANS es un paquete de cuantizaciones GGUF en formato E-Means del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario olnnn. Se trata de un modelo de mezcla de expertos (MoE) con 95.193.471.631 parámetros totales y 6,7B activos por token, organizado en 512 expertos con 10 activos por paso. La propuesta de esta publicación no es un modelo nuevo, sino tres recortes de peso de un solo archivo que reducen el tamaño en disco y en VRAM entre 13,5 y 20,2 GB respecto a la versión oficial de 58,02 GB.
 
-Las cuantizaciones utilizan un esquema propietario denominado E-Means (tipos EM-MX8, EM-Q3 y EM-Q2_L) que **no funciona con llama.cpp estándar**: requiere un fork específico, `olsn-bit/llama.cpp-emeans` en su versión `v0.6.0-emeans`. El interés de la publicación radica en que ofrece reducciones de tamaño de entre 13,5 y 20 GB frente a los pesos oficiales (58,02 GB) con métricas de KL-divergence y perplejidad medidas de forma explícita en tres niveles de calidad.
+La relevancia práctica reside en que permite ejecutar un modelo de casi 95B parámetros en GPUs de consumo o de gama profesional media, con degradación de calidad medida y documentada. El paquete exige un motor de inferencia específico, Roland (olsn-bit/roland-engine), porque los tipos de cuantización E-Means no están soportados por el llama.cpp estándar. La licencia heredada es Apache 2.0.
 
-Las tres variantes se diferencian por el compromiso calidad/tamaño: EM-MX8 (44,55 GB), EM-SMP (41,33 GB, recomendada por el autor) y EM-Compact (37,81 GB). Todas se han cuantizado sobre una calibración de 163.840 tokens equilibrada en cuatro dominios (texto web, código Python, Alpaca y código políglota), con las capas densas, compartidas y de atención en Q8_0 y embeddings/salida en Q4_0.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts); 512 expertos, 10 activos por token, según la model card |
-| Parametros totales | 95.193.471.631 (95,2B) |
-| Parametros activos | 6,7B (A7B según el nombre y la model card) |
-| Longitud de contexto | No disponible en la información proporcionada; los ejemplos de despliegue usan `-c 32768` y `-c 16384` |
-| Tipos de cuantizacion | E-Means propietario: EM-MX8 (MXFP4 nativo en las 8 capas MoE más sensibles + 20 capas EM-Q3), EM-Q3 y EM-Q2_L (en EM-Compact, 14 capas EM-Q3 + 14 capas EM-Q2_L), más Q8_0 en capas densas/compartidas/atención y Q4_0 en embeddings/salida |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tres archivos: EM-MX8 de 44,55 GB, EM-SMP de 41,33 GB y EM-Compact de 37,81 GB) |
+| Arquitectura | Transformer de mezcla de expertos (MoE); 28 capas MoE, 512 expertos totales, 10 activos por token |
+| Parámetros totales | 95.193.471.631 (95,2B) |
+| Parámetros activos | 6,7B |
+| Longitud de contexto | No disponible en la información; los ejemplos de despliegue usan `-c 32768` y `-c 16384` |
+| Tipos de cuantización | E-Means: EM-Q3, EM-Q2_L, MXFP4 (capas sensibles); capas de atención, densas, expertos compartidos y latentes en Q8_0; embeddings y salida en Q4_0 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (tres archivos: EM-MX8, EM-SMP, EM-Compact) |
+
+Detalle de los tres archivos:
+
+| Archivo | Tamaño | Mezcla de precisión | Uso recomendado |
+|---|---:|---|---|
+| NemoChonk-Nano-95B-EM-MX8.gguf | 44,55 GB | Top-8 capas MoE sensibles en MXFP4 nativo + 20 capas EM-Q3 | Mayor calidad, GPUs de 24-48 GB o más |
+| NemoChonk-Nano-95B-EM-SMP.gguf | 41,33 GB | Las 28 capas MoE en EM-Q3 | Mejor equilibrio calidad/velocidad/tamaño (recomendado) |
+| NemoChonk-Nano-95B-EM-Compact.gguf | 37,81 GB | 14 capas EM-Q3 + 14 capas EM-Q2_L | Alternativa ligera para VRAM/RAM ajustada |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer disperso de tipo MoE de 95,2B parámetros con 6,7B activos y arquitectura de 512 expertos enrutados, de los cuales se activan 10 por token. Los expertos enrutados operan en precisión nativa MXFP4 en los pesos oficiales. No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus ni si se aplicaron técnicas de alineación como RLHF o DPO, ya que la model card disponible describe exclusivamente el proceso de cuantización, no el preentrenamiento.
+El modelo base es una arquitectura MoE de Mistral de 95,2B parámetros totales con 6,7B activos y 512 expertos de los cuales se activan 10 por token, repartidos en 28 capas MoE. Las cuantizaciones E-Means conservan en Q8_0 las capas de atención, las densas, los expertos compartidos y las capas latentes, y en Q4_0 los embeddings y la capa de salida; solo se cuantizan agresivamente las matrices de expertos. En el nivel EM-MX8, las 8 capas MoE más sensibles mantienen MXFP4 nativo y las 20 restantes bajan a EM-Q3.
 
-La innovación técnica del autor es el esquema de cuantización E-Means, con dos elementos propietarios: la técnica **LDLQ + AW-LS** (denominada en la model card "160K balanced 4-domain healed") y una segunda dimensión de reparación en 2D para EM-Compact. La calibración usa 163.840 tokens (80 × 2048) de cuatro dominios equilibrados (`wt2_train`, `python_code`, `alpaca-cleaned` y `polyglot_code`), sin contaminación del conjunto de test y con verificación de `delta_bytes == 0` in-place sobre EM-SMP.gguf. El autor declara haber realizado un A/B en la fase 3 entre LAD y JEPA (LAD puro frente a LAD + JEPA-cos, LAD + JEPA-MSE y JEPA solo, con semillas emparejadas {0,1}) y una auditoría ciega con resultado de 94/100 PASS.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si se aplicó RLHF o DPO en la información proporcionada. Tampoco se detalla si la cuantización E-Means emplea calibración con datos específicos ni el método exacto de asignación de centroides por capa. El autor documenta únicamente que la cuantización se evaluó en PyTorch con vocabulario completo de 262K y capas no MoE en BF16, frente a resultados publicados de terceros en end-to-end con KLD sobre top-64 logits.
 
 ## Capacidades
 
-- Generación de texto en modo conversacional (`conversational` en la model card).
-- Razonamiento y generación de código: la evaluación incluye un conjunto específico de código (`official_code.klb`, 3 × 512 tokens) además del conjunto de texto web WT2 (5 × 1024 tokens).
-- Capacidad de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada; los idiomas no figuran en los metadatos.
-- Modalidades adicionales (visión, audio): no disponible en la información proporcionada.
-- Compatibilidad de endpoints: la etiqueta `endpoints_compatible` sugiere compatibilidad con la API de endpoints de Hugging Face.
+- Generación de texto conversacional: la publicación está etiquetada como `conversational` y `text-generation`, con compatibilidad con endpoints de tipo OpenAI (`/v1`).
+- Razonamiento y código: las métricas de la model card incluyen perplejidad y divergencia KL sobre WikiText-2 y sobre un corpus de código, lo que indica uso habitual en tareas de texto general y programación.
+- Enrutamiento de expertos funcional: la tabla comparativa reporta un "Router Match" del 93,52% (EM-MX8), 92,64% (EM-SMP) y 91,85% (EM-Compact) respecto al modelo oficial, lo que implica preservación del comportamiento de enrutamiento.
+- Compatibilidad con clientes OpenAI: el servidor `llama-server` de Roland expone `http://127.0.0.1:8080/v1`.
+- Despliegue en GPU y CPU: el motor incluye binarios para Windows y Linux, con soporte de AMD y NVIDIA y reserva en CPU.
+- Cache automático de expertos en GPU para GPUs de 12 GB o más.
+- No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en GPU de 48 GB o más: con EM-SMP (41,33 GB) se puede cargar totalmente en memoria en una A100-80GB o H100 y servir con `llama-server -ngl 99 -c 32768 -fa on`, obteniendo un prefill de 1.539,2 tok/s y una generación de 90,46 tok/s medidos en A100-80GB.
-- Servicio en GPU consumer de gama alta: EM-Compact (37,81 GB) permite ejecutar el modelo con offload de los pesos MoE a CPU y caché de expertos en GPU (`-cmoe --moe-cache-mib 6500`), viable en tarjetas de 12 GB o más según las instrucciones del autor.
-- Evaluación de cuantizaciones en investigación: el conjunto de datos de la model card (perplejidad, KL-divergence, Top-1 y router match frente a los pesos oficiales) proporciona una referencia reproducible para comparar esquemas de cuantización de MoE en modelos de ~100B.
-- Servidores de código en producción con restricciones de VRAM: la variante con mejor fidelidad en código (EM-MX8, PPL 5,1840 y KLD 0,02804 frente a los 5,1981 / 0,0 del oficial) es la opción más indicada cuando el código es la carga predominante.
-- Chat conversacional en entornos de memoria acotada: EM-SMP es la variante recomendada por el autor como equilibrio diario, con una pérdida de fidelidad modesta (KLD 0,03916 en WT2) y 16,7 GB menos que los pesos oficiales.
-- Experimentación con E-Means y llama.cpp: el repositorio sirve como caso de prueba completo para el fork `llama.cpp-emeans`, incluidos rendimientos comparados de prefill y decodificación.
-- Prototipado en CPU o AMD: el fork del motor ofrece binarios para Windows/Linux con soporte de CPU, AMD y NVIDIA sin necesidad de instalar CUDA Toolkit ni ROCm SDK.
+- Inferencia local de un MoE de 95B en una GPU de 24 GB: usando EM-SMP con `-ngl 99 -lm none` y el cache automático de expertos, el modelo puede cargarse parcialmente en VRAM con respaldo en RAM, algo inviable con la versión oficial de 58 GB en ese hardware.
+- Servicio de chat interno compatible con OpenAI: levantando `llama-server` y apuntando clientes al endpoint `/v1`, se obtiene un servidor conversacional autohospedado sin cambios en la integración.
+- Procesamiento por lotes con contexto largo: los ejemplos usan `-c 32768 -fa on`, configuración adecuada para tareas de resumen, extracción de información o análisis de documentos extensos.
+- Evaluación de cuantizaciones por parte de investigadores: la publicación ofrece métricas reproducibles (perplejidad, KL, Top-1, Router Match) y scripts de referencia (`llama-perplexity --kl-divergence`, `llama-bench`), por lo que sirve como banco de pruebas de métodos de cuantización de MoE.
+- Sustitución de la versión oficial en entornos con disco limitado: reduce 13,5-20,2 GB de huella, lo que permite cachear varias variantes o mantener el modelo en contenedores con almacenamiento restringido.
+- Generación de código asistida: las capas de expertos en Q3 con capas densas y de atención en Q8_0 preservan el comportamiento sobre corpus de código con KLD de 0,014-0,028 según el nivel elegido.
+- Despliegue en Windows con AMD: el motor罗兰 publica binarios para AMD en Windows con controladores estándar, algo poco común en stacks de GGUF de MoE.
 
 ## Benchmarks y rendimiento
 
-Evaluación end-to-end en A100-80GB (CUDA `sm_80`) con `llama-perplexity --kl-divergence` frente a los ficheros KL oficiales (`5×1024` para WT2 y `3×512` para código):
+Evaluación end-to-end con `llama-perplexity --kl-divergence` (5×1024 WikiText-2, 3×512 Code) y `llama-bench` sobre NVIDIA A100 80GB, motor v0.6.1, frente a la versión oficial MXFP4 + BF16:
 
-| Modelo | Tamano | WT2 PPL | WT2 KLD (menor mejor) | WT2 Top-1 | Code PPL | Code KLD (menor mejor) | Code Top-1 | pp2048 (tok/s) | tg128 (tok/s) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Oficial MXFP4 + BF16 (referencia) | 58,02 GB | 6,9333 | 0,00000 | 100,00% | 5,1981 | 0,00000 | 100,00% | 1.838,3 | 87,78 |
-| EM-MX8 (160K) | 44,55 GB | 7,0534 | 0,03137 | 90,84% | 5,1840 | 0,02804 | 92,55% | 1.645,6 | 91,74 |
-| EM-SMP (160K) | 41,33 GB | 7,0970 | 0,03916 | 90,14% | 5,2041 | 0,03524 | 90,85% | 1.539,2 | 90,46 |
-| EM-Compact (160K, 2D) | 37,81 GB | 7,2263 | 0,05052 | 89,04% | 5,3373 | 0,04275 | 92,16% | 1.558,6 | 92,69 |
-| ISTA GSQ-RCO IQ3_XXS | 37,01 GB | 7,1766 | 0,05382 | 88,22% | 5,3226 | 0,04360 | 90,33% | 1.901,5 | 98,34 |
+| Modelo (.gguf) | Tamaño | WT2 PPL ↓ | WT2 KLD ↓ | WT2 Top-1 ↑ | Code PPL ↓ | Code KLD ↓ | Code Top-1 ↑ | pp512 (tok/s) | pp2048 (tok/s) | tg128 (tok/s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Oficial MXFP4 + BF16 (ref.) | 58,02 GB | 6,9333 | 0,00000 | 100,00% | 5,1981 | 0,00000 | 100,00% | 1.838,8 | 1.838,3 | 87,78 |
+| EM-MX8 | 44,55 GB | 7,0534 | 0,03137 | 90,84% | 5,1840 | 0,02804 | 92,55% | 1.628,9 | 1.645,6 | 91,74 |
+| EM-SMP | 41,33 GB | 7,0970 | 0,03909 | 90,84% | 5,2041 | 0,03524 | 90,85% | 2.055,9 | 2.057,4 | 90,30 |
+| EM-Compact | 37,81 GB | 7,2263 | 0,05052 | 89,04% | 5,3373 | 0,04275 | 92,16% | 1.545,9 | 1.558,6 | 92,69 |
+| ISTA GSQ-RCO IQ3_XXS | 37,01 GB | 7,1766 | 0,05382 | 88,22% | 5,3226 | 0,04360 | 90,33% | no disponible | 1.901,5 | 98,34 |
 
-Segunda tabla, con vocabulario de 262K en PyTorch (el autor advierte de no mezclarla con la medición anterior) y capas no MoE en BF16:
+Comparación con cuantizaciones publicadas (E-Means e ISTA evaluados en PyTorch con vocab completo y capas no MoE en BF16; Strata con resultados end-to-end KLD sobre top-64 logits):
 
-| Variante | Tamano | WT2 KLD | WT2 Top-1 | Code KLD | Code Top-1 | Router Agree |
+| Modelo | Tamaño | WT2 KLD ↓ | WT2 Top-1 ↑ | Code KLD ↓ | Code Top-1 ↑ | Router Match ↑ |
 |---|---:|---:|---:|---:|---:|---:|
 | EM-MX8 | 44,55 GB | 0,0254 | 93,00% | 0,0140 | 96,42% | 93,52% |
 | EM-SMP | 41,33 GB | 0,0342 | 92,32% | 0,0200 | 95,27% | 92,64% |
 | EM-Compact | 37,81 GB | 0,0476 | 91,65% | 0,0282 | 93,71% | 91,85% |
 | ISTA IQ3_XXS | 37,01 GB | 0,0488 | 90,28% | 0,0280 | 94,46% | 90,98% |
-| Strata Ultra | 50,70 GB | 0,0264* | 91,89% | 0,0036* | 98,44% | no disponible |
-| Strata Compact | 38,15 GB | 0,1421* | 82,13% | 0,0399* | 93,13% | no disponible |
+| Strata Ultra | 50,70 GB | 0,0264 | 91,89% | 0,0036 | 98,44% | no disponible |
+| Strata Compact | 38,15 GB | 0,1421 | 82,13% | 0,0399 | 93,13% | no disponible |
 
-\* Mediciones end-to-end con top-64 LB, según la model card.
-
-Datos de velocidad adicionales de los tres E-Means en `v0.6.0-emeans` (MIN_TOK=128): EM-MX8 con pp512 = 1.628,9 ± 17,1 y tg128 = 91,74 ± 0,26; EM-SMP con pp512 = 1.523,4 ± 16,3 y tg128 = 90,46 ± 0,20; EM-Compact con pp512 = 1.545,9 ± 16,8 y tg128 = 92,69 ± 0,24.
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks de tarea en la información disponible.
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K o similares) en la información disponible; todas las cifras anteriores son de perplejidad, divergencia KL y velocidad de inferencia.
 
 ## Requisitos de hardware
 
-- VRAM para carga completa: al menos 48 GB según el propio ejemplo del autor (`Full GPU (48 GB+ VRAM)`); los pesos ocupan 44,55 GB (EM-MX8), 41,33 GB (EM-SMP) o 37,81 GB (EM-Compact), más el espacio de contexto y la caché KV.
-- GPU recomendadas: A100-80GB y H100 para carga total; los benchmarks de la model card se midieron en A100-80GB con CUDA `sm_80`. El motor ofrece binarios para NVIDIA, AMD y CPU.
-- GPU consumer: sí es posible con la combinación de offload de expertos MoE a CPU y caché de expertos en GPU (`-cmoe --moe-cache-mib 6500`); el autor menciona explícitamente el caso de una GPU de 12 GB o más con EM-Compact.
-- Opciones de despliegue: exclusivamente `llama.cpp-emeans` (fork `olsn-bit/llama.cpp-emeans`, release `v0.6.0-emeans`), con binarios precompilados para Windows y Linux sin CUDA Toolkit ni ROCm SDK. No es compatible con `llama.cpp` estándar, vLLM, Ollama ni TGI.
-- Latencia y throughput estimados en A100-80GB: prefill de 1.539 a 1.646 tok/s con ventana de 2048; generación de 90,5 a 92,7 tok/s. El prefill de EM-SMP mejora 3,10× frente a la versión anterior del motor (496,7 tok/s).
+- VRAM estimada para carga completa: 44,55 GB (EM-MX8), 41,33 GB (EM-SMP) y 37,81 GB (EM-Compact), a los que hay que sumar el overhead de contexto KV; el ejemplo del autor para carga completa usa 48 GB o más.
+- GPU recomendadas para carga completa: A100 80GB (donde están medidas todas las cifras de rendimiento), H100, o cualquier GPU de 48 GB o más.
+- GPUs de 24-48 GB: el autor indica que EM-MX8 está pensado para GPUs de 24-48 GB o más, apoyándose en los mecanismos del motor para alojar parte de los expertos fuera de la VRAM.
+- GPUs de consumo: con 12 GB o más funciona mediante el cache automático de expertos en GPU (`-ngl 99 -lm none -b 512 -ub 512 -c 16384 -fa on`), con el resto de pesos en RAM del sistema.
+- Soporte de CPU: el motor罗兰 publica binarios con reserva en CPU.
+- Opciones de despliegue: únicamente Roland (olsn-bit/roland-engine), etiqueta v0.6.4-emeans; no se puede usar llama.cpp estándar. El servidor es `llama-server` con API compatible con OpenAI.
+- Plataformas del motor: Windows NVIDIA, Windows AMD y Linux NVIDIA con controladores estándar; Linux AMD requiere ROCm 10.2 del sistema.
+- Latencia y throughput medidos en A100 80GB: prefill de 1.445 a 2.058 tok/s y decodificación de 90,3 a 92,7 tok/s según el nivel, con la referencia oficial en 87,78 tok/s de decodificación. La variante ISTA IQ3_XXS alcanza 98,34 tok/s de decodificación y 1.901,5 tok/s de prefill en pp2048.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | WT2 KLD | Code KLD | Router Agree | Licencia | Motor |
-|---|---:|---:|---:|---:|---|---|
-| EM-MX8 (este) | 44,55 GB | 0,03137 | 0,02804 | 93,52% | Apache-2.0 | llama.cpp-emeans |
-| EM-SMP (este) | 41,33 GB | 0,03916 | 0,03524 | 92,64% | Apache-2.0 | llama.cpp-emeans |
-| EM-Compact (este) | 37,81 GB | 0,05052 | 0,04275 | 91,85% | Apache-2.0 | llama.cpp-emeans |
-| ISTA GSQ-RCO IQ3_XXS | 37,01 GB | 0,05382 | 0,04360 | 90,98% | No disponible | No disponible |
-| Strata Ultra | 50,70 GB | 0,0264* | 0,0036* | no disponible | No disponible | No disponible |
-| Strata Compact | 38,15 GB | 0,1421* | 0,0399* | no disponible | No disponible | No disponible |
-| Oficial MXFP4 + BF16 | 58,02 GB | 0,00000 | 0,00000 | 100% (referencia) | Apache-2.0 | llama.cpp estándar |
+| Modelo | Tamaño | Arquitectura | Calidad (WT2 KLD) | Velocidad decode (A100) | Licencia | Motor |
+|---|---:|---|---:|---:|---|---|
+| NemoChonk-Nano-95B EM-MX8 | 44,55 GB | MoE 95B/6,7B activos | 0,03137 | 91,74 tok/s | Apache 2.0 | Roland (E-Means) |
+| NemoChonk-Nano-95B EM-SMP | 41,33 GB | MoE 95B/6,7B activos | 0,03909 | 90,30 tok/s | Apache 2.0 | Roland (E-Means) |
+| NemoChonk-Nano-95B EM-Compact | 37,81 GB | MoE 95B/6,7B activos | 0,05052 | 92,69 tok/s | Apache 2.0 | Roland (E-Means) |
+| NemoChonk-Nano-95B oficial MXFP4+BF16 | 58,02 GB | MoE 95B/6,7B activos | 0 (referencia) | 87,78 tok/s | Apache 2.0 | llama.cpp compatible |
+| ISTA GSQ-RCO IQ3_XXS | 37,01 GB | Cuantización estándar GGUF | 0,05382 | 98,34 tok/s | Apache 2.0 | llama.cpp |
+| Strata Ultra | 50,70 GB | Cuantización GGUF | 0,0264 (top-64 KLD) | no disponible | no disponible | no disponible |
+| Strata Compact | 38,15 GB | Cuantización GGUF | 0,1421 (top-64 KLD) | no disponible | no disponible | no disponible |
 
-\* Valores end-to-end con top-64 LB. Frente a Strata Compact, EM-Compact ofrece un KLD de WT2 casi tres veces menor con un tamaño prácticamente idéntico. Frente a ISTA IQ3_XXS, las tres variantes E-Means mejoran el KLD en ambos dominios, aunque ISTA presenta mayor velocidad de prefill (1.901,5 tok/s frente a 1.539–1.646).
+Advertencia de comparabilidad: las cifras de E-Means e ISTA provienen de una evaluación en PyTorch con vocabulario completo, mientras que las de Strata son resultados end-to-end con KLD sobre los 64 logits más probables, lo que subestima la divergencia real.
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad de motor**: los GGUF no funcionan en llama.cpp estándar; sin el fork `llama.cpp-emeans` v0.6.0 o posterior, los ficheros son inutilizables. Esto condiciona cualquier integración existente basada en llama.cpp, Ollama o vLLM.
-- **Licencia**: los pesos del modelo base se publican como Apache-2.0, pero la información sobre atribuciones o avisos adicionales del fork de cuantización no está disponible; conviene revisar los términos del repositorio antes de uso comercial.
-- **Idiomas**: no se declara ningún idioma soportado en los metadatos. No debe asumirse un buen rendimiento multilingüe sin evaluarlo.
-- **Riesgo de alucinación**: no disponible en la información proporcionada; no se han publicado evaluaciones de sesgo, toxicidad o robustez.
-- **Deriva de calidad**: las mediciones muestran un Top-1 de coincidencia con los logits oficiales de entre el 89% y el 93%, es decir, existe degradación medible frente a los pesos completos; en tareas de código sensible conviene validar con la variante EM-MX8.
-- **Reproducibilidad de benchmarks**: la model card advierte explícitamente de que las mediciones en PyTorch con vocabulario de 262K no deben mezclarse con las mediciones end-to-end de Roland CUDA; los números no son directamente comparables entre tablas.
-- **Adopción mínima**: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el conjunto de cuantizaciones E-Means no parece contar con validación independiente fuera de la auditoría declarada por el propio autor (94/100 PASS).
-- **Contexto no documentado**: no se especifica la longitud máxima de contexto soportada por el modelo base; los valores de `-c 32768` y `-c 16384` de los ejemplos son ajustes de despliegue, no una especificación verificada.
+- Requisito de motor propietario: los archivos no funcionan en llama.cpp estándar; dependen de Roland, lo que limita el despliegue en infraestructuras que solo admiten llama.cpp, vLLM, Ollama o TGI.
+- Estado de desarrollo del motor: la documentación indica que el motor se actualiza con frecuencia; las cifras de rendimiento corresponden a la versión etiquetada internamente como v0.6.1 del motor, no a la última publicada.
+- Pérdida de calidad medible: la cuantización introduce divergencia KL de 0,031 (EM-MX8) a 0,051 (EM-Compact) y reduce la coincidencia Top-1 respecto al modelo oficial al 89-91%, además de degradar el enrutamiento de expertos (Router Match 91,85-93,52%).
+- Datos no disponibles relevantes para producción: no consta la longitud de contexto nativa del modelo base, la lista de idiomas soportados, ni resultados en benchmarks de tarea estándar, por lo que la calidad en tareas específicas (código seguro, matemáticas, seguimiento de instrucciones) no está verificada.
+- Licencia: Apache 2.0 heredada del modelo base; no se especifican restricciones adicionales por parte del cuantizador, pero conviene revisar las condiciones del proyecto罗兰 (MIT) y de los pesos base Mistral.
+- Riesgo de alucinación inherente a modelos de lenguaje de 95B cuantizados; la información no incluye evaluación de alucinación ni de seguridad.
+- Reputación de la publicación: la ficha de Hugging Face registra 0 likes y una antigüedad de dos días, con un solo autor como cuantizador; el proyecto罗兰 es independiente del repositorio oficial de llama.cpp, lo que introduce un riesgo de mantenimiento.
+- Soporte de Linux AMD dependiente de ROCm 10.2 del sistema, una versión no estándar que puede complicar el despliegue en clústeres.
+- No se dispone de datos de latencia ni throughput en GPUs de consumo, donde el cache de expertos provoca transferencias constantes entre VRAM y RAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/olnnn/NemoChonk-Nano-95B-EMEANS
+- Ficha del modelo en Hugging Face: https://huggingface.co/olnnn/NemoChonk-Nano-95B-EMEANS
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Motor llama.cpp-emeans (release v0.6.0-emeans): https://github.com/olsn-bit/llama.cpp-emeans/releases/tag/v0.6.0-emeans
-- Repositorio llama.cpp-emeans: https://github.com/olsn-bit/llama.cpp-emeans
-- Fichero EM-MX8: https://huggingface.co/olnnn/NemoChonk-Nano-95B-EMEANS/resolve/main/NemoChonk-Nano-95B-EM-MX8.gguf
-- Fichero EM-SMP: https://huggingface.co/olnnn/NemoChonk-Nano-95B-EMEANS/resolve/main/NemoChonk-Nano-95B-EM-SMP.gguf
-- Fichero EM-Compact: https://huggingface.co/olnnn/NemoChonk-Nano-95B-EMEANS/resolve/main/NemoChonk-Nano-95B-EM-Compact.gguf
+- Repositorio del motor罗兰: https://github.com/olsn-bit/roland-engine
+- Releases del motor罗兰: https://github.com/olsn-bit/roland-engine/releases/tag/v0.6.4-emeans
+- Últimas releases del motor: https://github.com/olsn-bit/roland-engine/releases/latest
+- llama.cpp (base del motor): https://github.com/ggml-org/llama.cpp
+- Pesos EM-MX8: https://huggingface.co/olnnn/NemoChonk-Nano-95B-EMEANS/resolve/main/NemoChonk-Nano-95B-EM-MX8.gguf
+- Pesos EM-SMP: https://huggingface.co/olnnn/NemoChonk-Nano-95B-EMEANS/resolve/main/NemoChonk-Nano-95B-EM-SMP.gguf
+- Pesos EM-Compact: https://huggingface.co/olnnn/NemoChonk-Nano-95B-EMEANS/resolve/main/NemoChonk-Nano-95B-EM-Compact.gguf

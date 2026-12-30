@@ -22,8 +22,8 @@
     "text-generation",
     "pl",
     "en",
-    "base_model:SlayerLab/Slayer1B-1.11-GQA-checkpoints",
-    "base_model:finetune:SlayerLab/Slayer1B-1.11-GQA-checkpoints",
+    "base_model:FabrykaAI/Slayer1B-1.11-GQA-checkpoints",
+    "base_model:finetune:FabrykaAI/Slayer1B-1.11-GQA-checkpoints",
     "region:us"
   ],
   "likes": 5,
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Slayer1B-1.12",
+  "renamed_at": "2026-12-30T06:30:01.943Z",
   "benchmarks": [],
   "sources": []
 }

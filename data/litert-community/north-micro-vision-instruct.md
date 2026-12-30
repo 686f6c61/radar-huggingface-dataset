@@ -1,90 +1,86 @@
 # litert-community/North-Micro-Vision-Instruct
 
 ## Resumen
-North-Micro-Vision-Instruct es un modelo de vision-lenguaje (VLM) desarrollado por Cohere Labs, de 2.48B parametros, que combina un codificador visual SigLIP2-SO400M-scale de 400M con un decodificador Cohere de 2B. Esta ficha corresponde a la conversion comunitaria a formato LiteRT-LM (`.litertlm`) publicada por litert-community, pensada para inferencia on-device de imagen y texto en moviles, Macs y CPUs mediante el runtime LiteRT-LM de Google. Es el primer modelo de la familia Cohere en este formato, lo que permite ejecutar un VLM completo sin conexion en un telefono.
+North-Micro-Vision-Instruct es un modelo de visión-lenguaje (VLM) de 2,48B parámetros desarrollado por Cohere Labs y redistribuido por la comunidad litert-community en formato LiteRT-LM (`.litertlm`) para inferencia local en dispositivos. Combina un tower de visión SigLIP2-SO400M (400M, con encoder estilo Qwen3-VL y fusores DeepStack) con un decoder Cohere de 2B, entrenado para 11 idiomas. El problema que resuelve es llevar capacidades multimodales de imagen y texto a móviles, portátiles y CPUs sin depender de la nube.
 
-La relevancia ahora radica en que demuestra que un VLM multimodal de 2.48B cabe en un dispositivo movil con 2-3 GB de pesos cuantizados y velocidades de decodificacion de 10-23 tokens/s. La conversion se ofrece en dos variantes principales: `wi8` (3.07 GB, pesos int8) y `int4` (2.19 GB), ademas de un archivo especifico para GPU de Mac.
+Es relevante ahora porque se trata del primer modelo de la familia Cohere convertido a LiteRT-LM, el runtime de Google AI Edge, y se publican mediciones reales en silicio de consumo: por ejemplo, 10,4 tok/s de decode y 280 tok/s de prefill en el GPU de un Galaxy S26, o 13,6 tok/s de decode y 685 ms de TTFT en un iPhone 17 Pro. La ventana de contexto en las pruebas publicadas es de 2.048 tokens y los archivos ocupan entre 2,19 GB (int4) y 3,07 GB (wi8), lo que permite ejecutarlo íntegramente en un teléfono o en el GPU de un Apple M5 Max.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (decodificador Cohere) + ViT de 27 bloques para vision con mergers DeepStack |
-| Parametros totales | 2.48B (400M torre de vision + 2B decodificador) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 (wi8), int4 |
-| Idiomas soportados | 11 idiomas segun el modelo base (no se listan individualmente) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM) |
+| Arquitectura | VLM transformer: tower de visión SigLIP2-SO400M (encoder estilo Qwen3-VL con DeepStack mergers) + decoder Cohere de 2B |
+| Parametros totales | 2.480 millones (2,48B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens en las pruebas publicadas; no se documenta un límite máximo oficial |
+| Tipos de cuantizacion | int4 (2,19 GB) y wi8 (3,07 GB); variante wi8 específica para GPU de Mac (3,04 GB) |
+| Idiomas soportados | 11 idiomas (conjunto exacto no disponible) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | LiteRT-LM (`.litertlm`), derivado del modelo base en safetensors de CohereLabs |
 
 ## Arquitectura y entrenamiento
-El modelo base es CohereLabs/North-Micro-Vision-Instruct, un VLM de 2.48B parametros. Su torre visual es un ViT de 27 bloques (hidden 1152, 16 cabezas, patch 16), a escala SigLIP2-SO400M y con arquitectura de codificador estilo Qwen3-VL, que procesa imagenes estaticas de 512x512 divididas en 1024 parches que se reducen mediante un merger 2x2 a 256 tokens de imagen. Incorpora DeepStack (tres embeddings de vision adicionales) que en la conversion se pliegan dentro del embedding de imagen unico. El decodificador es un transformer de 2B de Cohere. Segun la model card, fue entrenado para 11 idiomas.
+El modelo sigue una arquitectura híbrida visión-lenguaje: un tower de visión SigLIP2-SO400M de 400M parámetros, con encoder de estilo Qwen3-VL y fusores DeepStack, produce representaciones visuales que se inyectan en un decoder tipo transformer Cohere de 2.000M parámetros. La inferencia en LiteRT-LM utiliza la ruta `fast_vlm`, que permite adjuntar una imagen y formular una pregunta para obtener una respuesta fundamentada completamente en el dispositivo. El archivo `_wi8_mac_gpu_v0200.litertlm` contiene los mismos pesos del archivo wi8 copiados número a número en un grafo con menos pasos por token.
 
-En la conversion a LiteRT-LM los pesos del ViT y del adaptador (patch merger y los tres mergers DeepStack sumados) se almacenan en int8. El archivo para Mac (`_mac_gpu_v0200`) reproduce las matrices del decodificador en un grafo con menos pasos por token; segun la model card, en un Apple M5 Max genera respuestas 1.88 veces mas rapido y procesa un prompt de 1024 tokens 1.40 veces mas rapido que el archivo `wi8` original (contexto de 2048 tokens, solo texto, LiteRT-LM 0.21.0). No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF/DPO del modelo base.
+No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo base es `CohereLabs/North-Micro-Vision-Instruct` y esta conversión realizada por litert-community es cuantizada y empaquetada para LiteRT-LM, no un reentrenamiento.
 
 ## Capacidades
-- Generacion de texto condicionada por imagen (image-text-to-text).
-- Preguntas y respuestas sobre imagenes ("grounded" segun la model card: adjuntar imagen, preguntar y obtener respuesta en el propio dispositivo).
-- Razonamiento visual basico y descripcion de contenido fotografico.
-- Procesamiento multimodal integrado en un unico flujo `fast_vlm` de LiteRT-LM.
-- Soporte multilingue limitado a los 11 idiomas del modelo base (no se detallan).
-- Ejecucion completamente on-device sin conexion.
-- No se documentan capacidades de tool calling, function calling, agentes, audio o modo de razonamiento extendido.
+- Generación de texto e imagen-texto a texto (pipeline `image-text-to-text`).
+- Respuesta a preguntas sobre imágenes adjuntas con grounding visual (ruta `fast_vlm`).
+- Conversación multimodales en varios turnos dentro del contexto disponible.
+- Soporte multilingüe en 11 idiomas.
+- Ejecución 100 % local en teléfonos, Mac y CPU de PC.
+- No se documenta explícitamente tool calling, function calling, modo de razonamiento ni capacidades de audio en la información proporcionada.
 
 ## Casos de uso
-- Asistencia visual en movil sin conexion: el modelo procesa una foto con la camara del telefono y responde preguntas sobre ella en local; adecuado por el tamano de 2.19-3.07 GB y las velocidades medidas en Galaxy S26 e iPhone 17 Pro.
-- Accesibilidad para personas con discapacidad visual: lectura y descripcion de imagenes en tiempo real en un dispositivo portatil, sin enviar datos a la nube.
-- Analisis de documentos o etiquetas en campo: tecnicos que fotografian etiquetas, placas o manuales en entornos sin conectividad y necesitan una interpretacion en dispositivo.
-- Clasificacion y filtrado de imagenes en el borde: preprocesado visual en aplicaciones de galeria o mensajeria antes de subir contenido, reduciendo consumo de red y preservando privacidad.
-- Prototipado rapido de aplicaciones VLM con LiteRT-LM: desarrolladores que necesitan probar interacciones imagen-texto en Mac (GPU) o Android/iOS con el runtime oficial de Google.
-- Educacion interactiva offline: aplicaciones de estudio que permiten fotografiar un diagrama o problema y obtener explicaciones, funcionando en dispositivos sin red.
-- Inferencia en CPU de PC o portatil: uso del archivo `wi8` como opcion sin GPU dedicada para demos y pruebas de integracion.
+- Asistencia visual en el móvil sin conexión: describir una foto, leer un cartel o interpretar un recibo directamente en el teléfono. Es adecuado porque los archivos int4 (2,19 GB) y wi8 (3,07 GB) caben en memoria de un dispositivo de gama alta y se ejecutan a 10-23 tok/s.
+- Accesibilidad en tiempo real: etiquetado de escenas y objetos en el dispositivo para personas con discapacidad visual, gracias a la baja latencia (TTFT de 685-810 ms en iPhone 17 Pro y Galaxy S26).
+- Gestión documental en el borde: extracción de información de formularios, facturas o tickets en un dispositivo sin enviar imágenes a la nube, útil por privacidad y cumplimiento normativo.
+- Inspección de calidad en campo: un operario toma una foto de una pieza o etiqueta y el modelo responde sobre defectos o texto visible en un dispositivo de mano.
+- Prototipado rápido de VLM en portátiles Mac: el archivo `_wi8_mac_gpu_v0200.litertlm` ofrece 1,88 veces más velocidad de escritura y 1,40 veces más rapidez de lectura de prompt que el wi8 estándar en un M5 Max con contexto de 2.048 tokens.
+- Aplicaciones educativas interactivas: tutor que responde preguntas sobre diagramas, mapas o ilustraciones en un iPad o teléfono con procesamiento local.
+- Robots o dispositivos IoT con GPU integrada: identificación de objetos y respuestas breves de texto en entornos sin conectividad estable.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card si reporta mediciones de rendimiento en dispositivo, resumidas a continuacion:
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se han publicado mediciones de rendimiento en dispositivo:
 
-| Dispositivo | Runtime | Precision | Decode | Prefill | TTFT | Notas |
-|---|---|---|---|---|---|---|
-| Galaxy S26 (GPU) | LiteRT-LM 0.16.0 | wi8 (archivo temprano) | 10.4 tok/s | 280 tok/s | 810 ms | Prompt de 199 tokens; 1380 ops delegadas |
-| iPhone 17 Pro (GPU) | LiteRT-LM 0.16.0 | wi8 (archivo temprano) | 13.6 tok/s | 244 tok/s | 685 ms | 1380 ops delegadas |
-| Pixel 8a (GPU) | LiteRT-LM 0.16.1 | wi8 (archivo temprano) | No disponible | No disponible | No disponible | 1380 ops delegadas |
-| Galaxy S26 (GPU) | LiteRT-LM 0.19.0 | int4 (16-11-2026) | 23.3 tok/s | 241 tok/s (1024 tokens) | No disponible | Mediana iteraciones 2-3, dos ejecuciones |
-| Apple M5 Max | LiteRT-LM 0.21.0 | archivo Mac v0200 | 1.88x vs wi8 | 1.40x vs wi8 | No disponible | Solo texto, contexto 2048 tokens |
-
-El archivo int4 decodifica 1.7-1.9 veces mas rapido que la version int4 anterior en Galaxy S26, con un incremento de 5-15 % en prefill. En el demo de cuatro preguntas sobre fotos, el archivo Mac respondio las cuatro mientras que el int4 respondio tres.
+| Dispositivo y configuración | Decode | Prefill | TTFT | Notas |
+|---|---:|---:|---:|---|
+| Galaxy S26, LiteRT-LM 0.16.0, GPU, archivo wi8 anterior | 10,4 tok/s | 280 tok/s | 810 ms | 1.380 ops delegadas; prompt de 199 tokens |
+| iPhone 17 Pro, LiteRT-LM 0.16.0, GPU, archivo wi8 anterior | 13,6 tok/s | 244 tok/s | 685 ms | 1.380 ops delegadas |
+| Pixel 8a, LiteRT-LM 0.16.1, GPU | no disponible | no disponible | no disponible | 1.380 ops delegadas |
+| Galaxy S26, LiteRT-LM 0.19.0, GPU, int4 (2026-11-16) | 23,3 tok/s | 241 tok/s (1.024 tokens) | no disponible | mediana de iteraciones 2-3 sobre dos ejecuciones |
+| Apple M5 Max, LiteRT-LM 0.21.0, GPU, archivo Mac wi8 | 1,88x frente a wi8 estándar | no disponible | no disponible | lectura de prompt 1.024 tokens 1,40x más rápida; contexto 2.048, solo texto |
+| Apple M5 Max, LiteRT-LM 0.21.0, GPU, int4 | 1,19x frente al archivo Mac wi8 | no disponible | no disponible | respondió 3 de 4 preguntas de foto del demo |
 
 ## Requisitos de hardware
-- VRAM/almacenamiento de pesos: 2.19 GB (int4) o 3.04-3.07 GB (wi8 / archivo Mac).
-- GPU moviles: Galaxy S26 (Snapdragon SM8850), Pixel 8a/9 Pro e iPhone 17 Pro con todos los operadores delegados en GPU.
-- Mac con GPU Apple: archivo `_mac_gpu_v0200` optimizado; requiere LiteRT-LM 0.20.0 o superior. Con versiones 0.19 usar el archivo `wi8`.
-- CPU de PC: usar `North-Micro-Vision-Instruct_wi8.litertlm`; no hay pruebas publicadas de GPU de PC.
-- No cabe en GPUs consumer de sobremesa con proposito general de inferencia estandar porque el formato `.litertlm` esta disenado para el runtime LiteRT-LM, no para vLLM o llama.cpp.
-- Opciones de despliegue: LiteRT-LM (unica libreria soportada, segun la libreria declarada).
-- Latencia/throughput estimados: 10.4-13.6 tok/s decode con wi8 en moviles (versiones 0.16.x) y 23.3 tok/s con int4 en Galaxy S26 (0.19.0); TTFT 685-810 ms en iPhone 17 Pro y Galaxy S26.
+- VRAM/RAM: los archivos pesan 2,19 GB (int4), 3,04 GB (Mac wi8) y 3,07 GB (wi8); se necesita memoria adicional para caché KV y estado del runtime. En Galaxy S26, la asignación GPU del dispositivo (`kgsl_page_alloc`) subió 6,02 GB con el int4 del 2026-11-16 (4,74 GB con la versión anterior).
+- GPU recomendadas: Snapdragon SM8850 (Galaxy S26), Tensor de Pixel 8a y Pixel 9 Pro, Apple Silicon (M5 Max medido) o GPU de iPhone 17 Pro. No hay pruebas publicadas en GPU de PC.
+- Cabe en GPU de consumo: sí, en teléfonos de gama alta y portátiles Mac; el archivo Mac cargó y respondió en GPU de Galaxy S26 y Pixel 9 Pro con LiteRT-LM 0.21.0, aunque sin medición de velocidad.
+- Despliegue: el runtime nativo es LiteRT-LM (versión 0.20.0 o superior para el archivo Mac; 0.19.0 mínimo para el int4). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: 10,4 a 23,3 tok/s de decode y 241 a 280 tok/s de prefill en móviles; TTFT de 685-810 ms. En Mac M5 Max el archivo Mac es 1,88 veces más rápido escribiendo que el wi8 estándar.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| North-Micro-Vision-Instruct (LiteRT-LM) | 2.48B (400M vision + 2B decoder) | No disponible | `.litertlm` / LiteRT-LM | Apache-2.0 | Hugging Face (litert-community) |
-| CohereLabs/North-Micro-Vision-Instruct (modelo base) | 2.48B | No disponible | Pesos originales Cohere | Apache-2.0 (segun base_model) | Hugging Face |
-| Otros VLM on-device en LiteRT-LM | No disponible | No disponible | `.litertlm` | No disponible | No disponible |
+No hay modelos comparables documentados en la información proporcionada. Como referencia directa, el archivo base publicado por CohereLabs (`CohereLabs/North-Micro-Vision-Instruct`) es el original sin convertir a LiteRT-LM, y la variante `int4.litertlm` es la alternativa compacta dentro del mismo repositorio.
 
-No se dispone de datos de benchmarks comparativos frente a alternativas como Gemma 3n, Phi-3.5-Vision o Qwen2-VL en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| litert-community/North-Micro-Vision-Instruct (wi8) | 2,48B | 2.048 en pruebas | Apache 2.0 | LiteRT-LM (teléfono, Mac, CPU) |
+| litert-community/North-Micro-Vision-Instruct (int4) | 2,48B | 2.048 en pruebas | Apache 2.0 | LiteRT-LM (teléfono, Mac) |
+| CohereLabs/North-Micro-Vision-Instruct | 2,48B | no disponible | Apache 2.0 (según modelo base) | safetensors |
 
 ## Limitaciones y advertencias
-- Riesgo de alucinacion en descripciones visuales, especialmente con imagenes de baja resolucion (entrada fija a 512x512 y solo 256 tokens de imagen).
-- No se documentan sesgos especificos del modelo base; al proceder de Cohere Labs conviene asumir los sesgos habituales de datos web.
-- Contexto maximo no documentado; las mediciones usan contexto de 2048 tokens, lo que limita conversaciones largas o imagenes multiples.
-- Idiomas soportados listados como 11 pero sin identificacion; el rendimiento fuera de esos idiomas no esta verificado.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base.
-- ElRepo es de 28.5 GB por incluir multiples cuantizaciones; descargar solo el archivo necesario.
-- El archivo int4 puede responder peor que wi8 en tareas visuales (3 de 4 preguntas en el demo).
-- El archivo Mac depende de LiteRT-LM 0.20.0 o posterior; con 0.19 no es compatible.
-- Estas conversiones son comunitarias: no hay garantia de soporte oficial de Cohere ni de Google.
-- No se ha medido el rendimiento en GPU de PC.
+- El archivo int4 respondió correctamente 3 de 4 preguntas de foto del demo del autor; el archivo wi8 las respondió todas. En tareas visuales sensibles a precisión, preferir el wi8.
+- La cuantización int4 puede degradar el razonamiento visual y textual frente al modelo original; no se han publicado métricas de evaluación de calidad.
+- No se han publicado datos de benchmarks académicos que permitan estimar alucinación, sesgos o rendimiento por idioma.
+- La ventana de contexto documentada en las pruebas es de 2.048 tokens; contextos más largos no están verificados.
+- La compatibilidad depende estrictamente de la versión de LiteRT-LM (0.19.0 en adelante; 0.20.0 para el archivo Mac; 0.19.0 para el int4 del 2026-11-16). El archivo int4 fue reemplazado el 2026-12-14 (UTC); descargas parciales anteriores deben reiniciarse con SHA-256 `84cdd6fb38730d7ac05c51bca44d4c92a32208e5f8bc7dfc13401b8aeb34b511`.
+- El archivo Mac no se ha medido en el GPU de un PC; en el GPU de un teléfono cargó con LiteRT-LM 0.21.0, pero no hay datos de velocidad.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos del modelo base de CohereLabs para confirmar que no añaden restricciones adicionales.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/litert-community/North-Micro-Vision-Instruct
+- Hugging Face: https://huggingface.co/litert-community/North-Micro-Vision-Instruct
+- Archivo wi8: https://huggingface.co/litert-community/North-Micro-Vision-Instruct/blob/main/North-Micro-Vision-Instruct_wi8.litertlm
+- Archivo Mac wi8: https://huggingface.co/litert-community/North-Micro-Vision-Instruct/blob/main/North-Micro-Vision-Instruct_wi8_mac_gpu_v0200.litertlm
 - Modelo base: https://huggingface.co/CohereLabs/North-Micro-Vision-Instruct
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Registro edge-compat (mediciones): https://github.com/john-rocky/edge-compat/blob/main/cards/north-micro-vision-instruct-wi8/CARD.md
+- Tarjeta edge-compat con mediciones: https://github.com/john-rocky/edge-compat/blob/main/cards/north-micro-vision-instruct-wi8/CARD.md

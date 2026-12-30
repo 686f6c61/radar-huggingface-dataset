@@ -2,105 +2,103 @@
 
 ## Resumen
 
-Selenite-Qwen4-35B-A3B-Abliterated-Clear es un fine-tune del modelo MoE multimodal Qwen/Qwen4-35B-A3B (35.000 millones de parámetros totales, 3.000 millones activos), publicado por Tsotchke-Corporation. Se trata de una variante "abliterated" (eliminación de mecanismos de rechazo mediante ablación de rangos arbitrarios, ARA) realizada en BF16 puro con un proceso de optimización Optuna de 100 ensayos, de los cuales se seleccionó el ensayo 47 con una divergencia KL de 0,1727 y una tasa de rechazo declarada de 0/100 en el conjunto `mlabonne/harmful_behaviors`.
+Selenite-Qwen4-35B-A3B-Abliterated-Clear es una variante "abliterated" (sin mecanismos de rechazo) del checkpoint multimodal Qwen/Qwen4-35B-A3B, publicada por Tsotchke Corporation el 15 de diciembre de 2026. El modelo base es un transformer MoE de 35.000 millones de parametros totales y 3.000 millones activos, con 40 capas, 256 expertos enrutados, vision multimodal, Per-Layer Embeddings y Multi-Token Prediction. Esta version concreta ha sido sometida a un proceso de abliteracion (Heretic v2.1.0, Trial 47) y empaquetada con compresion sin perdida GeoRefine BCTX v2.
 
-El modelo conserva la arquitectura original: 40 capas transformer con 256 expertos enrutados, contexto nativo de 1 millón de tokens, visión multimodal, Per-Layer Embeddings (PLE) y 31 cabezas de predicción multi-token (MTP) para decodificación especulativa. La particularidad del repositorio es que distribuye los pesos en un formato comprimido propietario (GeoRefine `BCTX v2`) que reduce el checkpoint de 113,68 GB a 74,55 GB con una garantía declarada de compresión sin pérdida bit a bit (0 bits alterados), pensado para que el modelo quepa en una única GPU de 96 GB.
+El checkpoint resultante ocupa 74,55 GB en el repositorio frente a los 113,68 GB del BF16 restaurado (factor 1,5249x), lo que permite servirlo en una unica GPU de 96 GB con 26,16 GiB de margen. Se distribuye en un formato comprimido propietario que requiere georefine-runtime >=3.9.0 y una decodificacion bit-exacta a safetensors BF16 antes de usar vLLM, SGLang, Transformers, MLX o llama.cpp.
 
-Su relevancia actual radica en dos factores: por un lado, ofrece una versión sin rechazos explícitos de un modelo MoE de 35B con contexto de 1M y capacidades multimodales, orientada a investigación sobre alineación y a despliegues que requieren baja tasa de negativas; por otro, introduce un esquema de compresión lossless que reduce a la mitad el requisito de VRAM en inferencia sin degradar los pesos.
+Su relevancia radica en que combina tres elementos poco habituales: una ventana nativa de 1M tokens, preservacion de los 31 cabezales de decodificacion especulativa `mtp.*` (1.466/1.466 tensores verificados) y la eliminacion de rechazos (0/100 segun el autor, KL = 0,1727), todo bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con 40 capas, 256 expertos enrutados, Per-Layer Embeddings (PLE) y Multi-Token Prediction (MTP) |
-| Parametros totales | 35B |
-| Parametros activos | 3B (MoE, 35B-A3B) |
-| Longitud de contexto | 1M tokens (nativo) |
-| Tipos de cuantizacion | BF16 (bit-exact, 10,495 bpw); variantes certificadas `BW16-Pack6` en repos hermanos (34,46 GB) |
-| Idiomas soportados | en, zh, multilingual (segun tags de la model card) |
+| Arquitectura | Transformer MoE multimodal (Qwen4 MoE, 40 capas, 256 expertos enrutados, Per-Layer Embeddings, Multi-Token Prediction) |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | 1M tokens (nativa, segun el autor) |
+| Tipos de cuantizacion | BF16 (bit-exact, sin cuantizacion con perdida); empaquetado BCTX v2 sin perdida; familia MLX E4M8 en Metal |
+| Idiomas soportados | en, zh, multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GeoRefine `BCTX v2` (comprimido bit-exact, 74,55 GB / 69,43 GiB); restaurable a `.safetensors` BF16 estándar (113,68 GB) |
+| Formato de pesos | BCTX v2 empaquetado (requiere georefine-runtime >=3.9.0) que restaura a safetensors BF16 estandar |
+
+Datos adicionales: tamano del repositorio 74,5 GB (74,55 GB comprimidos, 113,68 GB restaurados en BF16); pipeline `image-text-to-text`; libreria `transformers`; 233 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, 40 capas y 256 expertos enrutados. Incluye Per-Layer Embeddings (PLE) para gestionar embeddings por capa con colocación nativa en CPU, y 31 cabezas `mtp.*` de Multi-Token Prediction que habilitan decodificación especulativa. Es multimodal (pipeline `image-text-to-text`) y soporta contexto nativo de 1 millón de tokens.
+El modelo deriva de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con 40 capas y 256 expertos enrutados que activa unicamente 3B de los 35B parametros por token, lo que reduce el coste de inferencia manteniendo la capacidad de representacion. Incluye capacidades multimodales (entrada de imagen y texto), Per-Layer Embeddings y cabeceras de Multi-Token Prediction, un mecanismo de decodificacion especulativa que predice varios tokens por paso. Los 31 cabezales `mtp.*` se conservan intactos tras el postprocesado.
 
-El fine-tune realizado por Tsotchke-Corporation es una ablación de rechazos ("abliteration") ejecutada en BF16 nativo sobre una NVIDIA RTX PRO 6000 Blackwell de 96 GB, con 100 ensayos Optuna Pareto y placement CPU-PLE para mantener las 40 capas en GPU sin cuantización. La ablación de rangos arbitrarios (ARA) se restringió a las capas 15 a 37 con `preserve_good_behavior_weight = 0.7919`, y el ensayo seleccionado (47) redujo la divergencia KL de 2,8444 a 0,1727. Se restauraron y verificaron los 31 tensores `mtp.*` (1,72 GB) que `save_pretrained()` de transformers descarta silenciosamente. La compresión `BCTX v2` reduce el checkpoint a 74,55 GB (factor 1,5249×) con 0 bits alterados en los 1.466 tensores.
+El postentrenamiento aplicado por Tsotchke Corporation no es un finetune supervisado clasico, sino un proceso de abliteracion con Heretic v2.1.0 (Trial 47): se modifican las direcciones de los pesos asociadas al rechazo de peticiones, reportando 0/100 respuestas de rechazo y una divergencia KL de 0,1727 respecto al modelo original. Sobre esa version se aplica una compresion GeoRefine BCTX v2 declarada como lossless (0 bit flips, factor 1,5249x) verificada bit a bit en los 1.466 tensores. No se dispone de informacion sobre el dataset de preentrenamiento, el numero de tokens, ni sobre si el modelo base uso RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso.
-- Generación de código (HumanEval pass@1 declarado de 92,5%).
-- Razonamiento matemático (GSM8K exact match declarado de 90,62%).
-- Conocimiento de mundo y razonamiento científico (MMLU 79,5%, ARC-Challenge 94%).
-- Capacidades multimodales de visión (pipeline `image-text-to-text`).
-- Contexto largo de hasta 1 millón de tokens.
-- Decodificación especulativa mediante 31 cabezas MTP conservadas.
-- Soporte multilingüe (inglés, chino y otros).
-- Comportamiento "refusal-free" declarado (0/100 en `mlabonne/harmful_behaviors`).
-- Integración con transformers, vLLM, MLX y llama.cpp (mediante restauración a safetensors).
+- Generacion de texto, razonamiento y conocimiento general (etiquetas `reasoning`, `conversational`).
+- Generacion y edicion de codigo, con resultados declarados de 92,5% pass@1 en HumanEval (N=40, ejecucion real).
+- Razonamiento matematico (GSM8K 90,62% exact match en modo greedy).
+- Vision: pipeline `image-text-to-text`, con soporte de entrada de imagenes junto a texto.
+- Uso agentico: etiquetas `agentic` y soporte de MTP para decodificacion especulativa; la model card no detalla tool calling explicitamente.
+- Multilingue: ingles, chino y otros idiomas (etiqueta `multilingual`).
+- Contexto muy largo: ventana nativa de 1M tokens, adecuada para documentos extensos y conversaciones de muchos turnos.
+- Modo sin rechazos (abliterated): no aplica filtros de rechazo segun el autor (0/100 refusals), lo que permite generar contenido que el modelo original rechazaria.
+- Decodificacion especulativa con los 31 cabezales `mtp.*` conservados para acelerar la generacion.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la ablación ARA sobre la tasa de rechazos y la divergencia KL, comparando directamente con el repositorio hermano no ablacionado (`Selenite-Qwen4-35B-A3B-Clear`) y con el Qwen4 original.
-- Asistente de código en pipelines de CI/CD: con 3B parámetros activos y 92,5% en HumanEval, puede ejecutarse en una GPU de 96 GB y atender revisiones de código, generación de tests y explicación de diffs con latencia reducida gracias a la decodificación especulativa MTP.
-- Análisis de documentos largos y bases de código completas: el contexto de 1M tokens permite ingerir repositorios enteros o informes extensos en una sola pasada, útil para resúmenes estructurados y búsqueda semántica sobre el documento.
-- Atención al cliente y diálogo multi-turno: el modelo mantiene conversaciones largas con memoria de contexto amplia y, al ser refusal-free, evita negativas innecesarias en dominios sensibles pero legítimos (legal, médico, financiero) donde otros modelos filtran en exceso.
-- Procesamiento multimodal de documentos: al aceptar imagen y texto, puede extraer información de capturas, diagramas y PDFs escaneados combinados con instrucciones textuales largas.
-- Despliegue en una única GPU de 96 GB: la compresión bit-exact permite servir el modelo en una A100 80GB no cabe, pero sí en H100 96GB, RTX PRO 6000 Blackwell 96GB o GPUs con 96 GB o más, dejando ~26 GiB para KV cache y activaciones.
-- Evaluación comparativa de formatos de compresión: útil para validar que la restauración `BCTX v2` a safetensors produce pesos idénticos bit a bit y que el rendimiento downstream no se degrada.
+- Atencion al cliente automatizada: con 1M tokens de contexto nativo, el modelo puede mantener conversaciones multi-turno largas con historial completo y documentos de soporte adjuntos sin truncar.
+- Generacion de codigo en produccion: el 92,5% de pass@1 en HumanEval y la arquitectura MoE activando 3B parametros lo hacen viable como asistente de codigo en pipelines de CI/CD con latencia contenida.
+- Analisis de documentos legales o academicos: el contexto de 1M tokens permite procesar informes completos o libros en una sola pasada para resumen, extraccion y preguntas sobre el contenido.
+- Revision de codigo y analisis de repositorios: el modelo multimodal puede procesar capturas de interfaz o diagramas junto a texto y codigo en tareas de depuracion.
+- Investigacion sobre alineacion y seguridad: la variante abliterated es un objeto de estudio util para medir el efecto de la eliminacion de rechazos sobre utilidad, sesgo y seguridad, comparandola con el modelo base.
+- Generacion de contenido creativo sin restricciones: para escritura creativa, worldbuilding o guiones donde el filtrado del modelo original limita la salida.
+- Razonamiento sobre conjuntos de datos privados de gran volumen: el modelo, desplegado en vLLM sobre una GPU de 96 GB, puede servir como motor de analisis interno sin enviar datos a terceros.
+- Evaluacion de cuantizacion y compresion: el paquete BCTX v2 permite comparar la inferencia bit-exact BF16 frente a variantes cuantizadas (por ejemplo la version Facet de 32,09 GiB).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados):
+Resultados declarados por el autor del modelo (no verificados de forma independiente, `verified: false`):
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| AI2 ARC-Challenge (test, N=200) | Accuracy | 94,0 |
-| MMLU (test, N=200 estratificado) | Accuracy | 79,5 |
-| HumanEval (test, N=40, ejecución real) | pass@1 | 92,5 |
-| GSM8K (test, N=64, greedy 1024 tokens) | Exact Match | 90,62 |
+| Benchmark | Configuracion | Metrica | Valor |
+|---|---|---|---|
+| ARC-Challenge | test, N=200 | Accuracy | 94,0% |
+| MMLU | test, N=200 estratificado | Accuracy | 79,5% |
+| HumanEval | test, N=40, ejecucion real | pass@1 | 92,5% |
+| GSM8K | test, N=64, greedy, 1024 tokens | Exact Match | 90,62% |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible. Las muestras son pequeñas (N entre 40 y 200), por lo que la incertidumbre estadística es considerable y los valores deben interpretarse con cautela.
+Nota: los tamanos de muestra son reducidos (N entre 40 y 200), por lo que la varianza de estas cifras es alta y no son comparables con evaluaciones completas. El autor reporta tambien 0/100 rechazos y KL = 0,1727 frente al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM en BF16 restaurado: ~113,68 GB de pesos, requiere 2× GPU de 80 GB o 1× GPU de 96 GB con margen limitado.
-- VRAM con formato `BCTX v2` comprimido: 74,55 GB (69,43 GiB), cabe en una única GPU de 96 GB dejando ~26 GiB para KV cache y activaciones.
-- Variante `Facet` (repositorio hermano): 34,46 GB (32,09 GiB), apta para GPU de 48 GB o Mac de 64 GB.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell 96 GB (usada por el autor para el fine-tune), H100 96 GB, A100 80 GB (solo con la variante Facet o cuantización adicional).
-- Consumer GPU: no cabe en RTX 4090 (24 GB) en BF16; la variante Facet de 34,46 GB tampoco cabe en 24 GB, por lo que sería necesaria cuantización adicional no publicada en este repositorio.
-- Opciones de despliegue: transformers (restaurando a safetensors), vLLM, SGLang, MLX y llama.cpp, según la model card; kernels nativos GeoRefine Clear.
-- Latencia y throughput: no disponibles en la información proporcionada; la decodificación especulativa MTP debería reducir la latencia frente a decodificación autoregresiva estándar, pero no se publican cifras.
+- VRAM estimada para inferencia: 69,43 GiB en BF16 restaurado (113,68 GB en disco), con 26,16 GiB de margen sobre una GPU de 96 GB. Requiere al menos 96 GB de VRAM o descargar a CPU/offload; el espacio en disco es de 74,55 GB para el paquete comprimido y 113,68 GB tras la restauracion (187 GB en total si se conservan ambos).
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB, configuracion verificada por el autor). Apple M2 Ultra con 192 GB de RAM unificada via Metal/MLX (familia Clear).
+- GPU de consumo: no cabe en GPUs consumer de 24-48 GB en BF16. Para entornos de 48 GB o Apple de 64 GB el autor recomienda la variante Selenite-Qwen4-35B-A3B-Abliterated-Facet (32,09 GiB de VRAM, 0/20 rechazos, 98,44% GSM8K, 92,5% HumanEval).
+- Opciones de despliegue: el paquete requiere `georefine-runtime>=3.9.0` y el script `package/decoder/pack_qwen4_clear_bctx.py` para restaurar safetensors BF16; despues se sirve con vLLM, SGLang, Transformers, MLX o llama.cpp. La model card muestra un ejemplo con `vllm serve ... --dtype bfloat16`.
+- Latencia y throughput: no se publican cifras medias de latencia ni tokens por segundo. El uso de MTP y de la arquitectura MoE (3B activos) reduce el coste por token, pero no hay numeros disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Selenite-Qwen4-35B-A3B-Abliterated-Clear | 35B totales / 3B activos | 1M | ARC 94,0 · MMLU 79,5 · HumanEval 92,5 · GSM8K 90,62 | Apache 2.0 | HF (74,55 GB) |
-| Selenite-Qwen4-35B-A3B-Clear (hermano, sin ablacionar) | 35B / 3B | 1M | No disponible en la información | Apache 2.0 | HF (74,55 GB) |
-| Selenite-Qwen4-35B-A3B-Abliterated-Facet (hermano, 48 GB) | 35B / 3B | 1M | GSM8K 98,44 · HumanEval 92,5 · 0/20 rechazos | Apache 2.0 | HF (34,46 GB) |
-| Qwen/Qwen4-35B-A3B (base) | 35B / 3B | 1M | No disponible en la información | Apache 2.0 | HF |
+| Selenite-Qwen4-35B-A3B-Abliterated-Clear | 35B totales / 3B activos | 1M | ARC 94%, MMLU 79,5%, HumanEval 92,5%, GSM8K 90,62% (muestras pequenas) | Apache 2.0 | HF, empaquetado BCTX v2 |
+| Selenite-Qwen4-35B-A3B-Abliterated-Facet | 35B / 3B activos | no disponible | 0/20 refusals, GSM8K 98,44%, HumanEval 92,5% | Apache 2.0 | HF, 32,09 GiB VRAM |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B / 3B activos | 1M | no disponible | Apache 2.0 | HF |
+| Otros modelos de ~35B MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han publicado en la información disponible comparativas con modelos de otros fabricantes de la misma categoría (por ejemplo, otros MoE de 30-40B con contexto largo).
+La comparativa se limita a las tres variantes de la familia Qwen4-35B-A3B conocidas a partir de la informacion disponible. No se dispone de datos de benchmarks de modelos de terceros de la misma categoria en esta ficha.
 
 ## Limitaciones y advertencias
 
-- La ablación de rechazos elimina mecanismos de negativa del modelo base; esto puede provocar respuestas a peticiones dañinas o sensibles que el Qwen4 original rechazaría, lo que exige filtros externos en producción.
-- El proceso de ablación introduce una divergencia KL de 0,1727 frente al modelo base; puede haber degradación sutil en tareas no medidas por los benchmarks declarados.
-- Los benchmarks publicados usan muestras pequeñas (N=40 a N=200) y no están verificados por terceros; los valores no son directamente comparables con evaluaciones completas de MMLU, HumanEval o GSM8K.
-- El formato de pesos `BCTX v2` no es estándar; requiere herramientas GeoRefine o restauración a safetensors antes de usar vLLM, SGLang o llama.cpp, lo que añade un paso de conversión y ~113 GB de espacio temporal.
-- El repositorio ocupa 74,5 GB; la descarga y el almacenamiento requieren infraestructura considerable.
-- Aunque la licencia es Apache 2.0, el modelo base Qwen4 puede tener términos de uso adicionales que conviene revisar antes de uso comercial.
-- Riesgo de alucinación estándar en modelos de este tamaño; con contexto de 1M tokens, la atención sobre posiciones lejanas puede degradarse.
-- El soporte multilingüe se declara en los tags (en, zh, multilingual) pero no se han publicado evaluaciones por idioma; el rendimiento en castellano no está medido.
-- La tasa de rechazo 0/100 se midió en un conjunto concreto (`mlabonne/harmful_behaviors`) y no garantiza ausencia de negativas en todos los dominios.
+- La abliteracion elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido dano, ilegal o sesgado. No es apto para despliegues de cara al publico sin filtros adicionales de entrada y salida.
+- La KL de 0,1727 frente al modelo base indica que la distribucion de salida se ha desplazado; el rendimiento puede degradarse en algunas tareas respecto al original, especialmente en casos que requieren adherencia estricta a politicas.
+- Los benchmarks declarados usan muestras muy pequenas (N=40 a N=200) y estan marcados como no verificados. No son fiables para comparaciones finas.
+- Alucinacion: no hay datos de tasas de alucinacion; el modelo hereda las limitaciones del base. Se recomienda validacion humana en tareas de codigo y matematicas en produccion.
+- Restricciones tecnicas: el paquete BCTX v2 no se carga directamente con `from_pretrained`; requiere decodificacion con georefine-runtime >=3.9.0 y un verificador de SHA-256 del `manifest.json` (hash declarado en la model card). Es una dependencia externa no estandar que anade una capa de vendor lock-in para el despliegue.
+- Requisitos de hardware elevados: 96 GB de VRAM en BF16, fuera del alcance de la mayoria de equipos de desarrollo; la ruta viable es la variante Facet o cuantizacion adicional (no incluida en este repo).
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; este modelo es una obra derivada de Qwen/Qwen4-35B-A3B, por lo que aplican tambien las condiciones del modelo base.
+- Idiomas: el soporte declarado cubre principalmente ingles y chino; no hay evaluacion disponible para castellano, por lo que su calidad en espanol es incierta.
+- La model card esta en formato parcialmente truncado en la informacion disponible; algunos detalles tecnicos (distribucion de capas, datos de entrenamiento) no se pueden confirmar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Abliterated-Clear
+- Modelo en Hugging Face: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Abliterated-Clear
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio hermano sin ablacionar: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Clear
-- Repositorio hermano ablacionado en 48 GB: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Abliterated-Facet
-- Repositorio hermano sin ablacionar en 48 GB: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Facet
-- Conjunto de evaluación de rechazos: `mlabonne/harmful_behaviors` (referenciado en la model card)
+- Variante Facet (48 GB / 64 GB Mac): https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Abliterated-Facet
+- Sitio del autor: https://tsotchke.org

@@ -2,83 +2,102 @@
 
 ## Resumen
 
-Sakhiya Laya es un modelo compacto de síntesis de voz (text-to-speech) para nepalí (`ne`) desarrollado por Nikit Hamal como parte del proyecto Sakhiya. Con 4.551.184 parámetros (aproximadamente 4,5 M), combina un codificador-decodificador neuronal con un sintetizador acústico ligero de tipo fuente-filtro denominado LayaSF. Genera audio mono a 24 kHz y está distribuido en formatos ONNX en INT8 (5,10 MB) y GGUF en Q8_0 (4,72 MB).
+Sakhiya Laya es un modelo de sintesis de voz (text-to-speech) en nepalí desarrollado por Nikit Hamal, distribuido en Hugging Face bajo el identificador `NikitHamal/sakhiya-laya`. Se trata de un sistema compacto de 4.551.184 parámetros (4,5 millones) que combina un codificador-decodificador neuronal con un sintetizador acústico ligero de tipo source-filter denominado LayaSF, lo que permite generar audio a 24 kHz en mono con un coste computacional muy reducido.
 
-El modelo resuelve la conversión de texto nepalí a voz en entornos con recursos muy limitados: su tamaño reducido y su bajo coste computacional permiten inferencia en CPU y en navegador. Según la model card, el factor de tiempo real (RTF) en CPU con ONNX es de 0,025x, lo que implica que sintetiza audio unas 40 veces más rápido que tiempo real. Es relevante porque cubre un idioma de bajos recursos (nepalí) con un modelo de menos de 5 MB, desplegable en web mediante SDK JavaScript o en servidor con ONNX Runtime.
+El modelo se publica en dos formatos cuantizados: ONNX en INT8 (5,10 MB repartidos entre el codificador de fonemas y prosodia, de 1,92 MB, y el decodificador de parámetros acústicos, de 3,17 MB) y un paquete GGUF nativo en Q8_0 de 4,72 MB. Segun la model card, alcanza un WER del 11,56 % y un CER del 2,73 % en un benchmark cerrado de 32 prompts en nepalí, con un factor de tiempo real de 0,025x en CPU mediante ONNX Runtime.
+
+Su relevancia radica en que cubre un idioma poco representado en el ecosistema TTS (nepalí, `ne`) con un modelo de menos de 5 MB que puede ejecutarse en navegador mediante un SDK web o en servidor con ONNX Runtime, lo que facilita su integracion en aplicaciones de accesibilidad, lectura de contenido o interfaces conversacionales en entornos con recursos limitados. La licencia Sakhiya Preview Model License 2.0 restringe el uso a fines no comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador-decodificador neuronal + sintetizador acustico fuente-filtro (LayaSF) |
-| Parametros totales | 4.551.184 (aprox. 4,5 M) |
+| Arquitectura | Encoder-decoder neuronal acoplado a un sintetizador acustico source-filter (LayaSF) |
+| Parametros totales | 4.551.184 (4,5M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de contexto textual; procesa fonemas y prosodia) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | INT8 (ONNX), Q8_0 (GGUF) |
 | Idiomas soportados | Nepalí (`ne`) |
-| Licencia | Sakhiya Preview Model License v1.0 |
-| Formato de pesos | ONNX (`laya_enc.int8.onnx`, `laya_dec.int8.onnx`) y GGUF (`model.q8_0.gguf`) |
+| Licencia | Sakhiya Preview Model License v2.0 (solo uso no comercial) |
+| Formato de pesos | ONNX (INT8) y GGUF (Q8_0) |
+| Frecuencia de muestreo | 24.000 Hz, mono |
+| Tamano de pesos | 5,10 MB (ONNX INT8) / 4,72 MB (GGUF Q8_0) |
+| Factor de tiempo real (CPU, ONNX) | 0,025x |
+| WER / CER en bucle cerrado | 11,56 % / 2,73 % (benchmark de 32 prompts en nepalí) |
+| Libreria | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura neuronal de codificador-decodificador acoplada a un sintetizador acústico fuente-filtro ligero (LayaSF). El codificador procesa fonemas y prosodia (`laya_enc.int8.onnx`, 1,92 MB en INT8) y el decodificador produce parámetros acústicos (`laya_dec.int8.onnx`, 3,17 MB en INT8); el sintetizador DSP de fuente-filtro reconstruye la señal de audio a partir de esos parámetros, cuyos valores y la tabla de símbolos fonéticos se especifican en `config.json`. La salida es mono a 24.000 Hz.
+La arquitectura combina dos componentes. Por un lado, un codificador-decodificador neuronal: el codificador de fonemas y prosodia (`laya_enc.int8.onnx`, 1,92 MB) transforma la secuencia de fonemas de entrada en representaciones intermedias, y el decodificador de parámetros acústicos (`laya_dec.int8.onnx`, 3,17 MB) genera los parámetros acústicos necesarios para la sintesis. Por otro lado, el sintetizador source-filter LayaSF, una implementacion ligera de procesado digital de senal que convierte esos parámetros acústicos en la forma de onda final a 24 kHz en mono. La configuracion de simbolos foneticos y los parametros DSP del sintetizador se almacenan en `config.json`.
 
-La información disponible no detalla el número de tokens o horas de audio de entrenamiento, la composición del conjunto de datos ni el uso de técnicas de ajuste como RLHF o DPO. Tampoco se describe el mecanismo exacto de atención ni innovaciones adicionales de entrenamiento. El paquete GGUF (`model.q8_0.gguf`, 4,72 MB) se presenta como un paquete nativo cuantizado en Q8_0.
+No se dispone de informacion sobre el conjunto de entrenamiento (numero de tokens, horas de audio, composicion del dataset ni si se emplearon tecnicas de RLHF o DPO), ya que la model card no la detalla. El autor publica la implementacion de referencia del sintetizador source-filter en JavaScript (`docs/laya_sf.js`) dentro del repositorio de GitHub del proyecto, lo que permite reproducir la sintesis fuera del entorno de inferencia neuronal. Tampoco se han publicado detalles sobre innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion especiales.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en nepalí a partir de texto en escritura nepalí (por ejemplo, «नमस्ते, म सखिया हुँ।»).
-- Conversión de texto a fonemas y predicción de parámetros prosódicos y acústicos.
-- Síntesis de audio mono a 24 kHz mediante el sintetizador fuente-filtro.
-- Ejecución en navegador mediante el SDK JavaScript de Sakhiya (`sakhiya.js`) y en servidor mediante ONNX Runtime.
-- Ejecución offline en CPU con un factor de tiempo real de 0,025x según la model card.
-- Soporte de cuantización INT8 y Q8_0 para despliegue con huella mínima (menos de 6 MB).
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento extendido.
+- Sintesis de voz (text-to-speech) en nepalí a partir de texto fonetizado.
+- Generacion de audio a 24 kHz en mono con un sintetizador source-filter de bajo coste.
+- Ejecucion en navegador mediante el SDK web `sakhiya.js` (`Sakhiya.load` y `voice.play`).
+- Ejecucion en servidor con ONNX Runtime usando los dos modulos ONNX y `config.json`.
+- Ejecucion con el paquete GGUF cuantizado Q8_0 de 4,72 MB.
+- Funcionamiento en CPU con un factor de tiempo real de 0,025x (aproximadamente 40 veces mas rapido que el tiempo real segun la model card).
+- No soporta tool calling ni function calling (es un modelo TTS, no un modelo de lenguaje).
+- No soporta agentes ni razonamiento multietapa.
+- No soporta vision, audio de entrada ni otras modalidades fuera de la sintesis de habla.
+- No se documentan capacidades multilingues fuera del nepalí.
 
 ## Casos de uso
 
-- Lectura de noticias y contenidos web en nepalí: el modelo convierte texto nepalí en voz a 24 kHz, y su pequeño tamaño permite integrarlo en el SDK de navegador para reproducción directa en el cliente sin servidores de síntesis.
-- Asistentes de voz offline en dispositivos con CPU: con un RTF de 0,025x en CPU, puede sintetizar respuestas en tiempo real en equipos sin GPU, como ordenadores de bajo coste o dispositivos embebidos.
-- Accesibilidad para personas con discapacidad visual: permite leer en voz alta interfaces, documentos y avisos escritos en nepalí, ejecutándose localmente con ONNX Runtime.
-- Sistemas de megafonía y avisos automatizados en nepalí: la síntesis rápida en CPU permite generar mensajes pregrabados o dinámicos para transporte, comercios o servicios públicos.
-- Prototipado de aplicaciones de idioma nepalí: el repositorio incluye demo web y SDK, lo que facilita evaluar y prototipar aplicaciones de voz sin infraestructura pesada.
-- Investigación en síntesis de voz de bajos recursos: el modelo sirve como referencia reproducible (4,5 M de parámetros, licencia de pesos publicada, checksums y configuración DSP) para estudiar arquitecturas fuente-filtro neuronales.
+- **Lectura de contenido en nepalí en el navegador**: integrar `sakhiya.js` en una web o aplicacion web para leer articulos, noticias o textos en nepalí mediante el SDK, sin servidor ni GPU, aprovechando los 5,10 MB del modelo ONNX y su ejecucion en CPU.
+- **Accesibilidad para personas con discapacidad visual**: generar narraciones en nepalí en aplicaciones de lectura de pantalla o dispositivos con recursos muy limitados, donde el factor de tiempo real de 0,025x en CPU garantiza audio en tiempo real sin hardware especializado.
+- **Asistentes de voz en nepalí para dispositivos embebidos**: desplegar los modulos ONNX o el GGUF en un dispositivo con CPU modesto para interfaces de voz (informacion de servicios publicos, menus telefonicos) gracias al tamano inferior a 5 MB.
+- **Interfaces conversacionales de bajo coste**: combinar el modelo con un sistema de dialogo y ejecutar la sintesis en el propio servidor con ONNX Runtime, reduciendo el coste frente a modelos TTS de cientos de MB.
+- **Generacion de audiolibros y material educativo**: sintetizar narraciones de textos en nepalí para contenidos educativos o de investigacion, dado el WER cerrado del 11,56 % y el CER del 2,73 % en el benchmark de 32 prompts.
+- **Sistemas de informacion publica y avisos**: producir locuciones automaticas en nepalí para alertas o notificaciones, con comandos de sintesis sencillos sobre las entradas foneticas definidas en `config.json`.
+- **Prototipado de SDK web y demos**: usar la demo publica y el SDK para validar integraciones antes de pasar a un motor TTS propio, aprovechando la referencia de sintetizador source-filter en JavaScript.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
+| Metrica | Resultado | Condiciones |
 |---|---|---|
-| WER closed-loop | 11,56% | Benchmark de 32 prompts en nepalí |
-| CER closed-loop | 2,73% | Benchmark de 32 prompts en nepalí |
-| CPU Real-Time Factor (ONNX) | 0,025x | Inferencia en CPU |
+| WER en bucle cerrado | 11,56 % | Benchmark de 32 prompts en nepalí, 24 kHz mono |
+| CER en bucle cerrado | 2,73 % | Benchmark de 32 prompts en nepalí, 24 kHz mono |
+| Factor de tiempo real (RTF) | 0,025x | Inferencia ONNX en CPU |
 
-No se han publicado resultados de benchmarks adicionales (como comparativas con otros sistemas TTS) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks comparativos con otros modelos TTS en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo está orientado a CPU y navegador, con pesos de 5,10 MB (ONNX INT8) o 4,72 MB (GGUF Q8_0).
-- GPU recomendadas: no se especifican; el diseño está pensado para ejecución en CPU sin GPU.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU, dado el tamaño inferior a 6 MB.
-- Opciones de despliegue: ONNX Runtime (servidor o local), SDK JavaScript de Sakhiya en navegador y paquete GGUF Q8_0 (la información no detalla el motor compatible con el GGUF).
-- Latencia y rendimiento: RTF de 0,025x en CPU con ONNX según la model card (aproximadamente 40 veces más rápido que tiempo real); no se publican cifras de throughput ni latencia absoluta.
+- **VRAM estimada**: no aplica practicamente; con 5,10 MB de pesos en ONNX INT8 o 4,72 MB en GGUF Q8_0, el modelo cabe en cualquier dispositivo, incluido CPU sin GPU.
+- **GPU recomendadas**: no se especifican; la model card valida el funcionamiento en CPU con ONNX Runtime. Cualquier GPU moderna es mas que suficiente pero no resulta necesaria.
+- **Consumer GPU**: si, cabe trivialmente en cualquier GPU de consumo; tambien en CPU y, segun el SDK web, en el navegador.
+- **Opciones de despliegue**: ONNX Runtime (servidor), SDK web `sakhiya.js` (navegador) y el paquete GGUF Q8_0 (integracion con runtimes GGUF; el modelo no documenta compatibilidad con llama.cpp ni Ollama de forma explicita).
+- **Latencia y throughput**: factor de tiempo real de 0,025x en CPU con ONNX, es decir, aproximadamente 40 veces mas rapido que el tiempo real. El throughput exacto no esta disponible.
+- **Sintetizador DSP**: requiere implementar o integrar el sintetizador source-filter LayaSF (referencia en `docs/laya_sf.js` o equivalente nativo) junto a los dos modulos ONNX.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia interna, el propio modelo se describe como un TTS nepalí compacto de 4,5 M de parámetros y menos de 6 MB de pesos, pero no hay cifras de otros sistemas TTS en nepalí para contrastar parámetros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sakhiya Laya | 4,5M | No disponible | Nepalí (`ne`) | Sakhiya Preview Model License 2.0 (no comercial) | ONNX INT8, GGUF Q8_0 |
+| Alternativas TTS para nepalí | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelos TTS open source multilingues (p. ej. XTTS, Piper) | No disponibles en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
+
+No se proporcionan datos de modelos comparables en la informacion disponible. Sakhiya Laya destaca especialmente por su tamano extremadamente reducido (menos de 5 MB cuantizado) y por estar orientado exclusivamente al nepalí.
 
 ## Limitaciones y advertencias
 
-- Alcance lingüístico restringido: solo nepalí (`ne`); no hay soporte documentado de otros idiomas.
-- Evaluación limitada: las métricas de WER y CER provienen de un benchmark cerrado de 32 prompts, por lo que pueden no representar el rendimiento en dominios generales.
-- Riesgo de errores de pronunciación y prosodia en texto fuera de dominio o con caracteres no cubiertos por la tabla de fonemas de `config.json`.
-- Licencia Sakhiya Preview Model License v1.0: uso personal, educativo, de investigación y comercial permitido con atribución («Voice by Sakhiya» y enlace a https://github.com/NikitHamal/Sakhiya); se prohíben la redistribución de pesos modificados, el entrenamiento de otros modelos de voz con sus salidas o pesos y la suplantación de identidad.
-- No se documentan sesgos específicos, pero al ser un modelo entrenado para un único idioma y voz concreta puede presentar limitaciones de variedad de hablantes y estilos.
-- En producción conviene verificar el cumplimiento de la atribución exigida por la licencia y revisar `SHA256SUMS.txt` para validar la integridad de los archivos.
+- **Licencia no comercial**: la Sakhiya Preview Model License v2.0 permite solo uso personal, educativo y de investigacion, con atribucion obligatoria ("Voice by Sakhiya" y enlace al repositorio); prohibe el uso comercial, la redistribucion de pesos modificados, el entrenamiento de otros modelos de voz con las salidas o los pesos, y la suplantacion de identidad.
+- **Un solo idioma**: solo nepalí (`ne`); no hay soporte multilingue documentado.
+- **Alcance del benchmark**: los resultados de WER (11,56 %) y CER (2,73 %) provienen de un benchmark pequeno de 32 prompts en nepalí, con evaluacion en bucle cerrado, lo que limita la generalizacion de las cifras.
+- **Riesgo de alucinacion**: no se documenta, pero al ser un modelo TTS puede presentar errores de pronunciacion, prosodia o fonetizacion en texto fuera de dominio; la entrada requiere fonemas segun la tabla de simbolos de `config.json`.
+- **Restricciones de produccion**: la licencia no comercial impide su uso en productos comerciales; cualquier despliegue en produccion deberia revisar `LICENSE-MODELS.md` con detalle.
+- **Dependencia del sintetizador DSP**: la inferencia no es solo neuronal; necesita el sintetizador source-filter LayaSF y los parametros DSP de `config.json`, por lo que una integracion incompleta puede degradar la calidad del audio.
+- **Informacion de entrenamiento ausente**: no se documentan datos de entrenamiento, sesgos conocidos ni evaluaciones subjetivas de calidad (MOS), lo que dificulta valorar la robustez en dominios distintos al evaluado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NikitHamal/sakhiya-laya
-- Repositorio GitHub: https://github.com/NikitHamal/Sakhiya
+- Modelo en Hugging Face: https://huggingface.co/NikitHamal/sakhiya-laya
+- Repositorio en GitHub: https://github.com/NikitHamal/Sakhiya
 - Demo en vivo: https://nikithamal.github.io/Sakhiya/
-- Licencia de pesos: https://github.com/NikitHamal/Sakhiya/blob/main/LICENSE-MODELS.md
-- Guía de integración: https://github.com/NikitHamal/Sakhiya/blob/main/INTEGRATION.md
+- Licencia del modelo: https://github.com/NikitHamal/Sakhiya/blob/main/LICENSE-MODELS.md
+- Guia de integracion: https://github.com/NikitHamal/Sakhiya/blob/main/INTEGRATION.md

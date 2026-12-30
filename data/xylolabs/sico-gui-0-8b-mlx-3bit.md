@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Sico-GUI-0.8B-MLX-3bit es una cuantizacion en 3 bits para el ecosistema MLX de Apple del modelo multimodal Sico-GUI-0.8B, desarrollado por Microsoft Sico y convertido por Xylolabs. El modelo original es un agente GUI multimodal especializado en Android: recibe como entrada una captura de pantalla y la descripcion textual de la tarea del usuario, y emite acciones estructuradas (tap, type, scroll, navigate, answer) para completar tareas de forma autonoma.
+Sico-GUI-0.8B-MLX-3bit es una cuantizacion en 3 bits del modelo multimodal microsoft/Sico-GUI-0.8B, desarrollada por Xylolabs para su ejecucion en Apple Silicon mediante la libreria MLX (mlx-lm y mlx-vlm). El modelo original lo publica Microsoft Research dentro del proyecto Sico, una investigacion sobre coevolucion datos-modelo aplicada a agentes de interfaz grafica para Android. Sico-GUI-0.8B observa la pantalla del telefono mediante capturas de imagen y emite acciones estructuradas (tap, type, scroll, navigate, answer) en formato JSON etiquetado en XML, con un bloque previo de razonamiento y resumen del paso.
 
-La arquitectura es un transformer decoder-only multimodal con 0,8 mil millones de parametros y una ventana de contexto de 262.144 tokens, derivado de Qwen3.5-0.8B y afinado durante siete rondas de co-evolucion datos-modelo en el marco del proyecto Sico de Microsoft. Esta variante cuantizada ocupa 0,66 GB en disco y mantiene el codificador de vision en BF16, lo que permite ejecutar un agente GUI completo en memoria unificada de equipos Apple con `mlx-lm` y `mlx-vlm`.
-
-Su relevancia actual radica en que demuestra que un modelo de menos de mil millones de parametros, cuantizado agresivamente, puede sostener tareas de automatizacion de interfaz en local. La ficha se centra en la variante 3 bits de Xylolabs; cualquier dato ausente en la informacion proporcionada se marca como no disponible.
+La relevancia de esta variante concreta reside en la compresion: pasa de los pesos originales a 0.66 GB en formato de 3 bits, manteniendo el codificador de vision en BF16, de modo que puede ejecutarse en portatiles con Apple Silicon sin GPU dedicada. El modelo base parte de Qwen3.5-0.8B, tiene 0.8B parametros, una ventana de contexto de 262.144 tokens y licencia MIT, lo que permite uso comercial. Esta ficha se centra en el artefacto cuantizado de Xylolabs; los datos de arquitectura y entrenamiento proceden de la model card del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only multimodal (image + text -> text), base Qwen3.5 |
-| Parametros totales | 0,8B |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | LM decoder-only multimodal (imagen + texto -> texto), base Qwen3.5-0.8B |
+| Parametros totales | 0.8B (recuento sin verificar; no se infiere tamano de pesos a partir de el) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | 3-bit (pesos MLX cuantizados con OBS; codificador de vision en BF16) |
+| Tipos de cuantizacion | 3 bits (pesos MLX cuantizados con OBS; codificador de vision en BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX), un unico shard `model-00001-of-00001.safetensors` |
+| Formato de pesos | safetensors (formato MLX, fichero unico model-00001-of-00001.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal decoder-only de 0,8B parametros fine-tuneado desde Qwen/Qwen3.5-0.8B. El agente observa el telefono mediante capturas de pantalla, recibe la tarea del usuario en texto y resumenes de pasos previos, y produce un bloque de razonamiento y resumen de paso seguido de una llamada a herramienta con una accion JSON etiquetada en XML. El contexto alcanza 262.144 tokens, lo que permite mantener historiales largos de interaccion con la interfaz.
+El modelo base Sico-GUI-0.8B es un LM decoder-only multimodal derivado de Qwen/Qwen3.5-0.8B, ajustado para la interaccion con interfaces graficas de Android. Su entrada son tres elementos: la tarea del usuario en texto, la captura de pantalla actual y los resumenes de pasos anteriores. La salida es un bloque de razonamiento y resumen del paso seguido de un unico bloque de llamada a herramienta con una accion JSON etiquetada en XML. El entrenamiento del modelo original se realizo entre septiembre y noviembre de 2026 sobre 8 GPU NVIDIA H20 durante 1,5 dias repartidos en 7 rondas de coevolucion datos-modelo, el enfoque central del proyecto Sico (paper Sico-GUI).
 
-El entrenamiento original de Microsoft Sico se ejecuto en 8 x NVIDIA H20 durante 1,5 dias repartidos en siete rondas entre septiembre y noviembre de 2026, aplicando un esquema de co-evolucion datos-modelo: cada ronda genera trayectorias con un modelo explorador mas potente que enriquecen el State Machine Graph (SMG) de cada aplicacion y alimentan la siguiente iteracion. La cuantizacion de Xylolabs emplea OBS (Optimal Brain Scale) sobre los pesos MLX y mantiene el tower de vision sin cuantizar en BF16; la version del 22 de diciembre de 2026 corrigio los nombres de tensores de vision en el safetensors.
+La variante de Xylolabs es una conversion y cuantizacion: pesos pasados a 3 bits mediante OBS (quantizacion basada en observacion cada vez que el modelo observa los datos y ajusta sus pesos para reducir el error) dentro del ecosistema MLX, con el codificador de vision mantenido en BF16. El repositorio ocupa 0.7 GB y el fichero cuantizado 0.66 GB. El 22 de diciembre de 2026 se corrigio un problema en los nombres de tensor del codificador de vision, por lo que las descargas anteriores a esa fecha deben repetirse. La model card no detalla mas sobre el dataset de entrenamiento (numero de tokens o composicion).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal sobre capturas de pantalla de Android.
-- Emision de acciones GUI estructuradas: tap, type, scroll, navigate y answer, con bloque de razonamiento previo.
-- Planificacion multi-paso mediante resumenes de pasos anteriores en el historial de contexto.
-- Llamada a herramientas con salida JSON etiquetada en XML, apta para integrarse en un harness de agentes.
-- Razonamiento de tipo thinking (etiquetas think) y resumen de cada paso ejecutado.
-- Procesamiento de imagenes (capturas de pantalla) junto a texto en el mismo prompt.
-- Ventana de contexto de 262.144 tokens para tareas largas con muchas capturas.
+- Comprension de capturas de pantalla: el modelo procesa imagenes (screenshots) junto con texto, con pipeline image-text-to-text.
+- Razonamiento previo a la accion: emite un bloque de pensamiento y resumen del paso antes de la accion, delimitado con etiquetas think.
+- Llamada a herramientas estructurada: genera una unica llamada con accion JSON en XML.
+- Acciones de control compatibles declaradas: tap, type, scroll, navigate y answer.
+- Agentes multiturno: opera en bucle recibiendo resumenes de los pasos anteriores y la pantalla actual.
+- Contexto largo de 262.144 tokens para tareas con muchas capturas y pasos.
+- Capacidades multilingues: no disponible de forma explicita; el modelo base procede de Qwen3.5-0.8B.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de aplicaciones Android: el agente recibe capturas tras cada render y ejecuta una secuencia de taps y teclado validada por el bloque de razonamiento, sirviendo como oraculo de regresion funcional en servidores de integracion continua.
-- Asistentes de accesibilidad para movilidad reducida: el modelo convierte una peticion verbal en acciones concretas sobre la interfaz con contexto de hasta 262.144 tokens, suficiente para recordar pasos previos de la sesion.
-- RPA movil de bajo coste: integrado en un harness sobre `mlx-vlm`, sustituye scripts basados en coordenadas por decisiones basadas en la captura, adaptandose a cambios de layout.
-- Generacion de datos de entrenamiento para tareas GUI: las trayectorias emitidas (accion + resumen) alimentan un SMG por aplicacion, como en el esquema de co-evolucion original.
-- Agentes autonomos en dispositivos Apple locales: al pesar 0,66 GB, puede ejecutarse en un Mac como controlador de granjas de emuladores Android sin depender de API externas.
-- Atencion guiada de tareas deatar en el telefono: el modelo responde "answer" con el dato extraido de la pantalla tras navegar por menus de la aplicacion.
-- Prototipado academico de agentes GUI: su licencia MIT y su tamano reducido permiten experimentar con planificacion multi-paso en un portatil con memoria unificada.
+- Automatizacion de tareas en Android: el agente recibe una instruccion en lenguaje natural junto con la captura del telefono y emite acciones tap/type/scroll hasta completarla, ideal para pruebas funcionales de aplicaciones moviles.
+- RPA movil en entornos de QA: integrado en una granja de dispositivos Android, el modelo reproduce flujos de registro, compra o navegacion y verifica el estado de cada pantalla.
+- Asistentes de accesibilidad: un agente que ejecuta en nombre del usuario tareas repetitivas de la interfaz (rellenar formularios, responder mensajes) leyendo la pantalla, con un bloque de razonamiento auditable antes de cada accion.
+- Prototipado rapido de agentes en portatiles Apple Silicon: al ocupar 0.66 GB en 3 bits y ejecutarse con mlx-lm/mlx-vlm, permite iterar sobre prompts y politicas de control sin GPU dedicada.
+- Seleccion de acciones en pipelines de evaluacion offline: el formato JSON en XML con un unico tool call simplifica el parseo y la comparacion automatica de trayectorias.
+- Extraccion de informacion de pantallas: la salida answer permite devolver respuestas textuales sobre el contenido visible de una captura en un flujo de clasificacion o resumen.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card miden divergencia KL y acuerdo top-1 frente a BF16 tras des-cuantizar los pesos MLX al modelo PyTorch, evaluados en NVIDIA H200 sobre WikiText-2, chat en texto plano (sin plantilla de chat) y texto retenido.
+La model card de la variante cuantizada publica metricas de divergencia KL y acuerdo top-1 frente a BF16, medidas en NVIDIA H200 desquantizando los pesos MLX al modelo PyTorch, sobre WikiText-2, chat en texto plano (sin plantilla de chat) y texto reservado (held-out). Son metricas de fidelidad al cuantizar, no benchmarks de tareas GUI.
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat texto plano KL | Held-out KL | Held-out top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat plano KL | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 3-bit (este modelo) | 0,66 GB | 0,179535 | 78,05 % | 0,247400 | 0,187169 | 78,07 % |
-| Xylolabs MLX 4-bit | 0,70 GB | 0,063494 | 86,38 % | 0,086914 | 0,066821 | 86,71 % |
-| Xylolabs MLX 6-bit | 0,81 GB | 0,007760 | 94,52 % | 0,009385 | 0,009140 | 94,66 % |
-| Xylolabs MLX 8-bit | 1,00 GB | 0,001632 | 97,57 % | 0,001728 | 0,001879 | 97,46 % |
+| Xylolabs 3bit | 0.66 GB | 0.179535 | 78.05% | 0.247400 | 0.187169 | 78.07% |
+| Xylolabs MLX 4-bit | 0.70 GB | 0.063494 | 86.38% | 0.086914 | 0.066821 | 86.71% |
+| Xylolabs MLX 6-bit | 0.81 GB | 0.007760 | 94.52% | 0.009385 | 0.009140 | 94.66% |
+| Xylolabs MLX 8-bit | 1.00 GB | 0.001632 | 97.57% | 0.001728 | 0.001879 | 97.46% |
 
-No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K o metricas de exito de tareas GUI) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, tasas de exito GUI) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamano en disco de 0,66 GB en safetensors MLX; la inferencia cabe en memoria unificada de los equipos Apple Silicon mas modestos (8 GB de RAM unificada es suficiente, aunque no se ha publicado el minimo verificado).
-- Requiere macOS con chips Apple Silicon (M1 o posterior) para ejecutar la libreria MLX; no esta pensado para GPUs NVIDIA directamente, salvo re-cuantizacion o evaluacion en PyTorch.
-- Despliegue mediante `mlx-lm` y `mlx-vlm`; no hay artefactos GGUF ni soporte declarado para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Al mantener el codificador de vision en BF16, la memoria en inferencia supera el tamano de los pesos cuantizados; no hay cifras publicadas al respecto.
+- VRAM/unified memory estimada: el repositorio ocupa 0.7 GB y los pesos 3 bits 0.66 GB; el codificador de vision en BF16 anade memoria, pero el total es muy reducido.
+- GPU recomendadas: cualquier Mac con chip Apple Silicon (requisito de MLX); no se documentan recomendaciones concretas de modelos de chip.
+- GPU consumer: los pesos MLX estan pensados para Apple Silicon, no para GPU NVIDIA o AMD. No consta soporte oficial en CUDA.
+- Opciones de despliegue: mlx-lm y mlx-vlm. El ejemplo de la model card instala `mlx-lm` y ejecuta `mlx_lm.generate --model Xylolabs/Sico-GUI-0.8B-MLX-3bit --prompt "Hello"`; para la tarea multimodal (image-text-to-text) debe usarse mlx-vlm segun la propia model card.
+- Latencia y throughput: no disponibles. Como referencia, el equipo de Microsoft entrenó el modelo base con 8 NVIDIA H20 durante 1,5 dias, dato de entrenamiento y no de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento comparado |
-|---|---:|---:|---|---|---|
-| Sico-GUI-0.8B-MLX-3bit | 0,8B | 262.144 | MIT | MLX, 0,66 GB | top-1 78,05 % frente a BF16 en WikiText-2 |
-| Xylolabs Sico-GUI-0.8B-MLX-4bit | 0,8B | 262.144 | MIT | MLX, 0,70 GB | top-1 86,38 % (mismo modelo base) |
-| microsoft/Sico-GUI-0.8B (BF16) | 0,8B | 262.144 | MIT | Safetensors PyTorch | referencia BF16 |
-| Qwen/Qwen3.5-0.8B | 0,8B | no disponible | no disponible | Safetensors | base del modelo, sin habilidades GUI |
+| Variante | Tamano | top-1 WikiText-2 | Licencia | Formato |
+|---|---:|---:|---|---|
+| Xylolabs MLX 3bit | 0.66 GB | 78.05% | MIT | MLX safetensors |
+| Xylolabs MLX 4bit | 0.70 GB | 86.38% | MIT | MLX safetensors |
+| Xylolabs MLX 6bit | 0.81 GB | 94.52% | MIT | MLX safetensors |
+| Xylolabs MLX 8bit | 1.00 GB | 97.57% | MIT | MLX safetensors |
+| microsoft/Sico-GUI-0.8B (BF16) | no disponible | referencia | MIT | safetensors |
 
-Comparado con la variante 4-bit del mismo autor, la 3-bit sacrifica entre 8 y 9 puntos de acuerdo top-1 a cambio de 40 MB menos; frente al modelo base BF16, las cifras de la tabla representan la perdida introducida por la cuantizacion. No hay modelos de agente GUI Android de 0,8B con datos publicados en la informacion disponible para comparar de forma independiente.
+Otras alternativas de la misma categoria (agentes GUI para Android, como Sico-GUI-2B, Sico-GUI-4B y Sico-GUI-9B) existen en la familia Sico, pero la informacion disponible no incluye datos comparativos de rendimiento con ellas.
 
 ## Limitaciones y advertencias
 
-- Cualquier dato ausente en la model card (idiomas soportados, metrica de exito en tareas GUI, tasas de alucinacion) no esta documentado y debe validarse empiricamente.
-- La cuantizacion 3-bit introduce una divergencia KL significativa frente a BF16 (0,179 en WikiText-2, 0,247 en chat texto plano) y reduce el acuerdo top-1 a ~78 %, lo que puede provocar acciones incorrectas en tareas GUI sensibles.
-- Dirigido a interfaces Android; no se ha declarado soporte para iOS, escritorio o web.
-- Depende del ecosistema MLX y de Apple Silicon; en otros entornos hay que recurrir al modelo base en PyTorch.
-- Riesgo de alucinacion en el razonamiento y en los resumenes intermedios, que se propagan a la accion siguiente dentro de un bucle agente.
-- Licencia MIT heredada del modelo base; verificar siempre los terminos del modelo Qwen3.5 subyacente si se elige una licencia distinta.
-- Existe un aviso de version: los archivos anteriores al 22 de diciembre de 2026 tenian nombres de tensores de vision incorrectos y deben descargarse de nuevo.
+- La cuantizacion a 3 bits reduce notablemente la fidelidad: 78.05% de acuerdo top-1 frente al 97.57% de la variante de 8 bits; si el presupuesto de memoria lo permite, conviene valorar 4 o 6 bits.
+- El alcance del recuento de parametros no esta verificado por la fuente; no debe usarse para inferir tamano de pesos ni VRAM.
+- La model card del modelo base no detalla composicion del dataset ni sesgos; el riesgo de alucinacion en tareas GUI (pasos equivocados o pantallas mal interpretadas) no esta cuantificado.
+- Los idiomas soportados no estan documentados de forma explicita.
+- Se corrigio un error en los nombres de tensor de vision el 22 de diciembre de 2026: las versiones anteriores del fichero pueden fallar al cargar la parte visual y deben volver a descargarse.
+- Los pesos estan en formato MLX y requieren Apple Silicon con mlx-lm/mlx-vlm; no son directamente usables en vLLM, llama.cpp, Ollama o TGI.
+- Licencia MIT: permite uso comercial y modificacion, sin restricciones de atribucion adicionales mas alla de conservar el aviso de copyright.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-MLX-3bit
+- Modelo cuantizado en Hugging Face: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-MLX-3bit
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-0.8B
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Coleccion Sico-GUI: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
-- Variantes Xylolabs: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-MLX-4bit y https://huggingface.co/Xylolabs/Sico-GUI-0.8B-MLX-6bit y https://huggingface.co/Xylolabs/Sico-GUI-0.8B-MLX-8bit
-- Guia del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/sico-gui-0.8b-mlx-3bit/
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Repositorio mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
-- Proyecto Sico: https://github.com/microsoft/Sico
+- Repositorio mlx-vlm de Neywa Labs: https://github.com/Neywa-Labs/mlx-vlm
+- Guia Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/sico-gui-0.8b-mlx-3bit/
+- Documento de benchmarks: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-MLX-3bit/blob/main/BENCHMARKS.md
+- Variante 4-bit: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-MLX-4bit
+- Variante 6-bit: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-MLX-6bit
+- Variante 8-bit: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-MLX-8bit
+- Proyecto Sico (GitHub): https://github.com/microsoft/Sico
 - Paper Sico-GUI: https://github.com/microsoft/Sico/blob/main/docs/papers/sico-gui.pdf
-- Harness Sico-GUI: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
-- Publicacion en Microsoft Research: https://www.microsoft.com/en-us/research/publication/agentic-evolution-from-self-improving-agents-to-co-evolving-human-ai-systems/
+- Coleccion Sico-GUI: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
+- Sico-GUI-2B: https://huggingface.co/microsoft/Sico-GUI-2B
+- Sico-GUI-4B: https://huggingface.co/microsoft/Sico-GUI-4B
+- Sico-GUI-9B: https://huggingface.co/microsoft/Sico-GUI-9B
+- Modelo Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B

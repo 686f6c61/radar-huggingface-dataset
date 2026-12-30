@@ -2,87 +2,92 @@
 
 ## Resumen
 
-Solod-TTS-CosyVoice3-UK-mlx es un modelo de síntesis de voz (text-to-speech) en ucraniano, desarrollado por Volodymyr Knyshuk (usuario knyshukvova), publicado como Beta 1 de la línea Solod-TTS. Es un ajuste fino (fine-tune) del modelo Fun-CosyVoice3-0.5B-2512 en su conversión a MLX, con los adaptadores LoRA y la cabeza de síntesis ya fusionados en los pesos, de modo que se carga como un snapshot MLX convencional. El objetivo es generar voz ucraniana local con etiquetas de emoción y clonación de voz a partir de una referencia corta, sin APIs en la nube ni envío de datos fuera del dispositivo.
+Solod-TTS-CosyVoice3-UK-mlx es un modelo de sintesis de voz (text-to-speech) en ucraniano, desarrollado por Volodymyr Knyshuk (knyshukvova), que parte del Fine-grained de CosyVoice3 0.5B de FunAudioLLM y lo adapta al ucraniano con soporte de etiquetas de emocion y clonacion de voz. Se distribuye en formato MLX, pensado para ejecutarse en local en Apple Silicon sin depender de API en la nube.
 
-La relevancia práctica del modelo está en ejecutarse sobre hardware de Apple Silicon mediante la librería MLX, con un peso de 866.101.917 parámetros en el Hub y un tamaño de repositorio de 1,8 GB. Soporta once estilos emocionales (`neutral`, `happy`, `sad`, `angry`, `fearful`, `surprised`, `calm`, `excited`, `sarcastic`, `whispering`, `shouting`) y clonación con una referencia de unos 3 segundos. La licencia es Apache-2.0.
+Esta version, identificada como Beta 2, fusiona en un unico conjunto de pesos los adaptadores LoRA, la cabeza de sintesis de habla y los once embeddings de etiquetas de estilo, de modo que el directorio se carga igual que el snapshot MLX base. El modelo ocupa 3.6 GB en el repositorio y declara 866.101.917 parametros en los metadatos del Hub, coherente con un backbone CosyVoice3 de 0.5B.
 
-## Especificaciones técnicas
+Su relevancia actual es doble: por un lado cubre una carencia de TTS emocional de calidad en ucraniano, un idioma con menos recursos que los mayoritarios; por otro, ofrece inferencia totalmente local en hardware de consumo Apple, con una referencia de audio de 3 segundos suficiente para clonar voz. La licencia Apache-2.0 y los pesos en safetensors facilitan su integracion y redistribucion.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CosyVoice3 (modelo base Fun-CosyVoice3-0.5B-2512), ajustado mediante LoRA con fusión de adaptadores y cabeza de habla; no se detalla la arquitectura interna en la información disponible |
-| Parámetros totales | 866.101.917 (metadatos del Hub) |
-| Parámetros activos | no aplica (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | pesos MLX en fp16 (base MLX fp16); no se listan otros formatos |
-| Idiomas soportados | ucraniano (uk); las referencias de demostración incluyen clips de Voice Design en inglés y español, pero la salida hablada es ucraniana |
+| Arquitectura | CosyVoice3 (Fine-grained, familia FunAudioLLM); runtime basado en Matcha-TTS (MIT) |
+| Parametros totales | 866.101.917 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (referencia de audio de 3 segundos indicada por el autor) |
+| Tipos de cuantizacion | Pesos MLX en el repositorio; cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Ucraniano (uk); referencias de voz de otros idiomas pueden usarse, pero la salida es en ucraniano |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX con safetensors (repositorio de 1,8 GB) |
+| Formato de pesos | MLX / safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del base MLX `mlx-community/Fun-CosyVoice3-0.5B-2512-fp16`, que a su vez deriva de FunAudioLLM/Fun-CosyVoice3-0.5B-2512. El ajuste se realizó con adaptadores LoRA y una cabeza de habla que ya aparecen fusionados en los pesos publicados; el pipeline declarado es text-to-speech y la librería de ejecución es MLX.
+El modelo hereda la arquitectura CosyVoice3 de FunAudioLLM, un sistema de TTS y clonacion de voz que en esta variante de 0.5B usa un runtime derivado de Matcha-TTS (MIT). Sobre ese backbone se ha aplicado un ajuste fino en ucraniano con LoRA, que se ha fusionado en los pesos finales junto con la cabeza de sintesis de voz y once embeddings de etiquetas de estilo. La fusion permite cargar el directorio directamente con la pila MLX sin aplicar adaptadores en tiempo de inferencia.
 
-Los datos de entrenamiento proceden de tres fuentes ucranianas: `knyshukvova/Solod-TTS-UK-OpenTTS-Voices-Emotions` (4 voces: Lada, Mykyta, Oleksa y Tetiana; 8.000 clips emocionales; 8,06 horas), `knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions` (24 voces sintéticas; 14.880 clips emocionales; 26,75 horas, de las que el pool emocional usó 12.158 clips y 23,10 horas) y lecturas de estudio de Lada, Mykyta, Oleksa y Tetiana de `Yehor/opentts-uk` (17.870 clips únicos; 18,38 horas). En total, la mezcla comprende 28 voces y una lista de entrenamiento de 39.868 clips y 51,43 horas (19.934 clips emocionales, 30,78 horas, y 19.934 clips de estudio, 20,65 horas). No se han publicado en la información disponible datos sobre el proceso de RLHF/DPO ni innovaciones técnicas adicionales como decodificación especulativa.
+El entrenamiento uso tres fuentes de audio en ucraniano. La primera, Solod-TTS-UK-OpenTTS-Voices-Emotions, aporta 4 voces (Lada, Mykyta, Oleksa y Tetiana), 8.000 clips emocionales y 8,06 horas. La segunda, Solod-TTS-UK-Synthetic-Voices-Emotions, aporta 24 voces sinteticas, 14.880 clips emocionales y 26,75 horas, de las cuales 12.158 clips (23,10 horas) entraron en el pool emocional. La tercera, Yehor/opentts-uk, aporta lecturas de estudio de esas mismas cuatro voces: 17.870 clips unicos y 18,38 horas. El mix final abarca 28 voces, con una lista de entrenamiento de 39.868 clips y 51,43 horas, repartidas en 19.934 clips emocionales (30,78 horas) y 19.934 clips de estudio (20,65 horas). No se indica en la informacion disponible si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en ucraniano a partir de texto, con control de estilo emocional entre once opciones.
-- Clonación de voz con una referencia corta: según la model card, unos 3 segundos bastan.
-- Control emocional mediante texto de instrucción (`instruct_text`) con la etiqueta `<|endofprompt|>`.
-- Soporte de marcas de estrés ucranianas (U+0301) para mejorar la pronunciación de nombres raros y estrés no marcado.
-- Ejecución local en Apple Silicon mediante `mlx_audio.tts.generate.generate_audio`.
-- Voz de salida ucraniana independientemente del idioma de la referencia (las demos incluyen referencias en inglés y español).
-- No se documenta soporte de tool calling, agentes ni capacidades de visión o audio de entrada más allá de la referencia de voz.
+- Sintesis de voz en ucraniano a partir de texto, con control de emocion mediante etiquetas de estilo incrustadas en el texto.
+- Once estilos disponibles: neutral, happy, sad, angry, fearful, surprised, calm, excited, sarcastic, whispering y shouting.
+- Varias etiquetas de estilo pueden coexistir en una misma peticion, permitiendo cambios de emocion dentro de una frase o de un dialogo.
+- Clonacion de voz con una referencia corta: el autor indica que 3 segundos de audio son suficientes.
+- `tokenizer.json` incluye las once etiquetas de estilo como tokens unicos, de forma que se procesan sin preprocesado adicional.
+- Soporte de marcas de acento ucraniano (U+0301), relevante para nombres raros y palabras con estres ambiguo.
+- Inferencia local en Apple Silicon mediante la libreria mlx, sin llamadas a API remota ni envio de datos fuera del dispositivo.
+- Generacion de audio con marcas temporales a nivel de palabra: los wav de muestra incluyen archivos JSON auxiliares con texto hablado y tiempos de inicio y fin por palabra.
+- Referencias de voz de otros idiomas (ingles y espanol, en las demos) pueden usarse como referencia mientras la salida sigue siendo en ucraniano.
 
 ## Casos de uso
 
-- Locución y audiolibros en ucraniano con cambios de emoción: el modelo permite alternar estilos (`neutral`, `happy`, `sad`, `calm`, `whispering`, etc.) por segmento, útil para narrativa con diálogo dramático.
-- Asistentes de voz locales en macOS: al ejecutarse sobre Apple Silicon vía MLX, puede integrarse en aplicaciones de escritorio sin enviar texto ni audio a la nube.
-- Sistemas de accesibilidad: lectura en voz alta de contenidos en ucraniano en dispositivos del usuario, con control de ritmo emocional para contenido informativo o de alerta.
-- Prototipos de doblaje y locución para vídeo: clonación con referencias de 3 segundos permite generar pistas de voz consistentes para múltiples personajes usando 28 voces de la mezcla de entrenamiento.
-- Pruebas de interfaz de voz en aplicaciones ucranianas: generación de clips de demostración con distintos estilos sin depender de servicios de TTS en la nube.
-- Investigación en fonética ucraniana y emoción: el modelo y sus datasets (51,43 horas, 39.868 clips) sirven para estudiar prosodia y modelado emocional en ucraniano.
-- Generación de contenido educativo o de entretenimiento con marcas de estrés explícitas para nombres propios y términos técnicos.
+- Asistentes de voz locales en macOS: el modelo se ejecuta sobre MLX en Apple Silicon sin conexion, por lo que puede integrarse en aplicaciones de escritorio o agentes personales que necesiten leer respuestas con una voz ucraniana natural y sin latencia de red.
+- Audiolibros y narracion con emocion variable: las etiquetas de estilo permiten marcar cambios de tono en parrafos de dialogo, y la fusion de pesos simplifica el despliegue en pipelines de generacion por lotes.
+- Locucion de noticias o boletines: el estilo calm, neutral o excited cubre registros informativos; la capacidad de alternar etiquetas dentro de una peticion permite modular el tono segun el bloque de la pieza.
+- Contenido educativo para aprendizaje de ucraniano: la salida con marcas de acento (U+0301) y las marcas temporales por palabra de los JSON auxiliares sirven para alinear texto y audio en aplicaciones de estudio.
+- Prototipado de personajes y dialogos de videojuegos independientes: la clonacion con referencias de 3 segundos permite asignar timbres distintos a varios personajes usando un mismo modelo, sin entrenar voces por personaje.
+- Atencion al cliente automatizada en ucraniano: el modelo puede generar respuestas habladas en local dentro de un entorno controlado, evitando enviar transcripciones o datos de clientes a servicios de terceros.
+- Generacion de contenido accesible: conversion de articulos, documentacion o avisos a audio con control de emocion para personas con discapacidad visual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repositorio ocupa 1,8 GB en fp16 con 866.101.917 parámetros; se requiere memoria unificada de Apple Silicon suficiente para el modelo más los buffers de inferencia (cifra exacta no disponible).
-- GPU recomendadas: hardware Apple Silicon con soporte MLX (series M); no se documentan GPU NVIDIA ni CUDA.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon (Mac con chip M); no aplica a RTX 4090 u otras GPU de consumo por el backend MLX.
-- Opciones de despliegue: librería MLX y `mlx_audio.tts.generate.generate_audio`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM o memoria unificada estimada: no disponible de forma explicita; el repositorio ocupa 3.6 GB, por lo que se espera un consumo de memoria unificado del orden de esa cifra mas el overhead del runtime MLX.
+- GPU recomendadas: hardware Apple Silicon con soporte MLX. No se detallan modelos concretos en la informacion disponible.
+- Compatibilidad con GPU de consumo: el formato MLX esta orientado a Apple Silicon (M-series); para GPU NVIDIA o AMD no se ofrece una ruta de despliegue en la informacion disponible.
+- Opciones de despliegue: la via documentada es la libreria `mlx_audio` (funcion `generate_audio`), cargando el identificador del repositorio y un `ref_audio`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / referencia | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solod-TTS-CosyVoice3-UK-mlx | 866.101.917 | no disponible | ucraniano | Apache-2.0 | Hugging Face, MLX |
-| Fun-CosyVoice3-0.5B-2512 (base) | 0,5B (según nombre) | no disponible | multilingüe (según base) | Apache-2.0 | FunAudioLLM / mlx-community |
-| Otros TTS ucranianos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Solod-TTS-CosyVoice3-UK-mlx | 866.101.917 | Referencia de 3 s (indicada por el autor) | Ucraniano | Apache-2.0 | Hugging Face, formato MLX |
+| FunAudioLLM/Fun-CosyVoice3-0.5B-2512 | 0.5B (base) | No disponible | Multilingue segun modelo base | Apache-2.0 | Hugging Face |
+| mlx-community/Fun-CosyVoice3-0.5B-2512-fp16 | 0.5B (base) | No disponible | Idiomas del modelo base | Apache-2.0 | Hugging Face, formato MLX |
 
-La información disponible solo permite comparar con el modelo base; no se han identificado alternativas ucranianas concretas con datos en esta ficha.
+Los dos modelos de la tabla son el backbone y su conversion a MLX; no se dispone en la informacion proporcionada de otros modelos de TTS ucraniano comparables con las mismas caracteristicas.
 
 ## Limitaciones y advertencias
 
-- No clonar la voz de otra persona sin consentimiento; no usar el modelo para suplantar a personas reales ni para discursos que engañen sobre quién habla.
-- Prohibido su uso para fraude, acoso o grabaciones ilícitas.
-- Una referencia corta o con ruido puede debilitar la identidad del hablante.
-- Los nombres raros y el estrés no marcado pueden pronunciarse mal; se recomienda mantener las marcas de estrés ucranianas (U+0301).
-- La salida está orientada exclusivamente al ucraniano; las referencias en inglés o español (Oliver, Emily, Martina, Hugo) se usan solo como Voice Design y producen voz ucraniana.
-- Es una versión Beta 1; el autor no documenta benchmarks ni métricas de calidad objetivas.
-- Los clips de demostración de las tarjetas MLX fusionadas son voz sintética generada por este fine-tune, no grabaciones reales.
-- La licencia Apache-2.0 permite uso comercial, pero deben respetarse el `LICENSE` y el `NOTICE` del repositorio.
+- Prohibido clonar la voz de otra persona sin su consentimiento, suplantar a personas reales o generar habla que engane al oyente sobre quien habla.
+- Prohibido el uso para fraude, acoso o grabaciones ilegales, segun las condiciones del autor.
+- Las referencias cortas o con ruido degradan la identidad del hablante.
+- Nombres raros y estres no marcado pueden leerse incorrectamente; el autor recomienda conservar las marcas de acento ucraniano (U+0301).
+- Las demos incluidas en las tarjetas MLX fusionadas son voz sintetica generada por este ajuste fino, no grabaciones reales.
+- El modelo es un lanzamiento Beta 2; no consta una version estable ni garantias de soporte.
+- La salida de voz esta orientada al ucraniano aunque las referencias esten en otros idiomas; no se documenta sintesis en otros idiomas.
+- La licencia Apache-2.0 permite uso comercial, pero el uso responsable de la clonacion de voz es responsabilidad del usuario.
+- No se han publicado metricas objetivas (MOS, latencia, WER) en la informacion disponible, por lo que la calidad y el rendimiento deben validarse en el entorno de destino.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/knyshukvova/Solod-TTS-CosyVoice3-UK-mlx
-- Modelo base MLX: https://huggingface.co/mlx-community/Fun-CosyVoice3-0.5B-2512-fp16
-- Modelo base original: FunAudioLLM/Fun-CosyVoice3-0.5B-2512
-- Dataset emocional OpenTTS: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-OpenTTS-Voices-Emotions
-- Dataset emocional sintético: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions
-- Dataset de voces de estudio: https://huggingface.co/datasets/Yehor/opentts-uk
+- Hugging Face: https://huggingface.co/knyshukvova/Solod-TTS-CosyVoice3-UK-mlx
+- Modelo base: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+- Conversion MLX base: https://huggingface.co/mlx-community/Fun-CosyVoice3-0.5B-2512-fp16
+- Dataset de voces emocionales: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-OpenTTS-Voices-Emotions
+- Dataset de voces sinteticas emocionales: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions
+- Dataset de lecturas de estudio: https://huggingface.co/datasets/Yehor/opentts-uk

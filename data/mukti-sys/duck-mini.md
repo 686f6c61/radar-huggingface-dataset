@@ -2,96 +2,106 @@
 
 ## Resumen
 
-duck-mini es un modelo de lenguaje de 100,69 millones de parametros entrenado desde cero por el autor mukti-sys para generacion y autocompletado de codigo Python y Rust. Se trata de un experimento de modelo compacto pensado para entrenarse en un portatil con una RTX 5060 de 8 GB, sin pesos preentrenados ni ajuste fino posterior sobre modelos existentes, lo que lo convierte en una referencia interesante para quienes investigan el entrenamiento de modelos pequenos de codigo con recursos muy limitados.
+duck-mini es un modelo de lenguaje de 100,69 millones de parámetros entrenado desde cero por el desarrollador independiente mukti-sys para generación de código Python y Rust. El modelo se entrenó íntegramente en un portátil con una GPU RTX 5050 de 8 GB de VRAM, sin ajuste fino posterior ni pesos prestados de otros modelos, lo que lo convierte en un caso poco habitual de modelo de código entrenado íntegramente en hardware de consumo.
 
-Arquitectura transformer decoder-only de 14 capas, dimension 768, atencion con 12 cabezas de consulta y 4 de clave-valor (GQA), SwiGLU de 2048, RoPE, QK-norm y embeddings atados, con un vocabulario personalizado de 16.384 tokens orientado a codigo que incluye tokens de FIM (fill-in-the-middle). La longitud de contexto es de 2.048 tokens y el entrenamiento cubre 23.600 pasos, equivalentes a 3.090 millones de tokens de Python y Rust. Su relevancia radica en documentar con detalle un entrenamiento completo de un modelo de codigo a escala mini, incluidos datos de validacion, decontaminacion y limitaciones conocidas.
+La arquitectura es un transformer causal de 14 capas, dimensión 768, con atención agrupada por consultas (12 cabezas de consulta y 4 de clave-valor), activaciones SwiGLU de 2048, RoPE, QK-norm y embeddings atados. Cuenta con una ventana de contexto de 2048 tokens y un vocabulario personalizado de 16.384 tokens especializado en código, con soporte para tokens de relleno en medio (fill-in-the-middle, FIM) e indentación de 4 espacios.
 
-Se distribuye unicamente como pesos base (no es un modelo de chat o instrucciones) en formato safetensors bf16 bajo licencia MIT, con una arquitectura propia que no carga directamente con AutoModelForCausalLM.
+Su relevancia reside en dos aspectos: por un lado, demuestra qué rendimiento es alcanzable con 3.090 millones de tokens de entrenamiento en una única GPU de consumo; por otro, incluye métricas de evaluación honestas y detalladas (bits por byte y pass@1 con pruebas en sandbox) junto con una exposición explícita de sus limitaciones conocidas, algo poco frecuente en modelos de este tipo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (14 capas, dim 768, 12 cabezas Q y 4 KV, GQA, SwiGLU 2048, RoPE, QK-norm, embeddings atados) |
+| Arquitectura | Transformer causal tipo decoder con RoPE, QK-norm, SwiGLU y embeddings atados |
 | Parametros totales | 100.687.360 (100,69 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16 safetensors; no se indican versiones cuantizadas) |
-| Idiomas soportados | ingles (prompts en lenguaje natural); enfocado a codigo Python y Rust |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | Pesos publicados en bf16; no se documentan cuantizaciones GGUF ni otras |
+| Idiomas soportados | Inglés (en), con foco en código Python y Rust |
 | Licencia | MIT |
-| Formato de pesos | safetensors (bf16, lm_head atado omitido en el archivo) |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con 14 capas y dimension 768, atencion multi-cabeza con group query attention (12 cabezas de consulta y 4 de clave-valor), normalizacion de QK, activacion SwiGLU con dimension intermedia 2048, codificacion rotacional de posiciones (RoPE) y embeddings atados entre entrada y salida. El tokenizador es propio, con un vocabulario de 16.384 tokens optimizado para codigo e incluye tokens de FIM (fill-in-the-middle), ademas de preservar la indentacion de 4 espacios como token.
+El modelo es un transformer decoder de 14 capas y dimensión 768, con 12 cabezas de consulta y 4 de clave-valor (atención agrupada por consultas), proyección SwiGLU de dimensión intermedia 2048, embeddings rotatorios (RoPE), normalización QK y embeddings de tokens atados a la cabeza de salida. El vocabulario es un tokenizador de código personalizado de 16.384 tokens que incluye tokens FIM y manejo de indentación de 4 espacios. No se ha publicado el código de entrenamiento, solo los pesos.
 
-El entrenamiento se realizo desde cero durante 23.600 pasos, equivalentes a 3.090 millones de tokens, sobre una mezcla de codigo real Python y Rust combinada con datos sinteticos de algoritmos en Python en la fase final. Las fuentes citadas son codeparrot-clean, the-stack-rust-clean, stack-edu (score >= 4) y opc-annealing-corpus. Se aplico decontaminacion con n-gramas (10-gram) frente a HumanEval, MBPP, HumanEval-RS y MBPP-RS. El autor advierte que un fragmento de Rust de unos 63 millones de tokens se duplico por error (en torno al 2 % de los datos).
-
-Una particularidad tecnica es que los pesos de RMSNorm quedaron fijados en 1,0 en bf16 durante la mayor parte del entrenamiento, ya que la tasa de aprendizaje aplicada era inferior al redondeo representable en bf16; el autor indica que lo corregira en una ejecucion posterior de 200 millones. No se aplico RLHF ni DPO: es un modelo base entrenado unicamente con objetivo de modelado de lenguaje.
+El entrenamiento duró 23.600 pasos, lo que corresponde a 3.090 millones de tokens. Los datos proceden de una mezcla de código real Python y Rust junto con código algorítmico sintético añadido hacia el final, con fuentes como codeparrot-clean, the-stack-rust-clean, stack-edu (puntuación de calidad ≥ 4) y opc-annealing-corpus. Se aplicó descontaminación de n-gramas (10-gramas) contra HumanEval, MBPP, HumanEval-RS y MBPP-RS. El autor señala que un fragmento de Rust de aproximadamente 63 millones de tokens se duplicó por error, algo que afectó a cerca del 2 % de los datos. No se menciona RLHF, DPO ni ninguna otra fase de alineación: es un modelo base.
 
 ## Capacidades
 
-- Generacion de codigo Python y Rust a nivel sintactico y de construcciones simples.
-- Relleno de codigo en medio de secuencias (FIM) gracias a los tokens especificos del tokenizador.
-- Autocompletado de linea y sugerencia de tokens respetando indentacion de 4 espacios.
-- Modelado de lenguaje en ingles sobre prompts relacionados con codigo.
-- Generacion de fragmentos algorítmicos simples en Python (segun el autor, mas debil en logica compleja).
-- No es un modelo de chat ni de instrucciones; no se ha ajustado con RLHF/DPO ni formatos conversacionales.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think).
-- No se documenta capacidad multilingue en lenguaje natural mas alla del ingles.
+- Generación de código Python y Rust en modo base (continuación de texto y de código, sin formato de chat ni instrucciones).
+- Relleno en medio (fill-in-the-middle, FIM) mediante tokens dedicados en el tokenizador; el autor advierte que tiende a generar líneas completas en lugar de expresiones cortas porque el entrenamiento mezcló tramos de bloque y de carácter.
+- Finalización de funciones y patrones sintácticos simples en Python, con una tasa de sintaxis correcta del 92,7 % en HumanEval (AST válido).
+- Generación de Rust con compilación exitosa en un 44-50 % de los casos, aunque con errores lógicos frecuentes.
+- Idiomas: únicamente inglés en comentarios y texto; el foco principal es código.
+- No dispone de soporte documentado de tool calling, agentes, visión, audio, modo de razonamiento ni capacidades multilingües.
 
 ## Casos de uso
 
-- Autocompletado de codigo en editores y IDE: al estar entrenado especificamente para Python y Rust con tokens FIM y vocabulario de codigo de 16.384 entradas, puede usarse para sugerir continuaciones y rellenar huecos en archivos existentes con baja latencia en hardware modesto.
-- Prototipado y ensenanza de modelos de lenguaje: el modelo sirve como caso de estudio reproducible de entrenamiento desde cero en una GPU de consumo de 8 GB, util para cursos, laboratorios y papers sobre escalado a baja escala.
-- Pruebas de pipelines de tokenizacion y FIM: su tokenizador propio con tokens de indentacion y FIM es adecuado para validar codigo de servidores de inferencia que deben tratar formatos FIM.
-- Aplicaciones de benchmark interno: util como baseline de modelos de codigo de ~100 M parametros para medir impacto de tecnicas de entrenamiento (lr, bf16, normalizaciones) en un entorno controlado.
-- Filtrado y priorizacion de candidatos de codigo: en tareas donde se requiere scoring de perplejidad sobre fragmentos Python/Rust, el modelo puede ordenar candidatos antes de pasar a un modelo mayor, con buen BPB en los shards de validacion reportados.
-- Experimentacion en seguridad y alineamiento: su naturaleza de modelo base sin ajuste permite estudiar comportamiento de generacion, tasas de alucinacion y sesgos en un modelo pequeno antes de aplicar tecnicas de ajuste.
+- Autocompletado de código en el editor: con una ventana de 2048 tokens y tokens FIM, el modelo puede completar huecos en funciones Python de tamaño pequeño y mediano dentro de extensiones de editor o como base de un plugin de autocompletado local.
+- Generación de utilidades sintácticas en Python: usos como escribir funciones de parsing, transformaciones de listas o scripts de manipulación de ficheros, donde la sintaxis correcta (92,7 % en HumanEval) es más relevante que la lógica compleja.
+- Asistencia a la generación de esqueletos de Rust: las tasas de compilación del 44-50 % lo hacen útil como borrador inicial que después revise un humano o un analizador estático, no como salida directa a producción.
+- Prototipado de research sobre entrenamiento desde cero: la publicación detallada de métricas por paso (bits por byte y NLL en Python y Rust) permite usarlo como línea base de referencia para experimentos de escalado, tokenización y descontaminación.
+- Evaluación de técnicas de cuantización en modelos pequeños: con 100,69 M de parámetros en bf16 (0,2 GB en el repositorio), es un banco de pruebas asequible para medir degradación de cuantización en modelos de código antes de aplicar conclusiones a modelos mayores.
+- Inferencia local sin red en entornos aislados: el tamaño permite ejecutarlo íntegramente en CPU o en GPU de consumo para tareas de autocompletado con datos que no pueden salir de la máquina, gracias a la licencia MIT.
+- Pruebas de pipelines de FIM y evaluación de convenciones de indentación: permite validar integraciones de servidores de código (LSP, servidores de inferencia) antes de pasar a modelos mayoritarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o MBPP en pass@1 en la informacion disponible. El autor indica explicitamente que aun no ha ejecutado HumanEval, MBPP, HumanEval-RS ni MBPP-RS. Los unicos datos cuantitativos son metricas de validacion held-out (bits per byte y negative log-likelihood) sobre shards congelados de Python y Rust:
+Valores de validación en particiones congeladas de Python y Rust:
 
-| Checkpoint | Longitud | Python BPB | Python NLL | Rust BPB | Rust NLL |
-|---|---|---|---|---|---|
-| Step 9440 | 512 | 0,6109 | 1,5067 | 0,5158 | 1,2774 |
-| Step 20060 | 1024 | 0,5342 | 1,3175 | 0,4468 | 1,1064 |
-| Step 23600 (final) | 2048 | 0,4872 | 1,2016 | 0,4067 | 1,0072 |
+| Paso | Longitud | Python (bpb / NLL) | Rust (bpb / NLL) |
+|---|---|---|---|
+| 9440 | 512 | 0,6109 / 1,5067 | 0,5158 / 1,2774 |
+| 20060 | 1024 | 0,5342 / 1,3175 | 0,4468 / 1,1064 |
+| 23600 (final) | 2048 | 0,4872 / 1,2016 | 0,4067 / 1,0072 |
+
+Evaluación de pass@1 en modo greedy, en sandbox sin red:
+
+| Benchmark | Muestras | Configuración | Resultado | Métrica auxiliar |
+|---|---|---|---|---|
+| HumanEval | 164 | 0-shot | 19/164 (11,59 %) | AST válido 152/164 (92,7 %) |
+| MBPP test | 500 (ids 11..510) | 3-shot | 42/500 (8,40 %) | AST válido 486/500 (97,2 %) |
+| MBPP test | 500 (ids 11..510) | 0-shot sin firma | 5/500 (1,00 %) | AST válido 459/500 (91,8 %) |
+| HumanEval-RS | 156 | 0-shot | 0/156 (0,00 %) | Compila 78/156 (50,00 %) |
+| MBPP-RS | 354 | 0-shot | 20/354 (5,65 %) | Compila 157/354 (44,35 %); excluyendo mbpp_67 defectuoso: 20/353 (5,67 %) |
+
+No se han publicado comparativas con otros modelos en la documentación disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en bf16: con 100,69 M parametros se estima en torno a 0,2 GB para los pesos; el consumo real de VRAM depende del runtime y del KV cache para 2.048 tokens, que es pequeno.
-- Deberia caber holgadamente en cualquier GPU de consumo con al menos 2-4 GB, incluidas RTX 3060, RTX 4090 o incluso la RTX 5060 de 8 GB usada para el entrenamiento, aunque el autor no ha publicado mediciones de VRAM de inferencia.
-- Opciones de despliegue: el autor indica que la arquitectura es propia y no carga directamente con AutoModelForCausalLM, por lo que sera necesario cargar pesos con un script propio y el formato safetensors; no consta soporte nativo en vLLM, TGI, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles; al ser un modelo de 100 M y contexto 2.048 es esperable una latencia muy baja, pero no hay datos publicados.
-- El entrenamiento completo se realizo en un portatil con RTX 5060 de 8 GB, lo que da una referencia del coste de entrenamiento (no de inferencia).
+- Pesos en bf16: aproximadamente 0,2 GB en disco (201 millones de bytes), por lo que caben en cualquier GPU de consumo actual.
+- VRAM estimada para inferencia en bf16: del orden de 250-500 MB considerando pesos, caché KV para 2048 tokens y memoria de activaciones; en cuantizaciones de 8 o 4 bits (que el autor no publica) sería inferior, aunque no hay datos oficiales.
+- GPU recomendadas: innecesarias para el modelo en sí; cualquier GPU con más de 1 GB de VRAM puede ejecutarlo. El entrenamiento se realizó en una RTX 5050 de 8 GB. Alternativas de referencia por encima de sus necesidades serían RTX 3060, RTX 4060, RTX 4090, A100 o H100, pero no se necesita ninguna de las dos últimas.
+- Cabe en GPU de consumo, incluso en portátiles; también es viable en CPU para inferencia interactiva de baja latencia por su número reducido de parámetros.
+- Opciones de despliegue: al usar una arquitectura personalizada, no carga directamente con AutoModelForCausalLM; requiere el código de definición del modelo del autor, que no se ha publicado junto con los pesos. El autor indica como razón esta dependencia para el despliegue directo, y no documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. A modo orientativo podrian considerarse modelos de codigo de tamano similar o algo mayor (por ejemplo variantes de ~100-300 M entrenadas para Python), pero no se cuenta con datos de parametros, contexto, rendimiento o licencia verificados en esta ficha, por lo que la comparativa se deja como "no disponible".
-
-| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Foco | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| duck-mini | 100,69 M | 2.048 | BPB/NLL en Python y Rust; sin HumanEval/MBPP | MIT | Hugging Face (safetensors bf16) |
-| Alternativas de codigo de ~100 M | no disponible | no disponible | no disponible | no disponible | no disponible |
+| duck-mini | 100,69 M | 2048 | Código Python y Rust, FIM | MIT | Pesos en safetensors en Hugging Face; sin código de arquitectura |
+| Alternativas de menos de 200 M entrenadas para código | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se proporcionan modelos comparables en la información disponible; la comparativa con alternativas concretas no puede elaborarse sin datos.
 
 ## Limitaciones y advertencias
 
-- Modelo base, no ajustado para chat ni instrucciones; no responde a formatos conversacionales ni de sistema.
-- Calidad limitada: el autor reconoce que la sintaxis y las construcciones simples de Python son aceptables para 100 M, pero la logica compleja y el sistema de propietarios de Rust (borrow checker) fallan con frecuencia.
-- Arquitectura personalizada: no es compatible con AutoModelForCausalLM ni con cargadores automaticos estandar; requiere codigo especifico.
-- Pesos de RMSNorm congelados en 1,0 en bf16 por una tasa de aprendizaje demasiado baja en relacion al redondeo bf16; afecta a la calidad del modelo.
-- Duplicacion accidental de un shard de Rust de ~63 M tokens (~2 % del dataset) durante el entrenamiento.
-- Contexto muy corto (2.048 tokens), lo que limita tareas de ventana larga en archivos grandes.
-- Idioma: solo ingles; sin capacidad multilingue documentada.
-- Riesgo de alucinacion y de generar codigo sintacticamente valido pero incorrecto; no se han publicado evaluaciones de seguridad ni de sesgos.
-- Licencia: pesos bajo MIT, pero las fuentes de datos conservan sus propias licencias (the-stack-rust-clean es OpenRAIL, opc-annealing-corpus es ODC-By); conviene revisar implicaciones de uso comercial si se redistribuye junto con datos derivados.
-- No se publican datos de entrenamiento completos ni codigo de entrenamiento, solo los pesos y archivos de configuracion/tokenizador.
+- Modelo base sin ajuste de instrucciones ni de chat: no sigue instrucciones conversacionales y no debe usarse como asistente.
+- Riesgo alto de errores lógicos: el autor señala que en Rust la lógica falla con frecuencia (por ejemplo, condiciones omitidas en bucles) porque ese lenguaje representó solo cerca del 19,5 % de los tokens de entrenamiento (~600 M).
+- Tasa de compilación de Rust del 44-50 % y de pass@1 del 0 % en HumanEval-RS: no es apto para generación de Rust sin revisión humana o validación automática.
+- En Python, pass@1 de 11,59 % en HumanEval (0-shot): sirve como autocompletado sintáctico más que como resolución autónoma de problemas.
+- Limitación del modo FIM: tiende a sobrepasar líneas completas en lugar de completar expresiones individuales.
+- Un fallo de entrenamiento conocido: los pesos de RMSNorm quedaron fijados en 1,0 en bf16 porque la tasa de aprendizaje era menor que el redondeo de bf16; el autor prevé corregirlo en una futura ejecución de 200 M.
+- Cerca del 2 % de los datos de Rust se duplicó por error durante la preparación.
+- Solo inglés y código: no hay soporte multilingüe documentado ni datos de idiomas distintos del inglés.
+- Ventana de contexto corta (2048 tokens): insuficiente para ficheros grandes o conversaciones multi-turno extensas.
+- Dependencia de arquitectura personalizada: no es compatible con cargadores estándar; el código de definición no está publicado junto con los pesos, lo que complica la puesta en producción.
+- Licencia de los pesos: MIT, pero las fuentes de datos conservan sus propias licencias (the-stack-rust-clean es OpenRAIL; opc-annealing-corpus es ODC-BY), lo que puede afectar a la redistribución de derivados.
+- Delegación de seguridad: al ser un modelo pequeño sin alineación, no hay garantías frente a la generación de código inseguro; cualquier salida debe ejecutarse en sandbox.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mukti-sys/duck-mini
-- Archivos: model.safetensors, config.json, tokenizer.json, README.md (en el repositorio)
-- Fuentes de datos citadas: codeparrot-clean, the-stack-rust-clean (OpenRAIL), stack-edu, opc-annealing-corpus (ODC-By)
-- No se han proporcionado enlaces a papers, blogs, repositorios de entrenamiento ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/mukti-sys/duck-mini
+- No se han encontrado otros enlaces (paper, blog, repositorio, demo) en la información disponible.

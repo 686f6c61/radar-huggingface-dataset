@@ -2,110 +2,103 @@
 
 ## Resumen
 
-HexaDragon-32GB (build `RSI-80`) es una cuantizacion GGUF del modelo Qwen4-35B-A3B Chiseled, un transformer MoE de 35.000 millones de parametros totales con 3.000 millones activos por token, publicado por RagingGirlAI. El modelo base, `WarCollarIndustries/Qwen4-35B-A3B-Chiseled`, es un Qwen4 "abliterated" (sin mecanismos de rechazo) reajustado por WarCollarIndustries para generar menos tokens. El pipeline declarado es image-text-to-text, por lo que conserva la torre de vision del modelo original.
+HexaDragon-32GB es una cuantizacion GGUF de Qwen4-35B-A3B Chiseled, un modelo MoE de Qwen4 retuneado por WarCollarIndustries para consumir menos tokens y "abliterado" (sin censura). La publica RagingGirlAI orientada a mini PC con Snapdragon X de 32 GB de memoria: Hexagon NPU, CPU Oryon y GPU Adreno, aunque los ficheros tambien funcionan en llama.cpp. El pipeline declarado es image-text-to-text y los idiomas soportados son ingles y chino.
 
-La particularidad de esta publicacion es el proceso de construccion: un agente de IA genera una version cuantizada, mide su velocidad y calidad en una maquina Snapdragon X con 32 GB de RAM, aprende del resultado y produce la siguiente (recursive self improvement, RSI). Se han realizado 80 builds y la descargable es la numero 80, con fecha de 26 de diciembre de 2026. Frente al original en 8 bits, los ficheros ocupan 33,7 GB en lugar de 60,9 GB con una perdida de calidad declarada del 0,23 %.
+Lo diferencial es el proceso de generacion: un agente construye una version, mide velocidad y calidad en la maquina, aprende del resultado y construye la siguiente (recursive self-improvement). Van 80 builds; la publicada es RSI-80, con 33,7 GB frente a los 60,9 GB del original en 8 bits y una perdida de calidad del 0,23 %. Solo cambia la compresion; los pesos base son los del modelo de WarCollarIndustries.
 
-El objetivo es ejecutar un modelo de 35B en un mini PC con ARM64 (Qualcomm Snapdragon X, con NPU Hexagon, CPU Oryon y GPU Adreno), aunque los pesos GGUF son compatibles con llama.cpp en otras plataformas. Es relevante porque combina cuantizacion agresiva, decodificacion especulativa con MTP y una tabla de n-gramas externa para reducir el consumo de memoria en inferencia local.
+En la maquina de referencia mide 620 tok/s de prefill y 53 tok/s de generacion, con 16.384 tokens de prompt leidos en 26 s. Resolvio 52 de 80 tareas de codigo a la primera, frente a 46 del original en 8 bits. El repo ocupa 130,1 GB y los metadatos del Hub declaran 55.518.065.792 parametros en los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4 MoE) con MTP y decodificacion especulativa |
-| Parametros totales | 35.037.607.040 |
-| Parametros activos | 3.000.000.000 (segun la nomenclatura A3B) |
-| Longitud de contexto | no disponible (se han medido prompts de 16.384 tokens) |
-| Tipos de cuantizacion | Q4_K y Q8_0 (imatrix); build distribuida de 33,7 GB frente a 60,9 GB en 8 bits |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
-| Tamano del repositorio | 98,1 GB |
-| Motor de referencia | HexaDragon-32GB (no publicado actualmente) |
-| Descargas / likes | 15.189 / 2 |
+| Arquitectura | Transformer MoE (qwen4_moe) con MTP y decodificacion especulativa |
+| Parametros totales | 55.518.065.792 segun metadatos del Hub (el nombre comercial indica 35B; discrepancia no aclarada en la model card) |
+| Parametros activos | 3B (A3B en el nombre del modelo); no disponible el detalle exacto |
+| Longitud de contexto | No disponible de forma explicita; se midio un prompt de 16.384 tokens |
+| Tipos de cuantizacion | GGUF con pesos Q4_K y Q8_0; tabla n-gram separada de 11,5 GB; imatrix |
+| Idiomas soportados | Ingles y chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors solo en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) de la familia Qwen4, con 35B de parametros totales y 3B activos por token, lo que reduce el coste de calculo por token frente a un denso equivalente. Incluye MTP (multi-token prediction) y soporte de decodificacion especulativa, y mantiene la capacidad image-text-to-text heredada del modelo base. El modelo base es una variante "abliterated" (sin direccion de rechazo) reajustada por WarCollarIndustries para reducir el numero de tokens generados.
+El modelo base es Qwen4-35B-A3B Chiseled, un Qwen4 de tipo mixture-of-experts con 3B de parametros activos, afinado por WarCollarIndustries para reducir el consumo de tokens y abliterado. La variante de RagingGirlAI no reentrena: aplica una compresion GGUF con imatrix y una tabla n-gram que ocupa 11,5 de los 33,7 GB y se lee fila a fila desde SSD (cargada en RAM sube el consumo de 23 a 34 GiB en llama.cpp).
 
-El proceso de entrenamiento del modelo base no esta detallado en la informacion disponible (numero de tokens, composicion del dataset, RLHF/DPO). Lo que si se documenta es el proceso de cuantizacion: 80 iteraciones de un agente que aplica cuantizacion con matriz de importancia (imatrix), evalua velocidad de prefill y generacion y calidad en una maquina Snapdragon X, y selecciona la siguiente receta. La build publicada (`RSI-80`) declara una perdida de calidad de -0,23 % respecto al original de 8 bits y resuelve 52 de 80 tareas de codigo a la primera, frente a 46 del original. Se advierte que diferencias inferiores al 0,5 % en calidad, 8 tareas de codigo, 5 % en velocidad o 1 GB de RAM pueden ser ruido estadistico.
-
-Una innovacion destacable es la tabla de n-gramas externa: ocupa 11,5 de los 33,7 GB y solo se leen las filas necesarias. Debe mantenerse en SSD, no en RAM; cargada en memoria eleva el consumo de llama.cpp de 23 a 34 GiB.
+Los tags indican soporte de MTP (multi-token prediction) y decodificacion especulativa, lo que explica parte del rendimiento. El proceso RSI ha generado 80 builds con distintas recetas de cuantizacion, cada una evaluada en velocidad de prefill, velocidad de generacion, perdida de calidad y tareas de codigo resueltas. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion, RLHF/DPO).
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`).
-- Razonamiento y resolucion de tareas de codigo: 52 de 80 tareas resueltas a la primera en la evaluacion del autor.
-- Decodificacion especulativa mediante MTP, orientada a acelerar la generacion en hardware ARM64.
-- Inferencia en dispositivo (on-device) sobre Snapdragon X con 32 GB de memoria, aprovechando NPU Hexagon, CPU Oryon y GPU Adreno.
-- Compatibilidad con llama.cpp para despliegue en Linux ARM64 y otras plataformas.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Entrada de imagen y texto (pipeline image-text-to-text); no se detalla la arquitectura de vision.
+- Codigo: 52 de 80 tareas resueltas a la primera en la evaluacion del autor.
+- Decodificacion especulativa y prediccion multi-token (MTP) para acelerar la generacion.
+- Ejecucion on-device en Linux y Windows sobre ARM64, aprovechando NPU Hexagon, CPU Oryon y GPU Adreno.
+- Compatibilidad con llama.cpp.
+- Modelo base abliterado: el autor lo describe como sin censura.
+- No hay informacion disponible sobre tool calling, function calling o agentes multi-paso.
 
 ## Casos de uso
 
-- Asistente local en mini PC Snapdragon X: el modelo esta ajustado para un equipo con 32 GB de memoria y aceleracion Hexagon/Adreno, con 620 tokens/s de prefill y 53 tokens/s de generacion medidos por el autor; encaja en escritorios ARM64 sin GPU dedicada.
-- Copiloto de codigo offline: con 52 de 80 tareas de codigo resueltas a la primera, puede usarse en editores o terminales locales sin enviar codigo a la nube, util en entornos con requisitos de confidencialidad.
-- Procesamiento de documentos con imagen: al ser image-text-to-text, permite extraer texto y describir capturas, escaneos o diagramas en un flujo local.
-- Generacion de codigo en pipelines de CI/CD: la compatibilidad con llama.cpp permite integrarlo como servidor HTTP local para revisiones de parches o generacion de tests, siempre que se valide la salida.
-- Chat multilingue ingles-chino: atiende conversaciones en ambos idiomas, util para equipos o productos con usuarios en esos mercados; no hay soporte declarado de castellano.
-- Prototipado de agentes con decodificacion especulativa: el soporte MTP permite experimentar con generacion acelerada en ARM64 antes de escalar a infraestructura mayor.
-- Evaluacion de cuantizacion: las 80 recetas documentadas en la tabla de builds sirven como banco de pruebas para estudiar el compromiso entre velocidad, memoria y perdida de calidad.
+- Asistente local en mini PC Snapdragon X: el modelo cabe en 32 GB con 23,6 GiB de RAM en uso, permitiendo un asistente conversacional sin conexion con 620 tok/s de prefill.
+- Generacion de codigo en equipos ARM: con 52/80 tareas resueltas y pesos Q4_K, es viable como autocompletado o generacion de funciones en un portatil o mini PC Windows on Snapdragon.
+- Analisis de imagenes con texto local: el pipeline image-text-to-text permite describir capturas o extraer informacion de imagenes sin enviar datos a la nube.
+- Prototipado de agentes con decodificacion especulativa y MTP: los tags de razonamiento multi-paso y speculative decoding apuntan a flujos agenticos, aunque sin datos de tool calling.
+- Evaluacion de tecnicas de cuantizacion: la tabla de 80 builds con perdida de calidad, velocidad y RAM sirve como referencia para estudiar el compromiso compresion-rendimiento.
+- Despliegue en entornos aislados: la licencia Apache 2.0 y la ejecucion offline encajan en entornos con requisitos de privacidad o sin acceso a Internet.
+- Chat multilingue ingles-chino en dispositivos de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor reporta metricas internas de calidad, velocidad y memoria:
-
-| Metrica | 8-bit original | RSI-80 (publicada) |
+| Metrica | 8-bit original | RSI-80 (publicado) |
 |---|---|---|
 | Perdida de calidad | 0 % | -0,23 % |
-| Tareas de codigo resueltas a la primera | 46 / 80 | 52 / 80 |
-| Prefill | no disponible | 620 tok/s |
-| Generacion | no disponible | 53 tok/s |
-| RAM en llama.cpp | no disponible | 23,6 GiB (34 GiB si la tabla de n-gramas se carga en RAM) |
-| Tamano de ficheros | 60,9 GB | 33,7 GB |
+| Tareas de codigo (de 80) | 46 | 52 |
+| Prefill (tok/s) | no disponible | 620 |
+| Generacion (tok/s) | no disponible | 53 |
+| RAM (GiB) | no disponible | 23,6 |
+| Tamano de ficheros (GB) | 60,9 | 33,7 |
 | Prompt de 16.384 tokens | no disponible | 26 s |
 
-El autor indica que diferencias por debajo de 0,5 % en calidad, 8 tareas de codigo, 5 % en velocidad o 1 GB de RAM pueden deberse al azar.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. El autor advierte que diferencias menores de 0,5 % en calidad, 8 tareas de codigo, 5 % en velocidad o 1 GB de RAM pueden ser ruido estadistico.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 23,6 GiB en llama.cpp para una build de 33,7 GB con la tabla de n-gramas en SSD; 34 GiB si la tabla se carga en memoria. El equipo objetivo tiene 32 GB.
-- Hardware de referencia: mini PC con Qualcomm Snapdragon X (NPU Hexagon, CPU Oryon, GPU Adreno), ARM64 y Linux.
-- Otras GPU: el autor solo ha medido en Snapdragon; no hay datos para A100, H100 ni RTX 4090. El modelo deberia caber en GPU consumer con 24 GB de VRAM en cuantizacion Q4_K, pero no esta verificado.
-- Despliegue: llama.cpp para los GGUF publicados; el motor HexaDragon-32GB no esta publicado actualmente.
-- Latencia y throughput: 620 tok/s de prefill y 53 tok/s de generacion en Snapdragon X; 16.384 tokens de prompt procesados en 26 s.
-- Almacenamiento: SSD recomendado para la tabla de n-gramas por su acceso por filas.
+- RAM: 23,6 GiB en el build RSI-80 sobre la maquina de referencia; 34 GiB en llama.cpp si se carga la tabla n-gram en RAM en lugar de SSD.
+- Almacenamiento: 33,7 GB de ficheros del modelo; el repo completo ocupa 130,1 GB (incluye otros artefactos y el motor).
+- Hardware objetivo: Snapdragon X con 32 GB (Hexagon NPU, CPU Oryon, GPU Adreno), en Linux y Windows ARM64.
+- Con 16 GB de memoria el autor recomienda la variante HexaDragon-16GB.
+- Despliegue: motor propio HexaDragon-32GB y llama.cpp.
+- Rendimiento medido: 620 tok/s de prefill y 53 tok/s de generacion.
+- No hay datos disponibles sobre GPU NVIDIA/AMD ni sobre vLLM, TGI u Ollama.
+- El autor indica que puede funcionar bien en maquinas rapidas con pesos Q4_K y Q8_0, pero solo se midio en Snapdragon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HexaDragon-32GB RSI-80 | 35B totales / 3B activos | no disponible | apache-2.0 | Hugging Face, GGUF | Cuantizacion Q4_K/Q8_0 para Snapdragon X |
-| Qwen4-35B-A3B Chiseled GGUF 8-bit | 35B totales / 3B activos | no disponible | apache-2.0 | Hugging Face, GGUF | 60,9 GB, calidad de referencia (46/80 en codigo) |
-| HexaDragon-16GB | 35B totales / 3B activos | no disponible | apache-2.0 | Hugging Face, GGUF | Variante para equipos con 16 GB de memoria |
-
-No se dispone de datos de benchmarks para comparar con modelos de otras familias (Llama, Mistral, DeepSeek) de tamano o tarea equivalente.
+| HexaDragon-32GB RSI-80 | 55,5B totales / 3B activos (metadatos) | no disponible (16.384 tokens medidos) | 52/80 codigo; 620 tok/s prefill; 53 tok/s gen | Apache 2.0 | GGUF, Linux/Windows ARM64 |
+| Qwen4-35B-A3B Chiseled 8-bit original | 35B / 3B activos | no disponible | 46/80 codigo | Apache 2.0 | GGUF, 60,9 GB |
+| HexaDragon-16GB | mismo base | no disponible | no disponible | Apache 2.0 | GGUF para 16 GB |
+| Otros MoE comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo base es "abliterated", es decir, con los mecanismos de rechazo eliminados; puede producir contenido inapropiado o no filtrado y requiere controles propios en produccion.
-- Riesgo de alucinacion propio de un modelo de 35B cuantizado a 4 bits; la cuantizacion añade una perdida declarada de 0,23 %.
-- Idiomas limitados a ingles y chino; no se declara soporte de castellano.
-- La longitud maxima de contexto no esta publicada; solo se ha medido un prompt de 16.384 tokens.
-- Solo se ha medido en un Snapdragon X; el rendimiento en otras GPU o CPU puede diferir.
-- El motor HexaDragon-32GB que reporta las cifras de 620/53 tok/s no esta publicado.
-- La tabla de n-gramas debe residir en SSD; cargarla en RAM consume 34 GiB y puede agotar un equipo de 32 GB.
-- Las ganancias reportadas sobre el original 8-bit (52 frente a 46 tareas de codigo) estan dentro del margen de ruido que el propio autor reconoce para diferencias menores de 8 tareas.
-- No hay evidencia publicada de soporte de tool calling, function calling ni razonamiento multi-paso.
-- El repositorio ocupa 98,1 GB aunque los ficheros del build son 33,7 GB, por lo que la descarga completa consume bastante mas espacio.
+- El modelo base esta abliterado y descrito como sin censura: puede generar contenido no filtrado y requiere evaluacion propia antes de uso en produccion.
+- La perdida de calidad de -0,23 % es una medida del autor sobre un conjunto propio de tareas; no sustituye a benchmarks estandar.
+- Idiomas limitados a ingles y chino; no hay datos de rendimiento en castellano.
+- El nombre comercial (35B) no coincide con los 55,5B parametros de los metadatos del Hub; conviene verificar el consumo real de memoria.
+- La tabla n-gram de 11,5 GB debe residir en SSD; cargarla en RAM dispara el uso de memoria de 23 a 34 GiB.
+- No hay informacion sobre tool calling, function calling ni agentes multi-paso, por lo que no se puede asumir su soporte.
+- Solo se ha medido en Snapdragon X; el rendimiento en otras plataformas es una extrapolacion del autor.
+- `inference: false` en la model card: no se garantiza inferencia gestionada en el Hub.
+- El proceso RSI y las metricas proceden del propio autor; no hay evaluacion independiente disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RagingGirlAI/hexadragon-rsi-qwen4-35b-a3b-chiseled
+- Variante de 32 GB: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Chiseled-Snapdragon
+- Variante de 16 GB: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon
 - Modelo base: https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled
-- Original base en GGUF 8-bit: https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled-GGUF
-- Variante para 16 GB: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon
-- Tabla completa de builds (referenciada en la model card): `candidates/all.md` dentro del repositorio
-- No se han encontrado papers, blogs o demos adicionales en la informacion disponible.
+- Original GGUF en 8 bits: https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled-GGUF
+- Perfil del colaborador de Windows on Snapdragon: https://www.reddit.com/user/strawgodargument/

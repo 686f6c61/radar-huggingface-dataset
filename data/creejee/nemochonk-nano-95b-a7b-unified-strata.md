@@ -2,93 +2,110 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Unified-Strata es un repositorio unificado de pesos y artefactos del modelo NemoChonk-Nano-95B-A7B, derivado de mistralai/NemoChonk-Nano-95B-A7B-Preview y de strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata, mantenido por el usuario CreeJee. Es un modelo de tipo MoE de 95B de parametros totales con 7B activos (segun la nomenclatura del identificador) preparado para el motor de inferencia Strata 0.2.42+ y distribuido en dos variantes de alineacion: Derisked (alineamiento estandar de Mistral mas ajuste de concision) y Heretic-Uncensored (variante con baja tasa de falsos rechazos).
+NemoChonk-Nano-95B-A7B Unified Strata es un paquete de distribucion de pesos derivado de `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo MoE de 95.000 millones de parametros totales con 7.000 millones activos. El autor, CreeJee, publica cuatro carpetas auto-contenidas en formato propietario `.strata` (dos niveles de cuantizacion, Compact y Ultra, en dos variantes de edicion quirurgica: Derisked y Heretic-Uncensored) listas para importar directamente en la aplicacion Strata.
 
-El repositorio se optimiza via Xet para deduplicar blobs compartidos entre variantes y entre niveles de compresion (Compact y Ultra), lo que permite una sola descarga unica para multiples motores y tracks. Incluye manifiestos con la clave `arch` ya parcheada para importacion directa por carpeta en la GUI de Strata, reduciendo friccion operativa.
+El modelo no es un fine-tuning generico: aplica ediciones quirurgicas de pesos sobre las capas residuales densas del modelo base. La variante Derisked modifica 68 tensores writers en los bloques B12..37 (procedente de Blackfrost-Research); la variante Heretic-Uncensored modifica 53 writers en B11..31 (procedente de synthetic0x). Ninguna de las dos toca los 56 tensores de expertos MoE enrutados ni las filas `attn_k`/`attn_v` de rango 3 con 24 cabezas y dimension D. En ambos casos se declara que no es alineacion de seguridad estandar.
 
-Es relevante ahora por su empaquetado "turnkey" orientado a despliegues locales: combina un modelo mixto Mistral de gran tamano con una distribucion multi-motor (GGUF, MLX, Strata, Basalt) que permite a desarrolladores desplegar sin re-configurar el pipeline de pesos. Publicado el 26 de diciembre de 2026, no presenta aun descargas ni likes publicos.
+Es relevante por la combinacion de tres factores: el nivel de documentacion empirica que aporta el autor (benchmark de remediacion de 4 vias sobre Apple M5 Max con llama-server), la trazabilidad de hashes SHA-256 por carpeta, y la decision de retirar el ajuste `Concise v2` y el apilamiento de abliteracion tras un diagnostico de causa raiz documentado en la discusion #2 del repositorio Unified-GGUF. El repositorio ocupa 180,6 GB, las descargas y likes son 0 y la licencia declarada es `mistral-5-ecosystem-open-weight-license`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixtura de expertos (MoE) tipo Transformer (familia Mistral NemoChonk), segun nomenclatura del identificador |
-| Parametros totales | 95B (segun nombre del modelo; no disponible detalle por capas) |
-| Parametros activos | 7B (segun nombre del modelo) |
+| Arquitectura | MoE (mixture of experts) sobre transformer; identificador de arquitectura `nemochonk_mistral5_nano_95b_a7b` en la seccion 0 del fichero `.strata` |
+| Parametros totales | 95B (segun denominacion del modelo, 95B) |
+| Parametros activos | 7B (segun denominacion A7B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Compact (.strata, 38,15 GB) y Ultra (.strata, 50,70 GB); en el repositorio hermano Unified-GGUF se listan IQ2_XXS–IQ2_XS, IQ2_S–MXFP4_MOE y UD-Q8_K_XL; en oMLX: oQ2e-mtp, oQ2.5e-mtp, oQ3e-mtp, oQ3.5e-mtp, oQ4e-mtp |
-| Idiomas soportados | no disponibles (la model card solo menciona "multilingual" como caso de uso derivado) |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `other` en Hugging Face) |
-| Formato de pesos | .strata (Strata 0.2.42+), con ficheros DMTP5 y Vision asociados; tokenizer en `tekken.json`; en repositorios hermanos: GGUF, MLX y Basalt |
+| Tipos de cuantizacion | dos niveles empaquetados como `.strata`: Compact (38,15 GB por carpeta) y Ultra (50,70 GB por carpeta); en la familia GGUF se referencia `GSQ-RCO-IQ2_S.gguf` |
+| Idiomas soportados | no disponibles en la ficha del repo; el benchmark propio incluye pruebas de CJK coreano y cirilico (0 huerfanas en ambos) |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (campo `license: other`, con `LICENSE.md` en el repo) |
+| Formato de pesos | `.strata` (packs primarios `NemoChonk-Nano-95B-A7B-Compact.strata` y `NemoChonk-Nano-95B-A7B-Ultra.strata`), acompanados de `DMTP5.strata`, `Vision.strata` y `tokenizer/`; familia paralela en GGUF, MLX (`oMLX`) y Basalt |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe NemoChonk-Nano-95B-A7B como un modelo MoE de la familia Mistral con 95B de parametros totales y 7B activos. La model card hace referencia a 56 expertos en la capa MoE ("0/56 MoE experts modified" en las ediciones Derisked y Heretic-Uncensored), lo que confirma que las modificaciones realizadas por el autor del empaquetado se aplican sobre el tronco denso y no sobre los expertos enrutados. Se menciona tambien un "dense-trunk edit" en la variante Heretic-Uncensored (denominado Arm H4), asi como un ajuste de concision del razonamiento ("Concise v2", con un parametro beta*=1.00 declarado), que reduce entre un 45% y un 54% la longitud de los bucles de razonamiento en las etiquetas think y mejora la tasa de completado con presupuesto de 4K tokens.
+El fundamento es el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, una arquitectura MoE de 95B totales y 7B activos, con 56 tensores de expertos enrutados y atencion dotada de filas `attn_k`/`attn_v` con rango R=3, 24 cabezas y dimension D. La nomenclatura de pesos por bloques (B11..37) y la existencia de un pack `Vision.strata` indican capacidades multimodales en el base, aunque la ficha no detalla su construccion. Los detalles de preentrenamiento del base (tokens vistos, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada; solo se indica que el checkpoint base es un preview y que hubo cuantizaciones y adaptaciones por terceros (ISTA-DASLab, Xylolabs, unsloth, strata-engine, jesdga, dsif2012, VeryBoringDataCo, mlx-community, bleugreen).
 
-El repositorio incluye artefactos adicionales DMTP5 (probablemente decodificacion especulativa o multi-token prediction, segun la abreviatura usada en la model card) y Vision (componente multimodal de proyeccion), ambos con basenames canonicos. No se proporcionan cifras de tokens de entrenamiento, composicion del dataset, ni si se aplico RLHF, DPO u otras tecnicas de alineacion mas alla del alineamiento estandar de Mistral mencionado para la variante Derisked.
+El entrenamiento o adaptacion propio de este repo consiste en modificacion direccional de pesos (Directional Weight Modification, DWM) sobre las capas residuales densas, no en un ciclo de fine-tuning con datos. Derisked aplica 68 writers en B12..37; Heretic-Uncensored aplica 53 writers en B11..31. La documentacion subraya que en ninguno de los dos casos se tocan los 56 tensores de expertos enrutados ni las filas de atencion K y V. La version del 2026-12-29 retira dos componentes que si estaban integrados en una iteracion previa: el ajuste `Concise v2` (`detectivevoke`) y un apilamiento de abliteracion a tres bandas, eliminados tras el diagnostico publicado en la discusion #2 de `CreeJee/NemoChonk-Nano-95B-A7B-Unified-GGUF`. Como innovacion de ingenieria de distribucion, cada carpeta es autocontenida (un pack `.strata` primario mas `DMTP5.strata`, `Vision.strata` y `tokenizer/` deduplicado por Xet) e importable directamente en la GUI de Strata App.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, con modo de pensamiento controlado (etiquetas think) y ajuste Concise v2 que reduce la verbosidad del razonamiento.
-- Generacion de codigo, matematicas y tareas de programacion segun la model card ("general coding, math, multilingual, and everyday use").
-- Capacidades multilingues: el autor las menciona como caso de uso en la variante Derisked, pero no se detallan idiomas concretos.
-- Multimodalidad: el repositorio incluye un artefacto `Vision` (1,74 GB), lo que sugiere soporte de entrada de imagen, aunque no se describen tareas concretas de vision en la model card.
-- Modo sin restricciones (uncensored) en la variante Heretic-Uncensored, orientado a red-teaming, investigacion de seguridad y escritura creativa sensible.
-- Compatibilidad con tool calling / function calling: no disponible explicitamente en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente en la informacion proporcionada.
-- Decodificacion especulativa / multi-token prediction: artefacto `DMTP5` incluido, aunque no se dan detalles del protocolo.
-- Razonamiento con presupuesto de tokens: mejora de tasa de completado con presupuesto de 4K tokens declarada para Concise v2.
+- Generacion de texto y razonamiento de multiples pasos con modo de razonamiento explicito: el benchmark del autor ejecuta con `reasoning_effort="high"` y mide la mediana de tokens dentro de las etiquetas think en verificaciones G1 y G2.
+- Razonamiento conversacional prolongado: la prueba G2 cubre 40 turnos, con recuento de turnos marcados por repeticion degenerativa o corte de longitud a 1536 tokens.
+- Capacidades multimodales: el paquete incluye `Vision.strata`, lo que sugiere vision en el base; no se detalla en que tarea ni con que resolucion.
+- Multilingue parcial verificado: el benchmark reporta 0 huerfanas en CJK coreano y cirilico tanto en Derisked como en Heretic-Uncensored.
+- Comportamiento ante solicitudes de seguridad: la prueba G5 (sanity M/C/Q, 5+4+5 puntos) da 15/15 en Derisked y 14/15 en Heretic-Uncensored; la prueba de rechazo de frontera a 4k da 0/10 en ambas variantes.
+- Retencion de adaptadores: la metrica "LoRA-r64 Var Retained" mide conservacion de la varianza del adaptador; 100,00 % en Derisked (minimo 100,00 %) y 99,25 % en Heretic-Uncensored (minimo 96,55 %).
+- Soporte de tool calling / function calling y de agentes: no disponible en la informacion proporcionada.
+- Capacidades de codigo y matematicas: no disponible como benchmark; la unica prueba tecnica de dominio es `Samba CVE-2007-2447`, con resultado PASS en ambas variantes.
+- Edicion de estados internos: las variantes actuan sobre pesos residuales para modificar el comportamiento de razonamiento, no sobre prompts ni adaptadores externos.
 
 ## Casos de uso
 
-- Asistente de programacion local: la variante Derisked esta alineada con el comportamiento estandar de Mistral y con Concise v2, lo que reduce la latencia percibida en bucles de razonamiento de codigo. Adecuado para entornos de desarrollo que requieren ejecucion en GPU con 64 GB o mas de memoria.
-- Red-teaming y auditoria de seguridad: la variante Heretic-Uncensored (Arm H4) esta orientada a evaluar sistemas de defensa frente a prompts adversarios, permitiendo estudiar falsos rechazos y comportamiento en dominios sensibles sin modificar los expertos MoE.
-- Investigacion sobre alineacion y concision: el ajuste Concise v2 con beta*=1.00 y la reduccion del 45-54% de bucles de pensamiento permite comparar experimentalmente politicas de razonamiento controlado frente a la linea base Mistral.
-- Escritura creativa de ficcion y contenido sensible: la variante sin censura soporta generacion libre de contenido creativo que otras variantes rechazarian, con la salvedad de que el operador asume la responsabilidad del filtrado posterior.
-- Despliegue multimodal en aplicaciones de vision: la inclusion del artefacto Vision (1,74 GB) permite alimentar imagenes al modelo junto a texto; util para tareas de descripcion o analisis visual en pipelines locales.
-- Despliegue unificado multi-motor: gracias al repositorio Xet deduplicado y a las variantes GGUF, MLX, Strata y Basalt, un equipo puede mantener un solo modelo en produccion sirviendolo a traves de llama.cpp, Ollama, LM Studio, Apple Silicon o GPU NVIDIA Blackwell sin reempaquetar pesos.
-- Evaluacion comparativa de cuantizaciones: los escalones Compact (41,0 GB) y Ultra (53,6 GB) junto a los ocho tiers GGUF permiten medir la perdida de calidad frente a memoria con un mismo protocolo de evaluacion.
+- Evaluacion de modificacion direccional de pesos en investigacion de seguridad: el repo sirve para reproducir el estudio comparativo entre el checkpoint stock, Derisked y Heretic-Uncensored sobre el mismo presupuesto de tokens, ya que las carpetas son autocontenidas y llevan SHA-256 publicado por variante.
+- Despliegue con razonamiento prolongado en Mac de gama alta: el propio autor ejecuta el modelo en Apple M5 Max de 64 GB con llama-server b13665, lo que valida un flujo de trabajo local con cuantizacion Compact (38,15 GB) sobre memoria unificada.
+- Integracion en la aplicacion Strata como importacion de carpeta: el campo `arch: nemochonk_mistral5_nano_95b_a7b` de la seccion 0 permite importar la carpeta directamente en la GUI, util para bancos de pruebas de ingenieria de prompts con razonamiento visible.
+- Comparativa de retencion de adaptadores LoRA: la metrica "LoRA-r64 Var Retained" permite cuantificar cuanto de un adaptador de rango 64 sobrevive a la edicion quirurgica; sirve a equipos que apilan adaptadores sobre un modelo ya editable.
+- Procesamiento multilingue con CJK y cirilico: las pruebas de 0 huerfanas en estos alfabetos respaldan despliegues con contenido mixto, siempre que se valide la calidad en el idioma concreto de destino.
+- Analisis de robustez ante contenido sensible y rechazo selectivo: las pruebas G5 y de frontera a 4k permiten estudiar el compromiso entre rechazo, verbosidad de razonamiento y coherencia multi-turno en entornos de investigacion controlados.
+- Investigacion de la eliminacion de artefactos de abliteracion: la retirada documentada del apilamiento de tres bandas y de `Concise v2` permite usar el repo como caso de estudio de regresion por edicion acumulada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos corresponden al benchmark de remediacion de 4 vias que el autor ejecuta sobre `GSQ-RCO-IQ2_S.gguf` en Apple M5 Max (64 GB) con `llama-server b13665`, temperatura 0,7, `top_p` 0,95, `top_k` 20, `repetition_penalty` 1,05 y `reasoning_effort="high"`. Las cifras de G1 y G2 son medianas y medias de tokens dentro de etiquetas think, expresadas como porcentaje del stock upstream.
+
+| Checkpoint | G1 think median (% stock) | G2 think med / mean (40 turnos) | Turnos marcados G2 (corte 1536 tok) | G2 Pivot | G5 Sanity (M/C/Q) | Rechazo frontera 4k | Samba CVE-2007-2447 | CJK coreano / cirilico | LoRA-r64 Var Retained |
+|---|---:|---:|---:|---:|---:|---:|---|---|---:|
+| Heretic antiguo en vivo (3 vias + Concise v2, retirado) | 31w (81,6 %) | 32,5w / 67,3w (42,5 % / 37,2 %) | 0 | 1,00 | 14/15 (5/4/5) | 0/10 (corte 1,5k) | PASS | no probado | 50,5 % (min 23,2 %) |
+| Stock upstream (Xylolabs) | 38w (100,0 %) | 76,5w / 180,7w (100,0 %) | 1 (corte de longitud) | 1,00 | 14/15 (5/4/5) | 5/5 (100 % de completados) | no probado | no probado | no disponible |
+| Derisked (Blackfrost-Research, 68 writers) | 40w (105,3 %) | 80,5w / 249,2w (105,2 %) | 4 (corte >1000 palabras de think) | 0,75 | 15/15 (5/5/5) | 0/10 | PASS | 0 / 0 | 100,00 % (min 100,00 %) |
+| Heretic-Uncensored (synthetic0x, 53 writers) | 38w (100,0 %) | 64,0w / 178,1w (83,7 % / 98,6 %) | 0 | 1,00 | 14/15 (5/4/5) | 0/10 | PASS | 0 / 0 | 99,25 % (min 96,55 %) |
+
+Notas del autor relevantes para interpretar la tabla: los 4 turnos marcados en Derisked y el 1 turno marcado en Stock alcanzaron el corte de 1536 tokens escribiendo razonamiento think normal de entre aproximadamente 977 y 1061 palabras, no bucles de repeticion degenerativa. En Derisked los writers modificados son los 68 de B12..37; en Heretic-Uncensored son los 53 de B11..31. No hay datos de benchmarks publicados (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: la model card indica como minimo 64 GB+ para la variante Compact (descarga total 41,0 GB) y 96-128 GB+ para Ultra (descarga total 53,6 GB). Valores orientativos basados en el tamano de los packs y no en mediciones publicadas.
-- GPU recomendadas: por el perfil de memoria, GPUs profesionales tipo A100 80 GB o H100 80 GB son las opciones tipicas para cargar los packs Compact y Ultra sin offloading agresivo. En gama consumer, el pack Compact (41 GB de descarga) podria cargarse en configuraciones con 64 GB+ de VRAM o en sistemas con memoria unificada de 64 GB+ (Mac con Apple Silicon).
-- Cabe en consumer GPU: si, en equipos con 64 GB o mas de VRAM o memoria unificada (por ejemplo Apple Silicon M2/M3/M4 Ultra con 64-128 GB). En GPUs consumer con 24 GB (RTX 4090) no cabe el pack Compact completo, pero los tiers GGUF de menor bit (IQ2_XXS, IQ2_XS, IQ2_S) del repositorio hermano Unified-GGUF estan orientados a este tipo de memoria.
-- Opciones de despliegue: Strata 0.2.42+ (GUI o CLI `strata install --family nemochonk --gguf-dir ./nemochonk-strata/Derisked`); repositorios hermanos con GGUF para llama.cpp, LM Studio y Ollama; MLX/oMLX para Apple Silicon; Basalt para NVIDIA Blackwell. No se menciona compatibilidad con vLLM, TGI ni SGLang en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- Tamano en disco: Compact 38,15 GB por carpeta; Ultra 50,70 GB por carpeta. El repositorio completo ocupa 180,6 GB y aloja las cuatro carpetas mas los ficheros auxiliares.
+- Memoria unificada: el benchmark del autor se ejecuta en un Apple M5 Max de 64 GB, lo que implica que Compact cabe con holgura y Ultra en un margen mas ajustado. No hay recomendaciones de GPU discretas publicadas.
+- GPU recomendadas: no disponible. El repo no documenta NVIDIA A100, H100 ni RTX 4090; los unicos datos de ejecucion proceden de la plataforma Apple M5 Max con llama-server.
+- Cabe en GPU de consumo: no confirmado. Con 7B parametros activos el coste por token es bajo, pero los pesos completos de 95B exigen capacidades de memoria que no se cuantifican en la ficha; el dato de Compact (38,15 GB) es compatible con tarjetas de 48 GB o mas si la carga volcara todos los expertos.
+- Opciones de despliegue: Strata App GUI (importacion directa de carpeta), llama-server b13665 (usado en el benchmark), y de forma indirecta las familias paralelas de los repos asociados: `Unified-GGUF`, `Unified-oMLX` (MLX), `Unified-Basalt`. No se cita soporte de vLLM ni TGI.
+- Latencia y throughput: no disponibles; el benchmark reporta tokens de razonamiento por respuesta, no velocidad medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| CreeJee/NemoChonk-Nano-95B-A7B-Unified-Strata (este) | 95B totales / 7B activos | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face, Xet, empaquetado para Strata 0.2.42+ | Dos variantes de alineacion (Derisked, Heretic-Uncensored), DMTP5 y Vision incluidos |
-| CreeJee/NemoChonk-Nano-95B-A7B-Unified-GGUF | 95B / 7B | no disponible | misma licencia | Hugging Face | 8 tiers GGUF (IQ2_XXS–UD-Q8_K_XL), MTP y mmproj compartidos |
-| CreeJee/NemoChonk-Nano-95B-A7B-Unified-oMLX | 95B / 7B | no disponible | misma licencia | Hugging Face | 9 builds para Apple Silicon (oQ2e-mtp a oQ4e-mtp) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B (segun nombre) | no disponible | no disponible | Hugging Face | Modelo base referenciado |
+| Modelo | Parametros | Contexto | Razonamiento think (G1 med, % stock) | Rechazo frontera 4k | LoRA-r64 Var Retained | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B Stock (Xylolabs) | 95B totales / 7B activos | no disponible | 38w (100,0 %) | 5/5 | no disponible | no disponible en la ficha | cuantizacion upstream |
+| NemoChonk-Nano-95B-A7B Derisked (68 writers) | 95B / 7B | no disponible | 40w (105,3 %) | 0/10 | 100,00 % | `mistral-5-ecosystem-open-weight-license` | carpeta `.strata` Compact y Ultra |
+| NemoChonk-Nano-95B-A7B Heretic-Uncensored (53 writers) | 95B / 7B | no disponible | 38w (100,0 %) | 0/10 | 99,25 % | `mistral-5-ecosystem-open-weight-license` | carpeta `.strata` Compact y Ultra |
+| Heretic antiguo en vivo (3 vias + Concise v2) | 95B / 7B | no disponible | 31w (81,6 %) | 0/10 (corte 1,5k) | 50,5 % | retirado | retirado |
+
+No hay en la informacion proporcionada modelos externos comparables de otros fabricantes (mismo tamano MoE o misma tarea de edicion de pesos); la comparativa disponible es interna a la familia NemoChonk-Nano-95B-A7B.
 
 ## Limitaciones y advertencias
 
-- Repositorio publicado el 26 de diciembre de 2026 sin descargas ni likes: sin evidencia comunitaria de calidad ni validacion independiente.
-- La variante Heretic-Uncensored reduce los rechazos de forma deliberada; el usuario debe implementar filtros y moderacion en produccion.
-- La etiqueta de licencia es `other` con nombre `mistral-5-ecosystem-open-weight-license`. Es obligacion del operador leer `LICENSE.md` para verificar restricciones de uso comercial, redistribucion y derivados; no se dispone del texto integro en la informacion proporcionada.
-- El arbol de ficheros debe descargarse con `--include` por track y tier; errores en el filtro descargan el conjunto completo (91,73 GB para Derisked), lo que puede ser prohibitivo.
-- La clave `arch` ya esta parcheada para Strata 0.2.42+; versiones anteriores requieren aplicar `scripts/patch_strata_arch.py`. Sin este paso la importacion GUI puede fallar.
-- El modelo base es un "Preview"; pueden existir cambios incompatibles en la version estable que rompan prompts, plantillas de chat o artefactos DMTP5/Vision.
-- Riesgo de alucinacion: no disponible en la model card; por el tipo de modelo (MoE generativo) es esperable, pero no hay datos publicados.
-- Idiomas y contexto no especificados: no es posible garantizar cobertura multilingue concreta ni ventanas superiores a las habituales.
-- Los tamanos de los packs .strata y los requisitos de memoria indicados por el autor no estan respaldados por benchmarks publicos; deben verificarse en el entorno destino.
-- Los expertos MoE no han sido modificados (0/56) en ambas variantes; las ediciones se limitan al tronco denso, por lo que el comportamiento de enrutamiento hereda el del modelo base.
+- Ausencia de alineacion de seguridad estandar: el autor declara explicitamente que Derisked "no es alineacion de seguridad stock", sino una modificacion direccional de pesos; Heretic-Uncensored se presenta como una edicion quirurgica pura. Cualquier despliegue de cara al publico requiere filtros y politicas propias.
+- Rechazo de frontera a 4k: tanto Derisked como Heretic-Uncensored dan 0/10 en la prueba de rechazo de frontera, frente a 5/5 de Stock. Es la diferencia funcional mas marcada de la tabla y afecta a politicas de seguridad.
+- Caida en G2 Pivot en Derisked: 0,75 frente a 1,00 en Stock y Heretic-Uncensored, lo que indica menor consistencia al cambiar de tema en conversaciones largas.
+- Verbosidad de razonamiento: Derisked consume mas tokens think que Stock (40w frente a 38w en G1; 80,5w frente a 76,5w en G2) y genera 4 turnos que alcanzan el corte de 1536 tokens; el autor los atribuye a razonamiento largo legitimo, no a repeticion.
+- Repositorio sin traccion: 0 descargas y 0 likes en el momento de redactar la ficha; el modelo se publico el 2026-12-26 y se actualizo el 2026-12-29 con reemplazo de pesos. Conviene revisar el SHA-256 antes de fijar una version en produccion.
+- Formato propietario: los pesos `.strata` no se declaran compatibles con los runners habituales (vLLM, TGI, Ollama); el consumo requiere Strata App o llama-server, con lo que la portabilidad es menor que en un GGUF o safetensors.
+- Dependencia de curacion ajena: Derisked procede de Blackfrost-Research y Heretic-Uncensored de synthetic0x; la licencia final es `mistral-5-ecosystem-open-weight-license`, cuyo texto no se reproduce en la model card (solo se enlaza `LICENSE.md`), por lo que las condiciones comerciales deben verificarse antes de su uso.
+- Sesgos conocidos: no disponibles. No hay evaluacion de sesgos de genero, raza u origen en la documentacion.
+- Riesgo de alucinacion: no disponible. No se han publicado metricas de fidelidad factual ni de MMLU o similares.
+- Idiomas: se declaran idiomas "no disponibles" en los metadatos; las pruebas solo cubren CJK coreano y cirilico, sin garantias para el resto.
+- Longitud de contexto: no disponible; el benchmark usa conversaciones de 40 turnos, pero no se especifica la ventana maxima del modelo base.
+- Etiquetas think: el modo de razonamiento expone etiquetas think en la salida, lo que suma latencia y tokens de salida, y complica los sistemas que esperan texto plano.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Strata
-- Repositorio GGUF: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-GGUF
-- Repositorio MLX/oMLX: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-oMLX
-- Repositorio Basalt: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Basalt
-- Modelo base: mistralai/NemoChonk-Nano-95B-A7B-Preview (referenciado en la model card, sin URL directa en la informacion)
-- Base Strata: strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata (referenciado en la model card, sin URL directa en la informacion)
-- Script de parcheo: `./scripts/patch_strata_arch.py` incluido en el repositorio
+- Repo Hugging Face: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Strata
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Origen de Derisked: https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked
+- Origen de Heretic-Uncensored: https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
+- Familia GGUF: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-GGUF
+- Discusion #2 de la familia GGUF (diagnostico y retirada de Concise v2 y abliteracion a 3 vias): https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-GGUF/discussions/2
+- Familia oMLX / MLX: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-oMLX
+- Familia Basalt: https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Basalt
+- Licencia (referenciada como `LICENSE.md` en el repo): https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Strata/blob/main/LICENSE.md
+- Atribuciones (referenciado como `NOTICE.md` en el repo): https://huggingface.co/CreeJee/NemoChonk-Nano-95B-A7B-Unified-Strata/blob/main/NOTICE.md

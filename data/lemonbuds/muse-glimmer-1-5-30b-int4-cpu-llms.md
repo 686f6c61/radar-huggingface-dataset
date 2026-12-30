@@ -2,126 +2,121 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B INT4 CPU-LLMs es una ficha de despliegue publicada por Lemonbuds que no contiene pesos, sino las instrucciones y el código de un motor (CPU-LLMs) para ejecutar en CPU los pesos INT4 de Muse Glimmer 1.5 30B desarrollado por Meta, junto con su drafter de decodificación especulativa. El modelo base es un generador de texto de 30.000 millones de parámetros en versión cuantizada a 4 bits (INT4) que ocupa unos 13,6 GB en memoria y soporta una ventana de contexto de 131.072 tokens.
+Muse Glimmer 1.5 30B INT4 CPU-LLMs es un repositorio de Lemonbuds que no contiene pesos propios, sino la documentación y utilidades de un motor de inferencia en C++ (CPU-LLMs) capaz de ejecutar los pesos cuantizados a 4 bits publicados por Meta de Muse Glimmer 1.5 30B, junto con su modelo borrador (*drafter*) para decodificación especulativa, sin necesidad de GPU. El objetivo es permitir la ejecución de un modelo de 30.000 millones de parámetros en equipos con 16-24 GB de memoria RAM, algo inviable con el fichero GGUF de 4 bits de Meta (15,7 GB) en máquinas de 16 GB.
 
-El problema que resuelve la propuesta es la inferencia sin GPU: el motor está optimizado para leer los pesos desde memoria RAM con kernels para AVX-512 (incluido VBMI y AMX), AVX2 y Apple Silicon, de modo que el coste de una pasada se acerca al ancho de banda de memoria. En un Xeon con AMX, 4 núcleos virtuales y 16 GB de RAM reporta 13,2 tokens/s con decodificación greedy, 10,7 tokens/s con muestreo y 10,2 tokens/s tras 127.377 tokens de contexto, además de 52,4 tokens/s agregados con 32 peticiones concurrentes.
-
-Es relevante porque demuestra que un modelo de 30B en 4 bits puede ser usable en hardware de servidor sin acelerador gráfico gracias a la decodificación especulativa con drafter propio de Meta, si bien el repositorio tiene 0 descargas y 0 likes en Hugging Face y procede de un autor individual, no de Meta.
+El motor aprovecha instrucciones AVX-512 VBMI (Intel desde Ice Lake, AMD desde Zen 4) y AMX en procesadores Xeon, y ofrece alternativas con pesos de 3 bits propios (Lemon Zest y Lemon Drop) para equipos más modestos. La propuesta resulta relevante porque demuestra que un modelo de razonamiento de 30B con contexto de 131.072 tokens puede servir con latencias utilizables (10-13 tokens/s en un solo usuario, 52 tokens/s en 32 peticiones concurrentes) sobre hardware sin acelerador gráfico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de tipo decoder-only (no se detalla en la informacion disponible) |
-| Parametros totales | 30.000 millones (30B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer con decodificacion especulativa mediante modelo drafter (no se detalla si es denso o MoE) |
+| Parametros totales | 30.000 millones (segun el nombre del modelo) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | INT4 (pesos originales de Meta); tambien referenciada una version 3-bit de Lemon Zest/Lemon Drop como alternativa |
+| Tipos de cuantizacion | INT4 (pesos oficiales de Meta), 3 bits (variantes Lemon Zest y Lemon Drop), 2 bits (GGUF UD-IQ2_XXS con parche) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 para el motor; Apache 2.0 con uso sujeto a la politica de uso de Meta para el modelo |
-| Formato de pesos | Pesos INT4 propietarios de Meta, descargados y reordenados por el motor; no se distribuyen GGUF ni safetensors en esta ficha (17 GB descargados) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Pesos INT4 de Meta descargados por el script de setup; no se distribuyen pesos en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-La ficha describe el modelo base como Muse Glimmer 1.5 30B, propiedad de Meta, en su variante oficial INT4; esta página no modifica ni recuantiza los pesos, solo los ordena según las necesidades del motor CPU-LLMs. El modelo utiliza un drafter propio de Meta para decodificación especulativa en árbol: el drafter propone un conjunto de candidatos y el modelo grande los verifica en una sola pasada, lo que permite generar aproximadamente cinco tokens por pasada frente a un único token. Con decodificación greedy, el texto resultante no depende de los candidatos propuestos.
+El repositorio no describe la arquitectura interna del modelo base (Muse Glimmer 1.5 30B, desarrollado por Meta), más allá de que emplea decodificación especulativa con un modelo borrador que propone un árbol de candidatos y el modelo principal los verifica, produciendo aproximadamente cinco tokens por pasada. El motor CPU-LLMs está escrito en C++ y reordena los pesos INT4 de Meta en el formato que espera, sin aplicar cuantización adicional, de modo que la calidad numérica es la del modelo original.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si hubo etapas de RLHF o DPO en la model card proporcionada. Tampoco se detalla el tipo exacto de atención o si emplea mecanismos híbridos. El motor soporta contexto largo (131.072 tokens) y, cuando los pesos y el contexto no caben simultáneamente en 16 GB, recurre a paginación desde disco (1,2 GB leídos por pasada en el caso documentado; con 24 GB no hay paginación).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El motor incluye una función de reparación de caché (*cache repair*) que, tras una edición en un texto largo, permite reconstruir el estado en lugar de reprocesar todo el contexto: una frase insertada en medio de 126.000 tokens obtiene primera respuesta en 3,5 segundos frente a 8 minutos, según mediciones del autor con pesos de 3 bits.
 
 ## Capacidades
 
-- Generación de texto en inglés con calidad equiparable a la del modelo INT4 de Meta (no se modifica la cuantización).
-- Razonamiento y resolución de problemas tipo matemático (referencia externa: AIME 2026 80,0% según un tercero).
-- Generación de código (referencia externa: HumanEval+ 92,7% y LiveCodeBench v6 66,9%).
-- Contexto largo de hasta 131.072 tokens; en pruebas del motor, 18 de 19 tareas verificables correctas tras 127.377 tokens y 26 de 26 preguntas sobre el documento.
-- Decodificación especulativa con drafter, incluida en el flujo de inferencia.
-- Ejecución en CPU sin GPU, con soporte multibras y concurrencia (32 peticiones simultáneas reportadas).
-- Capacidades de tool calling, function calling, agentes, visión o audio: no disponibles en la información proporcionada.
+- Generación de texto en inglés con razonamiento de bajo nivel (según la referencia a un desarrollador que publicó resultados con "low reasoning").
+- Generación de código: HumanEval+ 92,7 %, LiveCodeBench v6 66,9 % según la fuente citada.
+- Razonamiento matemático: AIME 2026 80,0 % según la misma fuente.
+- Contexto largo de hasta 131.072 tokens, con soporte de reparación de caché tras ediciones.
+- Decodificación especulativa con drafter para acelerar la generación en CPU.
+- Ejecución multiusuario: 32 peticiones concurrentes con prompts cortos a 52,4 tokens/s en 4 núcleos virtuales de Xeon con AMX.
+- No se menciona soporte de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo mantiene conversaciones multi-turno con hasta 131.072 tokens de contexto, por lo que puede arrastrar el historial completo de un cliente o documentación interna sin truncar; el motor concurrente (52,4 tokens/s agregados con 32 peticiones) permite atender varios usuarios por máquina.
-- Asistente de código en CI/CD: la ficha reporta 92,7% en HumanEval+ y 66,9% en LiveCodeBench v6 (datos citados de un tercero); el motor puede integrarse en scripts de revisión o generación de tests en servidores sin GPU.
-- Procesado de documentos extensos: resumen y preguntas sobre contratos, informes o código en contextos de más de 100.000 tokens, caso validado con 26/26 preguntas correctas sobre el documento.
-- Despliegue en entornos restringidos sin acelerador gráfico: estaciones de trabajo x86 con AVX-512 o Apple Silicon con 24 GB de RAM, donde un modelo de 30B INT4 de 13,6 GB resulta viable solo con CPU.
-- Evaluación de modelos en investigación: el motor permite reproducir resultados de 4-bit en CPU y comparar divergencia KL frente al original de 16 bits (67,8 en texto, 40,5 en respuestas).
-- Servicio batch y transcripción generativa: el alto throughput agregado con peticiones concurrentes hace viable generar cientos de textos cortos en un servidor sin GPU.
-- Prototipado y demos locales: un único comando descarga el modelo y abre una conversación de hasta 131.072 tokens, útil para validar prompt engineering sin infraestructura.
+- Ejecución local de un modelo de 30B en estaciones de trabajo sin GPU: el motor permite cargar los pesos INT4 de Meta en 16-24 GB de RAM y conversar con hasta 131.072 tokens de contexto, útil para entornos con restricciones de hardware o de privacidad.
+- Análisis de documentos largos en local: con 127.377 tokens de contexto el motor mantiene 10,2 tokens/s y respondió correctamente 26 de 26 preguntas sobre el documento en las pruebas del autor.
+- Asistencia de código en CPU: con 92,7 % en HumanEval+ y 66,9 % en LiveCodeBench v6, puede emplearse para autocompletado y revisión de código en máquinas sin acelerador, integrándose en editores o pipelines locales.
+- Servicio multiusuario de bajo coste: 52,4 tokens/s con 32 peticiones concurrentes en un Xeon con AMX lo hace apto para prototipos de atención al cliente o asistentes internos en infraestructura CPU existente.
+- Flujos de edición sobre textos extensos: la reparación de caché reduce de 8 minutos a 3,5 segundos la primera respuesta tras insertar una frase en un contexto de 126.000 tokens, adecuado para revisión iterativa de documentos.
+- Evaluación e investigación de cuantización: el repositorio publica divergencias KL frente al original de 16 bits (67,8 en texto, 40,5 en respuestas del modelo) y comparativas con Lemon Drop, útil para estudiar el impacto de INT4 frente a 3 bits.
+- Despliegue en Apple Silicon: en un M1 Max de 32 GB se midieron aproximadamente 14 tokens/s en código y 6-8 en prosa, con caídas a 1-3 tokens/s bajo presión de memoria, lo que permite uso en portátiles Mac.
 
 ## Benchmarks y rendimiento
 
-Rendimiento del motor (tokens/s, un usuario, 4 núcleos virtuales de Xeon con AMX, 16 GB):
+| Metrica | Resultado |
+|---|---|
+| Tokens/s, un usuario, 4 nucleos virtuales Xeon con AMX, 16 GB (40 tareas, palabra mas probable) | 13,2 |
+| Tokens/s, mismas tareas con muestreo | 10,7 |
+| Tokens/s tras 127.377 tokens de contexto | 10,2 |
+| Tokens/s con 32 peticiones concurrentes, prompts cortos | 52,4 |
+| HumanEval+ (pesos INT4, fuente externa citada) | 92,7 % |
+| AIME 2026 (misma fuente) | 80,0 % |
+| LiveCodeBench v6 (misma fuente) | 66,9 % |
+| Divergencia KL x1000 frente a 16 bits (texto / respuestas) | 67,8 / 40,5 |
+| Divergencia KL x1000 de Lemon Drop 3 bits (texto / respuestas) | 57,3 / 43,4 |
+| Tareas verificables correctas con prompts cortos | 17 de 19 (2 alcanzaron el limite de 768 tokens) |
+| Tareas verificables correctas tras 127.377 tokens | 18 de 19, y 26 de 26 preguntas sobre el documento |
 
-| Escenario | Este motor | llama.cpp en la misma máquina |
+Comparativa del parche para llama.cpp con GGUF UD-IQ2_XXS y drafter (tokens/s):
+
+| Escenario | llama.cpp | Con parche |
 |---|---:|---:|
-| 40 tareas variadas, siempre la palabra más probable (incluye prompts) | 13,2 | no cabe en memoria |
-| Las mismas tareas, con muestreo | 10,7 | no medido |
-| 40 tareas tras 127.377 tokens de contexto | 10,2 | no medido |
-| 32 peticiones simultáneas, prompts cortos | 52,4 | no medido |
-
-Comparativa en 3 bits (Lemon Drop) frente a llama.cpp: 15,5 tokens/s frente a 2,06 tokens/s en diez prompts de código con drafter.
-
-Calidad reportada por el motor:
-
-| Metrica | Valor |
-|---|---|
-| Tareas verificables con prompts cortos | 17 de 19 correctas (las otras 2 alcanzaron el límite de 768 tokens) |
-| Tareas tras 127.377 tokens de contexto | 18 de 19 correctas; 26 de 26 preguntas sobre el documento |
-| Divergencia KL frente al original de 16 bits (x1000) | 67,8 en texto; 40,5 en respuestas del modelo |
-| Divergencia KL en 60 conversaciones públicas | 71,0 (frente a 94,8 de Lemon Drop) |
-
-Benchmarks del modelo citados de un tercero (versión INT4 publicada por otro desarrollador, con razonamiento bajo):
-
-| Benchmark | Resultado |
-|---|---|
-| HumanEval+ | 92,7% |
-| AIME 2026 | 80,0% |
-| LiveCodeBench v6 | 66,9% |
+| Texto corto, pesos desde fichero | 1,15 | 2,84 |
+| Texto corto, pesos en memoria (+1,7 GB) | 1,22 | 4,56 |
+| Codigo tras 127.377 tokens | 0,56 | 3,28 |
+| Relato tras 127.377 tokens | 0,53 | 2,64 |
 
 ## Requisitos de hardware
 
-- Memoria RAM: 24 GB recomendados para pesos INT4 (13,6 GB) y contexto largo; 16 GB funcionan con paginación desde disco (1,2 GB leídos por pasada en contexto largo); 17 GB de disco para la descarga.
-- GPU: no se requiere; el motor es de CPU. No se reportan GPU recomendadas.
-- Consumer GPU: no aplica; el caso de uso es CPU.
-- Procesadores soportados: x86 con AVX-512 VBMI (Intel desde Ice Lake, AMD desde Zen 4), AVX-512, AVX2, y Apple Silicon. En Apple M1 Max de 32 GB se reportan ~14 tokens/s en código y 6-8 tokens/s en prosa, bajando a 1-3 tokens/s bajo presión de memoria de macOS. No se midió ningún procesador de escritorio.
-- Opciones de despliegue: motor CPU-LLMs del autor (C++ y script de setup en Python); llama.cpp se usa como referencia comparativa pero la ficha indica que el archivo INT4 de 15,7 GB no cabe en la máquina de prueba de 14,3 GB.
-- Latencia y throughput: ver tabla de benchmarks del motor; cifras para 32 peticiones simultáneas y para contexto largo.
-- Alternativas de menor tamaño: Lemon Zest 30B 3-bit (x86 con AVX-512 VBMI) y Lemon Drop 30B 3-bit (otros procesadores), con pesos disponibles.
+- Memoria: 24 GB de RAM recomendados para el motor con pesos INT4 de Meta; 16 GB funcionan con las variantes de 3 bits (Lemon Zest para AVX-512 VBMI, Lemon Drop para el resto), aunque tras documentos largos 1,2 GB se leen de disco en cada pasada.
+- Disco: 17 GB para los pesos INT4 de Meta.
+- CPU: x86 con AVX-512 VBMI (Intel Ice Lake o posterior, AMD Zen 4 o posterior) para el máximo rendimiento; AVX-512 y AVX2 funcionan con los mismos bits; AMX en Xeon acelera las mediciones publicadas.
+- Apple Silicon: probado en M1 Max de 32 GB (14 tokens/s en código, 6-8 en prosa, 1-3 bajo presión de memoria).
+- GPU: no se requiere ni se menciona soporte GPU; el motor es exclusivamente CPU.
+- Despliegue: clonar el repositorio CPU-llms y ejecutar `python3 CPU-llms/engines/glimmer/src/setup.py ~/glimmer`; también existe un parche para llama.cpp con GGUF de 2 y 3 bits que requiere AVX-512 tipo Ice Lake o Zen 4 para la mejora.
+- Latencia: primera respuesta tras edición en contexto de 126.000 tokens en 3,5 segundos (frente a 8 minutos sin reparación de caché); respuestas largas tras texto largo a 2,9 y 2,1 tokens/s en llama.cpp parcheado.
+- Nota: en máquinas compartidas de día el rendimiento puede caer hasta un tercio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---:|---|---|---|
-| Muse Glimmer 1.5 30B INT4 con motor CPU-LLMs | 30B | 131.072 | INT4 | Apache 2.0 + política de uso de Meta | Motor de CPU; 13,2 tokens/s en Xeon con AMX |
-| Muse Glimmer 1.5 30B INT4 (pesos originales de Meta) | 30B | 131.072 | INT4 | Apache 2.0 + política de uso de Meta | Mismos pesos que consume este motor |
-| Lemon Zest 30B 3-bit | 30B | no disponible | 3-bit | Apache 2.0 (según ficha enlazada) | Alternativa 3-bit para x86 con VBMI; pesos incluidos |
-| Lemon Drop 30B 3-bit | 30B | no disponible | 3-bit | Apache 2.0 (según ficha enlazada) | Alternativa 3-bit para otros procesadores; 15,5 tokens/s en código |
-
-No se dispone en la información proporcionada de comparativas con modelos de otros proveedores del mismo tamaño.
+| Modelo / solucion | Parametros | Contexto | Rendimiento CPU | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse Glimmer 1.5 30B INT4 con CPU-LLMs | 30B | 131.072 | 13,2 tokens/s (Xeon AMX, 16 GB) | Apache 2.0 | Repositorio de motor, pesos en Meta |
+| Muse Glimmer 1.5 30B GGUF con llama.cpp | 30B | 131.072 | 1,15-1,22 tokens/s en 2 bits; 4 bits no cabe en 16 GB | Apache 2.0 | GGUF de Unsloth |
+| Lemon Drop 30B 3-bit | 30B | 131.072 | 15,5 tokens/s en 10 prompts de codigo con drafter (frente a 2,06 de llama.cpp) | Apache 2.0 | Pesos disponibles en Lemonbuds |
+| Lemon Zest 30B 3-bit | 30B | 131.072 | no disponible | Apache 2.0 | Pesos disponibles en Lemonbuds |
 
 ## Limitaciones y advertencias
 
-- Esta ficha no contiene pesos; requiere descargar 17 GB desde Meta mediante el script de setup. No es un paquete autocontenido.
-- Meta no ha creado ni aprobado el motor; se trata de una implementación de un desarrollador individual, con 0 descargas y 0 likes en el momento de redactar la ficha, por lo que el soporte y mantenimiento no están garantizados.
-- Licencia dual: el motor es Apache 2.0, pero el modelo se sujeta a la política de uso de Meta, con posibles restricciones para casos de uso concretos.
-- El modelo está orientado a inglés; no se declaran capacidades multilingües más allá de `en`.
-- No se dispone de información sobre sesgos del modelo, tasa de alucinación ni evaluación de seguridad en la documentación aportada.
-- Con 16 GB de RAM y contextos muy largos no caben pesos y contexto simultáneamente: se produce paginación desde disco (1,2 GB por pasada) que degrada la latencia; se recomienda 24 GB.
-- La máquina compartida puede ser hasta un tercio más lenta durante el día; las cifras de throughput son sensibles a carga y a la arquitectura del procesador.
-- La evaluación de calidad del motor se basa en 19 tareas propias y no sustituye a una evaluación independiente; los benchmarks de HumanEval+, AIME 2026 y LiveCodeBench v6 provienen de un tercero para otra versión INT4.
-- No se reportan mediciones en procesadores de escritorio ni en llama.cpp con pesos de 4 bits en la máquina de prueba, por lo que la comparativa con otras palancas de inferencia es parcial.
+- Este repositorio no contiene pesos: es un motor y una guía de instalación; el modelo se descarga desde Meta.
+- El modelo solo soporta inglés según la model card.
+- Meta no ha creado ni aprobado el motor; se trata de un proyecto de terceros.
+- La cuantización INT4 introduce divergencia respecto al original de 16 bits (KL x1000 de 67,8 en texto y 40,5 en respuestas), lo que puede degradar tareas sensibles.
+- La reparación de caché es una aproximación con límites documentados por el autor.
+- Con 16 GB de RAM y documentos largos, parte de los pesos se lee de disco en cada pasada, degradando la latencia.
+- La aceleración del parche para llama.cpp requiere AVX-512 (Ice Lake o Zen 4); con AVX2 solo se midieron los kernels.
+- No hay mediciones en procesadores de escritorio ni en GPUs.
+- El rendimiento en máquinas compartidas puede reducirse hasta un tercio.
+- Los benchmarks de HumanEval+, AIME y LiveCodeBench provienen de una fuente externa citada por el autor, no de mediciones propias del repositorio.
+- Riesgo de alucinación y sesgos: no se han publicado análisis específicos en la información disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Lemonbuds/Muse-Glimmer-1.5-30B-INT4-CPU-LLMs
-- Modelo base (Meta): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Política de uso de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md
-- Motor CPU-LLMs (GitHub): https://github.com/Lemonbuds/CPU-llms
+- Modelo base de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Motor CPU-LLMs: https://github.com/Lemonbuds/CPU-llms
 - Documentación del motor Glimmer: https://github.com/Lemonbuds/CPU-llms/tree/main/engines/glimmer
-- Referencia de procesadores Apple: https://github.com/Lemonbuds/CPU-llms/blob/main/docs/processors/apple.md
-- Resultados completos: https://github.com/Lemonbuds/CPU-llms/blob/main/docs/results.md
-- Logs brutos de ejecuciones: https://github.com/Lemonbuds/CPU-llms/tree/main/results/runs
+- Reparación de caché: https://github.com/Lemonbuds/CPU-llms/tree/main/engines/cache-repair
+- Parche para llama.cpp: https://github.com/Lemonbuds/CPU-llms/tree/main/patches/glimmer-x86
+- Logs de ejecuciones: https://github.com/Lemonbuds/CPU-llms/tree/main/results/runs
+- Notas para Apple: https://github.com/Lemonbuds/CPU-llms/blob/main/docs/processors/apple.md
+- Resultados y condiciones: https://github.com/Lemonbuds/CPU-llms/blob/main/docs/result
 - Dataset de benchmarks: https://huggingface.co/datasets/Lemonbuds/CPU-LLMs-Benchmarks
 - Lemon Zest 30B 3-bit: https://huggingface.co/Lemonbuds/Lemon-Zest-30B-3bit
 - Lemon Drop 30B 3-bit: https://huggingface.co/Lemonbuds/Lemon-Drop-30B-3bit
-- Versión INT4 de un tercero (benchmarks citados): https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- GGUF de Unsloth: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+- Publicación externa con benchmarks INT4: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit

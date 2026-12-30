@@ -2,105 +2,107 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-QuantWiseV2-MXFP4-123GiB.basalt es una cuantización mixta de precisión del checkpoint oficial deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el autor kataguru bajo la metodología QuantWise v2 y el formato de pesos Basalt (runtime v10.1). El modelo parte de una arquitectura MoE de 40 capas y 384 expertos por capa, sin poda de neuronas (35.389.440 neuronas SwiGLU intactas) y con un reparto de precisión en tres bandas para los expertos enrutados: MXFP4 para los expertos más calientes, IQ2_XXS e IQ1_M para el resto, hasta un total de 122,998 GiB en expertos.
+DeepSeek-V4.1-Flash-1214-QuantWiseV2-MXFP4-123GiB.basalt es una cuantización mixta de precisión del checkpoint oficial deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario kataguru (Katajisto, J.) el 24 de diciembre de 2026. Se distribuye como un paquete de 328,64 GiB en formato propio `basalt` (librería basalt-v10.1) e incluye pesos cuantizados en tres niveles (MXFP4, IQ2_XXS e IQ1_M) para los expertos enrutados, junto con la tabla Engram en FP8 completa, el tronco denso en Q8_0, un proyector de visión (`mmproj`) y decodificación especulativa DSpark.
 
-El problema que resuelve es doble: conservar la calidad de escritura creativa, corrección de estilo y traducción multilingüe que suelen degradarse en checkpoints podados de 58-72 GiB, y a la vez reducir el peso lo suficiente para ejecutar un modelo con 1 M de contexto, visión y decodificación especulativa DSpark en un equipo con 48 GiB de VRAM más RAM de sistema. Es relevante ahora porque demuestra que un MoE de gran tamaño puede desplegarse en GPU de consumo con cuantización por filas de neurona y streaming desde NVMe, sin eliminar neuronas.
+El objetivo del autor es conservar el 100 % de las neuronas del modelo base (35 389 440 neuronas SwiGLU, sin poda REAP ni reducción de anchura) mientras comprime los expertos enrutados a 122,998 GiB y reduce el espacio total necesario para ejecutar un MoE multimodal de contexto de 1 M en un entorno de escritorio con GPUs consumer. Según la model card, está afinado para prosa creativa, corrección de estilo, traducción multilingüe (inglés y finés declarados, con pruebas con 12 sistemas de escritura no latinos) y código/STEM.
 
-La ficha se publica bajo licencia MIT, con tablero de modelo en Hugging Face de 353,1 GB de tamaño de repositorio, 146 descargas y soporte declarado para inglés, finés y multilingüe.
+Es relevante porque propone una metodología reproducible (QuantWise, publicada en Zenodo con DOI) para cuantizar MoE dispersos sin eliminar neuronas, con una alternativa oficial declarada (`QuantWise-v4.1-Basalt`) y perfiles de VRAM por capa para repartir expertos entre varias GPUs consumer de 16 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE disperso (transformer) de 40 capas x 384 expertos x 2.304; visión ViT/mmproj; decodificación especulativa DSpark; memoria Engram en tabla FP8 |
-| Parametros totales | no disponible (el modelo base declara 35.389.440 neuronas SwiGLU; no se indica el número total de parámetros) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (contexto elástico FP8, 1 M) |
-| Tipos de cuantizacion | MXFP4 (reempaquetado bit-exacto), IQ2_XXS, IQ1_M; tronco denso y atención en Q8_0; expertos compartidos en Q8_0; Engram en FP8; KV cache en FP8 |
-| Idiomas soportados | Inglés, finés y multilingüe (12 scripts no latinos probados en traducción: ZH, RU, AR, KA, HY, AM, MY, KM, TH, TA, HI, EL) |
+| Arquitectura | MoE disperso sobre transformer denso con tabla de memoria Engram (40 capas, 384 expertos, dimensión 2 304) y torre de visión ViT (mmproj) |
+| Parámetros totales | no disponible (el autor publica recuento de neuronas: 35 389 440 neuronas SwiGLU; el tamaño del repo es de 353,1 GB) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 1 048 576 tokens (contexto elástico FP8) |
+| Tipos de cuantización | Expertos enrutados en tres niveles: MXFP4, IQ2_XXS e IQ1_M; tronco denso en Q8_0 (GGUF); Engram en FP8; pesos con formato propietario `basalt` |
+| Idiomas soportados | inglés (en), finés (fi) y multilingüe; la model card reporta pruebas de traducción desde ZH, RU, AR, KA, HY, AM, MY, KM, TH, TA, HI y EL hacia finés |
 | Licencia | MIT |
-| Formato de pesos | Basalt (`.basalt`), con componentes `gguf` (Q8_0), `mmproj` para visión y perfil binario de expertos `--expert-profile` |
+| Formato de pesos | `basalt` (librería basalt-v10.1), con componentes GGUF para el tronco denso, `mmproj` para visión y perfiles binarios de expertos ordenados por VRAM |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base es deepseek-ai/DeepSeek-V4.1-Flash-1214, un MoE de 40 capas con 384 expertos por capa y dimensión 2.304. Sobre ese checkpoint se aplica QuantWise v2, una cuantización mixta global por filas de neurona en tres bandas: las proyecciones `gate` y `up` se reparten en MXFP4 (5,17 %, bit-exacto con error 0,0), IQ2_XXS (19,30 %) e IQ1_M (75,54 %, con `mxfp4_zsign` e imatrix recortada); las `down_proj` combinan 1.164 expertos en MXFP4 bit-exacto con 14.196 en IQ1_M. El tronco denso (atención y expertos compartidos) va en Q8_0 oficial, y la tabla de memoria Engram se mantiene completa en FP8 (188,833 GiB), transmitida bajo demanda desde NVMe mediante `O_DIRECT`.
+El modelo es una cuantización del checkpoint oficial `deepseek-ai/DeepSeek-V4.1-Flash-1214`: 40 capas con 384 expertos por capa y dimensión 2 304, sin poda ni pérdida de anchura. La cuantización se aplica por filas de neurona ("global neuron-row mixed quantization"): en `gate`/`up` los expertos se reparten entre MXFP4 (5,17 % de las neuronas, repack bit-exacto con 0,0 de error), IQ2_XXS (19,30 %) e IQ1_M (75,54 %); en `down_proj` se conservan 1 164 expertos en MXFP4 bit-exacto y 14 196 en IQ1_M. Incluye un firewall con `fw_alpha = 0.0` y prioridad 1,5× para literatura creativa, según la nota del autor. Los expertos enrutados ocupan 122,998 GiB.
 
-No hay poda de neuronas ni ajuste con SGD (`0 %` REAP, `0-SGD`), y el firewall sin ponderar `fw_alpha = 0.0` más una prioridad creativa de 1,5x preservan el 98,53 % de la energía STEM/código y el 98,94 % de la literatura creativa en MXFP4. La metodología y el ablation L4 están recogidos en el artículo QuantWise de J. Katajisto (2026), publicado en Zenodo (10.5281/zenodo.25586970). No se documentan en la model card datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF o DPO: se trata de una cuantización de un checkpoint preexistente, no de un modelo entrenado desde cero. El runtime Basalt v10.1 incluye además un perfil de 41 carriles de expertos y las herramientas Kide v3 (control deslizante `/v1/creativity` de 0 a 100 %) y DSpark (`spec=8`).
+El resto del paquete son la tabla Engram en FP8 (188,833 GiB, leída en streaming `O_DIRECT` desde NVMe), el tronco denso en Q8_0 (8,445 GiB, con un ajuste de "de-censoring" quirúrgico en `V_core` que el autor describe como ortogonal a la seguridad), visión ViT/mmproj (0,905 GiB), DSpark para decodificación especulativa con factor 8 (7,429 GiB) y un perfil de 41 carriles por expertos de 61,5 KiB. El autor no detalla el entrenamiento del modelo base; sí publica la metodología QuantWise (Zenodo DOI 10.5281/zenodo.25586970) y un artículo sobre steering de router (DOI 10.5281/zenodo.25561145).
 
 ## Capacidades
 
-- Generación de texto y prosa creativa en inglés y finés, con emparejamiento nativo con el control deslizante de creatividad de Kide v3.
-- Corrección de pruebas y edición estilística de idioma a mismo idioma (`fi -> fi`, `en -> en`), incluyendo corrección de gramática, fraseo, tono y vocabulario repetitivo.
-- Traducción multilingüe de alta fidelidad, incluida la traducción de libros completos, con terminología consistente gracias al contexto de 1 M.
-- Razonamiento, matemáticas y programación: la model card declara la preservación del 98,53 % de la energía STEM/código y del 100 % de las neuronas.
-- Capacidades de visión mediante el componente nativo `vision/mmproj` (pipeline `image-text-to-text`).
-- Soporte de contexto largo elástico en FP8 (1.048.576 tokens).
-- Decodificación especulativa DSpark (`spec=8`) para aumentar el rendimiento.
-- Modo de razonamiento mediante etiquetas think.
-- Capacidad multilingüe en 12 scripts no latinos para traducción, con 0/120 de sangrado de scripts CJK/cirílico.
-- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
+- Generación de texto en inglés y finés, con soporte multilingüe (la model card cita 12 sistemas de escritura no latinos probados hacia finés).
+- Prosa creativa y ficción literaria, con un control "slider" de creatividad del runtime Kide v3 (`/v1/creativity`, 0-100 %).
+- Corrección y edición de estilo (inglés-inglés y finés-finés): gramática, fraseo, precisión factual y morfología finlandesa.
+- Traducción de capítulos o libros completos aprovechando el contexto de 1 M tokens.
+- Programación y tareas STEM (el autor reporta conservación del 98,53 % de la "energía" STEM/código en MXFP4).
+- Comprensión de imagen-texto mediante el proyector ViT (`image-text-to-text` en el pipeline tag).
+- Contexto largo habilitado por el contexto elástico FP8 de 1 048 576 tokens.
+- Decodificación especulativa DSpark (factor 8) integrada en el paquete.
 
 ## Casos de uso
 
-- Corrección y edición literaria: el modelo pasa de `fi -> fi` y `en -> en` corrigiendo gramática, fraseo y tono en una sola pasada, lo que lo hace adecuado para editoriales y autores que necesitan revisión estilística sin sangrado de scripts.
-- Traducción de libros completos: con 1 M de contexto y término consistente de terminología, se pueden traducir capítulos enteros o libros en una sola sesión manteniendo nombres propios y entidades geográficas, un punto donde los modelos podados fallan.
-- Escritura creativa asistida: el control deslizante de creatividad de Kide v3 (0-100 %) permite ajustar la intensidad estilística, útil para ficción literaria sin tópicos ni colapso.
-- Localización multilingüe a finés: traducción desde 12 scripts no latinos (chino, ruso, árabe, georgiano, armenio, amárico, birmano, jemer, tailandés, tamil, hindi y griego) con 29/30 muestras semánticamente correctas, válido para catálogos y documentación.
-- Desarrollo asistido con contexto largo: la ventana de 1 M permite incorporar repositorios o documentación extensa en la misma sesión, útil para refactorización y revisión de código.
-- Análisis de imágenes con texto: el componente `mmproj` permite describir, extraer información o razonar sobre imágenes en el mismo pipeline que la generación de texto.
-- Despliegue local con perfil de expertos: en equipos con 48 GiB de VRAM y NVMe, el perfil de 41 carriles permite servir el modelo con caché en disco y 33,9 s de carga en frío, adecuado para entornos de investigación sin clúster.
+- **Edición literaria y proofreading en finés**: el modelo corrige gramática, morfología y estilo en una sola pasada sin mezclar alfabetos (el autor reporta 82,9 % en `ultra_tricky_nouns` y 0/120 de "bleed" a escrituras CJK o cirílicas). Encaja porque no tiene neuronas podadas, a diferencia de checkpoints afines más agresivos.
+- **Traducción de libros completos**: con 1 048 576 tokens de contexto se pueden cargar capítulos enteros y mantener terminología coherente entre capítulos; el autor reporta 29/30 traducciones semánticamente correctas desde 12 escrituras no latinas.
+- **Escritura de ficción asistida**: el control de creatividad 0-100 % del runtime permite ajustar el registro del texto sin reentrenar, útil en herramientas de escritura de novelas y relatos.
+- **Asistente general de visión y texto**: la torre ViT de 0,905 GiB permite describir imágenes, extraer texto y responder preguntas sobre capturas en el mismo pipeline que la generación de texto.
+- **Asistencia a programación en equipos con varias GPUs consumer**: con el perfil de expertos de 41 carriles y `gpu-mode=peer`, el modelo se puede repartir entre tres GPUs de 16 GB (48 GiB) y un host de 122 GiB de RAM, escenario que el autor demuestra en una máquina con RTX 5070 Ti y dos RTX 5060 Ti.
+- **Búsqueda y resumen de corpus largos**: el tronco en Q8_0 con Engram en streaming desde NVMe permite procesar documentos extensos sin cargar los 328 GiB en memoria, a cambio de depender de la SSD.
+- **Aplicaciones de escritorio con requisitos de licencia permisivos**: la licencia MIT permite uso comercial e integración en productos propietarios, lo que encaja en herramientas locales de redacción.
 
 ## Benchmarks y rendimiento
 
-La model card aporta resultados comparativos de la línea DeepSeek-V4.1-Flash-1214, medidos en vivo sobre BIGIPA (1x RTX 5070 Ti 16 GB + 2x RTX 5060 Ti 16 GB, 48 GiB de VRAM, 122 GiB de RAM de sistema, SSD NVMe, Basalt v10.1, `gpu-mode=peer`, `kv=fp8`, `ctx=1.048.576`, `spec=8`, `images=on`):
+La model card solo incluye fragmentos de una tabla comparativa, sin métricas completas ni el nombre del resto de modelos frente a los que compara. Los resultados disponibles:
 
-| Metrica | Valor |
+| Métrica | Valor reportado |
 |---|---|
-| `Kotus-200` (fi) | no disponible en el extracto |
-| `ultra_tricky` (70) | 82,9 % (frente a 77,1 % en v1) |
-| `Euro-120` sangrado CJK/cirílico | 0/120 |
-| `OOD-30` (12 scripts) | no disponible en el extracto |
-| Traducción 12 scripts no latinos a fi | 29/30 semánticamente correctas, 0 sangrado, 0 alucinaciones de entidades geográficas |
-| Carga en frío desde NVMe | 33,9 s |
-| Memoria residente | 133,3 GiB entre GPU y RAM; 17 GiB de RAM libre, 0 swap |
-| Velocidad de la versión recomendada v3 (referencia) | 39,6-51,6 tok/s (+59 % a +78 % respecto a v2) |
+| Carga en frío desde NVMe | 33,9 s (133,3 GiB residentes, 17 GiB de RAM libres, 0 swap) |
+| `Kotus-200` (finés) | no disponible (la fila está truncada en el texto proporcionado) |
+| `ultra_tricky_nouns` (morfología finés) | 82,9 % frente a 77,1 % en `v1` |
+| "Energía" creativa conservada en MXFP4 | 98,94 % |
+| "Energía" STEM/código conservada en MXFP4 | 98,53 % |
+| Traducción desde 12 escrituras no latinas a finés | 29/30 correctas semánticamente |
+| Mezcla de escrituras detectada | 0/120 |
+| Hot-16 SwiGLU MSE frente a `v1` | 2,67× menor al mismo presupuesto de 123,000 GiB |
+| Rendimiento de la versión `QuantWise-v4.1-Basalt` | 34,7-51,6 tok/s (hasta +78 % frente a esta versión) |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni EvalPlus en la información disponible para esta versión concreta; la model card cita 92,7 % de EvalPlus HumanEval+ únicamente para la versión v3 recomendada.
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible. Las cifras son mediciones declaradas por el autor sobre la máquina BIGIPA (1× RTX 5070 Ti + 2× RTX 5060 Ti, 48 GiB de VRAM, 122 GiB de RAM), con `kv=fp8`, `spec=8` y `images=on`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint completo ocupa 328,64 GiB en disco, con 122,998 GiB en expertos, 188,833 GiB en Engram, 8,445 GiB de tronco denso, 0,905 GiB de visión y 7,429 GiB de DSpark. La model card indica 133,3 GiB residentes entre GPU y RAM y transmisión de Engram bajo demanda desde NVMe.
-- GPU recomendadas: el hardware validado es 1x RTX 5070 Ti 16 GB + 2x RTX 5060 Ti 16 GB (48 GiB de VRAM totales) con 122 GiB de RAM de sistema y SSD NVMe. La model card referencia explícitamente Blackwell para el soporte MXFP4.
-- Ejecución en GPU de consumo: sí, con un presupuesto de 48 GiB de VRAM combinados más RAM y NVMe, aunque con requisitos altos de almacenamiento y memoria de sistema. No se especifica ejecución en una única GPU de 16-24 GB.
-- Opciones de despliegue: runtime Basalt v10.1 (formato `.basalt` con `gguf` Q8_0 integrado, perfil de expertos `--expert-profile` y parámetros `gpu-mode=peer`, `kv=fp8`, `ctx=1.048.576`, `spec=8`, `images=on`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y rendimiento: carga en frío de 33,9 s; para esta versión v2 no se detallan tok/s, que sí se publican para la v3 recomendada (39,6-51,6 tok/s).
+- **VRAM/UMA recomendada**: el autor ejecuta la configuración completa con 48 GiB de VRAM en tres GPUs de 16 GB más 122 GiB de RAM; la carga en frío deja 133,3 GiB residentes entre GPU y RAM. El paquete ocupa 328,64 GiB en disco y el repositorio 353,1 GB.
+- **Por componente**: expertos enrutados 122,998 GiB, Engram FP8 188,833 GiB (streaming desde NVMe), tronco denso 8,445 GiB, DSpark 7,429 GiB, visión 0,905 GiB.
+- **GPUs probadas**: RTX 5070 Ti 16 GB y RTX 5060 Ti 16 GB (arquitectura Blackwell, etiqueta `blackwell` en las etiquetas del modelo). El autor no informa pruebas en A100, H100 ni RTX 4090.
+- **GPU consumer**: sí, siempre que se reparta entre varias tarjetas de 16 GB; no cabe en una sola GPU consumer de 16-24 GB.
+- **Despliegue**: runtime Basalt v10.1 (`kide-v3`, `0-sgd`), con soporte para `gpu-mode=peer`, `kv=fp8`, `spec=8`, `images=on` y carga via `O_DIRECT` desde NVMe. No se menciona vLLM, llama.cpp, Ollama ni TGI como compatibles con este paquete.
+- **Latencia y throughput**: carga en frío de 33,9 s desde NVMe; la versión `v4.1` declara 34,7-51,6 tok/s, un 59-78 % más rápida que `v2`, por lo que el throughput exacto de esta versión no está en el texto disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Poda | Expertos enrutados | Contexto | Licencia | Disponibilidad |
+| Modelo | Formato y tamaño | Poda | Expertos enrutados | Licencia | Notas |
 |---|---|---|---|---|---|
-| QuantWiseV2-MXFP4-123GiB.basalt (este) | 0 %, 35.389.440 neuronas | 122,998 GiB (MXFP4 + IQ2_XXS + IQ1_M) | 1 M | MIT | Hugging Face, 146 descargas |
-| QuantWise v3 Basalt (recomendado por el autor) | 0 % | 2,24x más expertos por capa en VRAM; +59 % a +78 % de velocidad (39,6-51,6 tok/s); 92,7 % EvalPlus HumanEval+ | 1 M | no disponible | Hugging Face (`kataguru/DeepSeek-V4.1-Flash-1214-QuantWise-v3-Basalt`) |
-| SpitTake-58Gb | Poda agresiva (reducción de 58-72 GiB) | no disponible | no disponible | no disponible | no disponible |
-| DeepSeek-V4.1-Flash-1214 (checkpoint base) | 0 % | no disponible | no disponible | no disponible | Hugging Face (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) |
+| `QuantWiseV2-MXFP4-123GiB.basalt` (este) | basalt, 328,64 GiB | 0 % | 122,998 GiB, 3 niveles | MIT | Con Engram FP8, visión y DSpark |
+| `QuantWise-v4.1-Basalt` | basalt, no disponible | 0 % | 2,24× expertos por capa en VRAM | no disponible | Recomendado por el autor; +59 % a +78 % más rápido y contexto de 1 M |
+| `SpitTake-58Gb` | checkpoint de 58-72 GiB | agresiva | no disponible | no disponible | Orientado a STEM/código, con pérdida de neuronas creativas según la model card |
+| Base oficial `deepseek-ai/DeepSeek-V4.1-Flash-1214` | no disponible | 0 % | no disponible | no disponible | Punto de partida sin cuantizar |
 
-La comparativa se limita a los modelos mencionados en la información facilitada; no hay datos de otros checkpoints de la misma categoría.
+La model card no incluye comparativas con modelos de otros autores además de los citados.
 
 ## Limitaciones y advertencias
 
-- El autor recomienda expresamente la versión QuantWise v3 Basalt sobre esta v2: es un 59-78 % más rápida, con 2,24x más expertos en VRAM y 92,7 % en EvalPlus HumanEval+, lo que convierte a v2 en una versión intermedia superada.
-- Es una cuantización agresiva: aunque no haya poda de neuronas, el 75,54 % de los expertos `gate`/`up` y 14.196 expertos `down_proj` están en precisión IQ1_M, lo que implicará degradación en tareas muy sensibles a pesos de baja precisión no cubiertas por las métricas publicadas.
-- La model card describe una modificación quirúrgica de censura (`gguf_uncensored_creative_v1`, con `Han x 0.88` y `V_core`) y afirma que no se debilitan pesos de seguridad, pero se trata de un checkpoint modificado respecto al oficial: revisar las implicaciones para uso en producción y las políticas internas de contenido.
-- Riesgo de alucinación: no hay métricas generales de alucinación publicadas; las pruebas existentes solo miden entidades geográficas en traducción (0 alucinaciones en las 30 muestras declaradas).
-- Soporte multilingüe sesgado al finés e inglés: la calidad en otros idiomas, fuera de los 12 scripts probados en traducción, no está medida.
-- Contexto de 1 M con KV en FP8 y Engram transmitida desde NVMe: el rendimiento puede depender críticamente del ancho de banda del almacenamiento y de la memoria de sistema; el hardware validado tiene 122 GiB de RAM y 48 GiB de VRAM.
-- Licencia MIT: permite uso comercial, pero el modelo base declara "no disponible" en su propia ficha, por lo que conviene verificar la licencia del checkpoint original antes de comercializar derivados.
-- Soporte de tool calling, agentes y benchmark general no verificados en la información disponible.
+- El propio autor recomienda una versión posterior (`QuantWise-v4.1-Basalt`) con 40/40 capas de menor MSE en validación, más expertos por capa en VRAM y un 59-78 % más de velocidad; esta versión `v2` es por tanto una referencia intermedia.
+- La ejecución depende de un runtime propietario del autor (`basalt-v10.1`, `kide-v3`) poco extendido; no hay constancia de soporte en vLLM, llama.cpp, Ollama o TGI.
+- El rendimiento depende de la SSD NVMe: la tabla Engram de 188,833 GiB se lee en streaming `O_DIRECT` y no se mantiene en VRAM.
+- La cuantización IQ1_M cubre el 75,54 % de los expertos `gate`/`up` y 14 196 expertos de `down_proj`; por debajo de MXFP4 la fidelidad numérica se degrada y el propio autor solo garantiza bit-exactitud en el subconjunto MXFP4.
+- El tronco denso incorpora una variante de-censurada del GGUF del autor, sin detallar el impacto en filtros de seguridad; en producción conviene verificar el comportamiento en temas sensibles.
+- Riesgo de alucinación factual no cuantificado: la model card menciona "0 geographic entity hallucinations" en una prueba concreta de traducción, pero no reporta benchmarks generales ni tasas de alucinación.
+- Idiomas verificados: inglés y finés; el multilingüe se apoya en pruebas de traducción hacia finés, no en evaluación de generación en cada idioma.
+- Hash de seguridad de cuantización ligado a un imatrix recortado y a perfiles específicos (`mxfp4_zsign`, `snake8`), por lo que mezclar perfiles puede invalidar los resultados declarados.
+- Las mediciones de latencia y calidad provienen del autor y no hay evidencia independiente publicada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kataguru/DeepSeek-V4.1-Flash-1214-QuantWiseV2-MXFP4-123GiB.basalt
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Versión recomendada v3: https://huggingface.co/kataguru/DeepSeek-V4.1-Flash-1214-QuantWise-v3-Basalt
-- Paper QuantWise v1.0.0 (Zenodo): https://doi.org/10.5281/zenodo.25586970
-- Kide Part III, Router Steering (Zenodo): https://doi.org/10.5281/zenodo.25561145
+- Página del modelo en Hugging Face: https://huggingface.co/kataguru/DeepSeek-V4.1-Flash-1214-QuantWiseV2-MXFP4-123GiB.basalt
+- Versión recomendada QuantWise-v4.1-Basalt: https://huggingface.co/kataguru/DeepSeek-V4.1-Flash-1214-QuantWise-v4.1-Basalt
+- Metodología QuantWise (Zenodo): https://doi.org/10.5281/zenodo.25586970
+- Artículo sobre steering de router, Kide Part III (Zenodo): https://doi.org/10.5281/zenodo.25561145
+- Artículo QuantWise v4.1 (Zenodo): https://doi.org/10.5281/zenodo.25700661
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (sin URL directa en la información disponible)

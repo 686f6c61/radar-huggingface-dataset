@@ -2,111 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Faithful es un ajuste fino de Qwen/Qwen4-35B-A3B publicado por Abacus.AI, orientado a la generacion de resumenes extractivos y fieles al documento fuente. El modelo aplica un mecanismo denominado Dial: una ganancia por unidad MLP que reescala las columnas de entrada de las proyecciones `down_proj` de los 40 expertos enrutados y del experto compartido de cada una de las 40 capas del decodificador de texto. El resultado es un modelo que reduce drasticamente la tasa de alucinacion en tareas de resumen sin modificar la arquitectura, el tokenizador, la plantilla de chat ni la longitud de contexto del modelo base.
+Qwen4-35B-A3B-Faithful es una variante modificada del modelo MoE `Qwen/Qwen4-35B-A3B` publicada por Abacus.AI con el objetivo específico de reducir la tasa de alucinación en tareas de resumen. La modificación se denomina DIAL (Dynamic Inference-Time Activation Levels) y consiste en un conjunto de niveles de activación curados (21 MB) ya fusionados directamente en los pesos del modelo, por lo que se usa exactamente igual que el modelo base sin necesidad de cargar adaptadores ni de añadir instrucciones al prompt.
 
-La relevancia del modelo reside en su enfoque quirurgico: en lugar de reentrenar todos los pesos, solo se entrenan 5,26 millones de numeros (40 capas x 131.584 columnas) que actuan como ganancias de activacion. Segun las mediciones del autor con HHEM-2.1-Open sobre el conjunto publico de Vectara, la tasa de alucinacion baja del 5,49% del base al 0,60% del modelo ajustado, manteniendo una tasa de respuesta del 100% y un rendimiento equivalente en GSM8K (196 frente a 195). El modelo se distribuye bajo licencia Apache 2.0 y requiere `trust_remote_code` para el tokenizador.
+Arquitectura Qwen4 MoE con 35B de parámetros totales y 3B activos (56.823.261.843 parámetros en los pesos completos según los metadatos del Hub), bf16 de 113,7 GB y licencia Apache 2.0. La mejora principal: la tasa de alucinación HHEM-2.1-Open sobre el conjunto público de Vectara (1.006 documentos) pasa del 5,49 % del modelo base al 0,60 %, manteniendo sin cambios medibles el rendimiento general en MMLU-Pro, TriviaQA e IFEval.
+
+Es relevante ahora porque demuestra una técnica de intervención en pesos (rescalado de 80 tensores `down_proj` de expertos en las 40 capas decodificadoras) que corrige un fallo concreto del modelo sin reentrenamiento ni coste adicional en inferencia, algo directamente aplicable a pipelines de resumen documental donde la fidelidad a la fuente es un requisito de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only MoE (qwen4_moe) |
-| Parametros totales | 56.823.261.843 (metadatos del Hub; el nombre comercial indica 35B-A3B) |
-| Parametros activos | No disponible de forma explicita; el nombre A3B sugiere ~3B activos |
-| Longitud de contexto | No disponible (sin cambios respecto al base) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (qwen4_moe) |
+| Parametros totales | 56.823.261.843 (etiqueta del modelo: 35B-A3B) |
+| Parametros activos | 3B |
+| Longitud de contexto | 32.768 tokens (configuración de ejemplo en la model card); máximo no disponible |
+| Tipos de cuantizacion | bf16, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 113,7 GB |
-| Modelo base | Qwen/Qwen4-35B-A3B (revision c93e56b88723044caa5fb44d752795e41f7a0cc8) |
-| Pipeline | summarization |
-| Dial (ganancias entrenadas) | 5,26M numeros (40 x 131.584), limitadas a +/-0,85 |
-| Fuerza del Dial | 1,0 |
+| Formato de pesos | safetensors (pesos completos) y GGUF (repositorio separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva intacta la arquitectura MoE del base: 40 capas de decodificador de texto con 256 expertos enrutados y un experto compartido por capa. La unica modificacion son los pesos `down_proj` de las capas MLP, reescalados por columna de entrada (80 grupos de pesos en total). El resto de tensores es byte a byte identico al base en la revision indicada. El mecanismo Dial aplica un factor `1 + s * gain` a la activacion de cada unidad MLP, donde `s` es la fuerza (1,0 en este checkpoint) y `gain` es la ganancia aprendida.
+El modelo es una modificación del base `Qwen/Qwen4-35B-A3B` (revisión `c93e56b88723044caa5fb44d752795e41f7a0cc8`). Según el aviso de archivos modificados de Apache 2.0 sección 4b, se rescalaron 80 tensores: las matrices `experts.down_proj` y `shared_expert.down_proj` de las 40 capas decodificadoras. El resto de tensores son idénticos al base, y el tokenizador, la plantilla de chat, el procesador, la configuración y los archivos de código no han cambiado. No se trata de un ajuste fino ni de un adaptador LoRA: es una intervención de pesos a partir de un archivo DIAL de 21 MB que modula niveles de activación para hacer que los resúmenes permanezcan anclados al documento fuente y no introduzcan hechos externos ni cifras, nombres o causas inventadas.
 
-El entrenamiento de las ganancias se realizo con 3.573 documentos propios (noticias, facturas, Wikipedia), descartando los que solapaban con el conjunto publico de Vectara mediante comprobacion de 8-gramas. Los resumenes objetivo fueron generados por dos modelos profesores abiertos, `google/gemma-4-31B-it` y `Qwen/Qwen3.6-27B`, que produjeron borradores extractivos verificados frase a frase. Un juez LLM independiente (gpt-5.4-mini) filtro los resumenes con cero afirmaciones no soportadas. El entrenamiento uso 2.086 filas con el prompt actual de Vectara como unico turno de usuario, sin system prompt, durante dos epocas (se conservo la primera por menor perdida de validacion). La fuerza se selecciono sobre 471 documentos propios retenidos con el mismo juez: el base presento un 22,9% de afirmaciones no soportadas frente al 7,9% de este modelo. Las fuerzas 1,25 y 1,5 reducian aun mas la tasa (7,0% y 4,7%) pero no superaron la guarda de completitud.
+No se dispone de detalles sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO), ya que la información proporcionada no los incluye. El modelo es multimodal: el repositorio GGUF incluye un proyector `mmproj` que permite procesar imágenes, y dispone de cabezas de predicción multi-token (MTP) publicadas como modelos draft para decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de resumenes extractivos estrictamente fieles al pasaje fuente, sin hechos externos ni numeros, nombres o causas inferidos.
-- Reduccion de alucinacion en tareas de resumen: 0,60% de tasa de alucinacion frente al 5,49% del base en el conjunto publico de Vectara.
-- Razonamiento matematico equivalente al base: 196 frente a 195 en GSM8K (200 items).
-- Capacidad de respuesta completa: 100% de tasa de respuesta en el conjunto de prueba, sin rechazos ni bucles.
-- Soporte de documentos largos: 0,22% de alucinacion en articulos largos propios frente al 4,24% del base.
-- Rendimiento en FACTS Grounding (split publico, 860 items, configuracion propia del autor): 58,3 frente a 41,1 del base.
-- Compatibilidad con el tokenizador y la plantilla de chat del base, con necesidad de `trust_remote_code`.
-- Modo de pensamiento desactivado obligatoriamente (`enable_thinking=False`); el modo con pensamiento no fue medido.
-- Capacidades de tool calling y agentes: no disponibles de forma especifica en la informacion proporcionada (heredadas del base, no verificadas).
+- Generación de texto y resumen extractivo anclado a la fuente, con tasa de alucinación HHEM del 0,60 %.
+- Razonamiento y conocimiento general con rendimiento sin cambios medibles respecto al base en MMLU-Pro, TriviaQA e IFEval.
+- Modo de pensamiento (etiquetas think) soportado por el base, aunque las mediciones se realizaron con el modo pensamiento desactivado (`enable_thinking: false`).
+- Capacidades multimodales a través del proyector GGUF incluido en el repositorio de cuantizaciones.
+- Decodificación especulativa mediante cabezas MTP publicadas en Q4_K_M y Q8_0.
+- Capacidades multilingües: no disponible.
+- Tool calling y function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Resumen de noticias y articulos periodisticos: el modelo puede resumir pasajes informativos priorizando la fidelidad al texto fuente, con una tasa de alucinacion del 0,60% en el conjunto publico de Vectara, lo que lo hace adecuado para entornos donde la deformacion de hechos es critica.
-- Resumen de documentos legales y facturas: el entrenamiento incluyo facturas y documentos legales, y el modelo evita inferir cifras, nombres o causas no presentes en el original, reduciendo el riesgo de errores en contextos regulatorios.
-- Resumen de articulos largos: con un 0,22% de alucinacion en articulos largos propios frente al 4,24% del base, es adecuado para condensar documentos extensos manteniendo la trazabilidad de las afirmaciones.
-- Generacion de resumenes en pipelines de atencion al cliente: el modelo mantiene una tasa de respuesta del 100% sin rechazos ni bucles, lo que permite integrarlo en flujos automatizados donde se requiere cobertura completa de la consulta.
-- Verificacion de contenido generado: puede usarse como extractor fiel en tareas de grounding, donde se necesita que cada afirmacion del resumen tenga respaldo literal en el pasaje de origen.
-- Evaluacion comparativa de fidelidad: el checkpoint sirve como referencia para investigacion en reduccion de alucinacion, dado que el autor documenta el proceso de entrenamiento, las fuerzas evaluadas y las metricas con intervalos de confianza bootstrap.
-- Resumen de documentacion tecnica y encyclopedica: el entrenamiento incluyo Wikipedia y documentos propios, y el modelo mantiene el rendimiento matematico del base (196/200 en GSM8K), por lo que puede combinarse con tareas de razonamiento sobre el contenido resumido.
+- Resumen de informes financieros y regulatorios: el modelo genera resúmenes fieles al documento sin introducir cifras ni nombres inventados, gracias a la reducción de la tasa de alucinación del 5,49 % al 0,60 %, lo que resulta crítico en documentos donde un dato erróneo tiene consecuencias legales.
+- Resumen de historiales clínicos o informes médicos: la garantía de que el resumen no añada causas o diagnósticos ausentes de la fuente lo hace adecuado para resúmenes asistidos revisados por profesionales.
+- Pipelines de resumen de noticias o artículos largos: la medición sobre 500 artículos largos propios muestra una tasa HHEM del 0,22 % frente al 4,24 % del base, con una tasa de respuesta del 100 % (frente al 99,5 %).
+- Generación de actas y resúmenes de reuniones a partir de transcripciones: la decodificación con temperatura 0 y pensamiento desactivado produce salidas deterministas reproducibles y ancladas a la transcripción.
+- Indexación y resumen automatizado de documentación técnica: el modelo puede procesarse con vLLM u Ollama y servir resúmenes para motores de búsqueda o RAG, donde las alucinaciones contaminan el índice.
+- Evaluación comparativa de técnicas de fidelidad: el repositorio GGUF del base a las mismas cuantizaciones permite ejecutar comparaciones lado a lado del efecto del DIAL en un entorno de investigación.
+- Despliegue en GPU de consumo: con la cuantización IQ4_XS se estiman 19,5 GiB de memoria GPU a 32K de contexto, lo que permite usar el modelo en GPU de 24 GB para resumen de documentos.
 
 ## Benchmarks y rendimiento
 
-Conjunto de prueba: conjunto publico de Vectara (1.006 documentos), prompt actual de Vectara como unico turno de usuario, decodificacion greedy, bf16, modo de pensamiento desactivado, checkpoint fusionado servido con vLLM. Evaluado con HHEM-2.1-Open con umbral 0,5 e intervalos de confianza bootstrap al 95%.
+Resultados publicados por el autor sobre el conjunto público de 1.006 documentos de Vectara, prompt actual de Vectara, decodificación greedy y pensamiento desactivado:
 
-| Modelo | Tasa de alucinacion | Tasa de respuesta | Palabras medias | GSM8K (200) | Utilidad rechazos / bucles (150) |
-|---|---:|---:|---:|---:|---:|
-| Qwen4-35B-A3B | 5,49% [4,20; 6,99] (55/1001) | 99,5% | 79 | 195 | 0 / 0 |
-| **Este modelo** | **0,60% [0,20; 1,09] (6/1006)** | 100% | 72 | 196 | 0 / 0 |
+| Metrica | Modelo base | Con DIAL | Cambio |
+|---|---:|---:|---:|
+| Tasa de alucinacion HHEM-2.1-Open (menor es mejor) | 5,49 % | 0,60 % | -4,90 puntos |
+| Resumenes con error real, juez 1 (menor es mejor) | 29,8 % | 5,3 % | -24,6 puntos |
+| Resumenes con error real, juez 2 (menor es mejor) | 19,0 % | 4,9 % | -14,1 puntos |
+| Tasa HHEM sobre 500 articulos largos propios (menor es mejor) | 4,24 % | 0,22 % | -4,02 puntos |
+| Tasa de respuesta | 99,5 % | 100 % | +0,5 puntos |
 
-- Comparacion pareada frente al base en los mismos documentos: -4,90 puntos [-6,29; -3,50].
-- Documentos largos propios: 0,22% frente a 4,24% del base (448 de 500 puntuados; el resto fallo por memoria del evaluador, mismas filas para ambos modelos).
-- FACTS Grounding, split publico (860 items, configuracion propia del autor, no el leaderboard oficial): 58,3 [55,0; 61,5] frente a 41,1 [37,8; 44,4] del base; pareado +17,1 [+13,6; +20,6]. Las respuestas fueron un 18% mas cortas (239 frente a 290 palabras), lo que no cumplio la condicion de longitud fijada para declarar mejora, por lo que el autor no la reclama. En una comprobacion posterior sobre 352 items aleatorios, un juez LLM califico el 88,6% de las respuestas de este modelo como completas frente al 91,5% del base (-2,8 puntos [-6,2; +0,3]). Las respuestas correctas y completas subieron del 42,3% al 56,5% (+14,2 puntos [+8,8; +19,3]). El Dial no se entreno ni selecciono sobre FACTS.
-
-Advertencia sobre el evaluador: el leaderboard oficial usa HHEM-2.3 comercial sobre un conjunto privado; aqui se uso HHEM-2.1 abierto sobre el conjunto publico, por lo que estas cifras no son puntuaciones del leaderboard. Qwen4-35B-A3B no estaba en el tablero cuando se comprobo (tabla fechada el 30 de noviembre de 2026), por lo que no se puede mapear a el; para otros modelos medidos, la tasa del tablero fue de 1,1 a 3,6 veces la suya. Solo la ejecucion de Vectara cuenta.
+En generalidad (MMLU-Pro, TriviaQA, IFEval) el autor declara que no hay cambios medibles respecto al base, sin publicar cifras concretas. Todos los resultados son ejecuciones propias del autor, no entradas de leaderboard. HHEM-2.1-Open se evalúa con umbral 0,5. Los jueces 1 y 2 son dos jueces de IA independientes que no conocían qué modelo había generado cada resumen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 56,8 mil millones de parametros totales en bf16, el peso completo ocupa aproximadamente 113,7 GB, por lo que la inferencia en precision completa requiere al menos dos GPU de 80 GB o cuantizacion.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, se necesitarian A100 80GB, H100 80GB o configuraciones multi-GPU equivalentes para bf16; no se documenta soporte en GPU de consumo.
-- Cabe en GPU de consumo: no disponible; el tamano del repositorio (113,7 GB) sugiere que no cabe en una unica GPU de consumo sin cuantizacion agresiva.
-- Opciones de despliegue: vLLM (utilizado por el autor para las mediciones con el checkpoint fusionado). No se documentan otras opciones como llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
-- Reconstruccion del checkpoint: `python dial/merge_dial.py --model Qwen4-35B-A3B --dial dial/dial_tune_gain.pt --position 1.0 --out OUT`.
+- VRAM para inferencia según cuantización (a 32K de contexto, datos del autor):
+
+| Archivo | Cuantizacion | Tamano | Memoria GPU a 32K |
+|---|---|---:|---:|
+| `Qwen4-35B-A3B-Faithful-IQ4_XS.gguf` | IQ4_XS | 31,02 GB | 19,5 GiB |
+| `Qwen4-35B-A3B-Faithful-Q4_K_M.gguf` | Q4_K_M | 36,01 GB | 21,8 GiB |
+| `Qwen4-35B-A3B-Faithful-Q5_K_M.gguf` | Q5_K_M | 40,84 GB | 25,0 GiB |
+| `Qwen4-35B-A3B-Faithful-Q6_K.gguf` | Q6_K | 51,01 GB | 28,5 GiB |
+| `Qwen4-35B-A3B-Faithful-Q8_0.gguf` | Q8_0 | 59,40 GB | 36,2 GiB |
+
+- Pesos completos en bf16: 113,7 GB, por lo que requiere una GPU de clase A100/H100 de 80 GB o reparto multi-GPU mediante vLLM.
+- Con IQ4_XS (19,5 GiB) o Q4_K_M (21,8 GiB) entra en GPU de consumo de 24 GB como la RTX 4090, siempre que el resto del sistema no consuma memoria de GPU.
+- Extras GGUF opcionales: `imatrix.gguf` (0,39 GB), proyector multimodal F16 (0,90 GB) y cabezas MTP draft en Q4_K_M (1,29 GB) y Q8_0 (2,02 GB).
+- Opciones de despliegue documentadas por el autor: vLLM (imagen `vllm/vllm-openai:qwen4` con `--trust-remote-code` y `--reasoning-parser qwen4`), llama.cpp (`llama-server` con `--jinja`), Ollama (`hf.co/abacusai/Qwen4-35B-A3B-Faithful-GGUF:Q4_K_M`) y LM Studio.
+- Latencia y throughput estimados: no disponibles. Las cabezas MTP permiten acelerar la decodificación mediante `-md`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Tasa de alucinacion (Vectara publico, HHEM-2.1) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Fidelidad HHEM (Vectara) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 56,8B (metadatos Hub) | No disponible | 5,49% | Apache 2.0 | Hugging Face |
-| **Qwen4-35B-A3B-Faithful** | 56,8B (metadatos Hub) | No disponible | 0,60% | Apache 2.0 | Hugging Face |
-| google/gemma-4-31B-it | No disponible | No disponible | No disponible | No disponible | Usado como profesor en el entrenamiento |
-| Qwen/Qwen3.6-27B | No disponible | No disponible | No disponible | No disponible | Usado como profesor en el entrenamiento |
+| Qwen4-35B-A3B-Faithful | 56,8B totales / 3B activos | 32.768 (ejemplo) | 0,60 % | Apache 2.0 | safetensors, GGUF |
+| Qwen/Qwen4-35B-A3B (base) | 56,8B totales / 3B activos | 32.768 (ejemplo) | 5,49 % | Apache 2.0 | safetensors |
+| abacusai/Qwen4-35B-A3B-GGUF | 35B-A3B | igual que base | 4,24 % en artículos largos | Apache 2.0 | GGUF |
 
-No se dispone de datos comparativos de otros modelos de resumen fiel en la informacion proporcionada. El autor menciona que un primer Dial sobre este mismo base puntuo 4,08% en el conjunto publico, y que este es el cuarto intento de entrenamiento y el segundo Dial puntuado en el conjunto publico.
+No se dispone de datos de otros modelos de la misma categoría (MoE de ~35B con enfoque en fidelidad) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de resumen corresponden a documentos en ingles de noticias, legales, encyclopedicos y resumenes cortos, con el modo de pensamiento desactivado.
-- Los resumenes son aproximadamente un 9% mas cortos que los del base en el conjunto publico.
-- La completitud, juzgada por un LLM sobre documentos propios retenidos, fue del 22,7% frente al 24,2% del base; el juez es estricto con la regla de longitud del prompt, por lo que ambos valores son bajos.
-- En preguntas sobre documentos (FACTS), las respuestas son aproximadamente un 18% mas cortas que las del base; hay que comprobar que cubren lo necesario.
-- Incluso en resumenes que HHEM aprueba pueden quedar errores: el juez LLM del autor encontro una afirmacion no soportada en el 7,9% de los resumenes retenidos.
-- El modo de pensamiento (`enable_thinking=True`) no fue medido; el modelo debe usarse con `enable_thinking=False`.
-- Requiere `trust_remote_code` para el tokenizador.
-- El checkpoint es una version modificada de Qwen/Qwen4-35B-A3B y no esta respaldado por Alibaba ni por el equipo de Qwen.
-- Licencia Apache 2.0 con aviso de modificacion (seccion 4b): los pesos `down_proj` de las 40 capas del decodificador de texto fueron reescalados por columna de entrada.
-- Las cifras de HHEM-2.1 sobre el conjunto publico no son puntuaciones del leaderboard oficial, que usa HHEM-2.3 comercial sobre un conjunto privado.
-- No se han publicado datos de sesgos conocidos ni de rendimiento multilingue en la informacion disponible.
+- Las métricas de mejora provienen exclusivamente de ejecuciones del propio autor, con pensamiento desactivado y decodificación greedy; con otros parámetros de muestreo o con el modo pensamiento activado el comportamiento del DIAL no está medido.
+- Los benchmarks de generalidad (MMLU-Pro, TriviaQA, IFEval) se presentan solo como "sin cambios medibles", sin cifras publicadas.
+- Idiomas soportados no disponibles; la model card no documenta comportamiento multilingüe.
+- La longitud máxima de contexto no está confirmada; 32.768 es el valor usado en los ejemplos de despliegue.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- El tokenizador es código personalizado, por lo que se requiere `--trust-remote-code` en vLLM; esto implica ejecutar código del repositorio y debe revisarse en entornos de producción.
+- Licencia Apache 2.0 con aviso de archivos modificados: en virtud de la sección 4b debe conservarse el NOTICE; el modelo no está respaldado por Alibaba ni por el equipo Qwen.
+- Con la única cifra de uso disponible (52 descargas, 0 likes) la adopción pública es aún mínima, por lo que conviene validar la calidad en casos propios antes de desplegarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abacusai/Qwen4-35B-A3B-Faithful
+- Modelo en Hugging Face: https://huggingface.co/abacusai/Qwen4-35B-A3B-Faithful
+- Cuantizaciones GGUF: https://huggingface.co/abacusai/Qwen4-35B-A3B-Faithful-GGUF
+- GGUF del modelo base para comparación: https://huggingface.co/abacusai/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision del base referenciada: c93e56b88723044caa5fb44d752795e41f7a0cc8
-- Profesor 1: https://huggingface.co/google/gemma-4-31B-it
-- Profesor 2: https://huggingface.co/Qwen/Qwen3.6-27B
-- Script de reconstruccion: `dial/merge_dial.py` (incluido en el repositorio del modelo)
-- Ganancia del Dial: `dial/dial_tune_gain.pt` (incluida en el repositorio del modelo)
+- Página del autor: https://abacus.ai
+- Perfil del autor en Hugging Face: https://huggingface.co/abacusai

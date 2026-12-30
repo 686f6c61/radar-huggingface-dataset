@@ -2,89 +2,98 @@
 
 ## Resumen
 
-gemma-4-26B-A4B-FITQ-3.25bpw es un checkpoint cuantizado del modelo google/gemma-4-26B-A4B, publicado por el usuario karwin7664. Se trata de una conversión automática al formato FITQ 1.0 (Fewest-Instruction Trellis Quantization), un esquema de cuantización de tipo trellis que genera archivos `.fitq` deterministas y neutros respecto al hardware. El objetivo declarado es permitir ejecutar un modelo de 26.540 millones de parámetros con un presupuesto de 8 GiB de VRAM y contexto de 64k, algo imposible en precisión completa en una GPU de consumo.
+`gemma-4-26B-A4B-FITQ-3.25bpw` es una cuantizacion de terceros del modelo multimodal `google/gemma-4-26B-A4B`, publicada por el usuario `karwin7664` el 11 de diciembre de 2026. Se distribuye en el formato propietario FITQ 1.0 (*Fewest-Instruction Trellis Quantization*), un esquema de cuantizacion con rejilla en trellis que empaqueta los pesos a una tasa efectiva de 3,25 bits por peso, reduciendo el checkpoint a 12,1 GB.
 
-El checkpoint tiene un tamaño efectivo de 12,12 GB a 3,25 bits por peso (bpw) y se ha verificado con `fitq verify PASS`. Al no caber pesos y caché KV simultáneamente en 8 GiB, el autor indica que está cuantizado para un modo híbrido de offload GPU+CPU/RAM. La conversión se realizó en una máquina EPYC2 con 3 tarjetas Tesla V100 (sm_70) usando un fork público de Volta del runtime FITQ.
+El objetivo declarado es hacer ejecutable un modelo MoE de 26.000 millones de parametros totales (A4B, es decir, 4.000 millones activos por token) en un presupuesto de 8 GiB de VRAM, tomando como referencia una NVIDIA GeForce RTX 3070 (`sm_86`). Es relevante porque propone una via para llevar modelos multimodales de gran tamano a GPUs de consumo, aunque con una dependencia fuerte de un ecosistema de motores de inferencia propio del autor (CUDAXceed y sus forks por arquitectura) y no de los runtimes habituales (llama.cpp, vLLM, Ollama, TGI).
 
-Es relevante porque ejemplifica la tendencia a empaquetar modelos grandes en formatos portables que corren en hardware de consumo (RTX 3070, 8 GB), aunque con limitaciones importantes de rendimiento derivadas del offload. El modelo base es multimodal (image-text-to-text) y de arquitectura presumiblemente MoE según el sufijo A4B (parámetros activos de 4B), aunque la model card no detalla la arquitectura interna.
+La ficha documenta exclusivamente lo que aparece en la informacion proporcionada. No hay datos de evaluaciones, composicion del dataset ni detalles del entrenamiento del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles. Sufijo A4B sugiere MoE con ~4B parámetros activos |
-| Parametros totales | 26,54B (26.540 millones) |
-| Parametros activos | ~4B (inferido del nombre A4B; no confirmado en la model card) |
-| Longitud de contexto | 64k tokens (objetivo de conversión) |
-| Tipos de cuantizacion | FITQ 1.0 trellis quantization a 3,25 bpw; KV en q8; modo híbrido GPU+CPU/RAM offload |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun la nomenclatura A4B del modelo base; detalles internos no disponibles |
+| Parametros totales | 26.000 millones (26B), segun la identificacion del modelo base `google/gemma-4-26B-A4B` |
+| Parametros activos | 4.000 millones (4B), segun la nomenclatura A4B |
+| Longitud de contexto | 64k (contexto objetivo configurado en la conversion) |
+| Tipos de cuantizacion | FITQ 1.0 (trellis quantization) a 3,25 bpw; KV cache en `q8`; el autor menciona tambien FITQ-128 como variante de la herramienta; no disponible el detalle del esquema de bits |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (heredada del modelo base) |
-| Formato de pesos | `.fitq` (formato propietario FITQ 1.0, no safetensors ni GGUF) |
+| Licencia | apache-2.0 (heredada del modelo base `google/gemma-4-26B-A4B`) |
+| Formato de pesos | `.fitq`, con verificacion de integridad SHA-256; compatible de forma nativa con CUDA `sm_70` en adelante y Apple Metal |
 
 ## Arquitectura y entrenamiento
 
-La model card del checkpoint cuantizado no describe la arquitectura interna del modelo base google/gemma-4-26B-A4B más allá de su naturaleza multimodal (pipeline `image-text-to-text`) y del tamaño de 26,54B parámetros. El sufijo A4B del nombre sugiere una arquitectura Mixture of Experts con aproximadamente 4B parámetros activos por token, pero esta información no se confirma explícitamente en la documentación proporcionada. Tampoco se detallan los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO.
+El checkpoint es una derivacion cuantizada del modelo base `google/gemma-4-26B-A4B`, una arquitectura MoE con 26B de parametros totales y 4B activos por token. La conversion la realiza automaticamente la herramienta "EPYC2 FITQ Model Factory" del autor, junto con `fitq-Volta`, que actua como cuantizador y verificador FITQ 1.0. No se especifican en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo fases de RLHF, DPO o similar.
 
-La innovación técnica de este checkpoint es el propio esquema FITQ 1.0: una cuantización trellis determinista y neutra respecto al hardware que genera el mismo archivo `.fitq` ejecutable en CUDA sm_70, sm_80, sm_86, sm_89, sm_90, sm_100, sm_120 y Apple Metal sin reconversión por arquitectura. El presupuesto de cuantización se define únicamente por VRAM objetivo (8 GiB), contexto (64k) y dtype de KV (q8). La conversión se realizó con el fork Volta `wjsghk7664/fitq-Volta`, derivado del runtime original `Morrowmake/fitq` bajo licencia Apache-2.0.
+La innovacion tecnica destacada es el propio esquema FITQ 1.0: cuantizacion en trellis con un numero minimo de instrucciones de decodificacion, pensada para ejecutarse a velocidad nativa de Tensor Cores. El formato `.fitq` se presenta como *hardware-neutral* y determinista: el mismo fichero funciona en CUDA `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_100` y `sm_120`, ademas de Apple Metal, sin reconversion por arquitectura. La asignacion de cuantizacion depende solo del presupuesto de VRAM (8 GiB), el contexto (64k) y el tipo de dato del KV cache (`q8`). Para 3,25 bpw con 8 GiB de VRAM, el plan de `fitq` activa un modo de offload automatico a CPU/RAM, porque los pesos y el KV no caben simultaneamente en la GPU.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), lo que permite tareas de visión-lenguaje.
-- Contexto largo de hasta 64k tokens, adecuado para documentos extensos o conversaciones prolongadas.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
-- Capacidades de código y matemáticas: no disponibles en la información proporcionada.
+- Generacion de texto y entrada/salida multimodal de imagen y texto (`pipeline_tag: image-text-to-text`).
+- Razonamiento, codigo y matematicas: no disponible como datos verificados en la informacion suministrada; las capacidades concretas heredan las del modelo base `google/gemma-4-26B-A4B`.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidad especial: decodificacion acelerada mediante el ecosistema CUDAXceed con ejecucion nativa en Tensor Cores; verificacion de integridad criptografica del checkpoint (`fitq verify PASS`, SHA-256).
 
 ## Casos de uso
 
-- Procesamiento de documentos largos con imagen: el contexto de 64k permite ingerir informes escaneados o PDFs con figuras y mantener el hilo de razonamiento sobre el contenido visual y textual en una sola pasada.
-- Asistente multimodal en estación de trabajo con RTX 3070: el checkpoint está dimensionado para 8 GiB de VRAM, por lo que puede desplegarse en equipos de consumo con offload a RAM para tareas de análisis de capturas, diagramas o documentos.
-- Análisis de imágenes técnicas en local: al ser un formato portable y ejecutable en CUDA sm_86, permite prototipar pipelines de visión-lenguaje sin depender de servicios en la nube.
-- Evaluación de cuantizaciones trellis: sirve como referencia práctica para investigadores que quieran medir la degradación de calidad de FITQ 3,25 bpw frente al modelo base en tareas multimodales.
-- Despliegue en entornos con VRAM limitada y contexto largo: útil para casos donde prima caber en 8 GiB con 64k de contexto sobre la latencia, aceptando el coste del offload híbrido.
-- Pruebas de portabilidad de hardware: al ser un archivo `.fitq` neutro, permite validar el mismo checkpoint en Ampere, Ada, Hopper, Blackwell, Volta y Apple Metal sin reconvertir.
-- Investigación sobre formatos de cuantización alternativos a GGUF/AWQ: útil para comparar esquemas trellis frente a cuantizaciones lineales en modelos multimodales de gran tamaño.
+- Inferencia local multimodal en GPU de consumo: un desarrollador con una RTX 3070 de 8 GiB puede cargar el checkpoint en formato `.fitq` y ejecutar tareas de imagen-texto en local con contexto de 64k, usando el modo de offload CPU/RAM que activa el planificador de `fitq`.
+- Prototipado de aplicaciones imagen-texto en estaciones de trabajo sin GPU de datacenter: la portabilidad declarada entre Ampere, Ada, Hopper, Volta y Blackwell permite mover el mismo fichero `.fitq` entre maquinas sin reconvertir.
+- Analisis de documentos escaneados y capturas de pantalla: la combinacion de pipeline `image-text-to-text` y 64k de contexto permite procesar lotes de imagenes con texto asociado en una sola sesion.
+- Despliegue en entornos de borde con GPU Ampere/Turing: los forks `AmpereXceed` (`sm_80/86`) y `TuringXceed` (`sm_75`) permiten ejecutar el modelo en tarjetas como T4 o RTX 30 para tareas de inferencia por lotes.
+- Evaluacion comparativa de esquemas de cuantizacion: investigadores que comparan trellis quantization a 3,25 bpw frente a GGUF o AWQ pueden usar este checkpoint junto con `fitq-Volta` para medir degradacion de calidad frente al modelo base en fp16/bf16.
+- Integracion en pipelines de vision por computador con transcripcion o descripcion automática: el modelo puede generar descripciones textuales de imagenes en contexto de 64k para alimentar bases de datos de anotacion.
+- Uso educativo y de investigacion sobre formato FITQ: al ser un formato abierto documentado con especificacion (`FORMAT.md`), sirve para estudiar la implementacion de kernels CUDA de decodificacion trellis.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de integridad indicada es `fitq verify PASS` con SHA-256 `864d96ad2a94999f1c546b5b...`. No hay datos de throughput, latencia ni perplejidad.
 
 ## Requisitos de hardware
 
-- VRAM objetivo de conversión: 8 GiB (referencia RTX 3070, sm_86), con KV en q8.
-- El autor advierte que 8 GiB no bastan para mantener pesos y KV simultáneamente: el plan FITQ indica que 26,54B + 65.536 de contexto + 1 usuario requieren 1,48 GiB/card solo de KV, y que incluso a 2 bits harían falta ≥13,26 GiB/card. Por tanto, el checkpoint está pensado para offload híbrido GPU+CPU/RAM.
-- GPU compatibles por especificación: CUDA sm_70 (V100), sm_80 (A100), sm_86 (RTX 30), sm_89 (RTX 40), sm_90 (H100), sm_100/sm_120 (Blackwell) y Apple Metal.
-- Cabe en GPU de consumo (RTX 3070 8 GB) solo con offload a RAM; el rendimiento dependerá del ancho de banda PCIe y de la RAM del sistema.
-- Opciones de despliegue: runtime FITQ (`fitq`), incluido el fork Volta `wjsghk7664/fitq-Volta`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato `.fitq` no es compatible con ellos de forma nativa.
-- Latencia y throughput estimados: no disponibles. El offload híbrido implica penalización de rendimiento no cuantificada en la model card.
+- VRAM objetivo: 8 GiB, segun la conversion (`--vram 8 GiB`, KV en `q8`, contexto 64k). El propio autor advierte que a 3,25 bpw los pesos mas el KV no caben simultaneamente en GPU, por lo que se activa offload automatico a CPU/RAM.
+- Tamano del repositorio: 12,1 GB, lo que exige el almacenamiento correspondiente en disco o RAM paginada.
+- GPU de referencia: NVIDIA GeForce RTX 3070 8 GB (`sm_86`).
+- GPUs soportadas por arquitectura, segun los forks del autor: Volta (`sm_70`, V100), Ampere (`sm_80/86`, A100, RTX 30), Ada (`sm_89`, RTX 40, L40S), Hopper (`sm_90a`, H100, H200, GH200), Blackwell (`sm_100a/103a/120a/121a`, B200, RTX 50) y Apple Metal.
+- Opciones de despliegue: CUDAXceed (hub unificado) o los forks AmpereXceed, TuringXceed, AdaXceed, HopperXceed, VoltaXceed y BlackwellXceed. No consta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor reivindica ejecucion a velocidad nativa de Tensor Cores, pero no aporta cifras en la ficha.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Runtime |
 |---|---|---|---|---|---|
-| karwin7664/gemma-4-26B-A4B-FITQ-3.25bpw | 26,54B (~4B activos) | 64k | `.fitq` 3,25 bpw | apache-2.0 | Cuantización trellis portable, offload GPU+CPU |
-| google/gemma-4-26B-A4B (base) | 26,54B (~4B activos) | no disponible | safetensors (presumible) | apache-2.0 | Modelo original sin cuantizar; requiere mucha más VRAM |
-| Alternativas GGUF/AWQ de tamaño similar | no disponible | no disponible | GGUF / safetensors | variable | No se dispone de datos comparativos en la información proporcionada |
+| `karwin7664/gemma-4-26B-A4B-FITQ-3.25bpw` | 26B totales / 4B activos | 64k | FITQ 1.0 (3,25 bpw) | apache-2.0 | CUDAXceed y forks |
+| `google/gemma-4-26B-A4B` (base) | 26B totales / 4B activos | no disponible en esta ficha | safetensors (no indicado) | apache-2.0 | Transformers y similares, no disponible |
+| Alternativas cuantizadas GGUF del mismo base | no disponible | no disponible | GGUF | apache-2.0 | llama.cpp, Ollama |
 
-No se dispone de información sobre benchmarks ni de otros checkpoints comparables en la documentación facilitada, por lo que la comparativa cuantitativa no está disponible.
+No hay mas modelos comparables documentados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint no cabe completo en 8 GiB de VRAM: requiere offload a CPU/RAM, lo que reduce throughput y aumenta la latencia de forma no cuantificada.
-- La cuantización a 3,25 bpw introduce degradación de calidad respecto al modelo base; no se han publicado evaluaciones que cuantifiquen esa pérdida.
-- El formato `.fitq` es propietario y solo se ejecuta con el runtime FITQ; no es compatible con ecosistemas estándar como llama.cpp, vLLM u Ollama.
-- No se detallan sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas del modelo base en la información disponible.
-- La licencia apache-2.0 se hereda del modelo base, pero conviene verificar los términos completos en la model card de google/gemma-4-26B-A4B antes de uso comercial.
-- El checkpoint tiene 0 descargas y 0 likes, y fue publicado y actualizado el mismo día (2026-12-11), por lo que no cuenta con validación comunitaria.
-- La información sobre arquitectura interna, parámetros activos y capacidades (tool calling, agentes, thinking) no está confirmada en la model card.
+- El checkpoint depende de un ecosistema de inferencia propietario del autor (CUDAXceed y forks por arquitectura); sin esos motores, el formato `.fitq` no es utilizable con las herramientas habituales.
+- A 3,25 bpw la perdida de calidad frente al modelo base no esta medida ni documentada en la ficha.
+- El modo de offload CPU/RAM implica que no todo el modelo reside en GPU a la vez, lo que previsiblemente penaliza la latencia; no hay cifras publicadas.
+- La cuantizacion agresiva puede incrementar el riesgo de alucinacion y degradar tareas sensibles a precision (codigo, matematicas, vision fina); no se aportan evaluaciones que lo cuantifiquen.
+- No se declaran los idiomas soportados en la ficha del derivado; las capacidades multilingues deben verificarse contra el modelo base.
+- Es una publicacion de terceros con 69 descargas y 0 likes: no hay validacion independiente de calidad ni de seguridad.
+- La licencia apache-2.0 se hereda del modelo base; deben revisarse los terminos upstream de `google/gemma-4-26B-A4B`, particularmente si se usa en produccion.
+- La ficha original esta salpicada de banners y enlaces promocionales del propio ecosistema CUDAXceed; conviene tratar sus afirmaciones de rendimiento con cautela ante la ausencia de benchmarks.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/karwin7664/gemma-4-26B-A4B-FITQ-3.25bpw
+- Repositorio en Hugging Face: https://huggingface.co/karwin7664/gemma-4-26B-A4B-FITQ-3.25bpw
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B
-- Especificación del formato FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md
-- Runtime FITQ original: https://github.com/Morrowmake/fitq
-- Fork Volta del runtime FITQ: https://github.com/wjsghk7664/fitq-Volta
+- Hub de inferencia CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Simulador y configuracion de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Perfil en X: https://x.com/CudaXceed
+- Patrocinio del autor: https://github.com/sponsors/wjsghk7664
+- Fork AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- Fork TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- Fork HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- Fork VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Cuantizador fitq-Volta: https://github.com/wjsghk7664/fitq-Volta
+- Especificacion del formato FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md

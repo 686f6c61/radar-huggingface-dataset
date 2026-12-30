@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mehreganafshari/qwen3-0.6b-persian-lora",
+  "slug": "mehreganafshari-qwen3-0-6b-persian-lora",
+  "author": "mehreganafshari",
+  "url": "https://huggingface.co/mehreganafshari/qwen3-0.6b-persian-lora",
+  "created_at": "2026-12-30T10:49:21.000Z",
+  "updated_at": "2026-12-30T10:49:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "sft",
+    "trl",
+    "fa",
+    "dataset:amiralifirouzi/Persian-SFT-102K",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:adapter:Qwen/Qwen3-0.6B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 31659289,
+  "storage_human": "32 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

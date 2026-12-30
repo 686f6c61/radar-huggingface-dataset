@@ -2,87 +2,92 @@
 
 ## Resumen
 
-Inkling-2-Mini-GGUF es un repositorio de cuantizaciones GGUF del modelo causal de lenguaje Inkling-2-Mini, desarrollado originalmente por Thinking Machines. El repositorio, alojado por aquaduck, publica el archivo completo en cuantizacion UD-Q4_K_XL (unos 17,63 GB) y, ademas, lo trocea en dos shards por capas (capas 0-17 y 18-23) para carga escalonada o distribuida en varios nodos mediante el formato de empaquetado aqd layer-package-v1.
+Inkling-2-Mini-GGUF es un repositorio de cuantización en formato GGUF del modelo Inkling-2-Mini, desarrollado originalmente por Thinking Machines. Lo publica el usuario aquaduck, que actúa únicamente como anfitrión y empaquetador: los pesos provienen del modelo base `thinkingmachines/inkling-2-mini` y la cuantización UD-Q4_K_XL procede de `unsloth/Inkling-2-Mini-GGUF`. Es un modelo de lenguaje causal de ~26,4B parámetros con 24 capas, arquitectura GQA (24 cabezas de query y 8 de key/value) y dimensión oculta de 2304.
 
-El modelo subyacente tiene 26,4B parametros, arquitectura de transformer causal con GQA (24 cabezas de consulta y 8 de clave/valor), 24 capas y dimension oculta de 2304. La cuantizacion UD-Q4_K_XL proviene de unsloth/Inkling-2-Mini-GGUF y esta pensada para ejecucion local con llama.cpp. Es relevante porque permite desplegar un modelo de 26B en hardware de consumo o en configuraciones multi-nodo sin reentrenar ni recuantizar, y porque el formato de shards por capas facilita la carga por etapas en aplicaciones de escritorio como la app de Aquaduck.
+El repositorio ofrece dos cosas: el GGUF completo UD-Q4_K_XL (`Inkling-2-Mini-UD-Q4_K_XL.gguf`, ~17,63 GB), utilizable en llama.cpp estándar, y particiones por capas en punto medio (layer shards) en formato `aqd layer-package-v1` que permiten carga por etapas o en varios nodos. Los shards no son una cuantización nueva ni modelos completos: son paquetes contiguos extraídos del GGUF completo, con un corte válido en la capa 18 (dos etapas: capas 0-17 y 18-23).
 
-No es un fine-tune ni una nueva cuantizacion: los pesos proceden del modelo base de Thinking Machines y el empaquetado en shards solo reorganiza el GGUF completo sin alterar los pesos.
+Su relevancia práctica está en la accesibilidad: reduce un modelo de 26,4B a un archivo de ~17,6 GB apto para GPU de consumo con cuantización de 4 bits, y añade un mecanismo de carga escalonada pensado para entornos con VRAM limitada o despliegues distribuidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con GQA (24 cabezas Q, 8 cabezas KV), 24 capas, dimension oculta 2304 |
-| Parametros totales | 26,4B segun model card; 19.328.315.904 (~19,3B) segun metadatos del Hub |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible ("unknown tokens" en la model card) |
-| Tipos de cuantizacion | UD-Q4_K_XL (unica publicada en este repo) |
-| Idiomas soportados | multilingue (mismo conjunto que el modelo base; lista concreta no disponible) |
-| Licencia | other (heredada de thinkingmachines/inkling-2-mini) |
-| Formato de pesos | GGUF (archivo completo y shards por capas) |
+| Arquitectura | Transformer causal con GQA (24 cabezas Q / 8 KV), 24 capas, dimensión oculta 2304 |
+| Parametros totales | 26,4 B (19.328.315.904 parámetros en metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (la model card indica "unknown tokens") |
+| Tipos de cuantizacion | UD-Q4_K_XL (única incluida en este repo) |
+| Idiomas soportados | Multilingüe (los mismos que el modelo base); lista concreta no disponible |
+| Licencia | other (hereda de thinkingmachines/inkling-2-mini) |
+| Formato de pesos | GGUF (archivo completo y shards por capas `aqd layer-package-v1`) |
+| Modelo base | thinkingmachines/inkling-2-mini |
+| Fuente de cuantización | unsloth/Inkling-2-Mini-GGUF |
+| Tamano del repo | 90,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer causal con atencion por grupos de consulta (GQA) de 24 cabezas de consulta y 8 de clave/valor, 24 capas y dimension oculta de 2304. La model card del repositorio no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO; esos datos corresponden al modelo base y no estan disponibles en la informacion proporcionada.
+Arquitectura de transformer causal con atención por grupos de consultas (GQA), 24 capas, dimensión oculta 2304 y 24 cabezas de query frente a 8 de key/value, lo que reduce el coste de memoria del KV cache respecto a atención multi-cabeza completa. El modelo base es Inkling-2-Mini, publicado por Thinking Machines en 2026.
 
-Este repositorio no entrena ni recuantiza: ingiere el GGUF UD-Q4_K_XL de unsloth/Inkling-2-Mini-GGUF y lo empaqueta. La innovacion tecnica del repo es el formato aqd layer-package-v1, que divide el modelo en dos etapas con frontera en la capa 18 (maxStages: 2), usando indices de fin exclusivos en los nombres de archivo. Los shards no son modelos completos ejecutables en llama.cpp estandar; estan pensados para carga escalonada o multi-nodo en la app de Aquaduck. El archivo completo, en cambio, es un GGUF UD-Q4_K_XL estandar compatible con llama.cpp.
+No hay entrenamiento propio en este repositorio: los pesos son los del modelo base, la cuantización UD-Q4_K_XL (unsloth) es una conversión a 4 bits con matriz de importancia (imatrix) y el empaquetado en shards es solo una división por capas. La model card no documenta número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO. Se menciona que el modelo base soporta modos de conversación con etiquetas think y modo instruct, pero los detalles de entrenamiento no están disponibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo chat, con plantilla de chat del modelo base.
-- Modos thinking e instruct documentados en la model card del modelo base; el repositorio indica que deben usarse las etiquetas think segun la documentacion del base.
-- Capacidad multilingue heredada del modelo base (lista concreta de idiomas no disponible).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible en la informacion proporcionada.
-- Carga escalonada por capas mediante shards aqd (solo con la app de Aquaduck, no con llama.cpp estandar).
+- Generación de texto conversacional (etiqueta `conversational` en el Hub).
+- Modo de razonamiento con etiquetas think y modo instruct, según documentación del modelo base.
+- Capacidad multilingüe, heredada del modelo base (lista de idiomas no disponible).
+- Generación de código, matemáticas y tool calling: no confirmado en la información disponible.
+- Carga por etapas y multinodo mediante shards `aqd layer-package-v1` (requiere cliente compatible Aquaduck).
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Ejecucion local en estaciones de trabajo: usar el archivo completo Inkling-2-Mini-UD-Q4_K_XL.gguf (~17,63 GB) con llama.cpp para inferencia conversacional en una sola maquina, aprovechando que la cuantizacion Q4_K_XL reduce el peso frente a precisiones mayores.
-- Despliegue escalonado en la app de Aquaduck: la aplicacion descarga automaticamente el archivo asignado por el catalogo de modelos, ya sea el GGUF completo o una mitad por capas, y lo mantiene listo para servir sin seleccion manual de archivos.
-- Carga multi-nodo o por etapas: los shards layers-0-18 y layers-18-24 permiten repartir el modelo en dos etapas con frontera en la capa 18, util en entornos con memoria limitada por nodo, siempre que el runtime soporte layer-package-v1.
-- Chat conversacional con modo thinking: usar la plantilla de chat del modelo base y las etiquetas think para tareas que requieran razonamiento explicito antes de responder, segun la documentacion del modelo base.
-- Evaluacion comparativa de cuantizaciones: el repo sirve para medir el impacto de UD-Q4_K_XL frente a las versiones de mayor precision del modelo base en tareas de generacion de texto.
-- Integracion en pipelines de texto: al ser un GGUF compatible con llama.cpp, puede conectarse a servidores de inferencia locales para tareas de generacion, resumen o clasificacion de texto en entornos sin GPU de datacenter.
+- Despliegue local en GPU de consumo: cargar `Inkling-2-Mini-UD-Q4_K_XL.gguf` (~17,6 GB) en una RTX 4090 o similar mediante llama.cpp u Ollama para asistencia conversacional offline.
+- Carga escalonada en VRAM limitada: usar los shards de capas 0-17 y 18-23 con un cliente Aquaduck compatible para cargar progresivamente las etapas y reducir el pico de memoria.
+- Despliegue en varios nodos: repartir las dos etapas del paquete entre máquinas distintas en un entorno de inferencia distribuido.
+- Chatbot de atención al cliente: servir conversaciones multi-turno con el chat template del modelo base en modo instruct, usando GGUF por su amplia compatibilidad.
+- Generación de texto con razonamiento controlado: activar el modo think del modelo base para tareas que requieran cadena de razonamiento explícita antes de la respuesta.
+- Integración en herramientas de escritorio: la model card orienta a Aquaduck CLI y Aquaduck Desktop App, por lo que encaja en flujos locales de escritorio con cuantización 4 bits.
+- Experimentación e investigación: reproducir inferencia quantizada y comparar la degradación de UD-Q4_K_XL frente a los pesos de mayor precisión del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay evaluaciones separadas para el GGUF alojado ni para los shards, y remite a la model card de thinkingmachines/inkling-2-mini.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no hay evaluaciones separadas para el GGUF ni para los shards, y remite a `thinkingmachines/inkling-2-mini`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo UD-Q4_K_XL completo pesa ~17,63 GB, por lo que se necesita al menos ~18-20 GB de VRAM o memoria unificada para cargarlo entero, mas margen para el contexto KV.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano del GGUF encajan GPUs de 24 GB o mas (por ejemplo, RTX 3090/4090, A10, L4) o configuraciones con offload a CPU.
-- Cabe en GPU de consumo: si, en GPUs de 24 GB con el archivo completo; los shards de ~11,48 GB y ~6,65 GB permiten repartir la carga en equipos con menos memoria si el runtime soporta carga por etapas.
-- Opciones de despliegue: llama.cpp para el GGUF completo; la app de escritorio de Aquaduck para carga automatica y escalonada. vLLM, Ollama y TGI no estan confirmados en la informacion proporcionada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: ~17,6 GB solo para los pesos; con KV cache y overhead, se recomienda GPU de 24 GB o más (RTX 4090, RTX 3090) para el archivo completo.
+- GPU recomendadas: RTX 4090/3090 (24 GB) para uso local cómodo; A100/H100 para despliegues de servicio; GPUs con menos de 24 GB pueden optar por carga escalonada con shards.
+- Opciones de despliegue: llama.cpp para el GGUF completo (compatible con Ollama y servidores GGUF); clientes Aquaduck (CLI/Desktop) para los shards `aqd layer-package-v1`. No se documenta soporte de vLLM ni TGI, que no consumen GGUF directamente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Tamaño por archivo: completo ~17,63 GB; shard 0-18 ~11,48 GB; shard 18-24 ~6,65 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no se puede construir una comparativa fiable. Como referencia estructural, el propio repositorio cita dos variantes del mismo modelo:
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini (aquaduck GGUF UD-Q4_K_XL) | 26,4 B | no disponible | GGUF + shards por capas | other | Hugging Face (1.382 descargas) |
+| Inkling-2-Mini (unsloth GGUF) | 26,4 B | no disponible | GGUF | other | Hugging Face |
+| Inkling-2-Mini (Thinking Machines base) | 26,4 B | no disponible | pesos originales | other | Hugging Face |
+| Llama 3.1 8B / 70B | 8 B / 70 B | 128K | safetensors, GGUF | Llama Community License | Hugging Face |
+| Qwen2.5 32B | 32 B | 128K | safetensors, GGUF | Apache 2.0 / otras | Hugging Face |
 
-| Modelo | Parametros | Formato | Contexto | Licencia |
-|---|---|---|---|---|
-| thinkingmachines/inkling-2-mini (base) | 26,4B | pesos originales | no disponible | other |
-| unsloth/Inkling-2-Mini-GGUF | 26,4B | GGUF (incluye UD-Q4_K_XL) | no disponible | other |
-| aquaduck/Inkling-2-Mini-GGUF (este repo) | 26,4B | GGUF UD-Q4_K_XL + shards por capas | no disponible | other |
+Nota: no hay información de benchmarks del modelo, por lo que la comparación se limita a parámetros, contexto, formato y licencia. La ventaja diferencial de esta publicación es el empaquetado en shards por capas, no documentada en los modelos comparables.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion UD-Q4_K_XL puede degradar la calidad respecto a las versiones de mayor precision del modelo base.
-- Los shards *-layers-*.gguf no son modelos completos ejecutables en llama.cpp estandar; solo funcionan con carga escalonada aqd (app de Aquaduck).
-- La licencia es "other" y hereda las restricciones de thinkingmachines/inkling-2-mini; no se detallan los terminos de uso comercial en la informacion proporcionada, por lo que hay que consultar la licencia del modelo base antes de usarlo en produccion.
-- La longitud de contexto nativa es desconocida ("unknown tokens"), lo que impide planificar despliegues con ventanas largas sin verificar el modelo base.
-- Los sesgos y riesgos son los mismos que los del modelo base; no hay evaluaciones independientes del GGUF ni de los shards.
-- Hay que usar la plantilla de chat del modelo base, incluidos los modos thinking e instruct; otras plantillas no funcionaran correctamente.
-- Discrepancia de parametros: la model card indica 26,4B y los metadatos del Hub 19.328.315.904 (~19,3B); conviene verificar en el modelo base.
-- El repo ocupa 90,2 GB en total por incluir el GGUF completo y los dos shards; hay que descargar solo el archivo necesario.
+- Licencia `other` heredada del modelo base: no se detallan condiciones de uso comercial en la información disponible; comprobar la licencia de `thinkingmachines/inkling-2-mini` antes de producción.
+- La cuantización UD-Q4_K_XL puede degradar la calidad respecto a las versiones de mayor precisión del modelo base.
+- Los shards no funcionan como modelos completos en llama.cpp estándar; requieren un cliente compatible con `aqd layer-package-v1` y el formato de nombres `layers-{start}-{endExclusive}`.
+- El chat template, los modos think/instruct y el muestreo deben seguir la documentación del modelo base; otros formatos no funcionarán correctamente.
+- Longitud de contexto nativa desconocida ("unknown tokens"): riesgo de comportamiento impredecible con prompts largos.
+- Sesgos y riesgo de alucinación heredados del modelo base, sin evaluaciones independientes publicadas para este GGUF.
+- Repositorio grande (90,2 GB) por la inclusión de archivos duplicados (completo y shards).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/aquaduck/Inkling-2-Mini-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/inkling-2-mini
-- GGUF de origen (Unsloth): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Cuantización original (unsloth): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Perfil del autor: https://huggingface.co/aquaduck
+- Descarga de clientes Aquaduck: https://aquaduck.ai/download
+- Perfil del anfitrión: https://huggingface.co/aquaduck

@@ -2,120 +2,112 @@
 
 ## Resumen
 
-SAM 3 (Segment Anything 3) es un modelo de segmentación de imágenes y vídeo desarrollado por Meta en 2025. A diferencia de sus predecesores, introduce la segmentación de conceptos mediante prompts, lo que permite segmentar todas las instancias de una imagen que coincidan con un prompt de texto y/o de caja de ejemplo (cajas positivas y negativas), devolviendo cajas, puntuaciones y máscaras. El modelo combina un tronco ViT con un cuello FPN, un codificador de texto CLIP, un codificador de geometría y un codificador/decodificador DETR con token de presencia y decodificador de máscaras.
+SAM 3 (Segment Anything Model 3) es un modelo de segmentación promptable desarrollado por Meta que, a diferencia de las versiones anteriores centradas en puntos y cajas, incorpora prompts de texto y cajas de ejemplo positivas y negativas para segmentar instancias coincidentes en una imagen. La arquitectura combina un vision transformer, una pirámide de características, un codificador de texto CLIP, un codificador de geometría, un encoder y decoder DETR con token de presencia, y un decoder de máscaras. Devuelve cajas, puntuaciones y máscaras.
 
-Este repositorio concreto, `fastforks/sam3`, no contiene pesos: es una model card que actúa como envoltorio de la implementación de referencia de Meta. La librería `fastforks` descarga los pesos originales desde el repositorio oficial de Meta, los verifica mediante SHA-256 y ofrece backends alternativos (`portable` y `kernels`) con aceleraciones sobre CUDA y Apple MLX. El objetivo es facilitar el despliegue del modelo con kernels optimizados sin alterar los pesos ni el comportamiento del detector original.
+La variante SAM 3.1 añade seguimiento de vídeo con agrupación de hasta 16 objetos promptados por banco de memoria, el método `concept_video` para rastrear coincidencias de texto y detectar instancias nuevas que entran en escena, y `get_video_embeddings` para reutilizar el codificador de imagen entre prompts sobre el mismo clip.
 
-La relevancia actual del modelo radica en su capacidad de segmentación promptable de conceptos y en su extensión a vídeo mediante un tracker estilo SAM 2 con atención de memoria y RoPE. El repositorio reporta mejoras de velocidad de hasta 2,4x frente al código original en fp32 y de 1,6x frente al backend portable, con un pico de memoria en torno a 1,8-2,0 GiB en una RTX 5060 Ti de 16 GB.
+El repositorio `fastforks/sam3` es una model card de integración, no un alojamiento de pesos: fastforks descarga los pesos originales de Meta, los valida contra hashes SHA-256 y ofrece backends `portable` y `kernels` con aceleración de hasta 3x respecto a la implementación original en PyTorch fp32. El modelo es relevante porque unifica segmentación por texto, cajas, puntos y máscaras con seguimiento de vídeo en una sola pila de modelos, algo que antes requería combinar detectores y segmentadores separados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: tronco ViT + cuello FPN, codificador de texto CLIP, codificador de geometría, codificador/decodificador DETR con token de presencia y decodificador de máscaras; tracker de vídeo con atención de memoria estilo SAM 2 y RoPE |
+| Arquitectura | Vision transformer + pirámide de características + codificador de texto CLIP + codificador de geometría + encoder/decoder DETR con token de presencia + decoder de máscaras |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de imagen redimensionada internamente a 1008x1008; admite cualquier H x W >= 1) |
-| Tipos de cuantizacion | no disponible (ejecución en fp16 y fp32; backends portable y kernels) |
-| Idiomas soportados | no disponible (el prompt de texto se procesa con un codificador CLIP; no se detalla cobertura lingüística) |
-| Licencia | SAM License (LicenseRef-SAM-License) para los pesos; código bajo LicenseRef-SAM-License AND Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors, junto con vocab.json y merges.txt); los pesos no se alojan en este repositorio |
+| Longitud de contexto | no disponible (entrada de imagen redimensionada a 1008x1008; admite cualquier H x W >= 1) |
+| Tipos de cuantizacion | fp16 (backend portable); fp32 en implementación original; se menciona TensorRT en fp16; no se detallan otros formatos |
+| Idiomas soportados | no disponible (prompts de texto vía codificador CLIP) |
+| Licencia | SAM License (LicenseRef-SAM-License) para los pesos; código del repositorio con LicenseRef-SAM-License AND Apache-2.0 |
+| Formato de pesos | safetensors (variante `sam3`); PyTorch `.pt` (`sam3.1_multiplex.pt` para `sam3.1`); ficheros auxiliares `vocab.json` y `merges.txt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de detección y segmentación promptable. Un tronco ViT extrae características de la imagen, un cuello FPN las combina a varias escalas, un codificador de texto CLIP procesa el prompt textual y un codificador de geometría procesa prompts de punto, caja o máscara. El codificador/decodificador DETR, con un token de presencia, genera cajas y puntuaciones, y el decodificador de máscaras produce las máscaras finales. Para vídeo, el tracker reutiliza el tronco ViT compartido con su propio cuello y añade atención de memoria estilo SAM 2 con RoPE y un codificador de memoria; las características de memoria se mantienen en bfloat16 como en el modelo original. En modo kernels, las claves y consultas de memoria espacial se rotan in situ, mientras que los punteros de objeto no se rotan.
+SAM 3 segmenta instancias coincidentes con un prompt de texto o con cajas de ejemplo positivas y negativas, devolviendo cajas, puntuaciones y máscaras. Para prompts de punto o máscara previa se comporta como SAM 2, segmentando el objeto seleccionado. La pila incluye un vision transformer que genera características, una pirámide de características multi-escala, un codificador de texto CLIP para prompts textuales, un codificador de geometría para puntos y cajas, un encoder y decoder DETR con token de presencia (que indica si el concepto solicitado está presente en la imagen) y un decoder de máscaras que produce las máscaras finales.
 
-Los datos de entrenamiento provienen del motor de datos SA-Co, con anotaciones de imagen y vídeo, además de conjuntos de datos públicos e internos según el paper; no se publican como un único dataset. La model card no detalla el número de tokens ni si hubo RLHF o DPO. La innovación principal es la segmentación de conceptos promptable (texto y/o cajas de ejemplo con polaridad positiva y negativa) y la extensión a seguimiento de objetos en vídeo desde el primer fotograma.
+En vídeo, la variante `sam3.1` agrupa hasta 16 objetos promptados por banco de memoria y expone `concept_video`, que rastrea coincidencias de texto a lo largo del clip y detecta nuevas instancias que aparecen en fotogramas posteriores. El método `get_video_embeddings` permite calcular una vez las representaciones del clip y reutilizarlas entre prompts. El método `module()` exporta el codificador de imagen para su uso portátil. En MLX, SAM 3 soporta prompts de texto y caja, además de seguimiento de vídeo.
+
+Los datos de entrenamiento provienen del motor de datos SA-Co (anotaciones de imagen y vídeo) junto con conjuntos públicos e internos, según el paper; no se distribuyen como un único dataset. No se detalla en la información disponible si hubo fases de RLHF o DPO, ni el número exacto de tokens o imágenes vistas.
 
 ## Capacidades
 
-- Segmentación promptable de conceptos en imagen: devuelve todas las instancias que coinciden con un prompt de texto y/o cajas de ejemplo (positivas y negativas), con cajas, puntuaciones y máscaras.
-- Segmentación promptable con puntos, cajas o máscaras como entrada.
-- Seguimiento de objetos en vídeo: sigue objetos promptados en el primer fotograma (puntos, cajas o máscaras) a lo largo del vídeo mediante el tracker.
-- Salida estructurada con cajas, puntuaciones de calidad y máscaras.
-- Procesamiento de texto mediante codificador CLIP para prompts de concepto.
-- Ejecución en CUDA (backends portable y kernels) y en Apple MLX (detector completo y tracker en `mx`).
-- Aceleración mediante torch.compile y TensorRT (solo el codificador de imagen en TensorRT).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling ni agentes; es un modelo exclusivamente de visión.
+- Segmentación de imagen con prompt de texto: identificando instancias del concepto solicitado en la imagen.
+- Segmentación con cajas de ejemplo positivas y negativas.
+- Segmentación con puntos o con una máscara previa, al estilo de SAM 2.
+- Salida conjunta de cajas, puntuaciones, máscaras (`masks`, `pred_masks`) y puntuaciones de calidad (`scores`, `iou_scores`).
+- Seguimiento de objetos en vídeo a partir de prompts (puntos, cajas o máscaras) aplicados en el primer fotograma (`video` en PyTorch).
+- Seguimiento de conceptos por texto en vídeo y detección de instancias nuevas con `concept_video` (SAM 3.1).
+- Agrupación de hasta 16 objetos promptados por banco de memoria en SAM 3.1.
+- Reutilización de embeddings de vídeo entre prompts mediante `get_video_embeddings`.
+- Soporte en MLX de prompts de texto, caja y seguimiento de vídeo.
+- No es un modelo generativo de texto: no produce lenguaje natural, código ni razonamiento textual.
 
 ## Casos de uso
 
-- Anotación automática de datasets de visión: el modelo puede generar máscaras e instancias a partir de prompts de texto o cajas, reduciendo el trabajo manual en pipelines de etiquetado. Es adecuado por su segmentación de conceptos y su salida con puntuaciones de calidad.
-- Segmentación interactiva en herramientas de edición de imagen: un usuario indica un concepto o dibuja una caja y el modelo devuelve todas las instancias coincidentes, lo que permite seleccionar y editar objetos de forma no destructiva.
-- Seguimiento de objetos en vídeo: dado un prompt en el primer fotograma, el tracker mantiene la identidad del objeto a lo largo de la secuencia, útil en análisis de vídeo, deportes o vigilancia.
-- Preprocesado para modelos de percepción: las máscaras generadas pueden alimentar etapas posteriores de clasificación, conteo o medición de objetos en imágenes aéreas o industriales.
-- Investigación en segmentación promptable: el repositorio permite comparar el código original con los backends portable y kernels, facilitando la reproducibilidad y la evaluación de aceleraciones.
-- Despliegue en estaciones de trabajo con GPU de consumo: con un pico de memoria en torno a 1,8-2,0 GiB en fp16, puede ejecutarse en tarjetas como la RTX 5060 Ti de 16 GB para prototipos y pruebas.
-- Procesamiento en dispositivos Apple: la implementación en MLX permite ejecutar el detector y el tracker en hardware Apple, ampliando las opciones de despliegue local.
+- Anotación automática de datasets de segmentación: dada una imagen y un prompt de texto como "coche" o "árbol", SAM 3 devuelve máscaras y cajas listas para revisión, reduciendo el coste de etiquetado manual en pipelines de datos.
+- Edición de imágenes y vídeo asistida por texto: un editor puede seleccionar objetos mediante un prompt textual y aplicar operaciones de recorte, relleno o sustitución sin dibujar máscaras manuales.
+- Seguimiento de objetos en vídeo de vigilancia o vídeo industrial: `video` en SAM 3.1 permite seguir hasta 16 objetos promptados en el primer fotograma usando bancos de memoria, útil para conteo y monitorización.
+- Búsqueda visual por concepto en archivos de vídeo: `concept_video` rastrea coincidencias de texto y detecta nuevas instancias que aparecen en fotogramas posteriores, permitiendo indexar clips por conceptos como "persona con casco" sin detector específico.
+- Segmentación interactiva en aplicaciones de diseño y anotación: con prompts de punto o máscara previa, el modelo replica el comportamiento de SAM 2 para refinado iterativo en interfaces de anotación.
+- Análisis de imagen médica o científica como capa de segmentación de instancias: la salida de máscaras con puntuaciones de calidad permite filtrar resultados por umbral de IoU en pipelines posteriores.
+- Integración en producción con backends acelerados: el backend `kernels` ofrece 86,1-86,2 ms por prompt a 1024x1024, adecuado para servicios de segmentación bajo demanda con latencia controlada.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a tiempos y memoria, no a métricas de precisión. La tabla de precisión sobre datasets públicos aparece truncada en la información proporcionada.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros de la categoría) en la información disponible. Sí se publican mediciones de latencia y memoria propias del repositorio:
 
-Segmentación promptable sintética a 1024x1024:
-
-| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Aceleración kernels vs portable | Memoria pico original (MiB, alloc/reserved) | Portable (MiB) | Kernels (MiB) |
-|---|---|---|---|---|---|---|---|---|---|
-| sam3 | 695 | 254 | 173 | 107 | 2,4x | 1,6x | 2052 / 2124 | 1822 / 1904 | 1900 / 2044 |
-
-Arranque y primera llamada:
-
-| Modelo | Carga (s): original | Portable | Kernels | Primera llamada (s): original | Portable | Kernels |
+| Modelo | Entrada | Tiempo original fp32 | Original fp16 | Portable | Kernels | Aceleración kernels vs original |
 |---|---|---|---|---|---|---|
-| sam3 | 1,35 | 3,85 | 4,03 | 0,26 | 0,30 | 0,20 |
+| `sam3` | 1024x1024 | 695 ms | 254 ms | 160 ms | 86,2 ms | 2,9x |
+| `sam3.1` | 1024x1024 | 699 ms | 259 ms | 159 ms | 86,1 ms | 3,0x |
 
-torch.compile y TensorRT:
+Memoria pico a 1024x1024 (MiB, asignada / reservada): original `sam3` 2052/2124, portable 1815/1864, kernels 1952/2046; original `sam3.1` 1998/2106, portable 1815/1864, kernels 1952/2046.
 
-| Modelo | Entrada | Portable | Compile | TensorRT (fp16) | Kernels | Compilación (primera llamada en frío) | Construcción ONNX + engine | Memoria pico portable (MiB) | Compile (MiB) | Kernels (MiB) | TensorRT (MiB) |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| sam3 | 1024x1024 | 173 ms | 167 ms | 89,5 ms (solo codificador de imagen) | 107 ms | 66,6 s | 54,2 s | 1822 / 1904 | 1863 / 1944 | 1900 / 2044 | 2926 / 2944 |
+Carga y primera llamada: `sam3` carga en 1,35 s (original), 1,22 s (portable), 1,41 s (kernels), con primera llamada de 0,26/0,29/0,21 s; `sam3.1` carga en 2,09/1,14/1,44 s y primera llamada en 0,26/0,23/0,24 s.
 
-Velocidad y memoria pico a tamaños fijos:
-
-| Modelo | Modo | 480x640 | 720x1280 | 1080x1920 | 12 MP 3000x4000 |
-|---|---|---|---|---|---|
-| sam3 | portable | 179,8 ms / 1928 / 2196 | 181,5 ms / 1935 / 2208 | 182,6 ms / 1948 / 2192 | no disponible |
-| sam3 | kernels | 116,3 ms / 2052 / 2460 | 116,5 ms / 2059 / 2420 | 116,9 ms / 2072 / 2490 | no disponible |
-
-Cada celda de tamaño fijo indica tiempo (ms) / memoria pico asignada / memoria pico reservada (MiB). Hardware de referencia: RTX 5060 Ti 16 GB, sm_120. El modelo original se ejecuta a la precisión de portable (fp16, o fp32 donde fp16 no es soportado o no es finito).
+Con `torch.compile` y TensorRT: `sam3` tarda 167 ms con compile y 89,5 ms con TensorRT (solo codificador de imagen); `sam3.1` tarda 158 ms y 90,2 ms. Los tiempos de preparación son 66,6 s (compile) y 54,2 s (ONNX + engine) para `sam3`, y 39,1 s y 119 s para `sam3.1`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en torno a 1,8-2,0 GiB de memoria pico asignada en fp16 para inferencia a 1024x1024; hasta unos 2,5 GiB reservados en el backend kernels a tamaños mayores.
-- GPU recomendadas: RTX 5060 Ti 16 GB como referencia probada; cualquier GPU CUDA con al menos 4-6 GiB de VRAM debería ser suficiente para los tamaños documentados.
-- Cabe en GPU de consumo: sí, con holgura en tarjetas de 8 GB o más; probado en RTX 5060 Ti 16 GB.
-- Opciones de despliegue: librería `fastforks` con backends portable y kernels sobre PyTorch/CUDA; Apple MLX para detector y tracker; torch.compile y TensorRT (solo codificador de imagen) para aceleración.
-- Latencia y throughput: 107-173 ms por llamada a 1024x1024 según backend; 89,5 ms con TensorRT en el codificador de imagen; 116-183 ms a resoluciones de 480x640 a 1080x1920. La primera llamada tarda 0,20-0,30 s y la carga del modelo 1,35-4,03 s según backend.
+- Memoria pico en inferencia a 1024x1024: aproximadamente 1,8-2,1 GiB (portable, fp16) y en torno a 2,0 GiB con el backend `kernels`, según las mediciones del repositorio.
+- Probado en una RTX 5060 Ti de 16 GB con imágenes de hasta 1080x1920: `sam3` con 1,9 GiB asignados y 2,1 reservados; `sam3.1` con 1,8 GiB asignados y 2,0 reservados.
+- Con TensorRT (fp16) el pico ronda 2,9 GiB para `sam3` y 1,1 GiB para `sam3.1`, incluyendo motor y tensores de PyTorch.
+- Cabe con holgura en GPU consumer de 8-16 GB; no se publican mediciones para GPUs de menor VRAM ni para modelos A100 o H100.
+- Backends de ejecución: `portable` (PyTorch) y `kernels`; además se documentan `torch.compile` y exportación a ONNX con TensorRT.
+- El método `module()` permite exportar el codificador de imagen para despliegues portátiles.
+- Latencia por prompt a 1024x1024: 160 ms (portable) y 86 ms (kernels); a 480x640, 720x1280 y 1080x1920 el backend portable se mantiene en 179,8-182,6 ms, y `kernels` baja a 116,3 ms a 480x640.
+- Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo de prompt | Seguimiento de vídeo | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SAM 3 (este repositorio) | no disponible | imagen redimensionada a 1008x1008; vídeo con tracker | 107 ms (kernels) a 1024x1024 en RTX 5060 Ti | SAM License (pesos) | Pesos gated en facebook/sam3; envoltorio en fastforks/sam3 |
-| SAM 2 | no disponible | imagen y vídeo | no disponible en esta información | no disponible | no disponible |
-| SAM (original) | no disponible | imagen | no disponible en esta información | no disponible | no disponible |
+| SAM 3 (`sam3`) | Texto, cajas pos/neg, puntos, máscara | Sí (prompts en primer fotograma) | Imagen redimensionada a 1008x1008 | SAM License | Pesos gated en `facebook/sam3`; integración en fastforks |
+| SAM 3.1 (`sam3.1`) | Texto, cajas pos/neg, puntos, máscara | Sí, con `concept_video` y hasta 16 objetos por banco de memoria | Imagen redimensionada a 1008x1008 | SAM License | Pesos gated en `facebook/sam3.1` |
+| SAM 2 | Puntos, cajas, máscara | Sí | No disponible en esta ficha | SAM License | no disponible |
+| Detectores + segmentadores separados | Cajas o texto (en el detector) | Requiere pila adicional | Depende de cada modelo | Diversas | no disponible |
 
-No se dispone de datos de benchmarks de precisión ni de especificaciones de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+No se dispone de datos de parámetros ni de benchmarks comparativos frente a SAM 2 u otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos no se alojan en este repositorio: es solo una model card; es necesario descargar los pesos desde el repositorio oficial de Meta tras aceptar la licencia y apuntar `FASTFORKS_WEIGHTS_PATH` a la copia local.
-- Los pesos están sujetos a la SAM License de Meta (19 de noviembre de 2025), no a Apache-2.0; los términos no se han reverificado en este repositorio y deben comprobarse antes de cualquier uso.
-- El repositorio se describe como paquete de uso en investigación; conviene verificar la licencia antes de un uso comercial, aunque la tabla de variantes indica uso comercial permitido para `sam3@1`.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser un modelo de segmentación, los errores se manifiestan como máscaras o cajas incorrectas o instancias no detectadas.
-- La cobertura de idiomas del codificador de texto CLIP no se detalla; el rendimiento con prompts en idiomas distintos del inglés no está documentado.
-- La entrada se redimensiona internamente a 1008x1008, lo que puede afectar a objetos muy pequeños en imágenes de alta resolución.
-- TensorRT solo acelera el codificador de imagen (89,5 ms), no el pipeline completo; la compilación y construcción del engine añaden unos 54-67 s.
-- La tabla de precisión sobre datasets públicos está truncada en la información disponible, por lo que no se pueden citar métricas como mAP o IoU.
-- El backend portable tarda más en cargar (3,85 s) que el original (1,35 s), aunque recupera tiempo en inferencia.
+- Sesgos del modelo: no disponibles en la documentación. El contenido de los prompts de texto CLIP condiciona qué instancias se recuperan, por lo que conviene validar el comportamiento con vocabulario específico del dominio.
+- Riesgo de alucinación de máscaras: el token de presencia indica si el concepto está en la imagen, pero conviene filtrar por `iou_scores` y `scores` antes de usar las máscaras en producción.
+- Direcciones de arte: la resolución interna es fija a 1008x1008 tras redimensionar, con lo que objetos muy pequeños en imágenes grandes pueden perderse.
+- Restricciones de licencia: los pesos usan la SAM License de Meta (19 de noviembre de 2025), no Apache-2.0; el código del repositorio se distribuye como LicenseRef-SAM-License AND Apache-2.0. El propio repositorio advierte de que es un paquete de uso en investigación y recomienda revisar la licencia antes de cualquier otro uso. El uso comercial aparece marcado como "yes" en la tabla de variantes, pero las condiciones concretas de la SAM License no se han verificado en esta ficha.
+- Los pesos están gated: es necesario aceptar la licencia en el repositorio de Meta y apuntar `FASTFORKS_WEIGHTS_PATH` a la copia local; fastforks no replica los ficheros.
+- Este repositorio no contiene los pesos: solo la model card y la lógica de integración. Quien lo use debe descargar los ficheros de `facebook/sam3` o `facebook/sam3.1` y comprobar los SHA-256.
+- Limitaciones de idioma: no disponibles; el codificador de texto CLIP puede degradar el rendimiento con idiomas distintos del inglés.
+- En producción, los tiempos de preparación con `torch.compile` (hasta 66,6 s) y de construcción de motores TensorRT (hasta 119 s) son altos y deben incluirse en la planificación del despliegue.
+- No se han publicado benchmarks estándar que permitan comparar calidad frente a SAM 2 u otros segmentadores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/sam3
-- Pesos originales (Meta): https://huggingface.co/facebook/sam3
+- Model card en Hugging Face: https://huggingface.co/fastforks/sam3
+- Pesos originales SAM 3 (Meta): https://huggingface.co/facebook/sam3
+- Pesos originales SAM 3.1 (Meta): https://huggingface.co/facebook/sam3.1
 - Licencia SAM: https://huggingface.co/facebook/sam3/blob/main/LICENSE
 - Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels: https://huggingface.co/fastforks/kernels
-- Código original de SAM 3: https://github.com/facebookresearch/sam3 (commit `0570b3a`)
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/sam3/card.toml
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Código original de Meta (commit 0570b3a): https://github.com/facebookresearch/sam3
+- Card de metadatos con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/sam3/card.toml

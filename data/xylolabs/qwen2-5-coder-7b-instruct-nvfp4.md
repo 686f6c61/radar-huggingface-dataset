@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Qwen2.5-Coder-7B-Instruct-NVFP4 es una version cuantizada en NVFP4 (formato de punto flotante de 4 bits de NVIDIA) del modelo Qwen2.5-Coder-7B-Instruct de Alibaba, publicada por el usuario Xylolabs. El modelo base es un transformer denso de 7.000 millones de parametros especializado en generacion de codigo, con soporte de instrucciones conversacionales y una ventana de contexto de 32.768 tokens en la configuracion de despliegue indicada.
+Xylolabs/Qwen2.5-Coder-7B-Instruct-NVFP4 es una cuantizacion NVFP4 (W4A16) del modelo Qwen2.5-Coder-7B-Instruct de Alibaba Qwen, publicada por Xylolabs. Se distribuye como pesos cuantizados en formato de 4 bits para pesos con activaciones en 16 bits, generados con ModelOpt, y conserva `embed_tokens`, `lm_head` y las capas de normalizacion en BF16. El repositorio ocupa 5,9 GB en dos shards.
 
-La cuantizacion, realizada con ModelOpt en el esquema W4A16_NVFP4, reduce el peso de los archivos a 5,85 GB repartidos en dos shards, manteniendo embeddings, lm_head y layer norms en BF16. Segun la model card, la divergencia KL media frente a BF16 sobre ventanas de 512 tokens es de 0,01346, con un 94,58 % de acuerdo top-1, lo que la hace adecuada para ejecucion en hardware NVIDIA con soporte FP4 (por ejemplo, una DGX Spark con vLLM), manteniendo una fidelidad cercana al modelo original.
+Su relevancia practica reside en que reduce el modelo base de 7B a menos de 6 GB de pesos manteniendo una fidelidad alta respecto a BF16: la divergencia KL media sobre ventanas de 512 tokens es 0,01346 y la coincidencia top-1 es del 94,58%. Esto permite desplegar el modelo en vLLM con una GPU de 12 GB para un contexto de 32K, lo que facilita su uso en entornos de codigo asistido y agentes en hardware de gama media.
 
-Su relevancia practica radica en que permite servir un modelo de codigo de 7B con una huella de memoria notablemente reducida sin perdida apreciable de calidad en generacion, algo util para despliegues locales y entornos con VRAM limitada.
+La ficha se centra en la cuantizacion concreta publicada por Xylolabs; los detalles del modelo base (arquitectura, entrenamiento, capacidades de lenguaje y codigo) proceden del Qwen/Qwen2.5-Coder-7B-Instruct original al que esta cuantizacion referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2) |
-| Parametros totales | 7B (segun el modelo base Qwen2.5-Coder-7B-Instruct) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (segun el comando de despliegue con `--max-model-len 32768`) |
-| Tipos de cuantizacion | NVFP4 W4A16 (weights 4 bits, activaciones 16 bits) con ModelOpt; embeddings, lm_head y layer norms en BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (2 shards, 5,85 GB) |
+| Arquitectura | Transformer (Qwen2.5-Coder), cuantizacion NVFP4 W4A16 con ModelOpt |
+| Parametros totales | No disponible (el recuento no esta verificado; no se infiere del tamano de pesos) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de vLLM) |
+| Tipos de cuantizacion | NVFP4 (W4A16), etiquetado como 8-bit en los tags; pesos en 4 bits con capas de embedding, lm_head y layer norms en BF16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (2 shards, 5,851 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del Qwen2.5-Coder-7B-Instruct original, un transformer denso de la familia Qwen2. La cuantizacion se ha realizado con NVIDIA ModelOpt en formato NVFP4 W4A16: los pesos de las capas lineales se almacenan en 4 bits de punto flotante con escalas FP8/FP16, mientras que las activaciones se procesan en 16 bits. Las capas `embed_tokens`, `lm_head` y las layer norms permanecen en BF16 para preservar la precision en los extremos del modelo.
+El modelo base es Qwen2.5-Coder-7B-Instruct, un transformer denso de la familia Qwen2.5 orientado a generacion de codigo y conversacion. Esta publicacion no reentrena el modelo: aplica cuantizacion NVFP4 (W4A16) con ModelOpt sobre la revision `c03e6d358207e414f1eca0bb1891e29f1db0e242` del modelo base, manteniendo `embed_tokens`, `lm_head` y las capas de normalizacion en BF16 para limitar la perdida de precision.
 
-Los datos de entrenamiento originales (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La model card incluye una evaluacion de fidelidad de la cuantizacion frente al modelo BF16: divergencia KL media de 0,01346 sobre 80 ventanas de WikiText-2, 39 de chat y 40 held-out de 512 tokens, con 94,58 % de acuerdo top-1. La perplexity servida en vLLM sobre WikiText-2 es de 15,2 (frente a 15,0 en BF16) y 16,6 en held-out (igual que BF16). Se indica que el 2026-12-22 se reemplazaron ambos shards para unificar escalas en capas fusionadas por vLLM.
+Los datos de entrenamiento del modelo base (tokens, composicion del dataset, uso de RLHF/DPO o preferencias) no se detallan en la informacion disponible. La metodologia de cuantizacion se documenta mediante mediciones de fidelidad: divergencia KL y coincidencia top-1 frente a BF16 sobre 80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas held-out de 512 tokens, usando las escalas de pesos que aplica vLLM. El 2026-12-22 se reemplazaron ambos shards para que las capas que vLLM fusiona compartan una escala, por lo que las descargas anteriores deben renovarse.
 
 ## Capacidades
 
-- Generacion de texto y codigo en multiples lenguajes de programacion (capacidad heredada del modelo base).
-- Razonamiento sobre codigo: explicacion, depuracion, refactorizacion y generacion de tests.
-- Modo conversacional con formato instruct (etiquetas de chat del modelo base).
-- Relleno de codigo (fill-in-the-middle), herencia del modelo base Qwen2.5-Coder.
-- Razonamiento matematico y de logica basica.
-- Multiples idiomas naturales y de programacion (no se detalla la lista en la informacion proporcionada).
-- Sin capacidades de vision ni audio.
+- Generacion de codigo en multiples lenguajes, segun el modelo base Qwen2.5-Coder.
+- Generacion de texto conversacional y formato instruct.
+- Razonamiento de codigo, explicacion y depuracion heredados del modelo base.
+- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada para esta cuantizacion.
+- Soporte de agentes y razonamiento multi-paso: la model card propone su uso con agentes de codigo mediante instrucciones de despliegue en vLLM, aunque sin confirmar capacidades agenticas especificas.
+- Capacidades multilingues: no disponibles.
+- Capacidad especial: cuantizacion NVFP4 compatible con vLLM (`--quantization modelopt_fp4`).
 
 ## Casos de uso
 
-- Autocompletado y asistente de codigo en IDE: servir el modelo cuantizado en vLLM sobre una GPU con soporte FP4 permite autocompletar y generar codigo en local con 32K tokens de contexto, reduciendo la memoria necesaria frente a BF16.
-- Generacion de tests unitarios y documentacion: el modelo puede recibir una funcion completa y producir tests o docstrings en un solo paso, aprovechando la ventana de 32.768 tokens para incluir contexto de archivo.
-- Depuracion y explicacion de errores: introduciendo el stack trace y el codigo relevante, el modelo propone correcciones y explica la causa, util en pipelines de CI donde se analizan fallos automaticamente.
-- Migracion y refactorizacion de codigo: el modelo puede transformar fragmentos entre lenguajes o actualizar APIs, con el contexto amplio necesario para mantener coherencia en archivos medianos.
-- Despliegue en hardware compacto (NVIDIA DGX Spark u GPUs con capacidad FP4): permite servir el modelo en un unico dispositivo con 5,85 GB de pesos y configuracion `--gpu-memory-utilization 0.8`.
-- Integracion en agentes de codigo: el modelo base Qwen2.5-Coder-7B-Instruct soporta instrucciones conversacionales; puede integrarse en flujos de agente en vLLM siempre que el framework utilice las convenciones de chat del modelo base.
-- Prototipado educativo y entornos sin GPU de gran VRAM: permite experimentar con un modelo de 7B especializado en codigo en equipos de memoria limitada gracias a la cuantizacion 4 bits.
+- Asistencia de codigo en un IDE o servidor local: el modelo responde en formato instruct y cabe en GPU de 12 GB, adecuado para autocompletado y generacion de funciones en entornos con recursos limitados.
+- Despliegue en servidores con una sola GPU consumer o profesional pequena: con 5,9 GB de pesos y 1,9 GB de cache para 32K, puede servirse en vLLM con `--gpu-memory-utilization 0.8` en hardware de 12 GB.
+- Explicacion y depuracion de codigo en pipelines de revision: el modelo base esta entrenado para tareas de codigo y razonamiento, y la cuantizacion mantiene 94,58% de coincidencia top-1 con BF16.
+- Chat tecnico con contexto largo: los 32K tokens permiten conversaciones sobre repositorios o fragmentos extensos de codigo.
+- Prototipado rapido con agentes de codigo: la model card incluye un prompt de arranque para que un agente de codigo configure el despliegue en vLLM.
+- Experimentacion en investigacion de cuantizacion: la publicacion incluye metricas de KL y perplejidad frente a BF16 y un CSV de precision frente a tamano de archivo, util para evaluar perdidas de cuantizacion.
+- Uso en DGX Spark o entornos con memoria compartida CPU-GPU: la model card documenta una ejecucion validada en una NVIDIA DGX Spark con vLLM 0.35.0rc1.dev1031.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay datos de MMLU, HumanEval ni GSM8K). La model card solo incluye metricas de fidelidad de cuantizacion:
+La model card no incluye benchmarks clasicos (MMLU, HumanEval, GSM8K) del modelo base. Si incluye mediciones de fidelidad de la cuantizacion frente a BF16.
 
-| Metrica | NVFP4 W4A16 | BF16 (referencia) |
-|---|---|---|
-| Tamano | 5,85 GB | no disponible en la ficha |
-| WikiText-2 KL | 0,01458 | 0 (referencia) |
-| Chat KL | 0,013635 | 0 (referencia) |
-| Held-out KL | 0,01217 | 0 (referencia) |
-| Mean KL | 0,01346 | 0 (referencia) |
-| Top-1 agreement | 94,58 % | 100 % |
-| WikiText-2 perplexity (vLLM) | 15,2 | 15,0 |
-| Held-out perplexity (vLLM) | 16,6 | 16,6 |
-| Respuestas (7/7) | 7/7 | 7/7 |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 5,85 GB | 0,01458 | 0,013635 | 0,01217 | 0,01346 | 94,58% |
+
+| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad Held-out |
+|---|---|---:|---:|
+| Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 15,2 | 16,6 |
+| BF16, NVIDIA DGX Spark | - | 15,0 | 16,6 |
+
+No se han publicado resultados de benchmarks de tareas en la informacion disponible (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5,85 GB de pesos en NVFP4 W4A16, mas espacio para KV cache y activaciones BF16; con `--max-model-len 32768` la VRAM total depende del batch y de la configuracion de atencion.
-- GPU recomendadas: NVIDIA DGX Spark (configuracion probada en la model card), GPUs NVIDIA con soporte NVFP4 (Blackwell y equivalentes); en GPUs sin soporte FP4 no podra ejecutarse la cuantizacion nativa.
-- Cabe en GPU de consumo: no disponible (requiere soporte FP4 en hardware NVIDIA, no disponible en tarjetas consumer convencionales hasta donde indica la informacion).
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (comando validado en vLLM 0.35.0rc1.dev1031). No se mencionan llama.cpp, Ollama ni TGI para esta cuantizacion, y el formato NVFP4 no es compatible con GGUF.
+- VRAM estimada: 5,9 GB de pesos mas 1,9 GB de cache para un contexto de 32K; con los buffers de vLLM se recomienda planificar una GPU de 12 GB.
+- GPU recomendadas: NVIDIA DGX Spark (validado por el autor con vLLM 0.35.0rc1.dev1031); el formato NVFP4 requiere soporte de hardware NVFP4, no disponible en GPUs consumer estandar de generaciones anteriores.
+- Cabe en GPU consumer: no confirmado; la cuantizacion NVFP4 depende de GPU NVIDIA con soporte nativo de FP4, por lo que RTX 4090 u otras GPU Ampere/Ada sin FP4 no estan validadas.
+- Opciones de despliegue: vLLM (`vllm serve ... --quantization modelopt_fp4 --max-model-len 32768`). No se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen2.5-Coder-7B-Instruct-NVFP4 | 7B | 32.768 (configuracion vLLM) | NVFP4 W4A16 (5,85 GB) | Apache 2.0 | Hugging Face, vLLM |
-| Qwen/Qwen2.5-Coder-7B-Instruct | 7B | 32.768 (segun modelo base) | BF16 | Apache 2.0 | Hugging Face |
-| Otros quants del mismo modelo (GPTQ, AWQ, etc.) | 7B | 32.768 | 4 bits enteros | Apache 2.0 | no disponible en la informacion proporcionada |
+| Xylolabs/Qwen2.5-Coder-7B-Instruct-NVFP4 | No disponible (base 7B) | 32K configurado | Mean KL 0,01346 y top-1 94,58% frente a BF16 | Apache-2.0 | Hugging Face, 773 descargas |
+| Qwen/Qwen2.5-Coder-7B-Instruct (BF16) | 7B | 32K segun el base | Referencia BF16, perplejidad 15,0 WikiText-2 | Apache-2.0 | Hugging Face |
+| Otras cuantizaciones del mismo base | No disponible | 32K | No disponible | Apache-2.0 | No disponible |
+
+La model card menciona "Other quants and raw numbers" en BENCHMARKS.md y un accuracy-by-size.csv, pero no aporta datos comparativos de esos otros quants en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Alucinaciones: como cualquier LLM de codigo de 7B, puede generar APIs inexistentes o fragmentos sintacticamente correctos pero logicamente erroneos.
-- Requiere hardware NVIDIA con soporte FP4 para ejecutar la cuantizacion NVFP4; no es portable a CPU ni a GPUs sin dicha capacidad.
-- La cuantizacion introduce una perdida minima pero medible (KL medio 0,01346, top-1 94,58 %), por lo que tareas sensibles a precisión extrema podrian requerir el modelo BF16.
-- Idiomas soportados no documentados en la ficha; hereda los del modelo base, pero no se detalla la lista.
-- No hay benchmarks estandar publicados (HumanEval, MMLU, etc.) para verificar rendimiento frente a alternativas.
-- Los shards se reemplazaron el 2026-12-22; descargas anteriores deben renovarse para usar las escalas unificadas.
-- Licencia Apache 2.0: uso comercial permitido sujeto a los terminos de la licencia y al NOTICE del repositorio.
-- El soporte de despliegue validado es vLLM; otros servidores no se han probado segun la informacion disponible.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: inherente al modelo base de codigo y lenguaje; no se documentan tasas.
+- Limitaciones de contexto o idioma: contexto configurado a 32K en el ejemplo; los idiomas soportados no estan disponibles.
+- Restricciones de licencia: Apache-2.0, con LICENSE y NOTICE en el repositorio; uso comercial permitido bajo los terminos de la licencia.
+- Caveat de revision: el 2026-12-22 se reemplazaron ambos shards de pesos; las copias anteriores deben descargarse de nuevo para que las capas fusionadas por vLLM compartan escala.
+- Hardware: la cuantizacion NVFP4 requiere soporte de GPU para FP4 y vLLM con `--quantization modelopt_fp4`; no se garantiza compatibilidad con backends como llama.cpp u Ollama.
+- El recuento de parametros no esta verificado y no debe inferirse del tamano de los pesos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-Coder-7B-Instruct-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Guia de despliegue Model Zoo: https://modelzoo.xylolabs.com/m/qwen2.5-coder-7b-instruct-nvfp4/
-- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Guia de despliegue en el Model Zoo: https://modelzoo.xylolabs.com/m/qwen2.5-coder-7b-instruct-nvfp4/
+- vLLM: https://github.com/vllm-project/vllm
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen2.5-Coder-7B-Instruct-NVFP4/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen2.5-Coder-7B-Instruct-NVFP4/blob/main/accuracy-by-size.csv
-- Repositorio de assets referenciado: https://github.com/XylolabsInc/tensix-bfp-gptq
+- LICENSE: https://huggingface.co/Xylolabs/Qwen2.5-Coder-7B-Instruct-NVFP4/blob/main/LICENSE
+- Repositorio de Xylolabs citado en la model card: https://github.com/XylolabsInc/tensix-bfp-gptq

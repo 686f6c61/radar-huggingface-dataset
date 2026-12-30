@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 197,
+  "downloads_30d": 355,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -53,11 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AirdropTools - Your Ultimate Airdrop Checker",
-      "url": "https://airdroptools.com/",
-      "snippet": "Cryptocurrency airdrops have become a popular method for blockchain projects to distribute tokens and build their community. …"
-    }
-  ]
+  "sources": []
 }

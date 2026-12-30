@@ -2,118 +2,106 @@
 
 ## Resumen
 
-RepViT (fastforks) es una ficha de modelo de clasificación de imágenes que reproduce la arquitectura RepViT propuesta por Wang et al. (2024), una CNN móvil que adopta la disposición de bloques de un Vision Transformer: un mezclador de tokens depthwise 3x3 seguido de un mezclador de canales 1x1, re-parametrizado a convoluciones planas en el momento de la carga. El repositorio, publicado por el usuario fastforks, no aloja pesos: actúa únicamente como model card que apunta a los pesos originales del autor en repositorios `timm` y verifica su integridad mediante hashes SHA-256.
+RepViT es una arquitectura de red neuronal convolucional (CNN) para clasificacion de imagenes propuesta por Wang et al. en 2024, que reorganiza los bloques de una CNN movil para imitar el diseno de un Vision Transformer (ViT). El bloque combina un mezclador de tokens 3x3 depthwise con un mezclador de canales 1x1, y se re-parametriza a convoluciones planas en el momento de la carga, de modo que la inferencia no requiere operaciones especiales.
 
-El modelo resuelve clasificación de imágenes sobre ImageNet-1k (ILSVRC 2012) y devuelve logits sobre las 1.000 clases. Se distribuye en cinco variantes de tamaño (m0_9, m1_0, m1_1, m1_5 y m2_3), cada una con dos presupuestos de entrenamiento (300 o 450 épocas) y destilación desde un profesor RegNetY-16GF. La entrada es fija de 224x224 píxeles, con redimensionado del lado corto a 235 y recorte central.
+El repositorio `fastforks/repvit` no aloja pesos: es una model card de integracion que apunta a los pesos originales publicados en los repositorios `timm` en Hugging Face, con verificacion SHA-256. Ofrece diez variantes de la familia (desde `m0_9` hasta `m2_3`, en versiones destiladas a 300 y 450 epocas sobre ImageNet-1k), pensadas para clasificacion de imagenes con coste computacional reducido.
 
-La relevancia actual reside en su perfil de eficiencia: la variante más pequeña reporta 8,45 ms en fp32 con el código original y 0,776 ms con los kernels optimizados, con un pico de memoria asignada de 65 MiB en el original y 45 MiB en la ruta portable. Está pensada para despliegue en dispositivos con recursos limitados y se ofrece bajo licencia Apache-2.0, lo que permite uso comercial.
+Su relevancia actual reside en que permite ejecutar clasificacion de imagenes en GPU de consumo con tiempos de inferencia sub-milisegundo por imagen en el backend `kernels`, con licencia Apache-2.0 y uso comercial permitido. Es una opcion practica para pipelines de vision en produccion donde importan latencia y huella de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN móvil con disposición de bloques tipo ViT (depthwise 3x3 + pointwise 1x1), re-parametrizada a convoluciones planas |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (visión; entrada fija 224x224) |
-| Tipos de cuantizacion | no disponible (probado en fp16 en la model card) |
-| Idiomas soportados | no disponible (tarea de visión, sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | safetensors |
-| Tarea | Clasificación de imágenes (ImageNet-1k, 1.000 clases) |
-| Entrada | 1 imagen RGB, 224x224 fija (resize lado corto 235 + center crop) |
-| Salida | logits de 1.000 clases |
-| Variantes | m0_9, m1_0, m1_1, m1_5, m2_3 (cada una en 300e y 450e) |
-| Backends | portable, kernels |
-| Nivel | experimental |
+| Arquitectura | CNN movil con disposicion de bloques tipo ViT (mezclador de tokens 3x3 depthwise + mezclador de canales 1x1, re-parametrizada a convoluciones planas) |
+| Parametros totales | No disponible por variante en la informacion consultada (familia RepViT desde `m0_9` hasta `m2_3`; cifras concretas no publicadas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (clasificacion de imagen, entrada fija de 224x224) |
+| Tipos de cuantizacion | No disponible (pruebas registradas en fp16) |
+| Idiomas soportados | No disponible (modelo de vision, no linguistico) |
+| Licencia | Apache-2.0 (codigo y pesos; uso comercial permitido segun la model card) |
+| Formato de pesos | safetensors (pesos alojados en los repositorios `timm`) |
+
+Variantes incluidas: `repvit_m0_9`, `repvit_m1_0`, `repvit_m1_1`, `repvit_m1_5` y `repvit_m2_3`, cada una en versiones `dist_300e_in1k` y `dist_450e_in1k`. Salida: logits de las 1.000 clases de ImageNet-1k. Backends: `portable` y `kernels`.
 
 ## Arquitectura y entrenamiento
 
-RepViT combina la eficiencia de una CNN móvil con la organización de bloques de un Vision Transformer. Cada bloque emplea un mezclador de tokens depthwise 3x3 y un mezclador de canales 1x1, una estructura que en tiempo de carga se re-parametriza a convoluciones planas para reducir la sobrecarga en inferencia. Esta re-parametrización es la que explica la diferencia de latencia entre el código original y las rutas optimizadas reportadas en la model card.
+RepViT adopta la macro-estructura de un ViT pero con operadores convolucionales: cada bloque usa una convolucion depthwise de 3x3 como mezclador de tokens y una convolucion pointwise de 1x1 como mezclador de canales. En carga, el modelo se re-parametriza a convoluciones planas, lo que elimina la sobrecarga de ramas multiples durante la inferencia y facilita su despliegue en cualquier framework.
 
-El entrenamiento se realizó sobre ImageNet-1k (ILSVRC 2012) con destilación desde un profesor RegNetY-16GF, en dos presupuestos de épocas (300 y 450). No se detalla en la información disponible el número de tokens ni la composición exacta del dataset más allá de ImageNet-1k, ni si hubo etapas de ajuste adicionales. La ficha no incluye datos sobre innovaciones como decodificación especulativa o atención lineal, propias de modelos de lenguaje y no aplicables a esta tarea.
+Las variantes incluidas estan destiladas a partir de un profesor RegNetY-16GF sobre ImageNet-1k (ILSVRC 2012), con entrenamientos de 300 y 450 epocas segun la variante, tal como describe el articulo original. No se detalla en la informacion disponible el uso de RLHF, DPO ni otras tecnicas de alineacion, y no se proporcionan tamanos de dataset mas alla de ImageNet-1k.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1.000 clases de ImageNet-1k, devolviendo logits por clase.
-- Inferencia sobre entrada RGB fija de 224x224 píxeles.
-- Despliegue en dos backends: `portable` y `kernels`.
-- Verificación de integridad de pesos mediante SHA-256 declarado en la model card.
-- No soporta tool calling ni function calling (no es un modelo generativo de lenguaje).
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingües ni de procesamiento de texto.
-- No incluye modo thinking, visión generativa, audio ni otras modalidades.
+- Clasificacion de imagenes en las 1.000 clases de ImageNet-1k con salida de logits.
+- Inferencia de baja latencia: 0,629 ms por imagen de 224x224 en el backend `kernels` para `repvit_m0_9.dist_300e_in1k` (GPU de prueba RTX 5060 Ti, fp16).
+- Aceleracion de 13,4x respecto a la implementacion original en fp32 para `repvit_m0_9.dist_300e_in1k`.
+- Ejecucion en GPU de consumo con huella de memoria minima (0,0 a 0,1 GiB en las pruebas registradas).
+- No soporta tool calling, agentes, capacidades multilingues ni modos de razonamiento: es exclusivamente un modelo de vision para clasificacion.
+- Entrada restringida a una imagen RGB redimensionada (lado corto 235) y recortada centralmente a 224x224.
 
 ## Casos de uso
 
-- Clasificación de imágenes en el borde: las variantes m0_9 y m1_0, con picos de memoria de 45 MiB en la ruta portable, permiten ejecutar inferencia en dispositivos con RAM limitada sin GPU dedicada.
-- Etiquetado automático de catálogos de producto: el modelo asigna una de las 1.000 clases ImageNet a cada imagen, útil para preclasificar inventarios antes de una revisión humana.
-- Filtrado y moderación de contenido visual: la clasificación en categorías amplias permite descartar imágenes no deseadas en pipelines de subida de contenido.
-- Preprocesamiento en sistemas de visión por computador: los logits sirven como señal auxiliar o como extractor de características en etapas previas de un pipeline mayor.
-- Prototipado rápido en investigación: la verificación por SHA-256 y la separación entre model card y pesos facilitan la reproducibilidad de experimentos de clasificación.
-- Despliegue en servicios de bajo coste: la latencia de 0,776 ms por imagen en la variante más pequeña con kernels optimizados permite atender peticiones de clasificación con requisitos de tiempo real.
-- Benchmarking de kernels: las métricas de velocidad y memoria por variante permiten comparar implementaciones portable frente a kernels en hardware concreto.
+- Moderacion de contenido en servidores de imagenes: clasificar cada imagen subida en las 1.000 clases de ImageNet-1k con inferencia sub-milisegundo permite filtrar lotes grandes en tiempo real.
+- Indexacion y etiquetado de catalogos de comercio electronico: procesar millones de miniaturas para asignar categoria preliminar antes de revision humana, aprovechando el bajo consumo de VRAM.
+- Pre-filtrado en pipelines de vision industrial: usar los logits como senal rapida para descartar imagenes fuera de las clases esperadas antes de pasar por un modelo mayor.
+- Clasificacion en dispositivos perifericos o GPUs de gama de entrada: las variantes `m0_9` y `m1_0` caben en cualquier GPU con margen amplio (0,0 GiB asignados en las pruebas con RTX 5060 Ti).
+- Backbone destilado para tareas derivadas: las variantes entrenadas con destilacion de 450 epocas y profesor RegNetY-16GF sirven como inicializacion para fine-tuning en clasificacion de dominios especificos.
+- Servicio de inferencia de alta concurrencia: con 0,629 ms por imagen, un solo backend `kernels` puede absorber miles de peticiones por segundo, adecuado para API de clasificacion en produccion.
+- Evaluacion comparativa de modelos moviles: la verificacion SHA-256 de los pesos y los datos de velocidad por backend permiten reproducir comparativas entre variantes de la familia.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de precisión (top-1, top-5) sobre ImageNet-1k. Sí incluye datos de velocidad y memoria para clasificación sintética con la variante m0_9:
+No se han publicado resultados de benchmarks (accuracy sobre ImageNet-1k, etc.) en la informacion disponible. Los unicos datos numericos aportados son de latencia y memoria en clasificacion sintetica con entrada 224x224 (fp16, RTX 5060 Ti 16 GB):
 
-| Modelo | Entrada | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración vs original | Aceleración vs portable | Memoria pico original (MiB) | Memoria pico portable (MiB) |
-|---|---|---|---|---|---|---|---|---|---|
-| repvit_m0_9.dist_300e_in1k | 224x224 | 8,45 | 12,7 | 5,35 | 0,776 | 10,9x | 6,9x | 65 / 84 | 45 / 76 |
+| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Mejora kernels vs original | Memoria pico original (MiB, asignada/reservada) | Portable (MiB) | Kernels (MiB) |
+|---|---|---|---|---|---|---|---|---|
+| `repvit_m0_9.dist_300e_in1k` | 8,45 | 12,7 | 0,933 | 0,629 | 13,4x | 65 / 84 | 76 / 98 | No disponible en el extracto |
 
-No se han publicado resultados de benchmarks de precisión en la información disponible.
+Para el resto de variantes solo consta el pico de memoria asignado/reservado en las pruebas de compatibilidad portable fp16: 0,0/0,0 GiB para `m0_9` (300e y 450e), `m1_0` (300e y 450e); 0,0/0,1 GiB para `m1_1` (300e y 450e); y 0,1/0,1 GiB para `m1_5` (300e y 450e) y `m2_3` (300e y 450e).
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GiB para todas las variantes en fp16; la model card reporta picos de 0,0 a 0,1 GiB asignados en una RTX 5060 Ti de 16 GB.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; probado en RTX 5060 Ti 16 GB. Para producción a gran escala, GPU de datacenter como A100 o H100 aportan margen de throughput.
-- Cabe en GPU consumer: sí, en todas las variantes y en tarjetas de gama baja con al menos 1 GiB de memoria.
-- Opciones de despliegue: backends `portable` y `kernels` del paquete fastforks; los pesos proceden de repositorios `timm`, por lo que también son utilizables con timm/PyTorch.
-- Latencia: 0,776 ms por imagen en m0_9 con kernels (224x224); 5,35 ms en portable; 8,45 ms en el código original fp32.
-- Throughput: no disponible de forma explícita; puede derivarse de la latencia por imagen en función del lote y del hardware.
+- VRAM estimada: inferior a 0,2 GiB en fp16 para todo el rango de variantes (entre 0,0 y 0,1 GiB de pico asignado/reservado en las pruebas registradas).
+- GPU de pruebas registradas: RTX 5060 Ti de 16 GB.
+- Cabe en cualquier GPU de consumo moderna; no se requiere GPU de centro de datos.
+- Backends de despliegue documentados: `portable` y `kernels` (librerias de kernels en `fastforks/kernel-libs`). Otros runners como vLLM, llama.cpp, Ollama o TGI no estan documentados para este modelo.
+- Latencia registrada: 0,629 ms por imagen en `kernels` frente a 0,933 ms en `portable` y 8,45 ms en fp32 original para `repvit_m0_9.dist_300e_in1k`.
+- Throughput estimado: no disponible como cifra agregada; con 0,629 ms por imagen se infiere mas de 1.000 imagenes por segundo en una sola GPU, sin datos oficiales de batching.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de precisión ni de especificaciones de modelos alternativos comparables (por ejemplo, otras CNN móviles de la familia RepViT o arquitecturas tipo MobileNet/EfficientNet) que permitan una comparación rigurosa. Por tanto, la comparativa se limita a las variantes internas del propio modelo:
+| Modelo | Parametros | Entrada | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RepViT (esta ficha, familia `m0_9`–`m2_3`) | No disponible por variante; arquitectura movil | 224x224 | Logits ImageNet-1k | Apache-2.0 | Pesos en `timm` en Hugging Face; integracion en `fastforks` |
+| RegNetY-16GF (profesor de destilacion citado) | No disponible | No disponible | Logits ImageNet-1k | No disponible | Referenciado en la model card como profesor |
+| Otras CNN moviles de la misma categoria (p. ej. MobileNet, EfficientNet) | No disponible en esta busqueda | 224x224 | Logits ImageNet-1k | No disponible | Modelos en `timm` |
 
-| Variante | Épocas | Memoria pico portable (GiB) | Licencia | Uso comercial |
-|---|---|---|---|---|
-| repvit_m0_9 | 300 / 450 | 0,0 | Apache-2.0 | Sí |
-| repvit_m1_0 | 300 / 450 | 0,0 | Apache-2.0 | Sí |
-| repvit_m1_1 | 300 / 450 | 0,0 / 0,1 | Apache-2.0 | Sí |
-| repvit_m1_5 | 300 / 450 | 0,1 | Apache-2.0 | Sí |
-| repvit_m2_3 | 300 / 450 | 0,1 | Apache-2.0 | Sí |
-
-Comparativa con modelos de la misma categoría: no disponible.
+La model card no incluye comparativas cuantitativas con estos u otros modelos, por lo que no es posible dar cifras de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es solo una model card que enlaza a los repositorios del autor; sin acceso a esos enlaces no hay inferencia posible.
-- Nivel experimental: la propia ficha etiqueta el modelo como experimental, lo que desaconseja su uso en producción sin validación adicional.
-- Entrada fija de 224x224: no admite resoluciones variables sin reentrenamiento o ajuste.
-- Solo clasificación ImageNet-1k: no es un modelo generativo ni admite preguntas abiertas, tool calling ni razonamiento.
-- Sin datos de precisión publicados: no se puede evaluar la calidad de clasificación a partir de la información disponible.
-- Riesgo de sesgo heredado de ImageNet-1k: las 1.000 clases y la distribución del dataset introducen sesgos conocidos en la literatura.
-- Riesgo de clasificación errónea en dominios fuera de distribución: al estar entrenado solo con ImageNet-1k, el rendimiento puede degradarse en imágenes de otros dominios.
-- Licencia Apache-2.0 para código y pesos, con uso comercial permitido; conviene verificar las cadenas de licencia originales antes de otros usos, tal como advierte la model card.
-- Sin soporte multilingüe ni de texto: no aplica a tareas de lenguaje.
+- Este repositorio es una model card sin pesos: el uso real exige descargar los ficheros safetensors desde los repositorios `timm` enlazados y verificar su SHA-256, tal como indica la documentacion.
+- Entrada fija: las imagenes se redimensionan (lado corto 235) y se recortan centralmente a 224x224; imagenes con relaciones de aspecto extremas o tamanos muy superiores pierden informacion.
+- Salida limitada a las 1.000 clases de ImageNet-1k; no detecta objetos fuera de ese vocabulario ni localiza posiciones (no es un detector).
+- No soporta рабочие flujos de agentes, tool calling ni razonamiento: cualquier aplicacion productiva con texto o acciones debe combinarlo con otros modelos.
+- Licencia: Apache-2.0 para codigo y pesos segun la evidencia registrada, con uso comercial permitido; aun asi, la propia model card advierte que se trata de un paquete con fines de investigacion y pide revisar los terminos originales antes de otros usos.
+- Riesgo de sesgo por el dataset de entrenamiento: ImageNet-1k (ILSVRC 2012) tiene sesgos conocidos de etiquetado y representacion de clases; en produccion conviene auditar falsos positivos sobre las clases mas criticas.
+- Nivel de madurez: tier experimental segun la model card; no hay resultados de precision (accuracy) publicados en la informacion disponible para validar su rendimiento real en benchmarks estandar.
+- No se documentan tipos de cuantizacion (int8, int4) ni soporte para CPU; las pruebas registradas son en fp16 sobre GPU.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/repvit
-- Código fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original (timm): https://github.com/huggingface/pytorch-image-models (commit `0df212b369a5`)
-- Pesos repvit_m0_9.dist_300e_in1k: https://huggingface.co/timm/repvit_m0_9.dist_300e_in1k
-- Pesos repvit_m0_9.dist_450e_in1k: https://huggingface.co/timm/repvit_m0_9.dist_450e_in1k
-- Pesos repvit_m1_0.dist_300e_in1k: https://huggingface.co/timm/repvit_m1_0.dist_300e_in1k
-- Pesos repvit_m1_0.dist_450e_in1k: https://huggingface.co/timm/repvit_m1_0.dist_450e_in1k
-- Pesos repvit_m1_1.dist_300e_in1k: https://huggingface.co/timm/repvit_m1_1.dist_300e_in1k
-- Pesos repvit_m1_1.dist_450e_in1k: https://huggingface.co/timm/repvit_m1_1.dist_450e_in1k
-- Pesos repvit_m1_5.dist_300e_in1k: https://huggingface.co/timm/repvit_m1_5.dist_300e_in1k
-- Pesos repvit_m1_5.dist_450e_in1k: https://huggingface.co/timm/repvit_m1_5.dist_450e_in1k
-- Pesos repvit_m2_3.dist_300e_in1k: https://huggingface.co/timm/repvit_m2_3.dist_300e_in1k
-- Pesos repvit_m2_3.dist_450e_in1k: https://huggingface.co/timm/repvit_m2_3.dist_450e_in1k
-- Evidencia de licencia: https://huggingface.co/timm/repvit_m1_1.dist_450e_in1k/blob/ff441038a42982fff1c8c75be7c794f9ba76db72/README.md
-- Hashes completos (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/repvit/card.toml
+- Repositorio de la model card: https://huggingface.co/fastforks/repvit
+- Codigo de fastforks: https://github.com/kleinicke/fastforks
+- Librerias de kernels (`fastforks/kernel-libs`): https://huggingface.co/fastforks/kernel-libs
+- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/repvit/card.toml
+- Codigo original (`pytorch-image-models`, commit `0df212b369a5`): https://github.com/huggingface/pytorch-image-models
+- Pesos `repvit_m0_9.dist_300e_in1k`: https://huggingface.co/timm/repvit_m0_9.dist_300e_in1k
+- Pesos `repvit_m0_9.dist_450e_in1k`: https://huggingface.co/timm/repvit_m0_9.dist_450e_in1k
+- Pesos `repvit_m1_0.dist_300e_in1k`: https://huggingface.co/timm/repvit_m1_0.dist_300e_in1k
+- Pesos `repvit_m1_0.dist_450e_in1k`: https://huggingface.co/timm/repvit_m1_0.dist_450e_in1k
+- Pesos `repvit_m1_1.dist_300e_in1k`: https://huggingface.co/timm/repvit_m1_1.dist_300e_in1k
+- Pesos `repvit_m1_1.dist_450e_in1k`: https://huggingface.co/timm/repvit_m1_1.dist_450e_in1k
+- Pesos `repvit_m1_5.dist_300e_in1k`: https://huggingface.co/timm/repvit_m1_5.dist_300e_in1k
+- Pesos `repvit_m1_5.dist_450e_in1k`: https://huggingface.co/timm/repvit_m1_5.dist_450e_in1k
+- Pesos `repvit_m2_3.dist_300e_in1k`: https://huggingface.co/timm/repvit_m2_3.dist_300e_in1k
+- Pesos `repvit_m2_3.dist_450e_in1k`: https://huggingface.co/timm/repvit_m2_3.dist_450e_in1k

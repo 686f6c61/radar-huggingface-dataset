@@ -1,92 +1,89 @@
 # fastforks/kernels
 
 ## Resumen
-`fastforks/kernels` es un repositorio de artefactos de compilación (no un modelo entrenado) publicado por `fastforks` en Hugging Face. Contiene kernels CUDA precompilados para los backends `mode="kernels"` de la librería fastforks, organizados como un fichero independiente por librería, build y arquitectura de GPU (sm_80, sm_86, sm_89, sm_90, sm_100, sm_120 y compute_80). La librería fastforks descarga estos artefactos bajo demanda y verifica cada uno contra el hash SHA-256 incluido en el `manifest.toml` de cada librería antes de cargarlo.
 
-El repositorio, de aproximadamente 1,0 GB, se actualiza con regularidad (última actualización el 20 de diciembre de 2026) y agrupa más de una veintena de librerías orientadas a visión artificial: estimación de disparidad estereoscópica (FoundationStereo, CREStereo, RAFT-Stereo, IGEV, HITNet, MVSAnywhere, MoCha-Stereo), profundidad monocular, segmentación, detección y clasificación. Su relevancia actual radica en que ofrece kernels acelerados para arquitecturas vampiro modernas (Blackwell sm_100 y sm_120) sin necesidad de compilación local, incluyendo implementaciones propias de atención flash, convoluciones fusionadas y bloques de LayerNorm.
+fastforks/kernels es un repositorio de Hugging Face que distribuye kernels CUDA precompilados para los backends `mode="kernels"` de la librería fastforks, desarrollada por el autor kleinicke. No es un modelo de IA propiamente dicho, sino un paquete de artefactos binarios: un fichero por librería, build y arquitectura de GPU, que fastforks descarga bajo demanda.
 
-Los artefactos se compilan en su mayoría con CUDA 12.8, aunque algunas librerías (`fvm_conv`, `igevpp`, `mocha`) incorporan builds con CUDA 13.0. El código propio es Apache-2.0; los binarios compilados contra cabeceras CUTLASS v4.7.1 heredan BSD-3-Clause.
+El repositorio resuelve un problema operativo concreto: evitar que el usuario tenga que compilar kernels CUDA personalizados en su entorno, lo que requiere toolchains de CUDA y compatibilidad estricta entre versión del compilador y arquitectura objetivo (sm_75, sm_80, sm_86, sm_89, sm_90, sm_100, sm_120 y compute_80). Cada artefacto se verifica contra un SHA-256 declarado en el `manifest.toml` de la librería antes de cargarse, de modo que no se ejecuta nada sin esa comprobación de integridad.
+
+El repositorio ocupa 1,9 GB y contiene aceleraciones para un amplio conjunto de operadores de visión por computador: estéreo y profundidad (Fast-ACVNet, CFNet, CREStereo, FoundationStereo, DepthSplat, RAFT-Stereo, monoculares), segmentación (BiRefNet, Cellpose-SAM), detección y pose (RT-DETR, D-FINE, NMS exacto), seguimiento (CoTracker3), descriptores locales (ALIKED), atención (DAT, channel attention, Cellpose-SAM) y utilidades de remuestreo compatible con OpenCV. Es relevante ahora porque permite ejecutar pipelines de visión con kernels fusionados sin compilación local, con builds para CUDA 12.8 y CUDA 13.0 y cobertura de GPUs desde Turing hasta Blackwell.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: repositorio de kernels CUDA precompilados (no es un modelo neuronal) |
-| Parametros totales | No disponible (no es un modelo) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No disponible (artefactos binarios CUDA; no se distribuyen pesos cuantizados) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | per-library: Apache-2.0 para el código propio y Apache-2.0 AND BSD-3-Clause cuando se compila contra CUTLASS v4.7.1 |
-| Formato de pesos | Ficheros CUDA precompilados por librería, build y arquitectura, con verificación SHA-256 mediante `manifest.toml` |
-| Tamano del repositorio | 1,0 GB |
-| Versiones de CUDA | 12.8 (mayoría) y 13.0 (`fvm_conv`, `igevpp`, `mocha`) |
-| Arquitecturas GPU objetivo | sm_80, sm_86, sm_89, sm_90, sm_100, sm_120, compute_80 |
-| Libreria | kernels |
+| Arquitectura | no aplica (paquete de kernels CUDA precompilados para la libreria fastforks) |
+| Parametros totales | no disponible (no es un modelo neuronal) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los kernels operan sobre los datos de los modelos que aceleran; el README menciona kernels en float32 en `aliked_stem`) |
+| Idiomas soportados | no disponibles |
+| Licencia | per-library: codigo de kernels Apache-2.0; builds con cabeceras CUTLASS (hasta v0.5.1) incluyen codigo BSD-3-Clause |
+| Formato de pesos | no disponible (artefactos binarios CUDA; un fichero por libreria, build y arquitectura) |
+
+Datos adicionales del repositorio: ID `fastforks/kernels`, autor `fastforks`, libreria `fastforks`, 856 descargas, 0 likes, tamano del repo 1,9 GB, creado el 2026-10-28 y actualizado el 2026-12-28.
 
 ## Arquitectura y entrenamiento
-No se trata de un modelo entrenado, por lo que no hay datos de entrenamiento, tokens, RLHF ni DPO. El repositorio agrupa extensiones CUDA especializadas por librería. Entre las destacadas:
 
-- `cfs`: kernels del transformer de disparidad C-FoundationStereo-S (`tao_qkv`, `tao_post`), derivados del fork FoundationStereo-cfs (commit c5adca8).
-- `crestereo`: ruta rápida de CREStereo, con `agcl_corr` y un nuevo operador `flow_pack`.
-- `cudnn_hacc`: wrapper ctypes de la API backend de cuDNN 9 para convoluciones con acumulación en fp16.
-- `cutlass_conv`: forks de RAFT-Stereo e IGEV compilados contra CUTLASS v4.7.1.
-- `deform_conv`: convolución deformable modulada fusionada (implicit GEMM, WMMA), con la misma matemática que `modulated_deform_conv` de mmdetection tal y como la usa AANet.
-- `dpt_fused`: kernels fusionados de profundidad monocular (`mfs_fused.cu`, `mono_kernels.cu`).
-- `fastbb`: kernels de backbone, incluyendo atención flash para `head_dim` 64, normalización de instancia NHWC, RoPE in-place de q/k de DINOv3, LayerNorm/depthwise/GELU-gate de Restormer y atención flash de DINOv2 con esquema online-softmax; además, `win_rpe_attn` de un fork de NMRF.
-- `ffs_cutlass`: kernels fusionados de Fast-FoundationStereo.
-- `fs` y `fs_cutlass`: kernels de FoundationStereo, propios a partir de los kernels de RAFT/IGEV, sin código de NVIDIA.
-- `fvm_conv`, `fvm_extra`, `fvm_mb`, `fvm_r3`, `fvm_seg`: kernels de fast-vision-models para convolución fusionada, capas extra, MBConv, r3 y segmentación (`msda_self_h`, `ln_gather_h`, `gather_add_ln_h`).
-- `hitnet` y `hitnet_conv`: kernels de HITNet (inicialización de coste por nivel y argmin, SAD por tile, SAD de refinamiento warp, primera convolución y transposición de la cabeza de características).
-- `igev` e `igevpp`: kernels para capas de la familia IGEV, incluyendo `defom_lookup`, códigos de activación SiLU/GELU y `geo_lookup8`.
-- `mocha`: `lstm_gates` de MoCha-Stereo.
-- `mvsanywhere`: volumen de coste fusionado y pooling de stem.
+No se trata de un modelo entrenado. El contenido son extensiones CUDA compiladas que implementan versiones fusionadas de operadores usados por redes de visión. El README documenta cada librería con su identificador de build, la version de CUDA (12.8 y 13.0), los targets SASS y PTX (`sm_75`, `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_100`, `sm_120` y `compute_80`) y el codigo del que deriva.
 
-Cada artefacto incluye en su `manifest.toml` la toolkit y el compilador de host utilizados en la compilación, lo que facilita la trazabilidad y la reproducibilidad.
+Ejemplos representativos de la tabla del README: `acv_volume` (FastForks weighted sampled concatenation para Fast-ACVNet estéreo), `affine_silu` (secuencia afín y SiLU del decoder de Sapiens), `aliked_sddh` y `aliked_stem` (parches SDDH, muestras deformables y stem fusionado en float32 de ALIKED-n16), `birefnet_ops` (convoluciones de `ipt_blk1` y proyección final de BiRefNet), `box_nms` (supresión no máxima voraz exacta sobre cajas de cara y pose presortadas), `cellpose_ops` (operandos de atención por posición relativa de Cellpose-SAM), `cfnet_volume` (volúmenes de coste de CFNet), `cfs` (kernels `tao_qkv` / `tao_post` del transformer de disparidad de su fork FoundationStereo-cfs, sin código de NVIDIA), `cotracker_corr` y `cotracker_window` (gather y correlación separable de la ventana de seguimiento de CoTracker3), `crestereo` (ruta rápida `agcl_corr`), `cv_resample` (remuestreo de imagen separable compatible con OpenCV), `dat_interaction` (interacciones de canal y espaciales de DAT), `deform_conv` (convolución deformable modulada fusionada con GEMM implícito y WMMA), `depthsplat_corr` (correlación bilineal plane-sweep de DepthSplat) y `detr_ops` (atención cruzada deformable de RT-DETR / D-FINE, paso de entrada bilineal exacto a Pillow y ROIAlign sobre niveles de pirámide al estilo de torchvision).
+
+El mecanismo de integridad es parte del diseño: fastforks descarga cada fichero bajo demanda y lo valida contra el SHA-256 del `manifest.toml` de la librería correspondiente. El toolchain y el compilador de host de cada build quedan registrados en su manifiesto, lo que permite auditar con qué se compiló cada binario.
 
 ## Capacidades
-- Ejecución acelerada en GPU de operadores de visión artificial: convoluciones (estándar, MBConv, deformables, fusionadas), atención flash, normalización, RoPE y operadores de estimación de disparidad/profundidad.
-- Cobertura de disparidad estereoscópica con implementaciones para FoundationStereo, CREStereo, RAFT-Stereo, IGEV/IGEV++, HITNet, MVSAnywhere, MoCha-Stereo y DEFOM-Stereo.
-- Cobertura de profundidad monocular (DPT), segmentación (fast-vision-models), clasificación, detección y backbones tipo restormer, DINOv2 y DINOv3.
-- Verificación de integridad de cada binario mediante SHA-256 desde el `manifest.toml`.
-- Descarga bajo demanda: la librería fastforks resuelve el artefacto adecuado según la build y la arquitectura de GPU detectada.
-- Acumulación fp16 opcional en convoluciones vía la API backend de cuDNN 9 (`cudnn_hacc`).
-- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni razonamiento multimodal.
+
+- Aceleración de kernels CUDA para operadores de visión por computador: coste estéreo, correlación, muestreo bilineal, convoluciones deformables, NMS.
+- Aceleración de atención: atención cruzada deformable (RT-DETR/D-FINE), atención por posición relativa (Cellpose-SAM), atención de canal (DAT).
+- Segmentación de imagen y de células mediante los kernels de BiRefNet y Cellpose-SAM.
+- Seguimiento de puntos y correlación temporal con los kernels de CoTracker3.
+- Extracción de descriptores locales con los kernels de ALIKED.
+- Profundidad monocular y estéreo con los kernels de RAFT-Stereo, CFNet, CREStereo, FoundationStereo, DepthSplat y el fork de profundidad monocular.
+- Utilidades de preprocesado compatibles con OpenCV (remuestreo separable).
+- Verificación de integridad por SHA-256 de cada artefacto antes de su carga.
+- Cobertura multiarquitectura mediante SASS específico y PTX `compute_80`.
+- No dispone de capacidades de generación de texto, razonamiento, tool calling, agentes ni multilingüismo: no es un modelo de lenguaje.
 
 ## Casos de uso
-- Estimación de disparidad estereoscópica en tiempo real: usar `fs`, `fs_cutlass`, `cfs`, `crestereo`, `igev`, `hitnet` y `mvsanywhere` directamente desde fastforks sin recompilar, útil en pipelines de robótica o conducción.
-- Profundidad monocular en producción: `dpt_fused` acelera redes DPT para generación de mapas de profundidad en streaming, reduciendo kernel launch overhead al fusionar operadores.
-- Segmentación eficiente en modelos de visión: `fvm_seg` proporciona kernels `msda_self_h`, `ln_gather_h` y `gather_add_ln_h` para backbones de segmentación con atención.
-- Backbones de clasificación acelerados: `fvm_conv`, `fvm_mb`, `fvm_r3` y `fvm_extra` cubren convoluciones, MBConv y capas residuales en clasificación de imágenes.
-- Demostración y evaluación en estaciones con GPU reciente: los binarios incluyen sm_100 y sm_120, lo que permite usar Blackwell sin compilar localmente con nvcc.
-- Despliegue en entornos aislados: la verificación SHA-256 contra `manifest.toml` permite adoptar los artefactos en infraestructuras con controles de integridad estrictos.
-- Aprovechamiento de cuDNN 9 en fp16: `cudnn_hacc` permite convoluciones con acumulación fp16 a través de la librería cuDNN que ya distribuye PyTorch, sin dependencias adicionales.
+
+- **Estéreo y profundidad en producción**: desplegar pipelines de Fast-ACVNet, CFNet, CREStereo, FoundationStereo o DepthSplat usando los kernels `acv_volume`, `cfnet_volume`, `crestereo`, `cfs` y `depthsplat_corr` sin compilar CUDA en el servidor de inferencia, evitando dependencias de toolchain y reduciendo el tiempo de arranque del contenedor.
+- **Segmentación de imagen y biología celular**: usar `birefnet_ops` y `cellpose_ops` para carga y segmentación de imágenes y de células respectivamente, con operandos de atención fusionados que ahorran lanzamientos de kernel y tráfico de memoria intermedio.
+- **Detección de objetos y matting de cajas**: integrar `detr_ops` (atención cruzada deformable, ROIAlign) y `box_nms` en modelos tipo RT-DETR / D-FINE o en pipelines de detección de caras y poses con supresión de cajas exacta sobre predicciones presortadas.
+- **Seguimiento de puntos en vídeo**: emplear `cotracker_corr` y `cotracker_window` para el gather de ventana y la interpolación de correlación separable de CoTracker3 en tareas de seguimiento a lo largo del tiempo.
+- **Extracción de características locales para SLAM o emparejamiento**: utilizar `aliked_stem` y `aliked_sddh` para calcular mapas de descriptores normalizados y muestras deformables de ALIKED con el stem fusionado en float32.
+- **Preprocesado de imagen en pipelines de visión**: usar `cv_resample` para remuestreo separable con semántica compatible con OpenCV, útil cuando se migra código de OpenCV a GPU manteniendo resultados equivalentes.
+- **Distribución interna air-gapped**: alojar el repositorio en un espejo privado y dejar que fastforks descargue y verifique los kernels contra el `manifest.toml`, garantizando reproducibilidad y trazabilidad del binario cargado.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card no aporta cifras de latencia, throughput ni comparativas numéricas con otros backends.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El README no incluye cifras de latencia, throughput ni speedup frente a implementaciones de referencia; solo documenta librerías, builds, versiones de CUDA, targets y procedencia del código.
 
 ## Requisitos de hardware
-- GPU compatibles: cualquier GPU con compute capability 8.0 o superior (A100 sm_80, RTX 30xx sm_86, RTX 40xx sm_89, H100 sm_90, B100/B200 sm_100, RTX 50xx sm_120) y, en su defecto, `compute_80` como fallback JIT.
-- VRAM: no aplica como requisito fijo; depende del modelo de visión sobre el que se ejecuten los kernels. No se dispone de estimaciones publicadas.
-- Arquitecturas no soportadas: sm_75 (Turing), sm_70 (Volta) o anteriores no aparecen en la matriz de `targets` del repositorio.
-- Versión de CUDA: los binarios se compilan con CUDA 12.8 (o 13.0 en algunas librerías); se requiere una toolkit y driver compatibles para cargarlos.
-- Opciones de despliegue: la librería fastforks con `mode="kernels"` descarga y valida los artefactos automáticamente; su uso con vLLM, llama.cpp, Ollama o TGI no aplica porque no es un modelo de lenguaje.
+
+- GPU con arquitectura compatible con alguno de los targets SASS: Turing (`sm_75`), Ampere (`sm_80`, `sm_86`), Ada (`sm_89`), Hopper (`sm_90`), Blackwell (`sm_100`, `sm_120`) o, en su defecto, PTX `compute_80` para compilación JIT en tiempo de carga.
+- VRAM estimada: no disponible en el README; depende del modelo de visión que consuma cada kernel. Los kernels en sí son extensiones de bajo consumo y el peso de 1,9 GB del repo corresponde a todos los builds agregados, no a la memoria residente en ejecución.
+- GPUs recomendadas: cualquier tarjeta cubierta por los targets anteriores. Las builds `sm_75` cubren T4 y GTX 16xx; `sm_86` cubre RTX 30xx; `sm_89` cubre RTX 40xx; `sm_90` cubre H100 y H200; `sm_100` y `sm_120` cubren Blackwell. No se documentan recomendaciones específicas por modelo.
+- Cabe en GPU de consumidor: sí, al menos RTX 30xx y RTX 40xx (`sm_86` y `sm_89` están entre los targets de todos los kernels listados).
+- Herramientas de despliegue: la librería fastforks con `mode="kernels"` es la vía de carga prevista. El README no menciona vLLM, llama.cpp, Ollama ni TGI, que además no son aplicables a un paquete de kernels de visión.
+- Requiere CUDA 12.8 o CUDA 13.0 según el build seleccionado; cada build declara su toolchain y compilador de host en el manifiesto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. `fastforks/kernels` no es un modelo entrenado, sino un repositorio de kernels CUDA; no existen alternativas equivalentes documentadas en la información proporcionada con las que comparar parámetros, contexto o licencia.
+
+No disponible. No se describen en la información proporcionada alternativas equivalentes a este repositorio de kernels; los paquetes comparables serían compilaciones propias con nvcc/CUTLASS o librerías como FlashAttention o torchvision, pero no hay datos en la fuente para construir la comparación.
 
 ## Limitaciones y advertencias
-- No es un modelo de IA: no se le puede pedir generación de texto, razonamiento ni capacidades conversacionales.
-- Dependencia estricta de la versión de CUDA y de la toolkit usada en cada build; un driver o runtime incompatible puede impedir la carga del artefacto.
-- Solo cubre arquitecturas sm_80 en adelante; GPUs Turing o anteriores no están soportadas.
-- Algunos builds combinan código Apache-2.0 con CUTLASS (BSD-3-Clause); es necesario respetar ambas licencias en la redistribución. El usuario debe revisar `THIRD_PARTY_NOTICES.md` antes de integrar los binarios en productos comerciales.
-- La licencia declarada es `per-library`, no uniforme; conviene verificar la licencia específica de cada librería consumida.
-- Los artefactos solo se pueden cargar a través de fastforks; no se documenta un formato de uso independiente fuera de esa librería.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria pública ni evidencia externa de su estabilidad.
-- No hay benchmarks publicados que permitan estimar el rendimiento real de los kernels frente a implementaciones de referencia (PyTorch nativo, TensorRT, etc.).
+
+- No es un modelo de lenguaje ni un modelo generativo: no debe evaluarse como tal ni existe pipeline de inferencia asociado.
+- Licencia `per-library`: el código propio de kernels es Apache-2.0, pero los builds con cabeceras CUTLASS (hasta v0.5.1) incorporan código BSD-3-Clause sujeto a sus propios términos, recogidos en `THIRD_PARTY_NOTICES.md`. Es necesario revisar los avisos de terceros antes de redistribuir.
+- Varias librerías derivan de implementaciones externas con su propia licencia (por ejemplo ALIKED BSD-3-Clause, BiRefNet MIT); el uso comercial hereda esas condiciones.
+- Dependencia fuerte de la arquitectura y de la versión de CUDA: un build compilado para CUDA 12.8 no es intercambiable sin más con CUDA 13.0, y la falta de un target SASS adecuado obliga a compilar PTX `compute_80` por JIT, con penalización en el primer arranque.
+- Riesgo de incompatibilidad con controladores CUDA antiguos o con compiladores de host distintos de los documentados en el manifiesto.
+- El repositorio pesa 1,9 GB; la descarga bajo demanda mitiga el coste, pero exige conectividad y almacenamiento local.
+- No se documentan benchmarks ni verificaciones funcionales frente a las implementaciones de referencia en el material disponible; la equivalencia numérica es una afirmación del autor que debe validarse en el caso de uso concreto.
+- No hay datos de sesgos, idiomas ni alucinación porque no aplica a este tipo de artefacto.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/fastforks/kernels
-- Librería fastforks (GitHub): https://github.com/kleinicke/fastforks
-- Repositorio relacionado con fast-vision-models (referenciado en los builds): no disponible en la información proporcionada.
-- Repositorios fork referenciados: FoundationStereo, CREStereo, RAFT-Stereo, IGEV, HITNet, MVSAnywhere, MoCha-Stereo, DEFOM-Stereo, NMRF, WAFT-Stereo, Restormer, DINOv2, DINOv3, AANet; no se proporcionan URLs directas en la información disponible.
+- Repositorio GitHub de fastforks: https://github.com/kleinicke/fastforks

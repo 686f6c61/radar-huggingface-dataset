@@ -1,86 +1,77 @@
 # 60k41p/nemochonk-nano-95b-a7b-preview-native
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Preview-native es una conversión cuantizada y autocontenida al formato nativo de Radiance (`.rad`) del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario 60k41p. El objetivo es ofrecer un contenedor listo para servir en GPUs AMD RDNA4 (ROCm) sin necesidad de reconversión, con la torre de visión Pixtral, el tokenizador, la plantilla de chat y un borrador especulativo MTP incluidos en un único fichero de 58,80 GiB.
 
-NemoChonk-Nano-95B-A7B-Preview (native) es una conversión autocontenida al formato `.rad` de Radiance del modelo `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario 60k41p. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 95.000 millones de parámetros totales y 7.000 millones activos, orientado a tareas de imagen-texto-a-texto (pipeline `image-text-to-text`) y con soporte de razonamiento configurable.
+El modelo subyacente es un MoE de 95 000 millones de parámetros totales con 7 000 millones activos, arquitectura tipo `mistrallarge5` y ventana de contexto de hasta 1 048 576 tokens, orientado a tareas image-text-to-text. Es relevante ahora porque permite ejecutar un modelo de ese tamaño con destilación de expertos y decodificación especulativa sobre dos Radeon AI PRO R9700, algo poco común en el ecosistema abierto dominado por CUDA.
 
-La relevancia de esta ficha concreta radica en el empaquetado: la conversión incluye el tokenizador, la plantilla de chat, un drafter especulativo MTP y la torre de visión Pixtral dentro de un único archivo de 58,80 GiB, sin recuantización IQ8R. Está optimizada para su despliegue en GPUs AMD con ROCm y arquitectura RDNA4, con el tronco en BF16 y los expertos enrutados en Mistral MXFP4 copiados bit a bit.
+Se trata de una conversión, no de un entrenamiento nuevo: el troncal se conserva en BF16 y los expertos enrutados mantienen el formato Mistral MXFP4 sin recuantización IQ8R.
 
-El modelo está distribuido bajo la Mistral 5 Ecosystem Open-Weight License, lo que condiciona su uso comercial. La información pública disponible sobre idiomas y resultados de benchmarks es escasa, por lo que varios campos se marcan como no disponibles.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `mistrallarge5` (transformer MoE con torre de vision Pixtral) |
-| Parametros totales | 95B |
-| Parametros activos | 7B |
-| Longitud de contexto | 1.048.576 tokens (1M, valor de `max-model-len` en la configuracion de referencia) |
-| Tipos de cuantizacion | BF16 (tronco), MXFP4 (expertos enrutados, Mistral MXFP4); sin recuantizacion IQ8R |
+| Arquitectura | mistrallarge5 (transformer MoE) |
+| Parámetros totales | 95B (según el nombre del modelo) |
+| Parámetros activos | 7B (A7B) |
+| Longitud de contexto | 1 048 576 tokens (configuración de servido) |
+| Tipos de cuantización | BF16 (troncal), MXFP4 (expertos enrutados) |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | Contenedor nativo Radiance `.rad` (63.139.196.928 bytes, 58,80 GiB) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License |
+| Formato de pesos | `.rad` (contenedor nativo de Radiance) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura transformer con mezcla de expertos, identificada en el contenedor como `mistrallarge5`. El troncal se almacena en BF16 y los expertos enrutados en MXFP4 copiados bit a bit desde el modelo original, sin recuantización adicional. Incluye una torre de visión Pixtral para entrada image-text-to-text y un borrador especulativo MTP para decodificación especulativa.
 
-El modelo base emplea una arquitectura `mistrallarge5` de tipo mixture-of-experts: 95B parámetros totales con 7B activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. Esta conversión conserva el tronco en BF16 y los expertos enrutados en Mistral MXFP4 sin modificar (copiados bit a bit), además de incorporar la torre de visión Pixtral, lo que habilita entradas multimodales de imagen y texto. Incluye también un drafter especulativo MTP (multi-token prediction) que permite decodificación especulativa con hasta 4 tokens especulativos según la configuración de referencia.
-
-El contenedor se generó con Radiance 2.13.0 mediante la receta `nemochonk-nano-native.recipe`, e integra el tokenizador y la plantilla Jinja `mistrallarge5.jinja`. No se ha publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. El modelo soporta un parámetro `reasoning_effort` con valores `low`, `high` y `max`, lo que implicaría un ajuste de esfuerzo de razonamiento en tiempo de inferencia.
+No se dispone en la información proporcionada de datos sobre el volumen de entrenamiento, la composición del dataset ni el procedimiento de alineación (RLHF/DPO) del modelo base. La conversión se realizó con Radiance 2.13.0 aplicando una receta (`nemochonk-nano-preview.recipe`) que preserva el formato de los expertos.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en modo de effort configurable (`low`, `high`, `max`).
-- Entrada multimodal imagen-texto (pipeline `image-text-to-text`) mediante la torre de visión Pixtral incluida en el contenedor.
-- Decodificación especulativa con drafter MTP (hasta 4 tokens especulativos en la configuración probada).
-- Contexto muy largo de hasta 1.048.576 tokens para tareas que requieran mantener información extensa.
-- No se documenta en la información disponible soporte explícito de tool calling o function calling.
-- No se documenta soporte explícito de agentes o razonamiento multi-paso fuera de las fases de razonamiento configurable.
-- Capacidades multilingües: no disponible (idiomas no especificados).
+- Generación de texto y razonamiento, con niveles de esfuerzo configurables mediante `reasoning_effort` (`low`, `high`, `max`).
+- Entrada multimodal imagen-texto: procesamiento de imágenes mediante la torre de visión Pixtral.
+- Contexto extenso de hasta 1 048 576 tokens, apto para documentos largos y conversaciones multi-turno.
+- Decodificación especulativa mediante borrador MTP (4 tokens especulativos en la configuración recomendada).
+- Muestreo configurable con `temperature=1.0`, `top_p=1.0` y `min_p=0.005`.
+- Despliegue en ROCm/RDNA4 con paralelismo tensorial (`tp: 2`) y colocación escalonada de expertos (`expert_tiered`).
+- Soporte de tool calling y capacidades de agente: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Análisis de documentos extensos con imágenes: gracias a 1M tokens de contexto y torre de visión, puede procesar informes con gráficos, capturas o páginas escaneadas sin trocear el material.
-- Revisión de material técnico visualizado: lectura de diagramas, planos o capturas de pantalla combinada con explicaciones textuales largas.
-- Asistente de investigación multimodal: mantener conversaciones largas con referencias visuales intercaladas aprovechando el contexto extendido.
-- Procesamiento por lotes en infraestructura AMD: la conversión está pensada para ROCm y RDNA4, por lo que encaja en entornos de inferencia sobre GPUs AMD sin recuantización adicional.
-- Razonamiento con coste ajustable: usar `reasoning_effort=low` para tareas rápidas y `high`/`max` para problemas complejos según el presupuesto de latencia.
-- Despliegue especulativo de baja latencia: la inclusión del drafter MTP permite acelerar la generación con decodificación especulativa en configuraciones tensor-parallel (tp: 2 en el setup probado).
-- Servicio multimodal en producción con Radiance 2.13.0 o superior, cargando el archivo `.rad` directamente sin conversión.
+- Servicio de inferencia multimodal en infraestructura AMD: el contenedor `.rad` se carga directamente en Radiance 2.13.0 o superior sobre 2x Radeon AI PRO R9700 con `tp: 2`, sin conversión previa, lo que simplifica el despliegue en entornos ROCm.
+- Análisis de documentos e imágenes de larga extensión: la ventana de 1 048 576 tokens permite procesar informes completos con figuras en una sola pasada.
+- Razonamiento en varios niveles: ajustando `reasoning_effort` entre `low` y `max` se puede equilibrar latencia y profundidad de razonamiento según la tarea.
+- Generación acelerada con decodificación especulativa: el borrador MTP incluido reduce el número de pasos de decodificación en escenarios de generación larga.
+- Investigación sobre cuantización híbrida: útil para estudiar la preservación de calidad con troncal BF16 y expertos MXFP4 sin recuantización.
+- Evaluación de rendimiento en RDNA4: el contenedor sirve de referencia reproducible para medir throughput y latencia en GPUs AMD con colocación de torre de visión y embeddings en RAM.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- Tamaño del contenedor: 58,80 GiB, por lo que la inferencia requiere una cantidad de memoria comparable más la caché KV y los buffers de inferencia.
-- Configuración probada por el autor: 2x Radeon AI PRO R9700 con TP=2, `placement: expert_tiered`, `host-pool-mib: 16384` (16 GiB de RAM de host), torre de visión y embeddings en RAM, KV cache en BF16.
-- GPUs recomendadas: AMD Radeon AI PRO R9700 en par (según configuración de referencia); no es probable que quepa en GPUs de consumo individuales por el tamaño del contenedor.
-- Opciones de despliegue: Radiance 2.13.0 o superior (carga directa del `.rad`); no se documentan opciones para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el contenedor pesa 58,80 GiB; la configuración probada emplea `host-pool-mib: 16384` (16 GiB de pool en RAM) y colocación escalonada de expertos.
+- GPUs recomendadas: 2x Radeon AI PRO R9700 (configuración de referencia probada con `tp: 2`); otros accelerators AMD con ROCm compatibles, no especificados.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: Radiance 2.13.0 o superior con carga directa del `.rad`; otros runtimes (vLLM, llama.cpp, Ollama, TGI) no están indicados.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (native, este) | 95B totales / 7B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Contenedor `.rad` en HF, 0 descargas |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B / 7B activos | no disponible en esta ficha | no disponible en esta ficha | Repo base en HF |
-| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-native | 95B totales / 7B activos | 1 048 576 | `.rad` | Mistral 5 Ecosystem Open-Weight | HF, 23 descargas |
+| NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | no disponible | no disponible | Mistral 5 Ecosystem Open-Weight | HF (mistralai) |
+
+No hay datos de benchmarks del modelo base en la información proporcionada, por lo que no se puede comparar su rendimiento relativo. Otras alternativas de la misma categoría: no disponible.
 
 ## Limitaciones y advertencias
-
-- Licencia `mistral-5-ecosystem-open-weight-license`: es necesario revisar `LICENSE.md` para conocer las condiciones de uso comercial; Radiance es Apache-2.0, pero eso no altera la licencia de los pesos.
-- Repositorio con 0 descargas y 0 likes en la fecha de creación (2026-12-27): se trata de una conversión recién publicada, sin validación comunitaria ni evidencia de benchmarks propios.
-- Idiomas no disponibles: no se puede confirmar el soporte multilingüe real del modelo.
-- Riesgo de alucinación: inherente a modelos generativos; no hay evaluación publicada en la información disponible.
-- Sesgos conocidos: no disponibles.
-- La conversión no realiza recuantización IQ8R, por lo que el tamaño de 58,80 GiB es elevado y condiciona el hardware necesario.
-- Es una conversión de terceros (`60k41p`) sobre el modelo de Mistral; la integridad se puede verificar con `SHA256SUMS`, pero el mantenimiento y soporte dependen del autor de la conversión.
-- El soporte de tool calling, function calling y agentes no está documentado, por lo que no debe asumirse en producción sin validación previa.
+- Es una conversión de un modelo en vista previa ("Preview"), con 23 descargas y 0 likes en Hugging Face; fiabilidad en producción no verificada.
+- La licencia Mistral 5 Ecosystem Open-Weight License impone condiciones de uso comercial definidas en `LICENSE.md`; revisarlas antes de usar comercialmente.
+- La licencia Apache-2.0 de Radiance no se traslada a los pesos del modelo.
+- No se especifican idiomas soportados; el rendimiento multilingüe es desconocido.
+- Riesgo de alucinación y sesgos no evaluado en la información disponible.
+- El uso de `max-model-len: 1048576` exige recursos de KV cache elevados en BF16; la ventana real alcanzable depende del hardware.
+- Otros runtimes distintos de Radiance 2.13.0 no están soportados en la configuración documentada.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/60k41p/nemochonk-nano-95b-a7b-preview-native
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Archivos de la conversión: `nemochonk-nano-native.rad`, `nemochonk-nano-native.recipe`, `mistrallarge5.jinja`, `SHA256SUMS`, `LICENSE.md` (todos en el repositorio de Hugging Face)
-- Páginas de proyecto, papers o demos adicionales: no disponibles en la información proporcionada
+- Ficheros de conversión en el repo: `nemochonk-nano-preview.recipe`, `mistrallarge5.jinja`, `SHA256SUMS`, `LICENSE.md`.
+- Otros enlaces (papers, blogs, repositorios, demos): no disponible en la información proporcionada.

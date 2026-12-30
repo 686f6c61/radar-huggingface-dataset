@@ -30,8 +30,8 @@
     "text-generation",
     "pl",
     "en",
-    "base_model:SlayerLab/Wrobel-Cwir-1.7B-v0.3",
-    "base_model:quantized:SlayerLab/Wrobel-Cwir-1.7B-v0.3",
+    "base_model:FabrykaAI/Wrobel-Cwir-1.7B-v0.3",
+    "base_model:quantized:FabrykaAI/Wrobel-Cwir-1.7B-v0.3",
     "license:other",
     "endpoints_compatible",
     "region:us",
@@ -55,8 +55,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Wrobel-Cwir-1.7B-v0.3-GGUF",
+  "renamed_at": "2026-12-30T06:30:07.841Z",
   "benchmarks": [],
   "sources": []
 }

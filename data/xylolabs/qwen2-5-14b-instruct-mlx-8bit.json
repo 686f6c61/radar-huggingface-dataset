@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen2.5-14B-Instruct-MLX-8bit",
   "created_at": "2026-12-03T05:47:27.000Z",
-  "updated_at": "2026-12-28T11:06:32.000Z",
+  "updated_at": "2026-12-30T03:59:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 343,
+  "downloads_30d": 361,
   "trending_score": 0,
   "parameters": 14770033664,
   "parameters_human": "14.77B",
@@ -46,5 +46,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "User Instructions | Save (formerly Solend)",
+      "url": "https://docs.save.finance/architecture/user-instructions",
+      "snippet": "Jul 17, 2022 · Interact program to program via these instructions, or refer to the GitHub link below:"
+    }
+  ]
 }

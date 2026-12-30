@@ -2,52 +2,50 @@
 
 ## Resumen
 
-ZerZabar es un conjunto de modelos de grafema a fonema (G2P, grapheme-to-phoneme) que convierten texto escrito en transcripcion fonetica IPA. Lo desarrolla Tabahi y se distribuye a traves de la libreria `zerzabar` (instalable con `pip install ZerZabar`), con pesos en formato PyTorch (`.pt`) de 1,3 GB en total para el repositorio.
+ZerZabar es un conjunto de modelos de grafema-a-fonema (G2P, grapheme-to-phoneme) desarrollado por Tabahi para la librería del mismo nombre (`pip install ZerZabar`). Su función es convertir texto escrito en transcripción fonética IPA, una tarea básica para síntesis de voz (TTS), reconocimiento de voz (ASR) y herramientas de pronunciación. La propuesta se organiza en un modelo Transformer de caracteres pequeño por grupo de escritura, más un modelo específico para idiomas sin grupo y un modelo de respaldo, cubriendo 253 idiomas en total.
 
-El sistema cubre 253 idiomas mediante un Transformer de caracteres pequeno por grupo de escritura (abjad, brahmic, cjk, cirilico, japones, latin, tailandes-jemer, vietnamita y un modelo de respaldo), complementado con un lexico de pronunciacion embebido en cada archivo de pesos que se consulta antes de invocar la red neuronal. Es relevante para pipelines de sintesis de voz (TTS), reconocimiento de voz y herramientas linguisticas que necesitan transcripciones IPA consistentes en muchos idiomas con un unico paquete.
+La relevancia del proyecto reside en su cobertura y en su arquitectura híbrida léxico-red: cada archivo de modelo incluye además el léxico de pronunciación de su grupo, que se consulta antes de invocar la red neuronal. Esto permite resolver palabras frecuentes con una búsqueda directa y delegar en el Transformer únicamente los casos no cubiertos, incluidas palabras desconocidas o deletreadas. El repositorio de Hugging Face ocupa 1,3 GB y los pesos se almacenan en float16, ejecutándose en float32.
 
-La licencia es GPL-3.0 tanto para el codigo como para los pesos, con la particularidad de que los lexicos incluidos conservan la licencia de sus fuentes originales.
+El proyecto está publicado bajo licencia GPL-3.0 y no declara pipeline estándar de Hugging Face ni metadatos de idioma en la ficha del Hub, sino una librería propia (`zerzabar`). La información disponible no detalla el número exacto de parámetros de cada modelo, la longitud de contexto ni los datos de entrenamiento, por lo que esos apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de caracteres (un modelo pequeno por grupo de escritura) |
+| Arquitectura | Transformer de caracteres (uno por grupo de escritura, uno para idiomas sin grupo y uno de respaldo) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; pesos almacenados en float16 y ejecutados en float32 |
-| Idiomas soportados | 253 idiomas organizados en 9 grupos de escritura (ver model card) |
-| Licencia | GPL-3.0 (codigo y pesos); los lexicos conservan la licencia de sus fuentes |
-| Formato de pesos | PyTorch (`.pt`) |
+| Tipos de cuantizacion | no disponible; los pesos se almacenan en float16 y se ejecutan en float32 |
+| Idiomas soportados | 253 idiomas repartidos en grupos: abjad, brahmic, cjk, cirílico, japonés, latino, otras alfabéticas, tailandés-khmer, vietnamita y respaldo (cualquier otro idioma de forma aproximada) |
+| Licencia | GPL-3.0 (código y pesos); los léxicos embebidos conservan la licencia de sus fuentes, listada en `DICT_LICENSES.tsv` |
+| Formato de pesos | archivos `.pt` (PyTorch), con manifiesto `manifest.json` descargado por la librería |
 
 ## Arquitectura y entrenamiento
 
-La model card describe "one small character Transformer per language group and one for the languages of no group, 253 languages in all". Es decir, no hay un unico modelo multilingue sino una familia de modelos pequenos especializados por sistema de escritura: `abjad`, `brahmic`, `cjk`, `cyrillic`, `japanese`, `latin`, `other_alphabetic`, `thai_khmer`, `vietnamese` y `fallback`. Algunos grupos tienen variantes adicionales para idiomas concretos (arabe, ruso e ingles, por ejemplo).
+ZerZabar emplea un Transformer de caracteres pequeño por grupo de escritura. Los grupos documentados son abjad (con una variante específica para árabe), brahmic, cjk, cirílico (con variante específica para ruso), japonés, latino (con variante específica para inglés), otras alfabéticas, tailandés-khmer, vietnamita y un modelo de respaldo que cubre cualquier otro idioma de forma aproximada. Cada archivo de modelo incorpora el léxico de pronunciación de su grupo: la librería consulta primero ese léxico y solo recurre a la red neuronal cuando la palabra no está presente, devolviendo en la respuesta el origen de cada palabra (`lexicon` o `spelled`).
 
-Cada archivo de modelo incluye ademas el lexico de pronunciacion de su grupo, que se consulta antes que la red neuronal. La salida de `phonemize` indica por palabra si la transcripcion proviene del lexico (`lexicon`) o del modelo (`spelled`), y devuelve fonemas, marcas de acento y numero de palabra. Los pesos se guardan en float16 y se ejecutan en float32.
-
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. Si se menciona que se uso dato de entrenamiento solo-GPL (KaamelDict, persa), excluido de los lexicos distribuidos.
+La información disponible no especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineamiento como RLHF o DPO; tampoco detalla innovaciones como decodificación especulativa. Sí se indica que los pesos se almacenan en float16 y se ejecutan en float32, y que ciertos datos de entrenamiento con licencia exclusivamente GPL (KaamelDict, persa) se usaron para entrenar pero se excluyeron de los léxicos distribuidos. Las fuentes con licencia no comercial o sin redistribución no se emplearon.
 
 ## Capacidades
 
-- Conversion de grafema a fonema (G2P) con salida en IPA para 253 idiomas.
-- Segmentacion en palabras y fonemas, con marcas de acento (`stress`) y numero de palabra (`word_num`).
-- Consulta prioritaria de un lexico de pronunciacion embebido antes de la red neuronal.
-- Manejo de tonos y diacriticos en idiomas como chino, vietnamita y tailandes (ejemplos en la model card).
-- Cobertura de sistemas de escritura muy diversos: abjad, brahmic, CJK, cirilico, japones, latin, tailandes-jemer y otros alfabeticos.
-- Modelo de respaldo (`fallback`) para idiomas sin grupo asignado y para "cualquier otro idioma aproximadamente".
-- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento.
+- Conversión de grafema a fonema en notación IPA para 253 idiomas, con segmentación por palabras y salida de fonemas, estrés y número de palabra.
+- Fonemización de idiomas con escrituras diversas: latina, cirílica, árabe, brahmic, CJK (chino mandarín y cantonés), japonés, tailandés, vietnamita, entre otras.
+- Manejo de tonos en idiomas tonales: chino, vietnamita y tailandés devuelven marcas de tono en la transcripción IPA.
+- Resolución híbrida léxico-red: consulta de léxico por grupo antes de la inferencia neuronal, con indicación del origen de cada palabra.
+- Soporte de palabras deletreadas (por ejemplo, siglas como «NHS») mediante la ruta `spelled`.
+- API de Python con métodos `phonemize` e `ipa`, con descarga bajo demanda de `manifest.json` y de cada modelo en su primer uso.
+- No se documentan capacidades de generación de texto libre, razonamiento, código, visión, audio, tool calling ni agentes; el modelo está especializado exclusivamente en G2P.
 
 ## Casos de uso
 
-- Sintesis de voz (TTS) multilingue: el modelo proporciona la transcripcion IPA que alimenta un sintetizador acustico; al cubrir 253 idiomas con un unico paquete se simplifica la construccion de voces en varios idiomas.
-- Reconocimiento automatico del habla: se puede usar como referencia para alinear transcripciones o normalizar diccionarios de pronunciacion en pipelines de ASR.
-- Generacion de diccionarios de pronunciacion: la salida por palabra con origen (`lexicon` o `spelled`) permite auditar que terminos ya estan en el lexico y cuales se generan por red.
-- Ensayo de pronunciacion para aprendizaje de idiomas: la salida IPA con marcas de acento sirve para mostrar al estudiante la pronunciacion esperada de una frase.
-- Normalizacion fonetica en investigacion linguistica: comparar realizaciones entre variantes (la model card incluye variantes como `es-419`, `pt-BR`, `fr-CA`, `vi-c` y `vi-s`).
-- Procesamiento de texto para busqueda o comparacion fonetica: convertir nombres propios o terminos extranjeros a IPA para indexacion o coincidencia aproximada.
-- Generacion de subtitulos o lectura asistida: alimentar sistemas de lectura en voz alta que requieren transcripcion fonetica previa.
+- Síntesis de voz (TTS) multilingüe: el modelo convierte el texto de entrada en IPA antes de pasarlo al modelo acústico, cubriendo 253 idiomas con una sola librería y evitando mantener un fonemizador distinto por idioma.
+- Reconocimiento de voz (ASR) con léxico fonético: la salida IPA y la segmentación por palabras permiten construir léxicos de pronunciación para decodificadores o para alineamiento forzado en pipelines de ASR.
+- Herramientas de aprendizaje de idiomas: la API devuelve la transcripción IPA por palabra y el índice de estrés, lo que permite mostrar la pronunciación de cada término en aplicaciones de estudio de idiomas.
+- Normalización de pronunciación en sistemas de lectura en voz alta: el orden léxico-red resuelve palabras frecuentes de forma determinista y delega las desconocidas en la red, reduciendo errores en nombres propios y neologismos.
+- Investigación lingüística comparada: al agrupar los modelos por sistema de escritura y exponer fonemas, estrés y tono, facilita experimentos de fonología comparada entre idiomas del mismo grupo.
+- Localización de contenidos de audio: para doblaje o audiolibros en mercados con escrituras no latinas (árabe, hindi, chino, japonés, tailandés), el modelo cubre la etapa de fonemización sin depender de servicios externos.
+- Integración en pipelines de accesibilidad: generación de guías de pronunciación para lectores de pantalla y subtitulado fonético en aplicaciones educativas.
 
 ## Benchmarks y rendimiento
 
@@ -55,34 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 1,3 GB, pero la libreria descarga `manifest.json` y cada modelo por separado en el primer uso, por lo que el consumo en disco y en memoria depende del grupo de idiomas utilizado.
-- Los modelos son "small character Transformer", por lo que se espera que quepan en GPU de consumo; no se especifica el tamano exacto de cada uno.
-- No se proporcionan requisitos de VRAM, GPU recomendadas ni metricas de latencia o throughput.
-- Opciones de despliegue: la libreria oficial `zerzabar` (`pip install ZerZabar`), que gestiona la descarga y ejecucion de los modelos PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- El repositorio completo ocupa 1,3 GB, pero los modelos se descargan individualmente bajo demanda, por lo que la huella en disco y en memoria depende del grupo de idiomas utilizado.
+- Al ser Transformers de caracteres pequeños con pesos en float16 ejecutados en float32, la inferencia cabe previsiblemente en GPU de consumo (no se dispone de cifras exactas de VRAM por modelo).
+- No se documentan GPU recomendadas ni requisitos mínimos específicos (A100, H100, RTX 4090 u otras); dato no disponible.
+- Opciones de despliegue: la librería oficial `zerzabar` en Python (PyTorch), con descarga de modelos desde Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Formato |
+| Modelo | Enfoque | Cobertura de idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ZerZabar | Transformer de caracteres por grupo + lexico | 253 | GPL-3.0 | PyTorch (`.pt`) |
-| eSpeak NG | G2P basado en reglas | decenas | GPL-3.0 | codigo/reglas |
-| Phonemizer (espeak/festival) | Envoltorio sobre motores G2P | decenas | GPL-3.0 (espeak) | libreria |
-| ByT5-G2P (variantes) | Transformer de caracteres | variable | variable | PyTorch/safetensors |
+| ZerZabar | Transformer de caracteres por grupo + léxico embebido | 253 idiomas | GPL-3.0 (léxicos con licencias de sus fuentes) | Hugging Face + `pip install ZerZabar` |
+| eSpeak NG | Reglas fonéticas y motores por idioma | Más de 100 idiomas | GPL-3.0 | Código abierto |
+| Phonemizer / espeak-ng bindings | Envoltorio sobre eSpeak y otros motores | Amplia, dependiente del backend | GPL-3.0 | Paquete Python |
+| ByT5 / G2P neuronales específicos | Transformer de caracteres entrenado por idioma o conjunto | Variable según el modelo | Variable | Hugging Face |
 
-Nota: los datos de los modelos comparables no provienen de la informacion proporcionada sobre ZerZabar y se incluyen solo como referencia de categoria; no hay benchmarks publicados que permitan comparar rendimiento.
+Los datos concretos de parámetros, contexto y rendimiento de los modelos comparables no están disponibles en la información proporcionada, por lo que no se ofrece una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: el uso comercial o la integracion en productos propietarios puede verse condicionado por las obligaciones de copyleft.
-- Los lexicos embebidos conservan la licencia de sus fuentes (listadas en `DICT_LICENSES.tsv` y `NOTICE.md`); algunas fuentes con licencia no comercial o sin redistribucion fueron excluidas, pero conviene revisar caso por caso.
-- El modelo de respaldo cubre "cualquier otro idioma aproximadamente", por lo que la precision en idiomas sin grupo dedicado puede ser menor.
-- No se han publicado benchmarks ni evaluaciones de error fonetico, por lo que no hay garantia cuantitativa de precision.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de contexto (el modelo opera a nivel de palabra, no de documento largo).
-- La fecha de creacion del repositorio indicada en Hugging Face (2026-12-17) y el bajo numero de descargas (62) sugieren un proyecto reciente y poco validado por la comunidad.
-- No hay informacion sobre el pipeline de Hugging Face ni sobre idiomas declarados en los metadatos del repositorio.
+- La licencia GPL-3.0 impone obligaciones copyleft sobre el código y los pesos; para uso comercial en productos propietarios debe revisarse la compatibilidad legal.
+- Los léxicos embebidos mantienen las licencias de sus fuentes, detalladas en `DICT_LICENSES.tsv` y `NOTICE.md`; no todas las condiciones pueden coincidir con la GPL-3.0.
+- El modelo de respaldo cubre «cualquier otro idioma aproximadamente», lo que implica menor precisión en idiomas no incluidos en los grupos principales.
+- No se han publicado métricas de precisión (por ejemplo, tasa de error fonético) ni benchmarks; no es posible evaluar su calidad frente a alternativas sin pruebas propias.
+- La ficha del Hub no declara pipeline estándar ni metadatos de idioma, y la librería es propia (`zerzabar`), lo que limita la integración directa con ecosistemas estándar de Hugging Face (transformers, pipelines).
+- No se dispone de información sobre sesgos, tasas de alucinación o comportamiento en palabras fuera de vocabulario más allá de la ruta `spelled`.
+- El tamaño de contexto y el número de parámetros no están documentados, lo que dificulta estimar costes de despliegue y latencia en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tabahi/ZerZabar
-- Repositorio GitHub: https://github.com/tabahi/zerzabar
-- Instalacion: `pip install ZerZabar`
+- Modelo en Hugging Face: https://huggingface.co/Tabahi/ZerZabar
+- Repositorio del proyecto: https://github.com/tabahi/zerzabar
+- Paquete de Python: `pip install ZerZabar`

@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Qwen3-VL-4B-Thinking-QC es una distribucion cuantizada del modelo multimodal Qwen3-VL-4B-Thinking de Qwen (Alibaba), empaquetada por Xylolabs como binarios de contexto QNN para la NPU Hexagon de Qualcomm. El modelo original resuelve tareas de imagen-a-texto con razonamiento en cadena de pensamiento: recibe una imagen y un prompt y genera una respuesta textual tras un proceso interno de "thinking". Esta version convierte ese comportamiento en ejecutables ONNX Runtime QNN listos para desplegar en hardware Qualcomm.
+Xylolabs/Qwen3-VL-4B-Thinking-QC es una cuantizacion en binarios de contexto QNN para NPU de Qualcomm Hexagon del modelo multimodal Qwen/Qwen3-VL-4B-Thinking. Es un proyecto comunitario de Xylolabs (no afiliado a Qualcomm) que empaqueta el modelo base en formato ONNX Runtime QNN para ejecutarlo en aceleradores HTP, con un encoder de vision en W8A16 a 384x384 y un decoder de texto en W4A16 con KV cache UINT8 y `ctx_len=1024`.
 
-El paquete incluye dos componentes: un codificador de vision de 384x384 en precision W8A16 (560,7 MB) y un decodificador de texto W4A16 con KV cache en UINT8 (2.272,3 MB), con una longitud de contexto fijada en 1024 tokens. El repositorio ocupa 5,5 GB. La cuantizacion reduce drasticamente el requisito de memoria frente al modelo base, permitiendo ejecutar un VLM de 4B en SoCs como el QCS6490 DragonWing sin GPU dedicada.
+El modelo cubre la tarea image-text-to-text (entrada de imagen y texto, salida de texto) y esta pensado para despliegues en dispositivos con NPU Hexagon, como el Qualcomm QCS6490 DragonWing. La ventaja practica es ejecutar un modelo vision-language de 4B en hardware embebido sin GPU discreta, con latencias de prefill de ~85 tokens/s y generacion de ~4,25 tokens/s en el hardware medido.
 
-Es relevante ahora porque empuja la inferencia multimodal hacia dispositivos de borde (edge) con NPUs integradas, un segmento en crecimiento en portatiles ARM, embarcados industriales y dispositivos IoT con vision. La licencia Apache-2.0 heredada del modelo base facilita el uso comercial, sujeto a las advertencias de marca y a las limitaciones de la cuantizacion W4.
+Advertencia importante del propio autor: esta build responde con menos precision que el original (4 de 8 preguntas cortas correctas con 600 tokens frente a 6 del original) y sera reemplazada por una build corregida. El repo ocupa 5,5 GB y tiene 68 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision encoder + text decoder (Qwen3-VL, transformer multimodal con modo thinking); empaquetado como binarios QNN de ONNX Runtime |
-| Parametros totales | 4B (heredados del modelo base Qwen3-VL-4B-Thinking) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens (ctx_len configurado en el paquete) |
-| Tipos de cuantizacion | Vision: W8A16; texto: W4A16 con KV cache UINT8 |
-| Idiomas soportados | Ingles (en), chino (zh), coreano (ko) |
+| Arquitectura | Transformer multimodal (vision encoder + text decoder), cuantizado a binarios QNN |
+| Parametros totales | 4B (heredados del modelo base Qwen3-VL-4B-Thinking; desglose vision/texto no disponible) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1024 tokens (`ctx_len=1024`) |
+| Tipos de cuantizacion | Vision encoder W8A16 (384x384); text decoder W4A16 con KV cache UINT8 |
+| Idiomas soportados | en, zh, ko |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Binarios QNN context (ONNX Runtime QNN); libreria onnxruntime |
+| Formato de pesos | Binarios de contexto QNN para ONNX Runtime QNN (libreria `onnxruntime`); no se distribuye en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo original Qwen3-VL-4B-Thinking es un modelo de vision-lenguaje de 4 mil millones de parametros con un codificador visual acoplado a un decodificador de texto autorregresivo. Incorpora un modo de razonamiento explicito (etiquetas think) que separa el proceso interno de deliberacion de la respuesta final. El paquete de Xylolabs no reentrena el modelo, sino que cuantiza y compila ambos componentes para la NPU Hexagon: el codificador de vision funciona en W8A16 a resolucion 384x384 y el decodificador de texto en W4A16 (pesos de 4 bits, activaciones de 16 bits) con la KV cache almacenada en UINT8. No se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens, ni el uso de RLHF o DPO en el modelo base.
+El modelo base Qwen3-VL-4B-Thinking es un modelo vision-language con modo de razonamiento (thinking) que procesa imagen y texto y genera respuesta textual. Esta build concreta no reentrena el modelo, sino que cuantiza los pesos a formatos enteros y los compila en binarios de contexto para el backend Hexagon de Qualcomm via ONNX Runtime QNN (`onnxruntime-qnn`). El vision tower usa precision W8A16 con resolucion de entrada 384x384 y el text decoder usa W4A16 con cache KV en UINT8.
 
-La innovacion principal de esta publicacion es el empaquetado para ejecucion en NPU Qualcomm via el backend onnxruntime-qnn, con una receta reproducible (script `run_qwen3_vl_qc.py`) y binarios precompilados para el Hexagon HTP v68 en modo `burst`. La cuantizacion W4A16 del decodificador permite mantener la inferencia en un presupuesto de memoria reducido (RSS de 430 MB medido durante la generacion de texto).
+No se proporcionan datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion disponible. Tampoco se documentan innovaciones de inferencia como decodificacion especulativa. El changelog del 29-12-2026 indica que los scripts `run_qwen3_vl_qc.py` y `qnn_multipd.py` se reemplazaron para terminar con error en lugar de colgar la placa cuando la NPU rechaza un archivo de pesos, y que los prompts ahora terminan con la etiqueta think de apertura de la plantilla original; los pesos no cambiaron.
 
 ## Capacidades
 
-- Generacion de texto a partir de imagenes (image-text-to-text): descripcion de imagenes, extraccion de informacion visual y respuesta a preguntas sobre el contenido de la imagen.
-- Modo de razonamiento con etiquetas think, heredado del modelo base Qwen3-VL-4B-Thinking.
-- Conversacion multimodal en ingles, chino y coreano.
-- Comprension de imagenes a resolucion 384x384 con el encoder empaquetado.
-- Generacion de texto a una ventana de contexto de 1024 tokens.
-- Ejecucion en NPU Qualcomm Hexagon mediante ONNX Runtime QNN.
-- No se documenta soporte de tool calling ni de agentes en la model card proporcionada.
-- No se documenta soporte de audio en la model card proporcionada.
-- Script de ejecucion incluido (`run_qwen3_vl_qc.py`) con CLI para imagenes y prompts.
+- Generacion de texto a partir de imagen y texto (pipeline `image-text-to-text`).
+- Capacidad multimodal de vision: descripcion de imagenes, respuesta a preguntas sobre imagenes.
+- Modo de razonamiento de tipo thinking heredado del modelo base (se le anade la etiqueta think de apertura en el prompt).
+- Multilingue limitado a ingles, chino y coreano (en, zh, ko).
+- No se documentan capacidades de tool calling, function calling, agentes ni audio en la informacion disponible.
+- Inferencia sobre NPU Hexagon via ONNX Runtime QNN con binarios de contexto compilados.
 
 ## Casos de uso
 
-- Inspeccion visual en dispositivos embebidos: el codificador W8A16 a 384x384 se ejecuta en la NPU Hexagon con 706,6 ms de latencia, adecuado para clasificacion y descripcion de imagenes en equipos sin GPU dedicada como el QCS6490 DragonWing.
-- Asistencia a personas con discapacidad visual: el modelo puede describir escenas capturadas por una camara integrada y responder preguntas por voz mediante una capa TTS, aprovechando el modo thinking para respuestas mas razonadas.
-- Verificacion de calidad en lineas de produccion: analisis de imagenes de piezas para detectar defectos, con un decodificador W4A16 que reduce el consumo de memoria en un nodo industrial.
-- Atencion al cliente en kioscos o terminals de borde: respuestas sobre capturas o documentos fotografiados, con contexto de 1024 tokens suficiente para conversaciones cortas de un solo turno relevante.
-- Ambitos con restriccion de conectividad: despliegue en dispositivos sin acceso a la nube donde la inferencia multimodal debe ocurrir localmente en el propio aparato.
-- Prototipado de aplicaciones VLM en SoCs Qualcomm: el script `run_qwen3_vl_qc.py` permite integrar la inferencia en un pipeline Python existente, y el repositorio npu-benchmarks ofrece mediciones de referencia para comparar configuraciones.
-- Extraccion de texto y descripcion de documentos fotografiados: para indexacion o autocompletado en aplicaciones de campo (logistica, inspeccion), siempre que el contenido quede dentro de la ventana de 1024 tokens.
+- Descripcion de imagenes en dispositivos embebidos: el runner `run_qwen3_vl_qc.py` acepta una imagen y un prompt (por ejemplo "Describe this image.") y genera descripcion textual usando la NPU Hexagon, adecuado para kioscos o camaras inteligentes sin GPU.
+- Clasificacion y etiquetado visual sobre el borde: con vision a 384x384 y 706,6 ms de latencia por inferencia del vision tower, sirve para inspeccion visual de baja frecuencia en linea de produccion o control de calidad.
+- Asistencia visual por voz o texto en ingles, chino o coreano en dispositivos portatiles con QCS6490, aprovechando el bajo consumo (461 MB RSS en vision, 45,3 C medidos).
+- Preguntas y respuestas sobre imagenes en entornos con contexto corto: con `ctx_len=1024` es util para consultas unicas, no para conversaciones largas.
+- Prototipado de aplicaciones vision-language en NPU: el repo incluye guia de ejecucion, `run_qwen3_vl_qc.py` y `qnn_multipd.py`, lo que facilita integrar el modelo en prototipos de agentes o pipelines de QA sobre imagenes.
+- Evaluacion comparativa en hardware Hexagon: el repo `XylolabsInc/npu-benchmarks` permite reproducir y comparar throughput de prefill (84,82 tokens/s en pp128) y generacion (4,25 tokens/s en tg32) frente a otras builds QNN.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, vision 384x384, texto con `ctx_len=1024`):
+Datos medidos por el autor en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, vision 384x384 y `ctx_len=1024`):
 
 | Componente | Hardware | Precision | Binario | Velocidad / Latencia | RSS / Temp |
-|---|---|---|---|---|---|
-| Vision tower | QCS6490 DragonWing | W8A16 | 560,7 MB | 706,6 ms | 461 MB / 45,3 grados C |
-| Text decoder | QCS6490 DragonWing | W4A16 + KV UINT8 | 2.272,3 MB (`AR=1`) | `pp128` 84,82 tok/s / `tg32` 4,25 tok/s | 430 MB / 45,3 grados C |
+|---|---|---|---|---:|---:|
+| Vision tower | QCS6490 DragonWing | W8A16 | 560,7 MB | 706,6 ms | 461 MB / 45,3 C |
+| Text decoder | QCS6490 DragonWing | W4A16 + KV UINT8 | 2.272,3 MB (`AR=1`) | `pp128` 84,82 tokens/s / `tg32` 4,25 tokens/s | 430 MB / 45,3 C |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) del modelo cuantizado en la informacion disponible. Solo se han publicado mediciones de velocidad de inferencia en el hardware Qualcomm citado.
+Calidad frente al original (dato del propio autor): 4 de 8 preguntas cortas correctas con 600 tokens, frente a 6 del original. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: no aplica GPU; requiere ejecucion en NPU Hexagon. El texto reporta alrededor de 461 MB de RSS para el codificador de vision y 430 MB para el decodificador de texto. Los binarios ocupan 560,7 MB (vision) y 2.272,3 MB (texto).
-- GPU recomendadas: no se indican; el paquete esta orientado a NPU Qualcomm Hexagon (por ejemplo, QCS6490 DragonWing, HTP v68). No es ejecutable en A100, H100, RTX 4090 ni GPU NVIDIA con el formato QNN incluido.
-- Consumer GPU: no; requiere hardware con NPU Hexagon y soporte onnxruntime-qnn.
-- Opciones de despliegue: onnxruntime + onnxruntime-qnn, con script `run_qwen3_vl_qc.py`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput medidos: vision 706,6 ms por imagen; texto con `pp128` a 84,82 tok/s y generacion `tg32` a 4,25 tok/s en QCS6490 DragonWing.
-- Temp/RSS: 45,3 grados C en operacion, segun el autor.
+- Hardware objetivo: NPU Qualcomm Hexagon (HTP v68, probado en QCS6490 DragonWing) con soporte `onnxruntime-qnn` y `fastrpc` 1.0.7 en la placa (con `sudo apt install fastrpc-dev`).
+- Memoria: el repo pesa 5,5 GB; los binarios suman ~560,7 MB (vision) + 2.272,3 MB (texto); RSS medido de 461 MB y 430 MB por componente.
+- No esta disenado para GPU discreta; no se documentan requisitos de VRAM ni compatibilidad con A100, H100, RTX 4090 u otras GPU.
+- Despliegue: ONNX Runtime con backend QNN (`onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers<1`, `pillow`, `huggingface-hub`). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: 84,82 tokens/s de prefill (pp128) y 4,25 tokens/s de generacion (tg32) en el dispositivo medido.
+- No cabe en una GPU consumer porque no existe build para ese backend; su uso es exclusivamente en NPU Hexagon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formatos | Licencia | Disponibilidad | Rendimiento publicado |
-|---|---|---|---|---|---|---|
-| Xylolabs/Qwen3-VL-4B-Thinking-QC | 4B | 1024 | QNN (W8A16 / W4A16) | Apache-2.0 | Hugging Face, 56 descargas | 706,6 ms vision, 84,82 tok/s pp128, 4,25 tok/s tg32 en QCS6490 |
-| Qwen/Qwen3-VL-4B-Thinking (base) | 4B | no disponible en la informacion | pesos safetensors (no especificado en esta ficha) | Apache-2.0 | Hugging Face | no disponible en la informacion |
-| Qwen2.5-VL-3B | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
+|---|---:|---:|---|---|---|
+| Xylolabs/Qwen3-VL-4B-Thinking-QC | 4B | 1024 | QNN / ONNX Runtime | Apache-2.0 | NPU Hexagon (QCS6490) |
+| Qwen/Qwen3-VL-4B-Thinking | 4B | No disponible | safetensors (modelo base) | Apache-2.0 | GPU / CPU |
+| Otras builds QNN de la comunidad | No disponible | No disponible | QNN | No disponible | NPU Hexagon |
 
-No se dispone en la informacion proporcionada de otros modelos QNN equivalentes para NPU Hexagon con los que comparar directamente. La comparativa mas directa es contra el modelo base Qwen3-VL-4B-Thinking sin cuantizar, que ofrece mayor precision pero requiere hardware MUCHO mas potente y no esta compilado para NPU Hexagon.
+El modelo base Qwen/Qwen3-VL-4B-Thinking es la referencia directa; esta build sacrifica calidad (4/8 frente a 6/8 en la prueba del autor) y contexto (1024 tokens) a cambio de ejecucion en NPU. No se dispone de comparativas con otros modelos quantizados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion W4A16 del decodificador y W8A16 del codificador degrada la calidad frente al modelo base en FP16/BF16; no se reportan metricas de calidad en la informacion.
-- La ventana de contexto del paquete esta limitada a 1024 tokens, menos que el modelo original, lo que restringe conversaciones largas y prompts extensos.
-- El codificador de vision trabaja a 384x384; imagenes de mayor resolucion se reducen o requieren recorte previo.
-- El modelo base esta entrenado principalmente en ingles, chino y coreano; el rendimiento en castellano u otros idiomas no esta verificado.
-- Riesgo de alucinacion inherente a los modelos generativos y al modo de razonamiento (thinking) que puede producir respuestas elaboradas pero incorrectas.
-- Riesgo de sesgos heredados del preentrenamiento del modelo base.
-- Aviso de marca: proyecto comunitario independiente; no afiliado, respaldado ni patrocinado por Qualcomm Incorporated. Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm.
-- La ejecucion requiere hardware NPU Hexagon de Qualcomm; no es portable a GPU o CPU sin conversiones adicionales no incluidas en el repositorio.
-- Licencia Apache-2.0 heredada del modelo base; verificar el fichero NOTICE del repositorio para condiciones adicionales.
+- Calidad degradada respecto al original: el autor reconoce menor precision (4 de 8 preguntas cortas correctas con 600 tokens frente a 6 del original) y anuncia una build corregida.
+- Riesgo de alucinacion: al ser una cuantizacion W4A16 del decoder y W8A16 del encoder, la precision numerica es menor; en tareas de razonamiento visual conviene validar salidas.
+- Contexto limitado a 1024 tokens: no apto para conversaciones largas ni documentos extensos.
+- Idiomas: solo ingles, chino y coreano; no hay soporte documentado de espanol.
+- Restricciones de hardware: requiere NPU Hexagon y `onnxruntime-qnn`; no hay build para GPU ni CPU generica, lo que limita el despliegue fuera de ese hardware.
+- Licencia Apache-2.0 del modelo base; se permite uso comercial con atribucion, pero el proyecto es comunitario y no afiliado a Qualcomm.
+- Riesgo de cuelgue en placas: la version anterior de los scripts podia colgar la placa si la NPU rechazaba un archivo de pesos; el changelog indica que la version actual termina con error en ese caso.
+- Proyecto con 0 likes y 68 descargas en el momento de la consulta, lo que indica baja validacion comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Thinking-QC
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Thinking
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/qwen3-vl-4b-thinking-qc/
-- Repositorio de benchmarks: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de referencia Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Thinking-QC
+- Modelo base Qwen3-VL-4B-Thinking: https://huggingface.co/Qwen/Qwen3-VL-4B-Thinking (revision `1de27d8c51f12e819435303b9e84c4e25ba8401e`)
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-vl-4b-thinking-qc/
+- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio Tensix BFP-GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Archivo BENCHMARKS.md y NOTICE dentro del repositorio del modelo (enlaces relativos al propio repo)

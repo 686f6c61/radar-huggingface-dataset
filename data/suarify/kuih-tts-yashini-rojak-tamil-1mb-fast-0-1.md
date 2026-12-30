@@ -2,88 +2,93 @@
 
 ## Resumen
 
-Kuih TTS Yashini Rojak Tamil 1MB Fast 0.1 es una voz de síntesis de texto a voz (TTS) publicada por Suarify, orientada al multilingüismo del sudeste asiático: singlish, manglish, malayo, mandarín y texto mixto, con tamil en estado experimental. Se distribuye como un único grafo ONNX de 987.449 bytes (aproximadamente 1 MB), lo que lo convierte en un modelo de huella mínima apto para dispositivos con recursos muy limitados.
+Kuih TTS Yashini Rojak Tamil 1MB Fast 0.1 es un modelo de síntesis de voz (text-to-speech) en formato ONNX publicado por Suarify, con un grafo de voz de 987.449 bytes (menos de 1 MB) que genera audio mono a 24 kHz. La voz está derivada de Suarify/kuih-tts-yashini-rojak-tamil-1mb-v0.1 y su nombre remite a un registro lingüístico "rojak" (mezcla) pensado para texto Singlish, Manglish, malayo, mandarín y combinaciones de estos; el tamil es experimental y se procesa mediante romanización con reglas de pronunciación malayas.
 
-La versión Fast 0.1 parte del modelo base kuih-tts-yashini-rojak-tamil-1mb-v0.1 y aplica simplificaciones en el grafo de inferencia: sustituye el banco armónico explícito por una suma en forma cerrada, precalcula la normalización de solapamiento y simplifica la interpolación del limitador. Conserva los pesos del hablante y genera audio mono a 24 kHz.
+La relevancia del modelo está en su tamaño: la variante Fast sustituye el banco armónico explícito de la versión base por una suma en forma cerrada, precalcula la normalización de solapamiento y simplifica la interpolación del limitador, de modo que la inferencia puede ejecutarse en entornos muy restringidos (navegador, dispositivo embebido). El repositorio declara validación sobre 60 comprobaciones de síntesis con salida finita, no silenciosa y por debajo de escala completa, aunque el propio autor aclara que esas comprobaciones no establecen precisión de pronunciación ni equivalencia perceptiva.
 
-Su relevancia radica en la combinación de licencia Apache-2.0, tamaño inferior a 1 MB y soporte nativo de variedades mixtas (code-switching) poco cubiertas por los sistemas TTS comerciales. El repositorio de Hugging Face figura con 0 descargas y 0 likes en el momento de la consulta, y el modelo se creó el 24 de diciembre de 2026.
+La ficha se basa únicamente en la información publicada en la model card y en los metadatos de Hugging Face; los datos de entrenamiento, benchmarks y requisitos de hardware no están disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de síntesis de voz exportada a ONNX; arquitectura interna no detallada en la model card |
-| Parámetros totales | No disponible (el grafo ONNX ocupa 987.449 bytes) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No aplica (modelo de texto a voz; gestión de entrada mediante assets de runtime y pronunciación) |
-| Tipos de cuantización | No disponible; se distribuye un único grafo ONNX |
-| Idiomas soportados | Inglés (singlish), malayo (manglish, malay), mandarín, tamil experimental (romanizado con reglas de pronunciación malaya) |
-| Licencia | Apache-2.0, con excepciones por licencias upstream (por ejemplo CC BY-SA 4.0 para Wiktionary o léxicos hokkien, CC BY 4.0 para fuentes cantonés) |
-| Formato de pesos | ONNX (fichero único `kuih-tts-yashini-rojak-tamil-1mb-fast-0.1.onnx`) |
+| Arquitectura | Red neuronal generativa de texto a voz exportada como grafo ONNX; incluye banco armónico sustituido por suma en forma cerrada, normalización de solapamiento precalculada y limitador con interpolación simplificada. Arquitectura interna detallada: no disponible |
+| Parametros totales | no disponible (el grafo ONNX ocupa 987.449 bytes; no se declara el recuento de parámetros) |
+| Parametros activos | no disponible (no se declara que sea MoE) |
+| Longitud de contexto | no disponible (modelo de síntesis por texto, sin ventana de contexto declarada) |
+| Tipos de cuantizacion | no disponible (se distribuye un único grafo ONNX de 987.449 bytes) |
+| Idiomas soportados | en (inglés, con Singlish y Manglish), ms (malayo), zh (mandarín), ta (tamil, experimental mediante romanización con reglas de pronunciación malayas) |
+| Licencia | Apache-2.0 (con excepciones de licencias upstream declaradas en el código: CC BY-SA 4.0 para Wiktionary y léxicos hokkien, CC BY 4.0 para fuentes cantonés) |
+| Formato de pesos | ONNX (`kuih-tts-yashini-rojak-tamil-1mb-fast-0.1.onnx`) |
+| Frecuencia de muestreo de salida | 24 kHz, mono |
+| Biblioteca | ONNX Runtime |
+| Repositorio | 0.0 GB en Hugging Face (el runtime y los recursos de pronunciación requieren almacenamiento adicional) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna más allá de que el modelo se exporta a ONNX y de que la versión Fast 0.1 modifica el grafo respecto al modelo base: mantiene los pesos del hablante, reemplaza el banco armónico explícito por una suma en forma cerrada, precalcula la normalización de solapamiento y simplifica la interpolación del limitador. El resultado es un grafo más compacto y presumiblemente más rápido, sin cambios en el entrenamiento del modelo base.
+La model card describe el modelo como un grafo ONNX derivado de Suarify/kuih-tts-yashini-rojak-tamil-1mb-v0.1 (revisión concreta: `909ef75b5b3d7df3fe6efbcf781c86d86bdbc6cc`). La variante Fast 0.1 conserva los pesos del hablante y aplica tres cambios orientados a reducir coste computacional: reemplazo del banco armónico explícito por una suma en forma cerrada, precomputación de la normalización de solapamiento en las porciones concatenadas y simplificación de la interpolación del limitador de salida. El número de versión Fast es independiente de la versión de entrenamiento.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni el procedimiento de entrenamiento. La salida de audio es mono a 24 kHz. El repositorio incluye assets de runtime y pronunciación que, según la propia model card, requieren almacenamiento adicional; el modelo no funciona con el ONNX aislado. La tarjeta menciona 60 comprobaciones de síntesis con salida finita, no silenciosa y por debajo de escala completa, y que las duraciones de las demos coinciden con las del modelo compacto fuente; estos controles no validan exactitud de pronunciación, equivalencia perceptiva ni velocidad específica por dispositivo.
+No se dispone de información sobre el corpus de entrenamiento, el número de tokens o ejemplos de audio, la composición del dataset, ni sobre si se emplearon técnicas de ajuste alineado (RLHF, DPO). Tampoco se detalla el modelo acústico subyacente ni el vocoder, más allá de la salida a 24 kHz mono. La parte de pronunciación depende de recursos auxiliares no incluidos en el grafo de 987.449 bytes (el repositorio requiere ejecutarse desde su raíz e instalar `requirements.txt` y el modelo de spaCy `en_core_web_sm`).
 
 ## Capacidades
 
-- Síntesis de voz en inglés (singlish), malayo (manglish, malay), mandarín y texto mixto con alternancia de idiomas.
-- Tamil experimental: se procesa en romanización aplicando reglas de pronunciación malaya.
-- Generación de audio mono a 24 kHz con un fichero ONNX de menos de 1 MB.
-- Control explícito de prosodia en la síntesis local: tono en semitonos (`--pitch`), rango de movimiento tonal (`--range`) y velocidad (`--speed`).
-- Ejecución local offline mediante Python y `onnxruntime`, con dependencias listadas en `requirements.txt` y el modelo de spaCy `en_core_web_sm`.
-- Demo en navegador separada que gestiona el streaming por su cuenta (no incluida en los assets descritos).
-- No se documentan tool calling, function calling, razonamiento multi-paso, visión ni otras capacidades fuera de la síntesis de voz.
+- Síntesis de voz a partir de texto en inglés, malayo, mandarín y tamil experimental, incluyendo texto mixto entre idiomas.
+- Manejo de registro Singlish y Manglish (inglés de Singapur y Malasia con interjecciones y partículas como "meh", "lah").
+- Texto tamil procesado mediante romanización con reglas de pronunciación malayas; no es un módulo de tamil nativo.
+- Control de prosodia en tiempo de síntesis: tono en semitonos (`--pitch`), rango de movimiento de tono (`--range`) y velocidad de lectura (`--speed`).
+- Salida de audio WAV mono a 24 kHz.
+- Demo en navegador con manejo de streaming separado del ejecutable local.
+- No se declara soporte de tool calling, function calling, capacidades de agente ni razonamiento multimodal.
 
 ## Casos de uso
 
-- Atención al cliente en contextos singapurenses y malasios: el modelo sintetiza frases en singlish y manglish con alternancias al mandarín o al inglés ("Already close meh? Can wait lah."), lo que permite respuestas de voz naturales en chats de soporte con mezcla lingüística real.
-- Asistentes de voz embebidos en dispositivos de gama baja: un grafo ONNX de 987 KB cabe en microcontroladores o SoCs con poca RAM, ideal para kioscos, altavoces inteligentes y electrodomésticos conectados.
-- Aplicaciones educativas de idiomas: la combinación de voces en malayo, mandarín, inglés y tamil romanizado sirve para practicar pronunciación y entender el code-switching del sudeste asiático.
-- Generación de avisos y locuciones de megafonía: la síntesis local con control de velocidad y tono permite producir avisos en centros comerciales o transporte público con texto mixto en varios idiomas sin depender de la nube.
-- Doblaje y audiolibros de bajo presupuesto: la ligereza del modelo permite procesar lotes grandes de guiones en本地 (CPU) y generar pistas narradas para contenido en singlish/manglish.
-- Integración en pipelines de CI o desarrollo de juegos: con `synth.py` y parámetros de prosodia, el modelo puede generar marcadores de voz en pruebas automatizadas de accesibilidad o en prototipos de videojuegos con diálogos multilingües.
-- Privacidad y modo offline: al ejecutarse localmente sin token ni conexión, encaja en entornos sanitarios o administrativos donde no se puede enviar texto del usuario a servicios cloud.
+- Avisos de megafonía en comercios de Singapur y Malasia: con texto en Singlish o Manglish y control de velocidad, el modelo genera archivos WAV ligeros que pueden precargarse en reproductores y emitirse en tótems o altavoces locales sin conexión a un servicio de TTS en la nube.
+- Diccionarios y aplicaciones de aprendizaje de idiomas: la combinación de malayo, mandarín e inglés permite locuciones de ejemplo para palabras y frases mixtas, con la pista de tamil romanizado como apoyo de pronunciación bajo reglas malayas.
+- Anuncios de transporte público trilingües: un mismo pipeline puede generar anuncios en en/ms/zh a partir de plantillas, con ajuste de rango y tono para mantener consistencia entre estaciones o líneas.
+- Prototipado de asistentes de voz en el navegador: al ser un grafo ONNX de 987.449 bytes, puede cargarse junto al runtime para pruebas de interfaz con streaming, con una huella de descarga mínima frente a modelos neuronales multiparamo.
+- Generación de voz para tableros de accesibilidad y pantallas táctiles en dispositivos con memoria limitada: el presupuesto de modelo inferior a 1 MB y la salida a 24 kHz reducen el coste de almacenamiento en firmware o aplicaciones web progresivas.
+- Evaluación comparativa de la cadena de pronunciación: el repositorio incluye `validation.json` con transcripciones y hashes exactos de entrada y salida, además de pares de audio (`samples/comparison.wav`), lo que permite auditar cambios de prosodia o de pronunciación en una integración continua.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única validación mencionada en la model card es que las 60 comprobaciones de síntesis produjeron salida finita, no silenciosa y por debajo del nivel máximo, y que las duraciones de las demos coincidieron con el modelo compacto fuente. No se proporcionan métricas perceptuales ni de inteligibilidad (MOS, WER, etc.).
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El único dato de validación disponible es declarativo: 60 comprobaciones de síntesis produjeron salida finita, no silenciosa y por debajo de escala completa, y las longitudes de las demos coincidieron con las de la fuente compacta. La model card aclara expresamente que estas comprobaciones no establecen precisión de pronunciación, equivalencia perceptiva ni velocidad específica por dispositivo. No se publican métricas como MOS, MCD ni WER de transcripción inversa.
 
 ## Requisitos de hardware
 
-- El grafo ONNX ocupa 987.449 bytes; el repositorio completo figura con tamaño 0.0 GB y requiere, además, runtime y assets de pronunciación.
-- Al tratarse de un modelo de ~1 MB, la VRAM estimada es mínima (del orden de decenas o pocos cientos de MB sumando runtime, dependencias y buffers de audio); no se publican cifras exactas.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, GTX 1060 o incluso iGPU) y probablemente en CPU; la model card no publica latencias ni throughput.
-- Despliegue previsto: Python con `onnxruntime` y `synth.py` del repositorio `suarify/kuih-tts`; la model card también menciona una demo de navegador con streaming propio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS ONNX de este tipo).
-- Instalación: `pip install -r requirements.txt` y `python -m spacy download en_core_web_sm`, ejecutando desde la raíz del repositorio descargado.
+- VRAM estimada: no disponible para GPU; el grafo ONNX de voz ocupa 987.449 bytes y el consumo total depende del runtime ONNX y de los recursos de pronunciación, que no se detallan.
+- GPU recomendadas: no disponible; no se declara ninguna recomendación de GPU.
+- Compatibilidad con GPU de consumo: no disponible; por tamaño del grafo es esperable que quepa en cualquier GPU consumer, pero no hay declaración del autor.
+- Opciones de despliegue: ONNX Runtime (biblioteca declarada) y ejecución local mediante `python synth.py` con `requirements.txt` y `en_core_web_sm` de spaCy; demo en navegador con streaming. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de texto a voz.
+- Latencia y throughput: no disponibles; la model card indica que la velocidad depende del dispositivo y que las pruebas realizadas no establecen velocidad por dispositivo.
 
 ## Comparativa con modelos similares
 
-No se proporcionan modelos comparables en la información disponible. Como referencia de categoría, los sistemas TTS multilingües de código abierto habituales (por ejemplo Piper, Coqui XTTS o Kokoro) suelen distribuirse en decenas o cientos de MB y no cubren de forma nativa singlish/manglish ni tamil romanizado con reglas malayas; sin embargo, no se dispone de datos comparativos publicados en la información proporcionada.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamano del grafo/pesos | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kuih TTS Yashini Rojak Tamil 1MB Fast 0.1 | No disponible (~1 MB en ONNX) | No aplica | Sin benchmarks | Apache-2.0 (con excepciones upstream) | Hugging Face, ONNX |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Suarify/kuih-tts-yashini-rojak-tamil-1mb-fast-0.1 | TTS ONNX, voz compacta | 987.449 bytes (grafo ONNX) | en, ms, zh, ta (experimental) | Apache-2.0 | Hugging Face, descarga abierta |
+| Suarify/kuih-tts-yashini-rojak-tamil-1mb-v0.1 | TTS ONNX, versión base compacta | no disponible | en, ms, zh, ta (experimental) | Apache-2.0 | Hugging Face |
+| Otros modelos TTS de tamaños comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No hay datos de rendimiento del autor que permitan comparar calidad subjetiva u objetiva entre la variante Fast y la versión base más allá de que la Fast reduce el coste de cálculo manteniendo los pesos del hablante.
 
 ## Limitaciones y advertencias
 
-- El tamil es experimental y se procesa mediante romanización con reglas de pronunciación malaya; no debe asumirse calidad de voz nativa en tamil.
-- La model card advierte explícitamente de que las 60 comprobaciones de síntesis no miden exactitud de pronunciación, equivalencia perceptiva ni velocidad específica por dispositivo.
-- El modelo requiere descargar el repositorio completo (runtime y assets de pronunciación); el ONNX aislado no es suficiente.
-- Licencia Apache-2.0 con excepciones por licencias upstream (CC BY-SA 4.0 para Wiktionary o léxicos hokkien, CC BY 4.0 para fuentes cantonés): es necesario revisar `LICENSE` y `NOTICE` en `suarify/kuih-tts` antes de uso comercial.
-- El repositorio registra 0 descargas y 0 likes, sin evidencia pública de uso en producción ni de estabilidad a largo plazo.
-- Al ser un modelo de voz, no se documentan sesgos conocidos; no obstante, la voz está entrenada sobre una identidad de hablante concreta (Yashini), lo que limita la diversidad de timbres.
-- La versión Fast (0.1) está numerada de forma independiente a la versión de entrenamiento, por lo que no debe equipararse a una versión de modelo base más reciente.
-- No se publican latencias ni requisitos exactos de hardware, por lo que el rendimiento real debe medirse en cada dispositivo.
+- El tamil es experimental: depende de romanización y reglas de pronunciación malayas, por lo que no debe asumirse corrección fonética del tamil estándar.
+- La validación publicada cubre 60 comprobaciones de salida finita y no silenciosa; no acredita precisión de pronunciación, naturalidad ni equivalencia perceptiva frente a la versión base.
+- El tamaño de 987.449 bytes corresponde solo al grafo de voz; el runtime ONNX y los recursos de pronunciación ocupan almacenamiento adicional y deben descargarse junto al repositorio.
+- La licencia Apache-2.0 se aplica a pesos y código de runtime, pero hay excepciones upstream: CC BY-SA 4.0 (Wiktionary, léxicos hokkien) y CC BY 4.0 (fuentes cantonés). Las condiciones completas figuran en `LICENSE` y `NOTICE` del repositorio `suarify/kuih-tts`, y deben revisarse para uso comercial con obligaciones de atribución y compartir igual.
+- No hay garantías: el modelo y sus salidas se distribuyen "AS IS" sin garantía expresa o implícita, y Suarify no asume responsabilidad por ningún uso.
+- No se dispone de información sobre sesgos lingüísticos, alucinación audible, cobertura de variantes dialectales ni comportamiento fuera de los idiomas declarados.
+- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación externa por parte de la comunidad.
+- No se detallan requisitos de hardware, latencia ni throughput, de modo que cualquier estimación de producción debe medirse en el dispositivo objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-1mb-fast-0.1
 - Modelo base: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-1mb-v0.1/tree/909ef75b5b3d7df3fe6efbcf781c86d86bdbc6cc
-- Repositorio GitHub: https://github.com/suarify/kuih-tts
-- Fichero ONNX: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-1mb-fast-0.1/blob/main/kuih-tts-yashini-rojak-tamil-1mb-fast-0.1.onnx
-- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-1mb-fast-0.1/blob/main/samples/preview.wav y https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-1mb-fast-0.1/blob/main/samples/comparison.wav
-- Validación: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-1mb-fast-0.1/blob/main/validation.json
+- Repositorio de código y licencias: https://github.com/suarify/kuih-tts
+- Grafo ONNX: `kuih-tts-yashini-rojak-tamil-1mb-fast-0.1.onnx` (en la raíz del repositorio)
+- Demos de audio: `samples/preview.wav` y `samples/comparison.wav`
+- Validación: `validation.json`

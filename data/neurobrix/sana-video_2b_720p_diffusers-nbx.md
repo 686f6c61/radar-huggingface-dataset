@@ -1,69 +1,87 @@
 # Neurobrix/SANA-Video_2B_720p_diffusers-nbx
 
 ## Resumen
-SANA-Video_2B_720p_diffusers-nbx es una adaptación de inferencia local del modelo de generación de vídeo texto-a-vídeo SANA-Video_2B_720p_diffusers, desarrollado por Neurobrix y derivado del modelo base de Efficient-Large-Model. Resuelve la conversión de pesos del formato original de difusión a un runtime propietario basado en Triton, orientado a ejecutar la generación de vídeo en hardware local sin depender de servicios en la nube. Con 2B parámetros y resolución nominal de 720p, ocupa un nicho de vídeo texto-a-vídeo relativamente ligero frente a modelos de mayor tamaño como Wan2.1 14B o HunyuanVideo. Es relevante porque la inferencia de modelos de vídeo sigue siendo intensiva en memoria, y esta librería de terceros (neurobrix) ofrece una alternativa de ejecución con soporte Triton que puede acelerar la adopción local. El acceso está restringido (gated) en Hugging Face.
 
-## Especificaciones técnicas
+SANA-Video_2B_720p_diffusers-nbx es una conversión del modelo de generación de vídeo texto-a-vídeo SANA-Video 2B 720p de Efficient-Large-Model, publicada por Neurobrix en formato NBX con kernels en Triton para inferencia local. El modelo original resuelve la síntesis de vídeo a 720p a partir de una descripción textual con un presupuesto de parámetros reducido (2B), lo que reduce drásticamente los requisitos de memoria frente a modelos de vídeo de mayor tamaño.
 
-| Parámetro | Valor |
+Esta publicación es un fine-tune y reempaquetado específico de Neurobrix: el repositorio ocupa 23,3 GB y se distribuye bajo la librería `neurobrix` con acceso restringido (gated) en Hugging Face, lo que obliga a aceptar las condiciones del autor antes de la descarga. El pipeline declarado es `text-to-video` y la licencia es Apache 2.0, heredada del modelo base.
+
+Su relevancia actual radica en que permite ejecutar generación de vídeo 720p en hardware local con kernels optimizados en Triton, en un momento en el que los modelos de vídeo de código abierto más comunes superan los 10B de parámetros y exigen GPUs de datacenter. El modelo no declara idiomas soportados de forma explícita en la información disponible.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión texto-a-vídeo (derivada de SANA-Video); detalles concretos no disponibles |
-| Parámetros totales | 2B (según el nombre del modelo) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de difusión, sin contexto autoregresivo de texto) |
-| Tipos de cuantización | No disponibles en la información proporcionada |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No especificado; repo de 18,4 GB, librería neurobrix (no se detalla si safetensors, GGUF ni otro) |
+| Arquitectura | modelo de generacion de video por difusion (no se detalla la variante interna; derivado de la familia SANA de Efficient-Large-Model) |
+| Parametros totales | 2B (segun la nomenclatura del modelo, 2B 720p) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo de difusion, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (formato de empaquetado NBX con kernels Triton; no se detallan cuantizaciones) |
+| Idiomas soportados | no disponible (el prompt textual depende del codificador de texto subyacente, no declarado) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | NBX (libreria `neurobrix`, empaquetado propio con backend Triton); no se indica safetensors ni GGUF |
+
+Otros datos del repositorio: tamaño total 23,3 GB, 669 descargas, 5 likes, creado el 13 de noviembre de 2026 y actualizado el 27 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
-El modelo base es SANA-Video_2B_720p_diffusers de Efficient-Large-Model, un modelo de difusión para texto-a-vídeo. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO, por lo que esos datos quedan como no disponibles. La variante "-nbx" es un fine-tune/adaptación de Neurobrix cuyo cambio principal es la integración con su propio runtime basado en Triton (librería `neurobrix`) para inferencia local. No se especifican innovaciones técnicas adicionales como decodificación especulativa, atención lineal ni esquemas híbridos en la información facilitada.
+
+No se dispone de información detallada sobre la arquitectura interna más allá de su carácter de modelo de difusión para texto-a-vídeo y de su procedencia de SANA-Video 2B 720p de Efficient-Large-Model. La etiqueta `base_model:finetune` indica que esta variante NBX deriva de un ajuste fino sobre el modelo base, y las etiquetas `triton`, `neurobrix` y `nbx` señalan que el trabajo de Neurobrix se centra en el reempaquetado y la aceleración en inferencia local mediante kernels en Triton.
+
+La información disponible no especifica el número de tokens o de clips de entrenamiento, la composición del conjunto de datos, la existencia de fases de preferencia (RLHF/DPO) ni innovaciones concretas como decodificación especulativa o atención lineal. El único dato de entrenamiento inferible es que el modelo base fue entrenado para generar vídeo a 720p; no hay detalle sobre metodología, duración de clips, fotogramas por segundo ni relación de aspecto.
 
 ## Capacidades
-- Generación de vídeo a partir de texto (pipeline text-to-video), con resolución nominal de 720p.
-- Ejecución local mediante runtime Triton (librería neurobrix).
-- No se dispone de confirmación sobre soporte de imagen-a-vídeo, vídeo-a-vídeo, control de cámara, tool calling, agentes, capacidades multilingües específicas ni modos de razonamiento.
+
+- Generación de vídeo a partir de texto (text-to-video) con resolución de 720p.
+- Pipeline registrado como `text-to-video` en Hugging Face.
+- Inferencia local con kernels optimizados en Triton mediante el runtime `neurobrix`.
+- Integración, en principio, con el ecosistema Diffusers, a juzgar por la nomenclatura `diffusers` del repositorio base.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni saber específico de dominios.
+- No se documentan capacidades de visión, audio, edición de vídeo por vídeo-a-vídeo ni image-to-video.
 
 ## Casos de uso
-- Prototipado de generación de vídeo en estaciones de trabajo locales: el modelo de 2B parámetros permite generar clips a 720p sin depender de APIs de pago, útil para equipos que necesitan iterar rápidamente sobre prompts de vídeo.
-- Investigación en difusión de vídeo: permite reproducir experimentos sobre la arquitectura SANA-Video con pesos conocidos y runtime Triton, facilitando estudios comparativos controlados.
-- Generación de material de storyboard y previsualización: para productoras y equipos de diseño que necesitan clips cortos de referencia antes de rodar o animar.
-- Integración en pipelines de creación de contenido automatizado: mediante la librería neurobrix, se puede orquestar la generación de vídeo dentro de flujos de producción de contenido para redes sociales o publicidad.
-- Pruebas de runtime Triton: útil para desarrolladores que quieren evaluar el rendimiento de kernels Triton aplicados a modelos de difusión de vídeo en su propio hardware.
-- Escenarios con requisitos de privacidad de datos: al ejecutarse localmente, los prompts y el material generado no salen de la infraestructura del usuario, adecuado para sectores con restricciones de confidencialidad.
+
+- **Generación de clips publicitarios a 720p en local**: el modelo permite producir piezas cortas a partir de descripciones textuales sin depender de servicios en la nube, gracias a que su tamaño de 2B reduce el requisito de VRAM y el empaquetado NBX optimiza la ejecución con kernels Triton.
+- **Prototipado de storyboards y previsionado**: equipos de producto o dirección artística pueden generar secuencias breves para validar guiones antes de la producción definitiva; el tamaño de 2B mantiene la latencia y el coste en GPU de consumo o de gama media.
+- **Generación de fondos y b-roll para producción audiovisual**: utilizable como material de relleno en edición y en piezas de vídeo internas; la resolución nativa de 720p encaja en flujos de edición estándar sin reescalado agresivo.
+- **Investigación en difusión de vídeo**: el repositorio incluye la etiqueta `local-inference`, por lo que sirve como base para experimentos de fine-tuning, ablaciones de muestreo o estudio de cuantizaciones sin levantar infraestructura de cluster.
+- **Contenido para redes y demostraciones técnicas**: apropiado para pruebas de pipelines de generación que requieren ejecución reproducible en una máquina propia, dado el carácter de repositorio gated que permite controlar el acceso.
+- **Aplicaciones educativas y demostraciones**: docentes y divulgadores pueden ejecutar el modelo en talleres de generación de vídeo en local con hardware asequible, algo difícil con alternativas de más de 10B de parámetros.
+- **Integración en pipelines automatizados con Diffusers**: la nomenclatura `diffusers` sugiere compatibilidad con el ecosistema de Hugging Face, lo que facilita enrollar el modelo en scripts de generación por lotes.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la información disponible. La ficha del repositorio no incluye métricas de calidad de vídeo (VBench u otras), ni comparativas de FVD, CLIP o latencia con modelos de la misma categoría.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explícita. Como referencia orientativa, el repositorio ocupa 18,4 GB, lo que sugiere requisitos de memoria elevados para la inferencia a 720p; la VRAM concreta dependerá del runtime y de la cuantización, no detallados.
-- GPU recomendadas: no disponible. El uso de Triton apunta a GPUs NVIDIA (A100, H100, RTX 4090, etc.), pero la información no confirma la lista de hardware soportado.
-- Cabe en GPU consumer: no confirmado; el tamaño de 18,4 GB del repo sugiere que un modelo de esta magnitud a 720p podría requerir GPUs de gama alta para memoria, pero no se confirma disponibilidad en GPUs consumer concretas.
-- Opciones de despliegue: inferencia local mediante la librería neurobrix con backend Triton; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI (son runtimes orientados a LLM, no a difusión de vídeo).
+
+- VRAM estimada: no disponible de forma explícita. Como referencia estructural, un modelo de difusión de 2B requiere del orden de decenas de GB si se ejecuta en precisión completa, pero la disponibilidad de cuantizaciones en el repositorio NBX no se documenta, por lo que no se puede acotar la cifra exacta.
+- GPUs recomendadas: no indicadas por el autor. Dado el tamaño de 2B y el uso de kernels Triton, se orienta a hardware con soporte CUDA razonablemente moderno, pero la información disponible no especifica modelos concretos como A100, H100 o RTX 4090.
+- ¿Cabe en GPU de consumo?: no disponible de forma determinada en la información proporcionada; el tamaño de 2B y la resolución 720p apuntan a que puede ejecutarse en GPUs de consumo con VRAM alta si el empaquetado NBX incluye las optimizaciones pertinentes, pero no hay confirmación en la información disponible.
+- Opciones de despliegue: el runtime `neurobrix` con backend Triton; el modelo base pertenece al ecosistema Diffusers, por lo que la ruta de despliegue alternativa sería Diffusers, sin confirmación en esta ficha. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplicables a modelos de difusión de vídeo en la práctica, salvo integraciones comunitarias de TGI para difusión que no se mencionan aquí).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone de datos cuantitativos de rendimiento en la información proporcionada. A continuación se comparan características disponibles de alternativas conocidas en la categoría de vídeo texto-a-vídeo:
 
-| Modelo | Parámetros | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto / resolucion | Licencia | Distribucion |
 |---|---|---|---|---|
-| SANA-Video_2B_720p_diffusers-nbx (este modelo) | 2B | Apache-2.0 | Gated en HF; runtime neurobrix/Triton | Derivado del base de Efficient-Large-Model |
-| Wan2.1 (Alibaba) | ~1.3B / 14B según variante (dato no confirmado en fuente) | Apache-2.0 (en variantes conocidas) | Pública en HF | Modelo popular de vídeo texto-a-vídeo; datos no verificados en esta búsqueda |
-| HunyuanVideo | No disponible | No disponible | No disponible | Alternativa conocida del ecosistema; datos no disponibles para esta comparación |
-| Open-Sora | No disponible | No disponible | No disponible | Proyecto abierto de generación de vídeo; datos no disponibles |
+| SANA-Video_2B_720p_diffusers-nbx (este) | 2B | 720p | Apache 2.0 | gated en Hugging Face, runtime `neurobrix` |
+| SANA-Video_2B_720p_diffusers (base) | 2B | 720p | Apache 2.0 (heredada) | modelo base de Efficient-Large-Model |
+| Otros modelos texto-a-video open source de gran tamano | mas de 10B en la mayoria de familias populares | hasta 720p o 1080p segun modelo | variable | no comparable de forma directa por ausencia de datos en la informacion disponible |
 
-Los datos de parámetros, licencia y disponibilidad de los modelos comparados no proceden de la búsqueda web de esta ficha y deben verificarse antes de usarse en decisiones técnicas.
+La comparativa se limita al modelo base directo, ya que la información proporcionada no incluye métricas ni especificaciones de competidores de la categoría. No debe interpretarse la tabla como ranking de rendimiento: no hay datos de benchmarks que sustenten una comparación cuantitativa.
 
 ## Limitaciones y advertencias
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos, lo que puede complicar la automatización de pipelines.
-- Licencia: el modelo base y este derivado declaran Apache-2.0, lo que en principio permite uso comercial, pero conviene revisar las condiciones específicas de acceso gated y verificar la licencia exacta de los componentes de SANA-Video.
-- Idiomas soportados no disponibles: no se puede asegurar un buen rendimiento con prompts en castellano u otros idiomas distintos del inglés.
-- Riesgo de alucinación y artefactos visuales: no hay datos de calidad publicados; los modelos de difusión de vídeo de 2B pueden presentar movimientos incoherentes o artefactos en escenas complejas.
-- Runtime propietario (neurobrix): la librería no es estándar (diffusers, ComfyUI, etc.), lo que puede limitar la portabilidad y la comunidad de soporte.
-- Datos de entrenamiento y sesgos no especificados: imposible evaluar sesgos conocidos a partir de la información disponible.
-- Requisitos de hardware no confirmados: el tamaño del repositorio (18,4 GB) sugiere necesidades de memoria altas; validar antes de planificar despliegues en hardware consumer.
+
+- **Acceso restringido**: el repositorio está en modo gated y requiere aceptar condiciones en Hugging Face antes de la descarga, lo que introduce fricción en entornos automatizados de CI/CD y en despliegue reproducible.
+- **Alucinación y coherencia temporal**: como todo modelo de difusión de vídeo, puede producir artefactos, incoherencias entre fotogramas y desviaciones respecto al prompt; la información disponible no detalla métricas ni limitaciones específicas al respecto.
+- **Sesgos**: no se documentan sesgos conocidos en la información proporcionada; al derivar de datos de entrenamiento amplios, son previsibles sesgos de representación y estereotipos culturales, pero no hay datos concretos.
+- **Idiomas**: no se declaran idiomas soportados. El idioma del prompt depende del codificador de texto del modelo base, no documentado aquí, por lo que la calidad en castellano no puede garantizarse.
+- **Licencia comercial**: la licencia es Apache 2.0, que permite uso comercial; sin embargo, conviene verificar las condiciones del modelo base de Efficient-Large-Model y las del propio acceso restringido de Neurobrix por si imponen requisitos adicionales.
+- **Caveat de producción**: el uso de un runtime propio (`neurobrix` con kernels Triton) implica dependencias no estándar frente al ecosistema PyTorch/Diffusers; se recomienda validar la portabilidad antes de integrarlo en pipelines críticos.
+- **Información escasa**: no hay datos de benchmarks, cuantizaciones, latencias ni hardware recomendado, lo que dificulta la evaluación objetiva del modelo sin pruebas propias.
 
 ## Enlaces
-- Modelo en Hugging Face (gated): https://huggingface.co/Neurobrix/SANA-Video_2B_720p_diffusers-nbx
-- Modelo base: https://huggingface.co/Efficient-Large-Model/SANA-Video_2B_720p_diffusers
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+
+- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/SANA-Video_2B_720p_diffusers-nbx
+- Modelo base (SANA-Video_2B_720p_diffusers): https://huggingface.co/Efficient-Large-Model/SANA-Video_2B_720p_diffusers (ruta inferida de la etiqueta `base_model`)
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios de código o demos.

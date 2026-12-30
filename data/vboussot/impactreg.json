@@ -5,7 +5,7 @@
   "author": "VBoussot",
   "url": "https://huggingface.co/VBoussot/ImpactReg",
   "created_at": "2025-11-20T08:58:58.000Z",
-  "updated_at": "2026-12-28T17:49:07.000Z",
+  "updated_at": "2026-12-29T14:19:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 14659,
+  "downloads_30d": 16119,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

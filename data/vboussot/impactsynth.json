@@ -5,7 +5,7 @@
   "author": "VBoussot",
   "url": "https://huggingface.co/VBoussot/ImpactSynth",
   "created_at": "2025-10-30T13:28:33.000Z",
-  "updated_at": "2026-12-28T16:19:17.000Z",
+  "updated_at": "2026-12-29T14:19:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 10433,
+  "downloads_30d": 12047,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

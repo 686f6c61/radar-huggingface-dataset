@@ -2,101 +2,104 @@
 
 ## Resumen
 
-`drbrentallenjensen-leather` es un ajuste fino (LoRA) del modelo base Qwen2.5-1.5B-Instruct, especializado en encuadernación histórica y manipulación de cuero para bibliotecas. Lo desarrolla Dr. Brent Allen Jensen dentro de la línea Deep Archives (Forgotten Crafts #4) de Radical Blueprinting Research, y se distribuye en formato GGUF para su uso directo con Ollama.
+drbrentallenjensen-leather es un modelo especialista de generacion de texto en ingles, afinado por Dr. Brent Allen Jensen (Radical Blueprinting Research) como cuarta entrega de la linea Forgotten Crafts del proyecto Deep Archives. Se construye sobre Qwen2.5-1.5B-Instruct mediante un ajuste LoRA (modulos q/v, rango 8, alpha 16) y se distribuye en formato GGUF para inferencia local. Su dominio es el cuero y la encuadernacion historica de bibliotecas: seleccion y prueba de pieles, curtido y deterioro, costura, encolado y estructura de encuadernacion, practicas de encuadernacion bibliotecaria y terminologia antigua de taller.
 
-El modelo responde preguntas sobre selección y pruebas de cuero, curtido y deterioro, costura y encuadernación, estructuras de encuadernación y reparación, y terminología histórica de taller. Su entrenamiento se basa en tres obras de dominio público: *Leather for Libraries* (1905), de E. Wyndham Hulme y colaboradores; *Notes on Bookbinding for Libraries* (1906), de John Cotton Dana; y *Manual of Library Bookbinding, Practical and Historical* (1910), de Henry T. Coutts y Geo. A. Stephen.
+El modelo se entrena sobre tres libros de dominio publico verificados que suman 131.367 palabras: *Leather for Libraries* (1905), de E. Wyndham Hulme y colaboradores; *Notes on Bookbinding for Libraries* (1906), de John Cotton Dana; y *Manual of Library Bookbinding, Practical and Historical* (1910), de Henry T. Coutts y Geo. A. Stephen. El autor reporta una mejora sustancial en respuestas directas frente al modelo base (longitud media de respuesta de unos 690 caracteres a unos 120) y un F1 en un examen sellado de 50 preguntas que pasa de 0,149 a 0,251.
 
-Es relevante por su enfoque de especialización vertical sobre documentación de dominio público y por su metodología de evaluación con conjunto sellado (el 15 % final de cada libro se reservó antes del entrenamiento). En el examen de 50 preguntas retenidas, el ajuste fino mejora el F1 de 0,149 a 0,251 y gana 38 de 50 comparaciones directas frente a su modelo base.
+Es relevante por su metodologia verificable: el 15% final de cada libro fuente se reserva antes del entrenamiento para construir un examen aislado, y el modelo se publica solo tras superarlo frente a su base. Ademas, ofrece un caso claro de ajuste de bajo coste (223 actualizaciones) sobre un modelo pequeno de 1,5B en formato GGUF, desplegable en CPU o en GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino con LoRA (q/v, r=8, alpha=16) sobre Qwen2.5-1.5B-Instruct |
-| Parametros totales | 1.543.714.304 (1,54 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio se distribuye en formato GGUF; no se especifican los niveles incluidos) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-1.5B-Instruct), ajuste LoRA en modulos q/v con rango 8 y alpha 16 |
+| Parametros totales | 1.543.714.304 (metadatos del Hub) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no se detalla en la model card; hereda la del modelo base) |
+| Tipos de cuantizacion | GGUF (niveles concretos no especificados en la model card) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,54 mil millones de parámetros, y aplica un ajuste fino LoRA con rango 8 y alpha 16 sobre las proyecciones de atención q/v. El entrenamiento consistió en 223 actualizaciones sobre un corpus de 131.367 palabras extraídas de tres libros de dominio público verificados sobre cuero y encuadernación bibliotecaria, publicados entre 1905 y 1910.
+El modelo parte de Qwen2.5-1.5B-Instruct y aplica un ajuste LoRA sobre los modulos de proyeccion q y v con rango 8 y alpha 16. El entrenamiento consistio en 223 actualizaciones sobre un corpus de 131.367 palabras extraido de tres libros de dominio publico dedicados al cuero y la encuadernacion bibliotecaria de principios del siglo XX: *Leather for Libraries* (1905), *Notes on Bookbinding for Libraries* (1906) y *Manual of Library Bookbinding, Practical and Historical* (1910). La model card no detalla la composicion del dataset mas alla de esas fuentes, ni el uso de tecnicas de RLHF o DPO adicionales; se asume que el modelo conserva el comportamiento conversacional del base.
 
-La innovación metodológica destacable es la evaluación con conjunto sellado: el último 15 % de cada libro fuente se reservó antes de iniciar el entrenamiento, de modo que ninguna respuesta del examen apareció en los datos de entrenamiento. El ajuste se realizó en diciembre de 2026. No se mencionan datos sobre RLHF, DPO u otras fases de alineación adicionales más allá del ajuste supervisado implícito en el proceso.
+La innovacion metodologica destacada es la construccion de un examen sellado: el 15% final de cada libro fuente se aparto antes de iniciar el entrenamiento para evitar fuga de datos, y el ajuste se valido frente al modelo base en 50 preguntas retenidas. Segun el autor, el modelo supera al base en 38 de 50 comparaciones directas (10 derrotas, 2 empates) y gana en todas las categorias evaluadas, con mejora especialmente marcada en procesos (0,133 a 0,262), terminos arcaicos (0,166 a 0,304) y cantidades (0,165 a 0,277). El F1 global pasa de 0,149 a 0,251. Los datos de entrenamiento y evaluacion corresponden a diciembre de 2026.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés sobre encuadernación histórica y cuero.
-- Respuesta a preguntas sobre selección y pruebas de cuero, curtido (incluido curtido al cromo), deterioro y conservación.
-- Explicación de procesos de costura, encuadernación y reparación de libros.
-- Conocimiento de especificaciones y prácticas de encuadernación para bibliotecas.
-- Terminología arcaica y nombres históricos del taller de encuadernación.
-- Manejo de cantidades y proporciones de recetas históricas.
-- Respuestas más directas y concisas que el modelo base: la longitud media de respuesta baja de unos 690 caracteres a unos 120 en el conjunto de examen.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
+- Generacion de texto conversacional en ingles centrada en cuero y encuadernacion historica.
+- Respuesta sobre seleccion, prueba y conservacion de pieles, curtido y deterioro del cuero.
+- Explicacion de procesos de costura, forwarded y encuadernacion, asi como estructuras de encuadernacion y reparacion.
+- Practicas y especificaciones de encuadernacion bibliotecaria de principios del siglo XX.
+- Terminologia arcaica de taller y nomenclatura historica del oficio.
+- Respuestas mas directas y concisas que su modelo base, con longitud media de unos 120 caracteres frente a unos 690 del base.
+- Capacidades conversacionales heredadas de Qwen2.5-1.5B-Instruct (instrucciones generales, preguntas y respuestas en ingles).
+- Soporte de tool calling y function calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la model card.
+- Capacidades multilingues: solo ingles; no se documentan otros idiomas.
+- Capacidades especiales: no documentadas (sin vision, audio ni modo de pensamiento).
 
 ## Casos de uso
 
-- Consulta de referencia para encuadernadores y restauradores que desean conocer terminología histórica de taller y procedimientos descritos en manuales de principios del siglo XX.
-- Digitalización y enriquecimiento de catálogos bibliotecarios: el modelo puede describir estructuras de encuadernación y prácticas de encuadernación bibliotecaria documentadas en las fuentes, útil para anotar registros de fondos antiguos.
-- Apoyo a proyectos de historia de las artes y oficios: respuestas rápidas sobre selección y pruebas de cuero y técnicas de costura y encuadernación en la tradición histórica.
-- Investigación en humanidades digitales: el modelo permite consultar en lenguaje natural tres obras de dominio público concretas sin revisar manualmente 131.367 palabras.
-- Generación de material didáctico o contextual de ficción histórica con una fuente curada de terminología y prácticas de taller; el ajuste LoRA sobre un modelo de 1,5B permite ejecutarlo en portátil.
-- Prototipado de asistentes de nicho con Ollama: el tamaño reducido del GGUF respecto a los ~1 GB del repositorio facilita desplegar un asistente local de consulta sobre un tema concreto.
-- Comparación experimental en investigación de ajustes finos: sirve como caso documentado de especialización LoRA sobre corpus pequeño (223 pasos) con evaluación por conjunto sellado.
+- Consulta de referencia para encuadernadores y restauradores: el modelo responde sobre seleccion de pieles, pruebas de calidad, curtido y deterioro con terminologia historica, util como apoyo documental para profesionales que trabajan con libros antiguos.
+- Documentacion y catalogacion de patrimonio bibliografico: permite describir tecnicas y materiales de encuadernacion del siglo XIX y principios del XX con el vocabulario de epoca, facilitando fichas tecnicas de fondos historicos.
+- Formacion en oficios historicos: sirve como tutor conversacional para explicar tecnicas de costura, forwarded y estructuras de encuadernacion heredadas de los manuales de biblioteca.
+- Asistente de investigacion humanistica: responde preguntas sobre practicas de encuadernacion bibliotecaria, especificaciones de licitaciones y nombres anticuados del oficio a partir de fuentes de dominio publico.
+- Demostracion educativa de ajuste fino especializado: por su tamano de 1,5B y formato GGUF, se usa como caso practico de LoRA sobre libros de dominio publico y de evaluacion con examen sellado.
+- Apoyo a guiones y contenidos sobre artesania historica: genera descripciones tecnicas de procesos de encuadernacion y materiales para divulgacion, museos o recreacion historica.
+- Inferencia local en entornos sin GPU: el GGUF permite ejecutarlo en portatiles o CPUs modestos mediante Ollama, util para demostraciones y prototipos de bajo coste.
 
 ## Benchmarks y rendimiento
 
-El autor publica los resultados de un examen sellado de 50 preguntas retenidas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Unica evaluacion publicada en la model card (examen sellado de 50 preguntas retenidas):
 
-| Métrica | Modelo base | Modelo ajustado |
+| Metrica | Base (Qwen2.5-1.5B-Instruct) | Fine-tuned |
 |---|---|---|
-| F1 medio en examen sellado (50 preguntas) | 0,149 | 0,251 |
-| Categoría de procesos | 0,133 | 0,262 |
-| Categoría de términos arcaicos | 0,166 | 0,304 |
-| Categoría de cantidades | 0,165 | 0,277 |
+| F1 global | 0,149 | 0,251 |
+| Categoria procesos | 0,133 | 0,262 |
+| Categoria terminos arcaicos | 0,166 | 0,304 |
+| Categoria cantidades | 0,165 | 0,277 |
+| Comparacion cara a cara (50 pares) | — | 38 victorias, 10 derrotas, 2 empates |
 
-| Comparación directa | Resultado |
-|---|---|
-| Victorias frente a su modelo base | 38 de 50 |
-| Derrotas | 10 de 50 |
-| Empates | 2 de 50 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Por el tamaño del modelo (1,54 mil millones de parámetros) y su formato GGUF, una cuantización de 4 bits ocuparía en torno a 1 GB de memoria, una de 8 bits en torno a 1,6-2 GB y FP16 en torno a 3-3,5 GB, aunque el autor no publica cifras concretas.
-- GPU recomendadas: no especificadas. Cualquier GPU con al menos 4 GB de VRAM debería poder ejecutar una cuantización de 4-8 bits de un modelo de 1,5B.
-- Compatibilidad con GPU de consumo: sí, por tamaño y por el hecho de estar en GGUF; cabe en tarjetas de consumo modernas, aunque la información disponible no lo confirma explícitamente.
-- Opciones de despliegue: Ollama, mediante `ollama run ambitionmagician/drbrentallenjensen-leather`; los tags del repositorio incluyen `endpoints_compatible`, lo que sugiere compatibilidad con API de endpoints tipo OpenAI. No se confirma soporte de vLLM, llama.cpp, TGI u otros motores.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 1.543.714.304 parametros, la carga en FP16 requiere unos 3,1 GB de pesos mas overhead de contexto; en cuantizaciones GGUF de 4 bits el peso ronda los 0,9-1,0 GB (tamano del repo: 1,0 GB).
+- GPU recomendadas: para FP16, una GPU con 4-6 GB de VRAM (GTX 1660, RTX 3050, T4); en cuantizacion de 4 bits cabe en GPUs de 2-3 GB.
+- Cabe en GPU de consumo: si, en cualquier GPU con 4 GB o mas en FP16 y en modelos basicos con 2 GB en 4 bits; tambien es viable en CPU.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-leather`), llama.cpp y cualquier runtime compatible con GGUF; la etiqueta `endpoints_compatible` indica compatibilidad con endpoints de inferencia del Hub. vLLM y TGI no aparecen mencionados en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-leather | 1,54 MRD | No disponible | Apache-2.0 | GGUF | Hugging Face + Ollama |
-| Qwen2.5-1.5B-Instruct (modelo base) | 1,54 MRD | No disponible en la ficha | Apache-2.0 | Safetensors, GGUF | Hugging Face |
-| drbrentallenjensen-woodwork (misma línea) | No disponible | No disponible | No disponible | GGUF | Hugging Face |
-| drbrentallenjensen-metalwork (misma línea) | No disponible | No disponible | No disponible | GGUF | Hugging Face |
+| drbrentallenjensen-leather | 1,54B | no disponible | F1 0,251 en examen sellado de dominio | Apache-2.0 | Hugging Face, Ollama |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | 1,54B | no disponible en esta ficha | F1 0,149 en el mismo examen | Apache-2.0 | Hugging Face |
+| drbrentallenjensen-woodwork (Forgotten Crafts #1) | no disponible | no disponible | evaluado con el mismo protocolo segun el autor | Apache-2.0 (linea Deep Archives) | Hugging Face, Ollama |
+| drbrentallenjensen-sewing (Forgotten Crafts #3) | no disponible | no disponible | evaluado con el mismo protocolo segun el autor | Apache-2.0 (linea Deep Archives) | Hugging Face, Ollama |
 
-La información disponible no incluye datos de otros modelos especializados en encuadernación o cuero. La comparación más directa disponible es con su propio modelo base y con los modelos del mismo autor en la línea Deep Archives, para los que no se publican fichas detalladas en la información proporcionada.
+No se dispone de comparativas con modelos especialistas de encuadernacion o cuero de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el entrenamiento usa únicamente tres libros de dominio público con sesgo geográfico (mayoritariamente británico y estadounidense) y temporal (1905-1910). No hay datos sobre sesgos específicos medidos.
-- Riesgo de alucinación: como todo modelo de 1,5B, puede generar respuestas plausibles pero incorrectas. Los resultados del examen sellado (F1 de 0,251) indican que, incluso ajustado, la precisión estricta sobre terminología y cantidades es moderada.
-- Advertencia de seguridad: las fuentes describen prácticas de 1905-1910 que incluyen curtido al cromo, compuestos arsenicales y de mercurio en recetas de la época y tintes y mordientes tóxicos. Todo lo que el modelo repita sobre estos temas es registro histórico, nunca consejo vigente; el autor lo advierte explícitamente.
-- Limitaciones de idioma: el modelo solo trabaja en inglés; la información disponible no documenta capacidad multilingüe.
-- Longitud de contexto: no disponible en la ficha. El ajuste se realizó sobre corpus cortos, pero no se indica el contexto configurado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, salvo cumplimiento de sus condiciones estándar (aviso de derechos de autor y licencia). El modelo base Qwen2.5-1.5B-Instruct también es Apache-2.0.
-- Uso en producción: hay que validar las salidas contra fuentes modernas antes de cualquier aplicación práctica en conservación o encuadernación real; el propio autor recomienda verificar cualquier dato crítico con fuentes primarias modernas.
+- El modelo reproduce practicas y recetas historicas que pueden ser peligrosas hoy: curtido al cromo con sales de cromo, compuestos arsenicales y de mercurio en recetas de epoca, y tintes y mordientes toxicos. Todo lo que repite sobre estas cuestiones es registro historico, nunca consejo actual.
+- Es un modelo pequeno (1,5B) entrenado sobre 131.367 palabras; su cobertura tematica se limita a las tres fuentes usadas y puede alucinar detalles fuera de ellas.
+- Las respuestas sobre materiales y procesos de epoca pueden no cumplir la normativa de seguridad actual; el autor recomienda verificar cualquier dato critico contra fuentes primarias modernas.
+- Solo soporta ingles; el rendimiento en otros idiomas non esta documentado.
+- No se documentan capacidades de tool calling, agentes o razonamiento multi-paso; no debe asumirse que las herede de forma fiable del modelo base.
+- La longitud de contexto no se especifica en la model card; conviene comprobar la del modelo base antes de integrarlo en produccion.
+- Las cifras de evaluacion las publica el propio autor y no han sido replicadas por terceros; el examen consta de solo 50 preguntas y un F1 de 0,251 indica precision modesta.
+- Licencia Apache-2.0: permite uso comercial, pero las advertencias de seguridad historica siguen aplicando.
+- El autor comercializa kits Pro con biblioteca, embeddings y ejemplos en una tienda externa; el modelo publicado es gratuito.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-leather
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Uso con Ollama: `ollama run ambitionmagician/drbrentallenjensen-leather`
-- Modelos de la línea Deep Archives mencionados en la model card: `ambitionmagician/drbrentallenjensen-woodwork`, `ambitionmagician/drbrentallenjensen-metalwork`, `ambitionmagician/drbrentallenjensen-sewing`, `ambitionmagician/drbrentallenjensen-chocolate`, `ambitionmagician/drbrentallenjensen-candy`, `ambitionmagician/drbrentallenjensen-old-recipes`, `ambitionmagician/drbrentallenjensen-chocolate-granite` (no se proporcionan URLs directas en la información disponible; se asume el mismo prefijo de organización en Hugging Face).
+- Tienda del autor (kits Pro): https://drbrentallenjensen.gumroad.com
+- Ejecucion con Ollama: `ollama run ambitionmagician/drbrentallenjensen-leather`
+- Papers, blogs y repos adicionales: no disponibles en la informacion proporcionada.

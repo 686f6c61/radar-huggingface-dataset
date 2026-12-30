@@ -2,49 +2,54 @@
 
 ## Resumen
 
-ivrit-whisper es una coleccion de conversiones al formato GGUF de los modelos Whisper de ivrit.ai, publicada por el usuario getwavery para su uso con transcribe.cpp 0.6.0, el motor empleado por Wavery Studio. El repositorio no entrena ningun modelo nuevo: redistribuye los pesos de ivrit-ai/whisper-large-v3 y ivrit-ai/whisper-large-v3-turbo, especializados en reconocimiento automatico del habla en hebreo, en cuantizacion Q6_K y con nombres de fichero versionados e inmutables.
+getwavery/ivrit-whisper es un repositorio de modelos de reconocimiento automático del habla (ASR) en formato GGUF, derivado de los modelos de Whisper de ivrit.ai especializados en hebreo: ivrit-ai/whisper-large-v3 y ivrit-ai/whisper-large-v3-turbo. La conversión y cuantización a 6 bits (Q6_K) la ha realizado el usuario getwavery para su uso con transcribe.cpp, una implementación en C/C++ orientada a la transcripción local.
 
-La relevancia practica esta en el empaquetado: convertir los pesos originales a GGUF permite ejecutar estos modelos de ASR en entornos ligeros (CPU o GPU de gama media) mediante transcribe.cpp, sin depender del stack completo de PyTorch. El repositorio incluye dos ficheros, uno derivado de la variante turbo (692.536.672 bytes) y otro de la variante large-v3 completa (1.297.129.920 bytes).
+La relevancia de esta ficha radica en que ofrece los modelos de ivrit.ai en un formato portable y cuantizado, lo que reduce el tamaño de los pesos (repositorio de 2,0 GB en total) y permite ejecutar la transcripción en entornos sin aceleradores de gama alta. Los modelos originales están publicados bajo licencia Apache 2.0 y están pensados para transcribir audio en hebreo, una combinación poco cubierta por los Whisper estándar.
 
-El modelo base declarado en los metadatos de Hugging Face suma 1.543.516.688 parametros, coherente con la arquitectura Whisper large-v3/turbo (encoder-decoder transformer con ~1,55 mil millones de parametros). La licencia es Apache 2.0, heredada de los modelos upstream.
+Conviene señalar que el autor advierte explícitamente de que esta conversión no ha sido reentrenada: los pesos son únicamente una conversión y cuantización, por lo que la salida puede diferir de la de los modelos originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3 / large-v3-turbo) |
-| Parametros totales | 1.543.516.688 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, propia de Whisper) |
-| Tipos de cuantizacion | Q6_K |
-| Idiomas soportados | no disponible en la ficha; los modelos upstream estan especializados en hebreo |
+| Arquitectura | Whisper (transformer encoder-decoder de ASR), segun los modelos base whisper-large-v3 y whisper-large-v3-turbo |
+| Parametros totales | 1.543.516.688 (metadatos del Hub; no disponible por fichero individual) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de audio de Whisper; la model card no indica duracion) |
+| Tipos de cuantizacion | Q6_K (6 bits), dos ficheros GGUF |
+| Idiomas soportados | no disponible (los modelos base de ivrit.ai estan especializados en hebreo; el Hub no lista idiomas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
+Ficheros incluidos:
+
+| Fichero | Modelo original | Precision |
+|---|---|---|
+| `ivrit-whisper-large-v3-turbo-Q6_K.gguf` | ivrit-ai/whisper-large-v3-turbo | Q6_K |
+| `ivrit-whisper-large-v3-Q6_K.gguf` | ivrit-ai/whisper-large-v3 | Q6_K |
+
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Whisper: un transformer encoder-decoder que procesa espectrogramas Mel de audio en ventanas de 30 segundos y genera transcripciones autoregresivas. La variante large-v3-turbo reduce el numero de capas del decoder respecto a large-v3, lo que disminuye el coste de inferencia a cambio de una ligera perdida de precision. Los modelos upstream de ivrit.ai fueron ajustados especificamente para hebreo; segun la informacion disponible, el proyecto ivrit.ai contaba con experiencia previa entrenando Whisper Large V2 con aproximadamente 200 horas de audio antes de abordar la variante Turbo.
+La arquitectura corresponde a Whisper, un modelo encoder-decoder basado en transformer para reconocimiento automático del habla, en la variante large-v3 y large-v3-turbo. El repositorio no ha realizado entrenamiento nuevo: se trata de una conversión de los pesos originales de ivrit.ai a GGUF y su cuantización a 6 bits (Q6_K) para transcribe.cpp.
 
-Esta publicacion no aporta entrenamiento propio: solo realiza la conversion a GGUF y la cuantizacion a Q6_K de los pesos ya entrenados por ivrit.ai. La model card indica que cada fichero es una version inmutable identificada por nombre y que cualquier reconversion se publicaria como un fichero nuevo con su propio hash SHA-256, lo que facilita la trazabilidad. No se documentan detalles sobre dataset de entrenamiento, uso de RLHF/DPO ni innovaciones tecnicas adicionales en esta ficha.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card solo indica que los modelos fueron creados por ivrit.ai, publicados bajo Apache 2.0, y que la cuantizacion puede producir transcripciones distintas a las de los originales.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) sobre audio, con salida de transcripcion de texto.
-- Especializacion en hebreo, heredada de los modelos ivrit-ai.
-- Ejecucion mediante transcribe.cpp 0.6.0, lo que permite inferencia en entornos C++ sin dependencia de Python.
-- Dos perfiles de modelo: turbo (mas rapido y ligero) y large-v3 (mayor calidad potencial).
-- No se documentan capacidades de traduccion, diarizacion, tool calling ni agentes en la informacion disponible.
-- No se documentan modos de razonamiento ni etiquetas think.
+- Reconocimiento automatico del habla (pipeline `automatic-speech-recognition`), orientado al hebreo segun los modelos base de ivrit.ai.
+- Transcripcion offline y local mediante transcribe.cpp, gracias al formato GGUF y a la libreria C/C++.
+- Dos variantes disponibles: large-v3 y large-v3-turbo, esta ultima pensada para un mayor rendimiento a igualdad de calidad aproximada.
+- Capacidad de ejecucion en entornos de recursos limitados por la cuantizacion Q6_K.
+- No se documentan soporte de tool calling, modo thinking, vision, audio generativo ni uso como agentes.
 
 ## Casos de uso
 
-- Transcripcion de reuniones en hebreo: el modelo large-v3 en Q6_K permite generar actas o resumenes a partir de grabaciones, con buena relacion calidad/tamano para uso en servidor.
-- Subtitulado de contenido audiovisual en hebreo: la variante turbo reduce el tiempo de procesado, adecuada para pipelines de generacion de subtitulos por lotes.
-- Integracion en aplicaciones de escritorio o moviles: al estar en GGUF y ejecutarse con transcribe.cpp, puede embeberse en software nativo sin stack de Python.
-- Archivado y busqueda de audio: transcripcion masiva de archivos historicos para indexacion y busqueda por texto.
-- Asistentes de voz en hebreo: transcripcion en tiempo casi real con la variante turbo en hardware modesto.
-- Investigacion en ASR para hebreo: punto de partida reproducible (con hashes SHA-256) para experimentos y comparativas.
-- Despliegue en entornos con recursos limitados: la cuantizacion Q6_K reduce el peso del modelo frente a los pesos originales en punto flotante.
+- Transcripcion de reuniones en hebreo en local: el modelo puede ejecutarse mediante transcribe.cpp en un portatil, sin envio de audio a terceros, gracias a los pesos GGUF cuantizados.
+- Subtitulado de contenido audiovisual en hebreo: procesado por lotes de ficheros de audio con la variante large-v3-turbo para equilibrar velocidad y precision.
+- Busqueda sobre archivos de audio: transcripcion previa de una biblioteca de grabaciones y indexacion del texto resultante para consultas posteriores.
+- Cumplimiento normativo y privacidad de datos: al funcionar de forma local y sin llamadas a APIs, resulta adecuado para grabar y transcribir llamadas o consultas con datos sensibles.
+- Integracion en pipeline de desarrollo de aplicaciones de voz: el formato GGUF permite embeber el motor en binarios C/C++ y construir interfaces de reconocimiento de comandos o dictado.
+- Prototipado y evaluacion rapida: comparar las variantes large-v3 y large-v3-turbo en un conjunto propio de audio en hebreo antes de fijar una arquitectura en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero turbo Q6_K ocupa 692.536.672 bytes (~0,69 GB) y el large-v3 Q6_K 1.297.129.920 bytes (~1,30 GB); la VRAM necesaria sera algo superior al tamano del fichero por buffers de activacion y contexto de audio.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cualquier GPU con 2-4 GB de VRAM libre deberia poder cargar los pesos.
-- GPU de consumo: por el tamano de los ficheros, es plausible su ejecucion en GPUs de consumo (por ejemplo, RTX 3060 o superiores), aunque no se confirma en la ficha.
-- Opciones de despliegue: transcribe.cpp 0.6.0 (motor objetivo declarado). No se indica compatibilidad con llama.cpp, Ollama, vLLM o TGI.
+- VRAM estimada: no disponible de forma explicita; con Q6_K y los 1.543.516.688 parametros de los metadatos, la carga de pesos ronda los 1,2 GB para large-v3-turbo y puede acercarse a 2-3 GB para large-v3 si el recuento corresponde a solo uno de los dos ficheros. Es una estimacion, no un dato del autor.
+- GPU recomendadas: no disponibles. Dado el reducido tamano de los pesos cuantizados, cualquier GPU con al menos 4-6 GB de VRAM es suficiente para inferencia; no se requieren A100 ni H100.
+- GPU de consumo: cabe previsiblemente en GPUs domesticas como RTX 3060 12 GB, RTX 4070 o RTX 4090. La model card no publica requisitos concretos.
+- Opciones de despliegue: transcribe.cpp (soporte principal de la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI, por lo que su compatibilidad no esta documentada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| getwavery/ivrit-whisper (este) | 1.543.516.688 | no disponible | Apache 2.0 | GGUF (Q6_K) | Conversion de ivrit-ai para transcribe.cpp |
-| ivrit-ai/whisper-large-v3 | no disponible | no disponible | Apache 2.0 | safetensors (upstream) | Modelo original en hebreo, requiere stack PyTorch |
-| ivrit-ai/whisper-large-v3-turbo | no disponible | no disponible | Apache 2.0 | safetensors (upstream) | Variante turbo del anterior, mas rapida |
-| openai/whisper-large-v3 | ~1,55 mil millones | ventana de 30 s | Apache 2.0 | safetensors | Modelo generalista multilingue de referencia |
+| getwavery/ivrit-whisper (GGUF Q6_K) | 1.543.516.688 (metadatos) | no disponible | no disponible (cuantizado) | Apache 2.0 | Hugging Face, transcribe.cpp |
+| ivrit-ai/whisper-large-v3 | ~1.550 M (Whisper large-v3) | ventana de audio de Whisper (no detallada en la fuente) | referencia original | Apache 2.0 | Hugging Face |
+| ivrit-ai/whisper-large-v3-turbo | ~809 M (Whisper large-v3-turbo) | ventana de audio de Whisper (no detallada) | variante mas rapida | Apache 2.0 | Hugging Face |
+
+No se dispone de otros modelos comparables de ASR especializados en hebreo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en hebreo; su rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
-- Al ser una conversion de pesos, hereda los sesgos y errores de los modelos ivrit-ai originales.
-- Riesgo de alucinacion en pasajes de audio con ruido, silencios o habla solapada, comun en modelos Whisper.
-- La ficha no documenta el dataset de entrenamiento ni evaluaciones, por lo que la calidad real en produccion debe validarse empiricamente.
-- Solo se ofrece cuantizacion Q6_K; no hay variantes Q4, Q5 u otras que reduzcan mas el tamano.
-- Compatibilidad limitada a transcribe.cpp 0.6.0 segun la model card; no se garantiza su uso con otros motores GGUF.
-- Licencia Apache 2.0 permite uso comercial, pero conviene conservar la atribucion a los autores originales de los pesos.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
+- Riesgo de degradacion por cuantizacion: el autor indica que la conversion no fue reentrenada y puede producir transcripciones distintas a las de los modelos originales.
+- Solapamiento entre ficheros: la model card enumera dos modelos base y dos ficheros GGUF, y los metadatos del Hub solo informan de un total de 1.543.516.688 parametros, por lo que no se puede verificar la asignacion exacta de parametros a cada fichero.
+- Idiomas: el Hub no publica lista de idiomas; la especializacion en hebreo se deduce de los modelos base de ivrit.ai.
+- Sesgos: no hay informacion sobre sesgos conocidos en la model card; al ser un modelo de ASR entrenado con datos de voz, puede degradarse con acentos, ruido o terminologia especifica no representada.
+- Alucinacion: los modelos Whisper son propensos a generar texto en segmentos silenciosos o ruidosos; este riesgo persiste tras la cuantizacion.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene conservar los avisos de atribucion a ivrit.ai y a getwavery.
+- Produccion: no hay benchmarks ni mediciones de latencia publicadas, por lo que cualquier despliegue en produccion requiere evaluacion propia sobre datos reales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/getwavery/ivrit-whisper
-- Modelo upstream turbo: https://huggingface.co/ivrit-ai/whisper-large-v3-turbo/tree/f33172a8c3c6efbc040a7200e00835257cac0447
-- Modelo upstream large-v3: https://huggingface.co/ivrit-ai/whisper-large-v3/tree/766847c9795b3b5cc0d42f8476199c711d5cee21
-- Motor transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Repositorio del modelo: https://huggingface.co/getwavery/ivrit-whisper
+- Modelo base (large-v3-turbo): https://huggingface.co/ivrit-ai/whisper-large-v3-turbo/tree/f33172a8c3c6efbc040a7200e00835257cac0447
+- Modelo base (large-v3): https://huggingface.co/ivrit-ai/whisper-large-v3/tree/766847c9795b3b5cc0d42f8476199c711d5cee21
+- Implementacion transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

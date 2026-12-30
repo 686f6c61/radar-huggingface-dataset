@@ -2,89 +2,98 @@
 
 ## Resumen
 
-Qwen3-Coder-30B-A3B-GeoRefine-C30-abl-GGUF es un artefacto GGUF experimental de precisión mixta creado por Tsotchke-Corporation a partir de Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated, una variante abliterada del Qwen3-Coder-30B-A3B-Instruct de Alibaba. El modelo conserva la arquitectura MoE de Qwen3-Coder con 30.532.122.624 parámetros totales en un único fichero de 18,59 GB, pensado para su ejecución en llama.cpp, Ollama y LM Studio.
+Qwen3-Coder-30B-A3B-GeoRefine-C30-abl-GGUF es una cuantizacion GGUF experimental y mixta de un modelo de codigo derivado de Qwen/Qwen3-Coder-30B-A3B-Instruct, pasando antes por la variante abliterated de huihui-ai. Lo publica Tsotchke-Corporation como parte de su archivo GeoRefine, con la etiqueta explicita de "Archive · Uncertified". El artefacto ocupa 17,31 GiB (18.587.950.144 bytes) en formato GGUF v3 con 579 tensores y 47 entradas de metadatos.
 
-La característica diferencial del artefacto es su mezcla de cuantizaciones: el 85,42 % de los elementos lógicos usa Q4_K, el 11,57 % Q6_K, el 2,97 % Q8_0 y el 0,04 % F32, lo que permite reducir el peso manteniendo los tensores más sensibles en mayor precisión. El autor lo publica explícitamente como candidato no certificado, sin garantías de equivalencia funcional con el modelo base ni de capacidades concretas.
+Se trata de un modelo MoE (mezcla de expertos) de 30.532.122.624 parametros totales, orientado a generacion de codigo, tareas agenticas y conversacion, con soporte para llama.cpp, LM Studio y Ollama. Su relevancia es limitada pero concreta: permite ejecutar localmente un modelo de codigo de clase 30B en GPU de consumo de 24 GB gracias a la cuantizacion mixta, aunque el propio autor advierte de que no existe certificacion de capacidad, seguridad ni equivalencia con el modelo padre.
 
-Su relevancia radica en que ofrece una versión sin censura (abliterated) y con cuantización mixta de un modelo de código de 30B con activaciones de 3B, orientada a flujos agénticos y de generación de código en hardware de consumo, aunque su naturaleza experimental exige validación propia antes de usarlo en producción.
+La ficha debe leerse con cautela: los datos de arquitectura y entrenamiento disponibles proceden de los metadatos del Hub y de la model card del artefacto GGUF, no de documentacion tecnica completa del modelo original. Todo lo que no aparece explicitamente se marca como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 MoE (transformer con mezcla de expertos), etiqueta `qwen3_moe` |
+| Arquitectura | Transformer MoE (tag `qwen3_moe`); detalles internos no disponibles |
 | Parametros totales | 30.532.122.624 |
-| Parametros activos | No disponible en la informacion proporcionada (el nombre del modelo indica 3B activos) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Mezcla: Q4_K (85,42 % de elementos), Q6_K (11,57 %), Q8_0 (2,97 %), F32 (0,04 %) |
-| Idiomas soportados | Ingles, chino y multilingue |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF v3, 579 tensores, 47 entradas de metadatos, alineacion de 32 bytes |
+| Parametros activos | no disponible en la informacion proporcionada (la nomenclatura A3B del modelo padre sugiere ~3B activos, dato no verificado aqui) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Mixta: Q4_K (85,42% de elementos logicos), Q6_K (11,57%), Q8_0 (2,97%), F32 (0,042%); etiquetada como Q4_K en el nombre del fichero |
+| Idiomas soportados | en, zh, multilingual |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF v3 (18.587.950.144 bytes, 579 tensores, 47 metadatos, alineacion 32 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una cuantizacion lossy de precision mixta derivada de `huihui-ai/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated` (revision `b84c58d52ac44041774fe9542e1943e4d971b5f4`), que a su vez parte de `Qwen/Qwen3-Coder-30B-A3B-Instruct`. La arquitectura subyacente es Qwen3 MoE, con 30.532.122.624 parametros totales y una distribucion de tensores que, segun el autor, corresponde a F32 241, Q8_0 192, Q4_K 129 y Q6_K 17 tensores.
+El artefacto es una cuantizacion GGUF de tipo mixto sobre un modelo de arquitectura `qwen3_moe`. La distribucion de tipos de tensor, segun el enum oficial de GGML, es: 241 tensores F32, 192 Q8_0, 129 Q4_K y 17 Q6_K. Por numero de elementos logicos, Q4_K domina con 26.080.968.704 elementos (85,4214%), seguido de Q6_K con 3.532.390.400 (11,5694%), Q8_0 con 905.969.664 (2,9673%) y F32 con 12.793.856 (0,0419%). El nombre del fichero usa Q4_K por ser el tipo cuantizado con mayor cantidad de elementos logicos, aunque Q8_0 es el mas frecuente por numero de tensores.
 
-El autor declara que el fichero GGUF emplea una mezcla de tipos: Q4_K concentra el mayor numero de elementos logicos (26.080.968.704), seguido de Q6_K (3.532.390.400), Q8_0 (905.969.664) y F32 (12.793.856). El nombre del fichero registra Q4_K por ser el tipo cuantizado dominante por elementos, aunque Q8_0 es el mas frecuente por numero de tensores. No se documentan en la informacion disponible los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO; la componente abliterated procede del modelo padre de huihui-ai, cuyo procedimiento de entrenamiento tampoco se detalla.
+No se dispone de informacion sobre tokens de entrenamiento, composicion del dataset, fases de RLHF o DPO, ni sobre innovaciones tecnicas del modelo base Qwen3-Coder-30B-A3B-Instruct. La model card del artefacto no describe el entrenamiento del modelo, solo la identidad del artefacto y los limites de evidencia. Consta que el modelo padre inmediato es huihui-ai/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated (revision b84c58d52ac44041774fe9542e1943e4d971b5f4), que a su vez deriva de Qwen/Qwen3-Coder-30B-A3B-Instruct; la variante abliterated implica una modificacion orientada a reducir los rechazos del modelo, pero no se detalla la metodologia aplicada. La cuantizacion se genero con imatrix segun los tags del repositorio.
 
 ## Capacidades
 
-- Generacion de texto y codigo, heredada de la familia Qwen3-Coder.
-- Capacidades agénticas y de razonamiento multi-paso, segun las etiquetas `agentic` del repositorio.
-- Soporte multilingue con enfasis en ingles y chino.
-- Ejecucion en runtimes GGUF: llama.cpp, Ollama y LM Studio.
-- Variante abliterated orientada a reducir rechazos en las respuestas.
-- No se documentan en la informacion disponible capacidades de vision, audio, tool calling ni modo de razonamiento explicito; deben verificarse en el modelo base Qwen3-Coder-30B-A3B-Instruct.
+- Generacion de codigo y asistencia a la programacion, segun los tags `code`, `coding` y `qwen3-coder`.
+- Tareas agenticas y conversacionales, segun los tags `agentic`, `text-generation` y `conversational`.
+- Multilingue: el Hub declara en, zh y multilingual.
+- Al ser una variante abliterated, el comportamiento esperado es una tasa reducida de rechazos; no existe certificacion que lo cuantifique en este artefacto.
+- No se documentan capacidades especificas de tool calling, function calling, modo thinking, vision o audio en la informacion disponible.
+- No hay evaluaciones de capacidad publicadas para este artefacto: la model card indica explicitamente que el estado de certificacion es "uncertified" y que las pruebas de comportamiento, SAE y de runtime estan "UNTESTED".
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo puede integrarse en editores o flujos CLI mediante llama.cpp u Ollama para autocompletado y explicacion de fragmentos de codigo, aprovechando el formato GGUF y el tamano manejable en GPU de consumo.
-- Generacion de codigo en pipelines de desarrollo: al estar orientado a tareas de programacion, puede emplearse para generar pruebas unitarias, refactorizaciones o scripts a partir de especificaciones, siempre con revision humana por su caracter experimental.
-- Prototipado de agentes: las etiquetas `agentic` sugieren uso en bucles de razonamiento multi-paso; puede servir para experimentar con agentes que planifican y ejecutan tareas de codigo en entornos controlados.
-- Evaluacion de cuantizaciones mixtas: el artefacto permite estudiar el impacto de combinar Q4_K, Q6_K y Q8_0 en un mismo modelo MoE, comparando calidad y velocidad frente a cuantizaciones uniformes.
-- Despliegue en estaciones de trabajo sin conexion: al ser un GGUF autocontenido de 18,59 GB, puede ejecutarse en equipos sin acceso a la nube, util en entornos con requisitos de confidencialidad.
-- Investigacion sobre modelos abliterated: sirve para analizar el comportamiento de variantes sin censura en tareas de generacion de codigo, con las advertencias de seguridad correspondientes.
-- Chat tecnico multilingue: con soporte de ingles y chino, puede emplearse en conversaciones tecnicas bilingues en entornos de desarrollo.
+- Autocompletado y generacion de codigo en local: el modelo puede ejecutarse con llama.cpp u Ollama en una GPU de 24 GB, lo que permite integrarlo en un IDE o pipeline personal sin depender de APIs externas; la cuantizacion Q4_K reduce el peso a 17,31 GiB.
+- Prototipado de agentes de codigo con requisitos bajos de censura: la variante abliterated reduce rechazos en tareas de generacion de codigo de seguridad, pentesting o analisis de vulnerabilidades, aunque su comportamiento no esta certificado.
+- Refactorizacion y explicacion de codigo en repositorios locales: puede usarse como asistente conversacional en LM Studio para revisar fragmentos por lotes, siempre que el desarrollador valide las salidas por el riesgo de alucinacion.
+- Evaluacion comparativa de cuantizaciones: al ser un GGUF mixto con desglose exacto de tipos de tensor, sirve como referencia para medir el impacto de Q4_K frente a Q6_K en tareas de codigo, dado que el propio autor no ha publicado resultados numericos.
+- Generacion de scripts y snippets en entornos sin conectividad: al empaquetarse en un unico fichero GGUF de 17,31 GiB, puede desplegarse en estaciones de trabajo aisladas y verificarse localmente con `verify_artifact.py`.
+- Traduccion y asistencia bilingue en/zh en tareas tecnicas: el Hub declara soporte para ingles y chino, adecuado para generar documentacion tecnica en ambos idiomas en equipos con GPU de consumo.
+- Investigacion sobre ablacion y alineacion: util como pretexto experimental para comparar el comportamiento de un modelo de codigo abliterated frente al original, aunque el artefacto no aporta certificacion SAE ni de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no existe una evaluacion completa de capacidades ni certificacion SAE, y que los resultados proxy numericos historicos no constituyen pruebas de capacidad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del artefacto indica que no existe evaluacion de capacidad completa, que no hay certificacion SAE y que los resultados numericos historicos de proxy no constituyen pruebas de capacidad PASS.
+
+| Benchmark | Este modelo | Referencia |
+|---|---|---|
+| MMLU | no disponible | no disponible |
+| HumanEval | no disponible | no disponible |
+| GSM8K | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF ocupa 18,59 GB; con overhead de contexto y KV cache se recomienda al menos 24 GB de VRAM para ejecucion completa en GPU.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB) o superiores; A100 y H100 para mayor margen y throughput.
-- Cabe en GPU de consumo de 24 GB con cuantizacion Q4_K mixta; en GPUs de 16 GB requeriria descarga parcial a CPU o contextos reducidos.
-- Opciones de despliegue: llama.cpp, Ollama y LM Studio, segun las etiquetas del repositorio; tambien es compatible con endpoints.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el autor senala que la cualificacion en runtime no ha sido probada.
+- VRAM estimada para inferencia: el fichero pesa 17,31 GiB, por lo que se necesita al menos ~18-20 GB de VRAM para cargarlo completamente en GPU; con offload parcial a CPU seria viable en tarjetas de 16 GB o inferiores, con latencia mayor.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB), RTX 3090/3090 Ti (24 GB), A6000 (48 GB), L40S (48 GB), A100 (40/80 GB) o H100 (80 GB); estas ultimas sobran para esta cuantizacion.
+- Cabe en GPU de consumo de 24 GB (RTX 4090, RTX 3090); no se documenta en la informacion disponible si cabe en GPUs de 16 GB sin offload.
+- Opciones de despliegue soportadas segun los tags del Hub: llama.cpp, LM Studio, Ollama y, en general, runtimes GGUF compatibles.
+- Latencia y throughput estimados: no disponible; la model card indica que la cualificacion de runtime esta sin probar.
+- Herramienta de verificacion: `python3 verify_artifact.py --artifact <ruta>` con buffer de streaming de 8 MiB para comprobar el SHA-256 y el tamano.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
 |---|---|---|---|---|---|
-| Qwen3-Coder-30B-A3B-GeoRefine-C30-abl-GGUF | 30,53B totales (MoE) | No disponible | Apache-2.0 | GGUF mixto Q4_K/Q6_K/Q8_0/F32 | Experimental, no certificado, abliterated |
-| Qwen/Qwen3-Coder-30B-A3B-Instruct | 30,53B totales (MoE) | No disponible | Apache-2.0 | Safetensors (original) | Modelo base oficial de Alibaba |
-| huihui-ai/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated | 30,53B totales (MoE) | No disponible | Apache-2.0 | Safetensors | Padre directo, variante abliterated |
+| Qwen3-Coder-30B-A3B-GeoRefine-C30-abl-GGUF | 30,53B (MoE) | no disponible | GGUF v3 (17,31 GiB) | apache-2.0 | Experimental, no certificado |
+| Qwen3-Coder-30B-A3B-Instruct | 30,53B (MoE) | no disponible | safetensors (BF16) | Apache 2.0 | Modelo base oficial |
+| Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated | 30,53B (MoE) | no disponible | safetensors | Apache 2.0 | Variante abliterated no oficial |
+| Selenite-Qwen3.8-27B-Facet | 27B (no MoE) | no disponible | .glcu (BW16), 20,94 GB | no disponible | Certificado sin perdidas (SAE >= 0,975) |
 
-La comparativa se limita a los modelos referenciados en la informacion disponible; no se dispone de datos de rendimiento para establecer diferencias cuantitativas.
+Los datos de contexto y benchmark de los modelos comparables no aparecen en la informacion proporcionada. La diferencia clave frente a sus padres es el formato: los originales estan en safetensors en precision completa, mientras que este artefacto es una cuantizacion GGUF para ejecucion local, con perdida de precision y sin garantia de equivalencia con el modelo padre.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental y no certificado: el autor no garantiza equivalencia con el modelo padre ni capacidades concretas.
-- Cuantizacion lossy de precision mixta: puede degradar la calidad frente al modelo original en safetensors.
-- Variante abliterated: reduce los rechazos, lo que incrementa el riesgo de generar contenido inapropiado o inseguro; requiere filtros y supervision en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones que lo cuantifiquen.
-- Cualificacion en runtime no probada: el comportamiento en llama.cpp, Ollama o LM Studio no esta verificado por el autor.
-- Longitud de contexto no documentada en la informacion disponible; debe consultarse en el modelo base.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Licencia Apache-2.0 permisiva para uso comercial, pero el caracter experimental y la componente abliterated aconsejan revision legal y de seguridad antes de desplegarlo.
+- El artefacto se publica como "experimental y uncertified": no hay pruebas de comportamiento, SAE ni de runtime. No se garantiza equivalencia con el modelo padre ni se transfieren notas de capacitacion.
+- La cuantizacion es con perdida (Q4_K en el 85% de los elementos); puede degradar el rendimiento en tareas de codigo y razonamiento respecto al modelo en BF16, aunque no hay mediciones publicadas.
+- La variante abliterated reduce los rechazos, con riesgos de sesgo y de contenido inapropiado; no hay evaluaciones de seguridad publicadas.
+- El modelo siendo de codigo tiene un riesgo importante de alucinacion de APIs, funciones o dependencias; no se recomienda uso en produccion sin validacion humana.
+- La longitud de contexto no esta documentada en la informacion disponible; no se debe asumir un valor concreto sin consultar la documentacion del modelo base Qwen3-Coder-30B-A3B-Instruct.
+- La licencia Apache 2.0 permite uso comercial, pero el autor del artefacto no emite garantia alguna y declara el estado "Archive". Procede revisar tambien la licencia del modelo base en el Hub.
+- El nombre del fichero se refiere a Q4_K por mayor cantidad de elementos, pero incluye Q6_K (11,57%), Q8_0 (2,97%) y F32 (0,042%) distribuidos por tensores; el comportamiento real es mixto y puede ser mas cercano a una Q4_K_M que a una Q4_K estandar.
+- La model card no detalla la composicion de datos ni los idiomas exactos cubiertos por el modelo original.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Tsotchke-Corporation/Qwen3-Coder-30B-A3B-GeoRefine-C30-abl-GGUF
-- Modelo padre abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
-- Coleccion Selenite-Qwen4-35B-A3B: https://huggingface.co/collections/Tsotchke-Corporation/selenite-qwen4-35b-a3b-6b21835578928de6f579d9d7
-- Coleccion Selenite-Qwen3.8-27B: https://huggingface.co/collections/Tsotchke-Corporation/selenite-qwen38-27b-6b2183548286e6dede91dad6
-- Coleccion Selenite Clear: https://huggingface.co/collections/Tsotchke-Corporation/selenite-clear-bit-exact-lossless-6b218353034ac9b7321ed056
-- Coleccion Selenite Facet: https://huggingface.co/collections/Tsotchke-Corporation/selenite-facet-certified-lossless-6b2183537564a803f36f1af0
+- Modelo base inmediato: https://huggingface.co/huihui-ai/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated
+- Modelo original: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+- Linea Selenite (Clear): https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Clear
+- Linea Selenite (Abliterated-Clear): https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Abliterated-Clear
+- Linea Selenite (Facet): https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Facet
+- Linea Selenite (Abliterated-Facet): https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Abliterated-Facet
+- Repositorio de codigo y paper: no disponible en la informacion proporcionada.

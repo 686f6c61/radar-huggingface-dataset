@@ -2,76 +2,103 @@
 
 ## Resumen
 
-mmBERT-small-aligned es un ajuste fino (fine-tuning) del modelo codificador jhu-clsp/mmBERT-small, publicado por el usuario agentlans en Hugging Face. Se trata de un encoder multilingüe de arquitectura ModernBERT con 140.493.696 parámetros, orientado a la generación de embeddings de texto para tareas de similitud semántica y recuperación multilingüe.
+`agentlans/mmBERT-small-aligned` es un modelo de embeddings multilingües obtenido mediante ajuste fino (fine-tuning) de `jhu-clsp/mmBERT-small`, un encoder de la familia ModernBERT desarrollado por el JHU Center for Language and Speech Processing. El autor, `agentlans`, lo ha entrenado sobre el dataset propio `agentlans/multilingual-triplets` con el objetivo de alinear representaciones entre idiomas: las traducciones reales deben producir similitud coseno alta y las parejas no traducidas similitud baja.
 
-El modelo está diseñado para alinear representaciones entre textos de distintos idiomas: la model card muestra pares de traducciones coincidentes (match) y no coincidentes (mismatch) evaluados mediante similitud de embeddings, con puntuaciones que separan claramente ambos grupos (por ejemplo, 0,9153 para un par ruso-inglés coincidente frente a -0,3214 para un par no coincidente). Esta capacidad es relevante para búsqueda cross-lingüe, deduplicación de corpus y sistemas de recomendación de contenido multilingüe.
+El modelo resuelve una tarea concreta de similitud semántica multilingüe: detectar si dos textos en idiomas distintos son equivalentes (pares de frases, nombres de entidad, pasajes cortos). Con 140.493.696 parámetros y un repositorio de 0,6 GB en safetensors, es un encoder compacto orientado a producción con `sentence-transformers` y compatible con Text Embeddings Inference (TIE).
 
-El modelo se distribuye bajo licencia MIT en formato safetensors, con un tamaño de repositorio de 0,6 GB. Es un modelo derivado de un encoder pequeño y eficiente, pensado para despliegues con requisitos de cómputo moderados.
+Su relevancia radica en la especialización: en lugar de un embedding multilingüe genérico, ofrece una señal calibrada para verificación de traducciones y recuperación entre idiomas, con licencia MIT y despliegue estándar en el ecosistema Hugging Face. Es un lanzamiento muy reciente (creado el 27 de diciembre de 2026) con 53 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) |
+| Arquitectura | Encoder transformer ModernBERT (base `jhu-clsp/mmBERT-small`) |
 | Parametros totales | 140.493.696 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones GGUF ni ONNX) |
+| Idiomas soportados | multilingüe (etiqueta `multilingual`; lista concreta no disponible) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jhu-clsp/mmBERT-small, un encoder de la familia ModernBERT desarrollada por el grupo JHU-CLSP. ModernBERT introduce mejoras sobre el transformer encoder clásico: atención optimizada con RoPE, capas de normalización modernas y una arquitectura más eficiente que permite procesar contextos más largos con menor coste computacional. El modelo base mmBERT está entrenado de forma multilingüe sobre decenas de idiomas.
+El modelo parte de `jhu-clsp/mmBERT-small`, un encoder de la familia ModernBERT (arquitectura transformer con atención de contexto largo y mejoras de eficiencia respecto a BERT clásico) y lo ajusta para la tarea de similitud de frases (`sentence-similarity`). El pipeline es `sentence-transformers`, por lo que la salida es un vector de embedding por texto, pensado para normalizarse y compararse con producto escalar (similitud coseno).
 
-El ajuste fino realizado por agentlans (mmBERT-small-aligned) parece orientado a la alineación de embeddings entre idiomas, presumiblemente mediante entrenamiento con pares de traducciones (contrastive learning o similar). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO; estos datos no están disponibles.
+El entrenamiento se realizó sobre `agentlans/multilingual-triplets`, un dataset de tripletas (ancla, positiva, negativa) que combina nombres de entidades traducidos de Wikipedia, frases de Tatoeba y pasajes cortos de FineTranslations. No se documenta en la model card el número total de tokens de entrenamiento, la composición exacta del dataset, ni el uso de RLHF/DPO; al tratarse de un modelo de embeddings, la optimización es de tipo contrastivo (triplet loss o equivalente), aunque el detalle de la función de pérdida no está especificado. No se mencionan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de embeddings de texto multilingüe para similitud semántica.
-- Alineación cross-lingüe: textos equivalentes en distintos idiomas obtienen puntuaciones de similitud altas (ejemplos con más de 0,85 en pares coincidentes).
-- Discriminación de pares no relacionados: textos no equivalentes obtienen puntuaciones bajas o negativas (por ejemplo, -0,3214).
-- Soporte de textos de longitud variable, incluyendo párrafos largos (la model card muestra un ejemplo con un texto extenso en inglés y su traducción en swahili).
-- No se documentan capacidades de generación de texto, tool calling, agentes ni visión; al ser un encoder, su uso se limita a representaciones y clasificación.
+- Generación de embeddings de texto multilingües para similitud semántica y búsqueda.
+- Alineación entre idiomas: puntúa alto en pares que son traducción real y bajo en pares no relacionados.
+- Verificación de traducciones automáticas (puntuación coseno por par).
+- Recuperación cross-lingual (búsqueda de fragmentos equivalentes en otro idioma).
+- Deduplicación y agrupación de textos en múltiples idiomas.
+- Compatibilidad con `sentence-transformers` y con Text Embeddings Inference para despliegue.
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No soporta tool calling, agentes ni razonamiento multi-paso (es un encoder de embeddings, no un modelo generativo).
+- No se documentan capacidades de visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Búsqueda cross-lingüe: indexar documentos en un idioma y recuperarlos con consultas en otro, usando la similitud de embeddings como criterio de ranking. El modelo está específicamente alineado para que traducciones equivalentes queden próximas en el espacio vectorial.
-- Deduplicación de corpus multilingüe: detectar documentos duplicados o casi duplicados en distintos idiomas (por ejemplo, artículos de Wikipedia traducidos) comparando embeddings con un umbral de similitud.
-- Sistemas de recomendación de contenido: emparejar noticias, productos o entradas de catálogo entre idiomas para ofrecer resultados relevantes a usuarios en su lengua.
-- Clasificación de pares de textos: determinar si dos fragmentos son traducciones o paráfrasis entre sí, útil en control de calidad de datasets de traducción automática.
-- Detección de cambios de tema o coherencia en conversaciones: usar la similitud entre mensajes consecutivos para segmentar diálogos multilingües.
-- Análisis de datos de crowdsourcing: agrupar respuestas abiertas en distintos idiomas que expresan la misma opinión.
-- Evaluación de traducciones automáticas: comparar la salida de un sistema de traducción con referencias humanas mediante similitud semántica en lugar de métricas léxicas.
+- Verificación de traducciones automáticas: dado un par (original, traducción), calcular la similitud coseno con `normalize_embeddings=True` y aplicar un umbral para marcar pares sospechosos. Los ejemplos de la model card muestran puntuaciones de ~0,72–0,92 para pares correctos y de ~-0,32 a 0,34 para pares no relacionados.
+- Control de calidad en memorias de traducción: alinear segmentos nuevos con una base existente multilingüe para detectar traducciones duplicadas o incoherentes antes de publicar.
+- Recuperación cross-lingual en buscadores internos: indexar documentos en un idioma y consultar en otro, usando el embedding como espacio compartido para el ranking top-k.
+- Deduplicación de catálogos de entidades: los nombres de entidades de Wikipedia en distintos idiomas se agrupan por similitud de embedding, reduciendo duplicados en bases de conocimiento.
+- Moderación de contenido multilingüe: comparar mensajes entrantes con una lista de referencia de frases problemáticas traducidas a varios idiomas.
+- Construcción de datasets paralelos: filtrar automáticamente pares de Tatoeba o corpus de traducción para quedarse solo con los que superan un umbral de similitud.
+- Clustering semántico de tickets de soporte en varios idiomas: agrupar peticiones equivalentes en diferentes lenguas para asignarlas al mismo equipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye ejemplos cualitativos de puntuaciones de similitud (Tablas 1 y 2) y una figura de evaluación con curva ROC y AUC, pero sin valores numéricos concretos ni comparación con otros modelos.
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MIRACL, MTEB, etc.). Sí publica una evaluación sobre 20.000 pares del split de test con métricas de clasificador (curva ROC, AUC) y distribuciones de puntuación, pero los valores numéricos de AUC no aparecen en el texto proporcionado.
+
+Ejemplos de puntuaciones coseno publicadas en la model card:
+
+| Tipo de par | Ejemplo (resumen) | Puntuación |
+|---|---|---|
+| Match | "I almost never lie." / "Neredeyse hiç yalan söylemem." | 0,7712 |
+| Match | "His parents invited me to dinner." / "Onun ebeveynleri beni yemeğe davet etti." | 0,8568 |
+| Match | "Том хлопнул дверью..." / "Tom slammed the door..." | 0,9153 |
+| Match | "Milovali svoje deti." / "Они любили своих детей." | 0,8814 |
+| Mismatch | "Naruto: Shippuden (musim 13)" / "قوز بيضة" | 0,1967 |
+| Mismatch | "דוד איגנטוב" / "Ziarat" | 0,1427 |
+| Mismatch | "It was the first of the one thousand cranes..." / "Tom hűséges." | -0,3214 |
+| Mismatch | "Где он это слышал?" / "גם אני יודע לרכוב" | 0,0081 |
+
+No se han publicado resultados de benchmarks en la información disponible más allá de estos ejemplos y la figura ROC.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 140 millones de parámetros en fp32, aproximadamente 0,56 GB de pesos; en fp16, unos 0,28 GB. La memoria total necesaria depende del tamaño del batch y de la longitud de secuencia.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 3050, RTX 4060) es suficiente para inferencia en fp16; para batches grandes o contextos largos se recomienda RTX 3090/4090 o GPUs de datacenter (A10, A100, H100).
-- Cabe en GPU consumer: sí, con holgura.
-- Opciones de despliegue: al ser un encoder basado en safetensors, puede servirse con bibliotecas como Transformers, sentence-transformers, vLLM (soporte de encoders), TGI o mediante exportación a ONNX para CPU.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 140,5 M de parámetros en safetensors (0,6 GB de repo), la inferencia en fp32 ocupa en torno a 0,6–0,8 GB de VRAM; en fp16/bf16, aproximadamente 0,3–0,4 GB. No se documentan versiones cuantizadas GGUF/ONNX, por lo que la estimación es sobre los pesos en safetensors.
+- GPU recomendadas: cualquier GPU con >= 1 GB de VRAM libre; RTX 3060, RTX 4090, A100 y H100 son suficientes y sobradas. También cabe en CPU para lotes pequeños.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4060, RTX 4090).
+- Opciones de despliegue: `sentence-transformers` (biblioteca nativa del modelo), Text Embeddings Inference (TIE) y endpoints de Hugging Face (tag `endpoints_compatible`). No se documenta compatibilidad con llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| agentlans/mmBERT-small-aligned | 140,5 M | no disponible | MIT | Hugging Face |
-| jhu-clsp/mmBERT-small (base) | 140,5 M | no disponible | no disponible en esta ficha | Hugging Face |
-| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | 118 M | 512 tokens | Apache 2.0 | Hugging Face |
-| intfloat/multilingual-e5-small | 118 M | 512 tokens | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `agentlans/mmBERT-small-aligned` | 140,5 M | no disponible | sentence-similarity multilingüe alineada | MIT | Hugging Face, TIE, endpoints |
+| `jhu-clsp/mmBERT-small` (base) | no disponible en la info | no disponible | encoder multilingüe ModernBERT | no disponible | Hugging Face |
+| `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | ~118 M (referencia externa no incluida en la búsqueda) | 128 tokens (referencia externa) | sentence-similarity multilingüe | Apache 2.0 (referencia externa) | Hugging Face |
+| `intfloat/multilingual-e5-small` | ~118 M (referencia externa) | 512 tokens (referencia externa) | sentence-similarity multilingüe | MIT (referencia externa) | Hugging Face |
 
-Nota: los datos de los modelos comparables provienen de conocimiento general y no de la información proporcionada en esta búsqueda; deben verificarse en sus respectivas model cards.
+Nota: las filas de modelos alternativos no provienen de la información proporcionada en la búsqueda; se incluyen solo como referencia de categoría y deben verificarse antes de citarlas. Los datos no disponibles de esta ficha se indican explícitamente en las secciones anteriores.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles explícitamente, aunque al derivar de un modelo multilingüe entrenado con datos web es previsible que herede sesgos culturales y lingüísticos del corpus de entrenamiento.
-- Riesgo de alucinación: al ser un modelo de embeddings y no generativo, no produce texto; el riesgo se limita a representaciones sesgadas o inexactas para dominios especializados.
-- Limitaciones de contexto o idioma: no se ha documentado la longitud máxima de contexto ni la lista exacta de idiomas soportados. Los ejemplos de la model card incluyen inglés, turco, árabe, ruso, swahili, bengalí, persa, eslovaco, kannada y tifinagh, entre otros, pero sin confirmación oficial del alcance.
-- Restricciones de licencia: MIT permite uso comercial, modificación y redistribución con atribución. Debe revisarse también la licencia del modelo base jhu-clsp/mmBERT-small, que no se especifica en esta ficha.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad. La ausencia de benchmarks numéricos y de documentación sobre el proceso de alineación limita la confianza para despliegues críticos. Se recomienda evaluar con datos propios antes de adoptarlo.
+- Sesgos: al estar entrenado con Tatoeba, Wikipedia y FineTranslations, hereda la distribución y sesgos de esos corpus; no se documenta un análisis de sesgos.
+- Riesgo de alucinación: no aplica de la misma forma que en modelos generativos, pero el umbral de similitud debe calibrarse por idioma y dominio; los ejemplos muestran solapamiento entre la puntuación más baja de un match (0,7200) y la más alta de un mismatch (0,3435), por lo que un umbral fijo es arriesgado.
+- Limitaciones de contexto o idioma: la lista de idiomas no está publicada; la model card solo indica `multilingual`. La longitud máxima de secuencia no se documenta, aunque los ejemplos incluyen pasajes largos.
+- Restricciones de licencia: licencia MIT, uso comercial permitido; debe conservarse el aviso de copyright original de `jhu-clsp/mmBERT-small` y de `agentlans/mmBERT-small-aligned`.
+- Caveats para producción: el modelo es muy reciente (0 likes, 53 descargas) y no tiene validación comunitaria extensa; no se publican benchmarks MTEB ni un umbral recomendado de similitud, por lo que es necesario evaluar localmente antes de desplegar.
+- No es un modelo generativo: no puede usarse para chat ni para responder preguntas; solo produce embeddings.
+
+## Enlaces
+
+- Modelo en Hugging Face: https://huggingface.co/agentlans/mmBERT-small-aligned
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
+- Dataset de entrenamiento: https://huggingface.co/datasets/agentlans/multilingual-triplets
+- Figura de estadísticas (referenciada en la model card): `Figures.svg` en el repositorio del modelo.

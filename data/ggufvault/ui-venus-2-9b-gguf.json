@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/UI-Venus-2-9B-GGUF",
   "created_at": "2026-12-27T09:54:26.000Z",
-  "updated_at": "2026-12-28T19:37:53.000Z",
+  "updated_at": "2026-12-29T21:14:37.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 843,
+  "downloads_30d": 889,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",
@@ -57,5 +57,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Verif Avis 2 - impots.gouv.fr",
+      "url": "https://www.impots.gouv.fr/verifavis2-api/front",
+      "snippet": "Bienvenue sur le service de vérification des avis Le service permet de vérifier qu'il s'agit du dernier avis d'impôt sur les revenus. …"
+    }
+  ]
 }

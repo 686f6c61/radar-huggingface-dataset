@@ -2,106 +2,103 @@
 
 ## Resumen
 
-nano-edge-tts-standalone es un modelo de síntesis de voz (text-to-speech) de 3,27 millones de parámetros desarrollado por drmhse, destilado a partir de Kokoro-82M sin ejecutar ninguna de sus redes ni instalar su software. Sustituye tanto el decodificador como el lado de texto del modelo original: de Kokoro solo conserva datos (el vocabulario de fonemas, las 28 voces inglesas y el front end de texto), mientras que todo lo aprendido es nuevo. El resultado es un sistema TTS que corre a 175,8 veces tiempo real en un solo hilo de CPU y pesa 13 MB en disco.
+nano-edge-tts-standalone es un modelo de síntesis de voz (text-to-speech) para inglés desarrollado por el usuario drmhse, destilado por destilación de conocimiento a partir de Kokoro-82M. Reduce los 82 millones de parámetros del modelo original a 3,26 millones (aproximadamente 1/25) y produce audio a 24 kHz manteniendo las 28 voces americanas y británicas de Kokoro. El modelo completo, con las 28 voces incluidas, ocupa 3,6 MB.
 
-La relevancia del modelo está en su eficiencia extrema para despliegue en el borde: frente a los 81,8 millones de parámetros y 327 MB de Kokoro-82M, esta versión reduce el cómputo en un factor de 28 a 31 veces manteniendo una calidad cercana (UTMOS 4,487 frente a 4,51 del original). Emplea una arquitectura híbrida de análisis armónico-más-ruido (harmonic-plus-noise) con un mapper y un renderer que fijan ganancias por frecuencia sobre un tren de pulsos y ruido blanco, sintetizando el audio mediante dos STFT inversas sin que ninguna red opere a la frecuencia de audio.
+Su relevancia radica en la eficiencia: el autor reporta 217× tiempo real en un único núcleo de Apple M4, 42× tiempo real en una pestaña de navegador mediante WebAssembly, y 6 ms hasta el primer audio en una RTX A4000. Se distribuye con motores independientes para línea de comandos, navegador, Node, Python (solo NumPy), C/C++/Rust/Go/Swift/Zig y CUDA, lo que permite inferencia totalmente offline en CPU, ARM64, navegador y GPU sin servidor.
 
-La versión 2.4 (la actual) incorpora una mejora de naturalidad mediante un micro-ajuste de F0 de 513 parámetros y aspiración reforzada en la banda de 1 a 4 kHz. El modelo está publicado bajo licencia Apache 2.0, soporta únicamente inglés y se distribuye en formato PyTorch y ONNX con código reproducible para reconstruirlo desde cero.
+El repositorio tiene 1.977 descargas y 11 likes, con licencia Apache 2.0 y actualización el 29 de diciembre de 2026. Está pensado para despliegue en el borde (edge) y aplicaciones donde el tamaño y la latencia importan más que la fidelidad absoluta de la voz.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS hibrido harmonic-plus-noise con DDSP; lado de texto + mapper (80 fps) + renderer (160 fps) con dos STFT inversas |
-| Parametros totales | 3,27 M (lado de texto 1,52 M, mapper 0,96 M, renderer 0,79 M, micro-F0 513) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos de 13 MB; exportacion ONNX disponible) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Red neuronal de síntesis de voz (destilada de Kokoro-82M; detalles internos no disponibles) |
+| Parametros totales | 3,26 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS; procesa texto de longitud variable, sin ventana declarada) |
+| Tipos de cuantizacion | No disponible (pesos en ONNX; no se listan variantes de cuantización) |
+| Idiomas soportados | Inglés (variedades americana y británica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (checkpoints), ONNX |
+| Formato de pesos | ONNX (el repositorio incluye también binarios ejecutables y librerías; tamaño total del repo 1,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una destilación de conocimiento de Kokoro-82M que reemplaza por completo las redes del original. El lado de texto (1,52 M de parámetros) convierte fonemas, las etiquetas de categoría gramatical de sus palabras y el vector de voz en features, duraciones, pitch y energía. Un mapper (0,96 M) a 80 frames por segundo y un renderer (0,79 M) a 160 frames por segundo fijan ganancias por frecuencia sobre un tren de pulsos y sobre ruido blanco; dos STFT inversas generan el audio final, de modo que ninguna red neuronal opera a la frecuencia de audio. La versión 2.4 añade un micro-ajuste de F0 de 513 parámetros (suavizado sobre 62 ms y supervisado contra el espaciado armónico de pitch de Kokoro) antes del tren de pulsos, junto con aspiración reforzada en la banda media de 1 a 4 kHz y ventanas ponderadas por voces expresivas.
+El modelo es el resultado de una destilación de conocimiento de Kokoro-82M a una red de 3,26 millones de parámetros. La model card no detalla la topología interna (capas, dimensiones, mecanismo de atención o componente vocoder), pero sí indica que conserva las 28 voces de Kokoro y su calidad medida mediante puntuación automática de naturalidad. El audio de salida es a 24 kHz.
 
-El entrenamiento se realizó mediante destilación desde Kokoro-82M sin ejecutar sus redes ni instalar su software (misaki, spaCy, espeak-ng). El autor publica la cadena de entrenamiento completa con cada checkpoint, sus argumentos y registros, además del código exacto y un script que va de libros públicos a estos pesos. La evaluación se realizó sobre 60 frases no vistas de tres libros no usados en ningún conjunto de entrenamiento, con 4.806 objetivos de palabras difíciles en 27 voces y sobre los cuatro conjuntos ingleses del Open TTS Leaderboard.
+No se especifican en la información disponible el número de tokens o horas de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. El autor enfatiza que el paquete incluye diccionarios de pronunciación (la mayor parte del tamaño descargado: 9 MB en versión compacta o 19 MB en versión completa en navegador; 31-36 MB en binarios de escritorio), y que el motor de inferencia ocupa menos de 1 MB (4 MB en CUDA).
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en inglés con 28 voces predefinidas.
-- Generación de audio por streaming mediante `tts.stream()`, que entrega el audio en bloques mientras el resto se renderiza (primer bloque de una frase de 4 s en unos 12 ms en un hilo de CPU).
-- Síntesis por lotes (batched synthesis).
-- Inferencia en CPU, GPU CUDA y Apple GPUs (MPS).
-- Reproducibilidad determinista: la misma semilla produce el mismo audio en todos los dispositivos.
-- Envoltorio compatible con `transformers`.
-- Exportación a ONNX Runtime.
-- No soporta tool calling, agentes, visión ni audio de entrada; es exclusivamente TTS.
+- Síntesis de voz en inglés a 24 kHz con 28 voces americanas y británicas (por ejemplo af_heart, am_michael, bf_emma, am_fenrir, bm_george, af_bella).
+- Normalización de texto con números, importes, horas, direcciones de correo y unidades (se muestran ejemplos con teléfonos, horas, temperaturas y tiempos de receta).
+- Inferencia en tiempo real y streaming (42× tiempo real en navegador; 217× en un núcleo M4).
+- Ejecución offline sin servidor en múltiples plataformas: macOS Apple silicon, Linux x86-64, Linux ARM64, Windows e Intel Mac.
+- Despliegue en WebAssembly para navegador (paquete npm de 9 MB, cacheado tras la primera carga).
+- Uso desde línea de comandos (`nano6`), Python (solo NumPy), Node, C/C++/Rust/Go/Swift/Zig y librería CUDA para GPU Nvidia.
+- Procesamiento de textos largos aprovechando todos los núcleos de CPU (un M4 de diez núcleos genera una hora de audio en 6 segundos).
+- No se documentan capacidades de clonación de voz, control de emoción, multilingüismo ni tool calling.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones de borde: el modelo cabe en 13 MB y corre a 175,8 veces tiempo real en un solo hilo de CPU, por lo que puede integrarse en dispositivos con recursos limitados (Raspberry Pi, móviles, sistemas embebidos) para narrar texto sin conexión.
-- Accesibilidad: conversión de texto a voz para lectores de pantalla y aplicaciones de asistencia a personas con discapacidad visual, con latencia de milisegundos y sin dependencia de servicios en la nube.
-- Asistentes de voz interactivos: la síntesis por streaming permite empezar a reproducir audio en unos 12 ms tras la primera frase, adecuado para diálogos conversacionales de baja latencia.
-- Generación de audiolibros y pódcasts: síntesis por lotes de pasajes largos con 28 voces distintas, con un coste computacional mínimo en CPU.
-- Pruebas automatizadas de pipelines de audio: al ser determinista por semilla y ligero, sirve para generar fixtures de audio reproducibles en CI/CD.
-- Sistemas de navegación y avisos hablados en vehículos o kioscos sin conectividad, donde el reducido consumo de memoria (0,60 GB de pico con ONNX Runtime incluyendo el front end) es determinante.
-- Investigación en destilación de modelos: la cadena de entrenamiento y los scripts publicados permiten reproducir el proceso completo desde libros públicos hasta los pesos finales.
+- Lectura de documentos y libros en local: el binario `nano6` acepta un fichero de texto (`-f chapter.txt`) y genera un WAV completo; útil para convertir capítulos o informes en audio sin conexión y sin coste de API.
+- Accesibilidad web: el paquete WebAssembly de 9 MB permite leer en voz alta contenido de una página en el propio navegador del usuario, sin enviar texto a ningún servidor, lo que reduce riesgos de privacidad.
+- Asistencia por voz en aplicaciones de escritorio: integración mediante la librería C desde aplicaciones nativas en C, C++, Rust, Go, Swift o Zig para generar avisos o respuestas habladas con latencia de milisegundos.
+- Automatización de tareas con scripts y cron: uso desde línea de comandos o pipes (`echo ... | ./nano6 -o - | ffplay`) para anuncios de estado, alertas de monitorización o resúmenes periódicos en servidores Linux ARM64 (Raspberry Pi 5, AWS Graviton2).
+- Sistemas embebidos y dispositivos de borde: con 3,6 MB de modelo y motor inferior a 1 MB, cabe en dispositivos con recursos muy limitados donde no es viable un TTS en la nube ni un modelo de 82 M.
+- Servicios de backend en Python: `nano6.py` solo requiere NumPy, por lo que puede incrustarse en un backend sin dependencias pesadas para generar locuciones bajo demanda con la librería CUDA si hay GPU Nvidia.
+- Prototipado y pruebas de UX: el playground web del autor permite probar voces y entradas (teléfonos, horas, recetas) antes de integrar el modelo en producción.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Kokoro-82M | v2.0 | v2.4 (esta) |
-|---|---:|---:|---:|
-| Parametros aprendidos | 81,8 M | 3,27 M | 3,27 M |
-| Pesos en disco | 327 MB | 13 MB | 13 MB |
-| Factor de tiempo real, 1 hilo CPU (PyTorch) | 0,1415 | 0,0048 (29x mas rapido) | 0,0050 (28x mas rapido) |
-| Factor de tiempo real, 1 hilo CPU (ONNX Runtime) | no disponible | no disponible | 0,0045 (31x mas rapido) |
-| Memoria pico con front end (PyTorch) | 1,78 GB | 0,60 GB | 0,71 GB |
-| Memoria pico con front end (ONNX Runtime) | no disponible | no disponible | 0,60 GB |
-| Errores de palabra Whisper small.en, 60 frases no vistas | 36 | 39 | 35 |
-| Palabras dificiles acertadas, dos reconocedores, 27 voces | 81,8 % | 59,3 % | 78,9 % |
-| Open TTS Leaderboard EN, error de palabra / UTMOS | 0,66 % / 4,51 | 0,77 % / 4,441 | 0,68 % / 4,487 |
+La model card no incluye tablas numéricas de benchmarks estándar (tipo MMLU o similares, que no aplican a un modelo TTS). Sí aporta métricas de rendimiento declaradas por el autor:
 
-Los datos de Kokoro corresponden a la version 1.7.0 publicada en el leaderboard y medidos en otro hardware; los de este modelo se ejecutaron localmente en un hilo de CPU.
+| Metrica | Valor |
+|---|---|
+| Tamano del modelo con 28 voces | 3,6 MB |
+| Velocidad en un nucleo Apple M4 | 217× tiempo real |
+| Velocidad en pestana de navegador | 42× tiempo real |
+| Latencia hasta el primer audio (RTX A4000) | 6 ms |
+| Una hora de audio en M4 de 10 nucleos | 6 s |
+| Una hora de audio en un nucleo de portatil | 17 s |
+| Comparacion con Kokoro-82M | Igual puntuacion automatica de naturalidad (sin valor numerico publicado) |
+| Diccionarios compactos vs completos | 264 de 25.600 palabras mal reconocidas frente a 259 |
+
+No se han publicado resultados de benchmarks estandarizados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en CPU; en GPU el modelo es tan pequeno (13 MB de pesos) que la VRAM necesaria es marginal, dominada por el front end.
-- Memoria pico: 0,71 GB con PyTorch y 0,60 GB con ONNX Runtime, incluyendo el front end.
-- GPU recomendadas: cualquier GPU CUDA moderna sirve; el modelo tambien corre en Apple Silicon via MPS. No requiere A100 ni H100.
-- Cabe holgadamente en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) e incluso en CPU de un solo hilo.
-- Opciones de despliegue: PyTorch nativo, ONNX Runtime, envoltorio de `transformers`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tamano).
-- Latencia: primer bloque de una frase de 4 s en unos 12 ms en un hilo de CPU (23 ms la frase completa); unos 20 ms en GPU CUDA. Throughput de 175,8 veces tiempo real en CPU.
+- VRAM estimada: el modelo pesa 3,6 MB (pesos ONNX) y el motor CUDA 4 MB; el consumo de VRAM no se detalla, pero es despreciable frente a cualquier GPU moderna (el resto del espacio lo ocupan los diccionarios de pronunciación, 9-19 MB).
+- GPU recomendadas: RTX A4000 (6 ms hasta el primer audio según el autor); no se listan otras GPU, aunque la librería CUDA es genérica para Nvidia.
+- CPU: funciona en CPU sin GPU. En Apple M4 alcanza 217× tiempo real por núcleo; en navegador 42×; en Raspberry Pi 5 y AWS Graviton2 está soportado el binario ARM64.
+- Cabe en cualquier GPU de consumo (incluso en CPU y en navegador), dado el tamaño de 3,6 MB.
+- Opciones de despliegue: binario `nano6` (macOS Apple silicon, Linux x86-64, Linux ARM64, Windows), paquete npm con WebAssembly, `nano6.py` con NumPy, librería C, librería CUDA; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo TTS de este tipo).
+- Latencia y throughput: 6 ms hasta el primer audio en RTX A4000; 217× tiempo real en un núcleo M4; 42× en navegador; una hora de audio en 6 segundos con diez núcleos M4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Pesos | Licencia | Idioma | Calidad (UTMOS) | Software externo |
-|---|---:|---:|---|---|---:|---|
-| nano-edge-tts-standalone v2.4 | 3,27 M | 13 MB | Apache 2.0 | en | 4,487 | ninguno |
-| Kokoro-82M | 81,8 M | 327 MB | Apache 2.0 | en (multiples) | 4,51 | misaki, spaCy, espeak-ng |
-| nano-edge-tts v1 | 30,2 M | no disponible | no disponible | en | no disponible | no disponible |
+| Modelo | Parametros | Contexto / audio | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| nano-edge-tts-standalone | 3,26 M | 24 kHz, inglés (28 voces) | Apache 2.0 | Hugging Face, npm, binarios | Destilado de Kokoro-82M; 3,6 MB |
+| Kokoro-82M | 82 M | 24 kHz, inglés (28 voces) | Apache 2.0 | Hugging Face | Modelo base; 25× más grande; misma naturalidad reportada |
+| Otros TTS locales (Piper, Coqui, etc.) | No disponible | No disponible | No disponible | No disponible | No se incluyen datos en la información proporcionada |
 
-Frente a Kokoro-82M, este modelo ofrece una calidad ligeramente inferior (UTMOS 4,487 frente a 4,51) pero con 25 veces menos parametros, 25 veces menos peso en disco, 28 veces mas velocidad en CPU y sin dependencias de software externo. La version v1 del propio autor (30,2 M) queda superada en eficiencia y en acierto de palabras dificiles (78,9 % frente a 59,3 %).
+La única comparativa con datos explícitos en la model card es frente a Kokoro-82M: nano-edge-tts conserva las 28 voces y, según el autor, iguala la puntuación automática de naturalidad con 1/25 de los parámetros.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues.
-- La calidad, medida por UTMOS, es ligeramente inferior a la de Kokoro-82M (4,487 frente a 4,51), aunque la brecha se ha reducido a la mitad en la version 2.4.
-- El acierto en palabras dificiles (78,9 %) sigue por debajo del 81,8 % de Kokoro, con confusiones en sonidos raros como /ɔɪ/ y pares como "voices"/"vices".
-- El error de palabra en el Open TTS Leaderboard (0,68 %) es ligeramente superior al de Kokoro (0,66 %).
-- No se han documentado sesgos especificos ni riesgos de alucinacion en la informacion disponible; al ser un modelo TTS, el riesgo principal es la mala pronunciacion o la omision de palabras.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de las voces derivadas de Kokoro.
-- El front end de texto solo esta disponible para ingles; la version 2.4 depende de un micro-ajuste de F0 que puede requerir validacion adicional en voces no incluidas en las 28 predefinidas.
-- El modelo no acepta audio de entrada ni realiza otras tareas distintas de la sintesis de voz.
+- Solo inglés (americano y británico); no se declara soporte para otros idiomas, lo que impide usarlo directamente en castellano.
+- La calidad se evalúa mediante puntuación automática de naturalidad: no se aportan métricas perceptuales (MOS) humanas ni comparaciones con sistemas de mayor tamaño.
+- Los diccionarios compactos (9 MB) producen más errores en palabras poco comunes que los completos (19 MB): 264 frente a 259 palabras mal reconocidas de 25.600 en la prueba del autor, con diferencias en nombres raros.
+- El repositorio es de un autor individual (drmhse) con 11 likes y 1.977 descargas; conviene validar estabilidad y mantenimiento antes de usarlo en producción.
+- No se documentan sesgos de voz, control de emoción, clonación de voz ni gestión de textos fuera de dominio; la pronunciación de nombres propios y extranjerismos puede fallar.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Kokoro-82M debe verificarse igualmente (también Apache 2.0 según la información disponible).
+- El código de los motores se distribuye como binarios y paquetes (npm, librería C, CUDA); revisar compatibilidad de versiones (macOS 12+, AVX2, glibc 2.17+ en Linux).
+- El modelo está etiquetado con `custom_code`, por lo que puede requerir código personalizado al cargarse en algunos entornos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/drmhse/nano-edge-tts-standalone
+- Modelo en Hugging Face: https://huggingface.co/drmhse/nano-edge-tts-standalone
 - Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Version anterior nano-edge-tts v1: https://huggingface.co/drmhse/nano-edge-tts
-- Paper (PDF): paper/paper.pdf (dentro del repositorio)
-- Codigo de reconstruccion: code/ (dentro del repositorio)
-- Cadena de entrenamiento: chain/ (dentro del repositorio)
-- Resultados crudos: results/ (dentro del repositorio)
-- Open TTS Leaderboard: https://huggingface.co/spaces/hf-audio/open_tts_leaderboard
-- Tags de versiones: https://huggingface.co/drmhse/nano-edge-tts-standalone/tree/v2.3, https://huggingface.co/drmhse/nano-edge-tts-standalone/tree/v2.2, https://huggingface.co/drmhse/nano-edge-tts-standalone/tree/v2.1, https://huggingface.co/drmhse/nano-edge-tts-standalone/tree/v2.0
+- Playground web: https://www.drmhse.com/projects/nano-edge-tts/
+- Binario macOS Apple silicon: https://huggingface.co/drmhse/nano-edge-tts-standalone/resolve/main/bin/darwin-aarch64/nano6
+- Muestras de audio: https://huggingface.co/drmhse/nano-edge-tts-standalone/resolve/main/samples/

@@ -5,7 +5,7 @@
   "author": "Thox-ai",
   "url": "https://huggingface.co/Thox-ai/thox-device-models",
   "created_at": "2026-08-26T04:46:13.000Z",
-  "updated_at": "2026-12-23T16:59:47.000Z",
+  "updated_at": "2026-12-30T02:37:14.000Z",
   "license": "mixed-see-per-model-cards",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -32,6 +32,7 @@
     "meshstack",
     "thoxos",
     "conversational",
+    "model-bundle",
     "text-generation",
     "en",
     "license:other",
@@ -61,5 +62,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "The Role of Multi-Factor Authentication (MFA) in Securing Bank …",
+      "url": "https://www.banksiteservices.com/multi-factor-authentication-mfa-security-bank-websites/",
+      "snippet": "May 13, 2025 · Mobile banking apps, in particular, benefit from MFA by incorporating device-based authentication, such as biometric …"
+    }
+  ]
 }

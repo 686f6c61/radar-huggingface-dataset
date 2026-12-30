@@ -2,103 +2,98 @@
 
 ## Resumen
 
-`qwen-go-selfplay-dev-base-a` es un experimento de investigación publicado por el usuario de Hugging Face BurnyCoder que aplica aprendizaje por refuerzo mediante auto-juego (self-play) con búsqueda en árbol de Monte Carlo (MCTS) sobre el modelo base Qwen/Qwen3.5-0.8B-Base, con el objetivo de que el modelo aprenda a jugar al Go. El problema que aborda es concretamente la pregunta experimental de si un modelo de lenguaje afinado con RL por auto-juego puede superar a su propio checkpoint inicial cuando ambos jugadores disponen de la misma búsqueda, probando los dos colores y repitiendo la mayoría de victorias en aperturas nuevas.
+`BurnyCoder/qwen-go-selfplay-dev-base-a` es un checkpoint experimental de un estudio de aprendizaje por refuerzo auto-jugado (self-play) para el juego del Go, desarrollado por el usuario BurnyCoder. No es un modelo nuevo: es un ajuste fino mediante LoRA sobre `Qwen/Qwen3.5-0.8B-Base`, un transformer de 0,8 mil millones de parámetros de la familia Qwen, que se emplea aquí como red de políticas y valores al estilo AlphaZero, con búsqueda en árbol Monte Carlo (MCTS) para seleccionar jugadas.
 
-Es relevante porque se trata de un repositorio de desarrollo, no de un modelo listo para producción: el propio autor indica que se han entrenado 3 ejecuciones de desarrollo y que 0 de 180 ejecuciones del estudio han sido evaluadas (0/60 iniciales, 0/120 diferidas). El único registro liberado es `dev-control-base-A-03`, con 48 actualizaciones de optimizador y 32 partidas en 62,1 minutos de tiempo de bloque registrado, con puntuaciones de partida pendientes de verificación.
+El proyecto investiga si un modelo de lenguaje pequeño puede aprender a jugar al Go con RL puro y explicaciones en inglés, y si el entrenamiento mejora su rendimiento frente a su propio punto de partida con búsqueda idéntica. El checkpoint corresponde a la variante "base A" del experimento principal con probabilidades de tokens en inglés: acumula 4 actualizaciones de AdamW sobre los parámetros LoRA y 31 de 32 partidas de auto-juego completadas (880 movimientos, 14.080 simulaciones MCTS).
 
-Las dimensiones del modelo base son las de Qwen3.5-0.8B-Base (aproximadamente 0,8 mil millones de parámetros); el experimento no utiliza la parte de visión del modelo original y los pesos se exportan como tensores de texto personalizados para un reproductor específico, no en formatos estándar como safetensors o GGUF. El tamaño del repositorio figura como 0,0 GB en el momento de la consulta.
+Es relevante ahora como artefacto de investigación abierto (Apache 2.0) que documenta de forma inusualmente transparente el estado de un experimento interrumpido: no hay partidas cara a cara con este jugador, el entrenamiento está pospuesto y no existe fecha de reanudación. Para desarrolladores e investigadores, sirve como referencia metodológica y como punto de partida reproducible, no como jugador de Go listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-0.8B-Base); se usa únicamente la torre de texto, sin la parte de visión |
-| Parametros totales | Aproximadamente 0,8 mil millones (modelo base Qwen3.5-0.8B-Base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se exportan como tensores de texto personalizados) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (base Qwen/Qwen3.5-0.8B-Base) con adaptadores LoRA para RL |
+| Parametros totales | 0,8 B (modelo base); parámetros LoRA no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el experimento usa explicaciones en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Tensores de texto personalizados por carpeta de ejecución; las variantes LoRA y solo-cabezas requieren el original congelado indicado |
-| Pipeline | reinforcement-learning |
-| Dataset de entrenamiento | BurnyCoder/qwen-go-selfplay |
-| Modelo base | Qwen/Qwen3.5-0.8B-Base (revisión dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68) |
+| Formato de pesos | no disponible (tamaño del repo: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B-Base y se entrena con aprendizaje por refuerzo en régimen de auto-juego: cada partida utiliza búsqueda en árbol (MCTS) para ambos colores, la política aprende de la distribución mejorada por la búsqueda y la cabeza de valor se ajusta con las recompensas terminales con signo. El estudio contempla entrenar primero un Qwen post-entrenado con búsqueda y después repetir de forma independiente desde Base. La evaluación comienza con búsqueda habilitada antes del juego directo sobre emparejamientos idénticos. El diseño y las intervenciones están preregistrados en el repositorio GitHub del proyecto.
+El modelo parte de `Qwen/Qwen3.5-0.8B-Base` y sustituye la red de AlphaZero por el propio LLM: tras una explicación completa en inglés, el vocabulario de Qwen produce una política legal y un valor para el jugador que mueve. MCTS selecciona una jugada y AdamW actualiza únicamente los parámetros LoRA utilizando las visitas desde la raíz y los resultados de las partidas. Se exploran tres variantes: probabilidades de tokens, puntuaciones escritas y valor en tokens.
 
-En el piloto post-entrenado, con búsqueda en ambos lados, el Qwen entrenado perdió las 32 partidas frente a su checkpoint inicial; sin búsqueda, el jugador entrenado obtuvo 1,5/32 puntos (4,69%; 1 victoria, 1 empate, 30 derrotas), y el checkpoint inicial puntuó más en ambos modos. Esta comparación usa una única semilla de desarrollo. El último registro, `dev-control-base-A-03`, completó 32 partidas y 48 actualizaciones de optimizador en 62,1 minutos de tiempo de bloque registrado, con puntuaciones pendientes de verificación. La proyección condicional de tiempo de entrenamiento es de 5,57 h por modelo y 1.003,3 h para las asignaciones no entrenadas, aplicando el tiempo medio registrado por ejecución completa, excluyendo evaluaciones, generación del profesor, subidas e interrupciones.
+Los datos de entrenamiento provienen del conjunto `BurnyCoder/qwen-go-selfplay`. En el primer bloque se generaron 256 ejemplos de entrenamiento; en el segundo, 15 de 16 partidas finalizaron y aportaron 512 posiciones con resultados conocidos. En total, el checkpoint cubre 880 movimientos y 14.080 simulaciones MCTS, con 4 actualizaciones de optimizador. Los movimientos 85 y 86 solo aparecen en el registro y quedan excluidos. Se registraron picos de 100 % de GPU, 6.571,7 MiB de VRAM, 100 % de CPU y 31,25 GiB de RAM del sistema (lecturas que incluyen otras aplicaciones); el pico de memoria residente del propio proceso fue de 2,24 GiB. El experimento principal quedó pospuesto el 2026-12-27.
 
 ## Capacidades
 
-- Jugar al Go en tablero 9x9 con komi 7 (ejemplo liberado con estado de tablero en texto y elección de jugada).
-- Selección de jugada con búsqueda MCTS estándar sobre la política y el valor exportados; el ejemplo del checkpoint `dev-control-base-A-03` elige B3 en tablero vacío.
-- Registro de probabilidades y visitas de búsqueda durante el auto-juego para trazabilidad (no se genera justificación verbal de la jugada).
-- Evaluación en dos modos: con búsqueda habilitada y juego directo, sobre emparejamientos idénticos.
-- Capacidad de carga y recarga verificable mediante el reproductor fijado y el manifiesto `reload.json` con logits, valores y visitas exactos.
-- No se documentan capacidades de generación de texto general, razonamiento, código, matemáticas, visión, audio, tool calling ni multi-step reasoning en la información disponible.
-- Idiomas soportados: no disponibles.
+- Generación de texto en inglés como base heredada de Qwen3.5-0.8B.
+- Producción de una política de jugadas legales para Go a partir de probabilidades de tokens.
+- Estimación de un valor para el jugador que mueve, expresado en tokens.
+- Integración con búsqueda MCTS para selección de jugadas (16 simulaciones por búsqueda en el experimento de lenguaje).
+- Aprendizaje por refuerzo mediante LoRA con actualizaciones AdamW a partir de visitas de raíz y resultados de partidas.
+- Juego en tablero de 9×9 en las condiciones del experimento.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo específicas para este checkpoint.
 
 ## Casos de uso
 
-- Reproducción de investigación en RL con auto-juego: el repositorio permite verificar el checkpoint final y reproducir la búsqueda sobre tablero vacío mediante `uv run --no-sync go-study play dev-control-base-A-03`, lo que sirve como punto de partida para estudiar si el RL con MCTS mejora la política frente al checkpoint inicial.
-- Análisis de decisiones de búsqueda: los archivos `reload.json` exponen logits, valores y visitas exactas, lo que permite depurar la política y el valor del modelo en posiciones concretas durante el auto-juego.
-- Generación de partidas sintéticas para ampliar el dataset de auto-juego `BurnyCoder/qwen-go-selfplay` con nuevas aperturas y colores, alimentando iteraciones posteriores del estudio.
-- Inspección interactiva de tableros: la web del proyecto (`#moveTrace`) muestra probabilidades y visitas durante el auto-juego, útil para docencia o validación cualitativa de la política.
-- Control experimental de referencia: los registros `dev-control` sirven como línea base controlada frente a las variantes post-entrenadas y las 180 ejecuciones pendientes del estudio.
-- Pruebas de infraestructura de entrenamiento: la estimación de coste (5,57 h por modelo, 1.003,3 h proyectadas) permite dimensionar experimentos de RL con MCTS sobre modelos de menos de 1.000 millones de parámetros.
+- Reproducción de investigación en RL para juegos de tablero: el checkpoint y su repositorio permiten replicar el protocolo de auto-juego con MCTS y LoRA sobre un LLM de 0,8 B, útil para estudiar si el RL mejora a la política inicial.
+- Estudio de representación de políticas en el vocabulario de un LLM: analizar cómo las probabilidades de tokens codifican jugadas legales en Go y comparar con las variantes de puntuación escrita y valor numérico.
+- Benchmark de eficiencia de RL con hardware modesto: el experimento registra picos de ~6,5–8 GiB de VRAM, lo que permite diseñar experimentos reproducibles en una única GPU consumer.
+- Evaluación de robustez ante interrupciones: el proyecto documenta reanudaciones tras reinicios de Windows con comprobaciones de deriva (0 respuestas cambiadas, 5 distribuciones de visitas cambiadas en 21 historias idénticas), útil como caso de estudio de ingeniería de entrenamiento.
+- Docencia y divulgación de AlphaZero aplicado a LLM: el material del repositorio (informes, protocolos de terminal, auditoría) sirve para explicar el bucle política-valor-MCTS con un modelo pequeño y abierto.
+- Línea base para experimentos posteriores de Go con LLM: este checkpoint "base A" actúa como referencia inicial frente a la cual medir variantes posteriores (objetivos de pass probados, puntuaciones escritas, cabezas específicas de Go).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento documentados son partidas de Go:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Modo | Resultado del jugador entrenado | Resultado del checkpoint inicial |
-|---|---|---|
-| Con búsqueda en ambos lados (piloto post-entrenado) | 0/32 partidas | 32/32 partidas |
-| Sin búsqueda (piloto post-entrenado) | 1,5/32 puntos (4,69%; 1 victoria, 1 empate, 30 derrotas) | Mayor puntuación |
-| dev-control-base-A-03 (32 partidas, 48 actualizaciones) | Pendiente de verificación | Pendiente de verificación |
-
-Los datos anteriores corresponden a una única semilla de desarrollo y el autor los califica explícitamente como evidencia de desarrollo, no como resultados confirmados.
+El autor indica que las comparativas cara a cara con este jugador están pendientes ("Pending") y que no se han jugado partidas head-to-head con él. La tabla del repositorio muestra resultados de otras variantes (por ejemplo, "Post-trained, Go heads" con 768 actualizaciones y un balance de 0/0/32 frente al inicio con búsqueda), pero no de este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con un modelo base de unos 0,8 mil millones de parámetros en precisión completa se sitúa en el entorno de 3-4 GB, aunque el formato de exportación personalizado y el requisito de CUDA deben consultarse en la guía de reproducción del proyecto.
-- GPU recomendadas: no disponible; el repositorio exige un entorno CUDA para restaurar y ejecutar el reproductor.
-- Cabe en GPU de consumo: por tamaño de parámetros, sí sería esperable en RTX 3060/4060/4090, pero no está confirmado en la documentación.
-- Opciones de despliegue: reproductor propio `go-study` del repositorio GitHub (`uv run --no-sync go-study play ...`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos personalizado no es compatible con ellos.
-- Latencia y throughput: no disponibles. Como referencia de coste computacional, en el piloto `dev-pilot-post-A-02` las partidas con búsqueda tardaron 53,8 minutos y las directas 3,2 minutos.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento registró picos de 6.571,7 MiB y 8.063 MiB de VRAM muestreada (incluyendo otras aplicaciones).
+- GPU recomendadas: no disponibles; las mediciones indican uso de una GPU con al menos ~8 GiB de VRAM.
+- Cabe en GPU consumer: probablemente sí, dado el tamaño del modelo (0,8 B) y los picos de VRAM registrados, pero el autor no lo confirma.
+- Opciones de despliegue: no disponibles en la información proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput: no disponibles; se conocen 16 simulaciones MCTS por búsqueda en el experimento de lenguaje y un consumo estimado de 325,43 Wh de energía de GPU en 5,87 horas de intervalos de entrenamiento.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay información en la documentación sobre modelos comparables de la misma categoría (RL con MCTS para Go sobre un LLM de ~0,8B). Como referencia, el propio autor compara el modelo con su checkpoint inicial Qwen/Qwen3.5-0.8B-Base, que es el punto de partida experimental, no un competidor externo.
+| Modelo | Parametros | Contexto | Rendimiento en Go | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BurnyCoder/qwen-go-selfplay-dev-base-a | 0,8 B (base) + LoRA | no disponible | Sin partidas head-to-head; entrenamiento pospuesto | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| Qwen/Qwen3.5-0.8B-Base | 0,8 B | no disponible | No orientado a Go | no disponible en la información | Hugging Face |
+| AlphaZero (referencia conceptual) | no disponible | no disponible | Red política-valor + MCTS dedicada | no disponible | No es un LLM |
+
+No se dispone de datos de rendimiento comparables para otros modelos de la misma categoría (LLM pequeños ajustados para Go) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: 0/180 ejecuciones del estudio evaluadas, 0/60 iniciales, 0/120 diferidas, 0 modelos de estudio entrenados y 180 evaluaciones pendientes; solo hay 3 ejecuciones de desarrollo entrenadas.
-- Evidencia insuficiente de fuerza: el autor advierte que las recompensas de juego o una recarga exitosa no establecen fuerza; las puntuaciones verificadas del registro `dev-control-base-A-03` están pendientes.
-- El piloto post-entrenado muestra un rendimiento peor que el checkpoint inicial (0/32 con búsqueda; 1,5/32 sin búsqueda), por lo que no debe asumirse mejora por el RL.
-- Los resultados proceden de una única semilla de desarrollo.
-- Formato de pesos no estándar: los tensores personalizados requieren el reproductor fijado del proyecto y no encajan en pipelines habituales de safetensors/GGUF.
-- Las variantes LoRA y solo-cabezas requieren el original congelado indicado.
-- No se utiliza el modelo de visión original.
-- No se genera justificación verbal de las jugadas: el modelo produce probabilidades y valores, no razonamiento en texto.
-- Proyecciones de tiempo que excluyen evaluaciones, generación del profesor, subidas e interrupciones; no son cotas.
-- Sesgos, alucinaciones y limitaciones de idioma: no disponibles.
-- Licencia Apache 2.0: uso comercial permitido según la licencia, pero el modelo no está validado para producción.
+- El entrenamiento está pospuesto desde el 2026-12-27 y no hay fecha de reanudación; el checkpoint es un estado intermedio, no un modelo final.
+- No se han jugado partidas cara a cara con este jugador: su fuerza relativa es desconocida.
+- Solo hay 4 actualizaciones de AdamW sobre LoRA y 31 de 32 partidas completadas; el segundo bloque no tiene actualizaciones de optimizador.
+- Los movimientos 85 y 86 solo aparecen en el registro y quedan excluidos del cómputo.
+- El experimento se limita a tableros de 9×9 y a explicaciones en inglés; no se documenta soporte multilingüe.
+- Riesgo de alucinación inherente al uso de un LLM como política: el modelo puede generar jugadas no legales o valores inconsistentes, aunque el protocolo filtra políticas legales.
+- Las mediciones de VRAM, CPU y RAM incluyen otras aplicaciones y excluyen la potencia de CPU y los huecos entre procesos, por lo que son estimaciones aproximadas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo no está validado para producción ni para aplicaciones distintas del estudio de Go.
+- El tamaño del repositorio es de 0,0 GB, lo que sugiere que los pesos pueden no estar subidos o no ser accesibles; conviene verificarlo antes de integrarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BurnyCoder/qwen-go-selfplay-dev-base-a
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base/tree/dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68
 - Dataset de auto-juego: https://huggingface.co/datasets/BurnyCoder/qwen-go-selfplay
-- Historiales de partidas: https://huggingface.co/datasets/BurnyCoder/qwen-go-selfplay/tree/main/runs/dev-control-base-A-03
-- Manifiesto de recarga: https://huggingface.co/BurnyCoder/qwen-go-selfplay-dev-base-a/resolve/main/dev-control-base-A-03/reload.json
-- Repositorio GitHub: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go
-- Progreso del estudio: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/22eec34144df9d18f6f00a2f8980a430634260d3/reports/progress.md
-- Preregistro del diseño: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/22eec34144df9d18f6f00a2f8980a430634260d3/reports/preregistration.md
-- Cronograma cara a cara: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/main/reports/runs.md#head-to-head-priority
-- Decisiones del piloto post-entrenado: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/22eec34144df9d18f6f00a2f8980a430634260d3/reports/experiments/dev-pilot-post-A-02/decisions.md
-- Código del reproductor: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/22eec34144df9d18f6f00a2f8980a430634260d3/src/go_study/model.py
-- Guía de reproducción: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/22eec34144df9d18f6f00a2f8980a430634260d3/docs/reproduce.md
-- Tableros interactivos: https://burnycoder.github.io/selfplay-reinforcement-learning-llm-go/#moveTrace
+- Repositorio del estudio: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go
+- Progreso del estudio: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/0e2986918a35592270f27ef2a7193509da5c2897/reports/progress.md
+- Estado guardado (posposición): https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/main/results/checks/language-postponed.json
+- Revisión de la posposición: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/main/reports/reviews/59-postponement.md
+- Protocolo de terminal: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/main/reports/terminal-protocol.md
+- Calendario de experimentos: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/main/reports/runs.md
+- Auditoría del jugador: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/main/docs/audit.md
+- Experimento de lenguaje: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/main/reports/experiments/dev-language-post-L-plain-02/experiment.md
+- Experimento de pass probados: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/main/reports/experiments/dev-language-post-S-terminal-02/experiment.md
+- Experimento numérico: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/main/reports/experiments/dev-language-post-N-digits-02/experiment.md
+- Experimento head-to-head: https://github.com/BurnyCoder/selfplay-reinforcement-learning-llm-go/blob/main/reports/experiments/head-to-head/experiment.md

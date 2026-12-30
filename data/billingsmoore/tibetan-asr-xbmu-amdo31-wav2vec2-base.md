@@ -2,101 +2,100 @@
 
 ## Resumen
 
-`billingsmoore/tibetan-asr-xbmu-amdo31-wav2vec2-base` es un checkpoint de reconocimiento automático del habla (ASR) para tibetano amdo (བོད་སྐད), obtenido mediante fine-tuning de `facebook/wav2vec2-base` sobre el corpus XBMU-AMDO31. Lo publica el investigador Jacob Moore (usuario `billingsmoore`) como parte de un estudio de evaluación comparativa de ASR tibetano entre dialectos y regímenes de adaptación.
+`tibetan-asr-xbmu-amdo31-wav2vec2-base` es un checkpoint de reconocimiento automático del habla (ASR) para tibetano amdo (བོད་སྐད), obtenido mediante fine-tuning de `facebook/wav2vec2-base` sobre el corpus XBMU-AMDO31. Lo publica el investigador Jacob Moore (usuario `billingsmoore`) como parte de un estudio de evaluación comparativa sobre ASR tibetano entre dialectos y regímenes de adaptación.
 
-El modelo resuelve la transcripción de voz a texto en un idioma de bajos recursos, un escenario donde los modelos multilingües genéricos rinden mal por falta de datos y de normalización ortográfica. La relevancia actual está en que acompaña a métricas más allá del error a nivel de carácter, como el error a nivel de sílaba (SER) y el BoTok-SWER, que reflejan mejor la estructura del tibetano escrito.
+El modelo resuelve la transcripción de voz a texto en un idioma de bajos recursos (etiqueta `bo`), un escenario donde los modelos multilingües genéricos rinden de forma muy degradada. Con 94,4 millones de parámetros y una arquitectura wav2vec2 estándar (transformer convolucional + encoder de atención), el checkpoint está pensado explícitamente como artefacto de investigación reproducible, no como modelo de producción.
 
-Es un checkpoint de investigación, no un modelo de producción: se entrenó con un presupuesto fijo y se publica con sus pesos finales, sin selección de checkpoint, para permitir la reproducción del estudio. Cuenta con 94.419.390 parámetros y un tamaño de repositorio de 0,4 GB.
+Su relevancia actual es metodológica: el autor lo publica junto a un preprint (arXiv:2610.27002) y un artículo en IEEE Access sobre métricas segmentadas (BoTok-SWER, BERT-SWER) para evaluar ASR en tibetano más allá del error por carácter. Los pesos se distribuyen en safetensors (0,4 GB) bajo licencia Apache 2.0, con 57 descargas y sin likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec 2.0 Base (transformer encoder sobre características convolucionales de audio) |
+| Arquitectura | wav2vec2 (encoder transformer con extractor convolucional de características, fine-tuning de `facebook/wav2vec2-base`) |
 | Parametros totales | 94.419.390 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana dependiente del muestreo y de la arquitectura base) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de transformers/ONNX si se aplica externamente) |
-| Idiomas soportados | tibetano (código `bo`), variante amdo |
-| Licencia | Apache 2.0 (heredada de `facebook/wav2vec2-base`) |
-| Formato de pesos | safetensors |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; wav2vec2-base opera sobre ventanas de audio de ~10 s en su configuración habitual, dato no declarado en la model card) |
+| Tipos de cuantizacion | no disponible (solo se declaran pesos safetensors en fp32; el repo ocupa 0,4 GB) |
+| Idiomas soportados | tibetano (`bo`), variante amdo |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `facebook/wav2vec2-base`, un encoder transformer preentrenado de forma auto-supervisada sobre audio sin transcripción, y se ajusta de forma supervisada para la tarea de ASR. El fine-tuning se realizó en dominio sobre XBMU-AMDO31 (tibetano amdo), corpus distribuido en OpenSLR SLR133 y en el Hub como `syzym/xbmu_amdo31`, con licencia CC BY-SA 4.0.
+El modelo es un fine-tuning completo de `facebook/wav2vec2-base`: un extractor convolucional de características de audio seguido de un encoder transformer de 12 capas y dimensión oculta 768, con 94,4 M de parámetros. La cabeza de clasificación CTC se adaptó al vocabulario del corpus tibetano amdo.
 
-El entrenamiento siguió un presupuesto fijo y se publicaron los pesos finales sin selección de checkpoint, lo que es coherente con su propósito de reproducibilidad experimental. No se detallan en la información disponible el número de tokens de audio, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a ASR). La innovación destacable no está en la arquitectura, sino en el marco de evaluación: métricas a nivel de sílaba y segmentadas (SER, BoTok-SWER, BERT-SWER, PER) que complementan el CER tradicional para un idioma con escritura silábica.
+El entrenamiento se realizó en dominio sobre XBMU-AMDO31 (tibetano amdo), corpus construido por el grupo de investigación de Li Guanyu en la Northwest Minzu University, distribuido en OpenSLR SLR133 y en el Hub como `syzym/xbmu_amdo31` bajo CC BY-SA 4.0. Según la model card, el fine-tuning se ejecutó con un presupuesto fijo de entrenamiento y se publicaron los pesos finales sin selección de checkpoint. No se declaran el número de tokens de audio, la composición exacta del dataset ni si hubo fases de RLHF o DPO (no aplicables en un modelo CTC de ASR). La innovación técnica del trabajo no está en la arquitectura, sino en la metodología de evaluación: métricas segmentadas (BoTok-SWER, BERT-SWER) y error fonológico (PER) para dialectos tibetanos.
 
 ## Capacidades
 
-- Transcripción de voz a texto en tibetano amdo (speech-to-text).
-- Salida en escritura tibetana, evaluada con métricas a nivel de carácter, sílaba y fonema.
-- Funciona como pipeline de `transformers` (`automatic-speech-recognition`).
-- Compatible con endpoints de inferencia del Hub (`endpoints_compatible`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente acústico-secuencial.
-- No tiene capacidades multimodales (no vision, no audio generation, no texto generativo libre).
-- Capacidad multilingüe limitada al tibetano; no se declaran otros idiomas.
+- Transcripción de voz a texto en tibetano amdo (carácter, sílaba y palabra).
+- Pipeline `automatic-speech-recognition` de `transformers`, invocable directamente con `pipeline()`.
+- Evaluación multigranular: el autor reporta CER, SER, BoTok-SWER, BERT-SWER y PER.
+- Compatible con endpoints de inferencia del Hub (tag `endpoints_compatible`).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente acústico.
+- No tiene visión, audio generativo, modo thinking ni capacidades multimodales más allá de la entrada de audio.
+- Multilingüismo: limitado a tibetano (`bo`); no se declara soporte de otros idiomas ni de otras variedades del tibetano.
 
 ## Casos de uso
 
-- Transcripción de grabaciones de campo en tibetano amdo: el modelo convierte audio de hablantes nativos en texto tibetano, útil para digitalizar material lingüístico y corpus documentales con un CER de 0,1047 en su conjunto de test.
-- Investigación lingüística y dialectología: permite comparar variantes dialectales (amdo frente a kham, lhasa o shigatse) usando las métricas publicadas (SER, BoTok-SWER) como referencia reproducible.
-- Reproducción de experimentos académicos: al publicarse con pesos finales y sin selección de checkpoint, sirve como punto de partida verificable para estudios de adaptación de dominio y ablaciones de LoRA.
-- Punto de partida para fine-tuning adicional: al estar bajo Apache 2.0 y sobre una base ampliamente soportada, se puede reentrenar con datos propios de un hablante o dominio concreto.
-- Subtitulado o indexación de archivos de audio en tibetano: para archivos históricos o emisiones, siempre que se acepte la tasa de error esperada y se revise la salida.
-- Integración en pipelines de evaluación ASR: como baseline para medir mejoras de otros modelos tibetanos con las mismas métricas segmentadas.
-- Prototipado de aplicaciones de accesibilidad o dictado en tibetano: en entornos controlados y con validación humana, dado su carácter de checkpoint de investigación.
+- Reproducción de resultados de investigación: cargar el checkpoint con el pipeline de `transformers` y evaluarlo sobre el split de test de `syzym/xbmu_amdo31` para verificar el CER de 0,1047 y el SER de 0,2281 declarados.
+- Línea base en estudios de ASR de bajos recursos: servir como referencia Amdo frente a otros checkpoints de la colección Tibetan ASR del mismo autor (Kham, Lhasa, Shigatse) en comparativas entre dialectos.
+- Ablación de adaptación (LoRA vs. fine-tuning completo): el preprint lo usa como uno de los regímenes de adaptación objetivo, de modo que puede reutilizarse como punto de partida para experimentos de rango de LoRA y tamaño de datos.
+- Prototipado de transcripción de audio amdo en entornos de investigación: con 0,4 GB de pesos en safetensors cabe en una GPU consumer y permite iterar rápidamente sobre pequeñas muestras de audio.
+- Validación de métricas segmentadas: útil para probar implementaciones de BoTok-SWER y BERT-SWER frente a CER/SER clásicos en un corpus con transcripción a nivel de sílaba.
+- Filtrado y anotación asistida de corpus tibetanos: transcripción preliminar de grabaciones para revisión humana, siempre con verificación posterior dado el carácter de investigación del checkpoint.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card, evaluados en el split de test de XBMU-AMDO31 (2041 enunciados, partición speaker-disjoint, micro-promediado). Ninguno está verificado (`verified: false`).
+Resultados declarados por el autor en el `model-index` de la model card (no verificados, `verified: false`), evaluados en el split de test de XBMU-AMDO31 (2.041 enunciados, partición disjunta por hablante, micro-promediado):
 
 | Metrica | Valor |
 |---|---|
 | CER | 0,1047 |
 | SER | 0,2281 |
 | BoTok-SWER (Segmented WER) | 0,3523 |
-| BERT-SWER | 0,4177 |
+| BERT-SWER | 0,4475 |
 | PER (Phonological Error Rate) | 0,0898 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en la misma tabla; el autor remite al preprint arXiv:2610.27002 para el análisis entre dialectos.
+No se han publicado en la información disponible resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros no aplican a un modelo ASR).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB de pesos más activaciones; en la práctica cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU para audio corto. En GPU, cualquier modelo desde una GTX 1660 o RTX 3060 en adelante es suficiente.
-- Cabe en GPU consumer: sí, en todas las gamas actuales (RTX 20/30/40, incluso integradas con suficiente memoria).
-- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`), endpoints de inferencia del Hub, exportación a ONNX y despliegue en servidores con `optimum`. No se documenta soporte específico de vLLM, llama.cpp, Ollama ni TGI, que no están orientados a wav2vec2.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: en torno a 0,4-0,5 GB de pesos más activaciones; menos de 1 GB en la práctica.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, así como en CPU para audio de duración moderada.
+- GPU de datacenter (A100, H100) innecesarias salvo para entrenamiento o evaluación masiva en lote.
+- Despliegue: `transformers` (pipeline `automatic-speech-recognition`), servidores compatibles con endpoints del Hub; no se declaran conversiones a GGUF ni soporte verificado en llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `billingsmoore/tibetan-asr-xbmu-amdo31-wav2vec2-base` | 94,4 M | no disponible | CER 0,1047 / SER 0,2281 en XBMU-AMDO31 test | Apache 2.0 | Hugging Face |
-| `facebook/wav2vec2-base` (base sin fine-tuning) | 94,4 M | no disponible | no disponible para tibetano | Apache 2.0 | Hugging Face |
-| Otros checkpoints de la colección Tibetan ASR del mismo autor (amdo, kham, lhasa, shigatse) | 94,4 M (misma base) | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face (colección `billingsmoore/tibetan-asr-6b297ea763ed64dff0417ab2`) |
+| `billingsmoore/tibetan-asr-xbmu-amdo31-wav2vec2-base` | 94,4 M | audio wav2vec2 (ventana ~10 s) | CER 0,1047 / SER 0,2281 en XBMU-AMDO31 test | Apache 2.0 | Hugging Face, 57 descargas |
+| `facebook/wav2vec2-base` (modelo base) | 94,4 M | audio wav2vec2 | no es ASR tibetano; requiere fine-tuning | Apache 2.0 | Hugging Face |
+| Otros checkpoints de la colección Tibetan ASR de `billingsmoore` (Kham, Lhasa, Shigatse) | no disponible | audio wav2vec2 | no disponible en esta ficha | no disponible | colección en Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa queda limitada a los resultados del propio checkpoint.
+Los modelos comparables de otras familias (Whisper, MMS) no aparecen en la información proporcionada, por lo que no se dispone de cifras para contrastar.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de investigación, no un modelo de producción; el autor lo advierte explícitamente.
-- Entrenado y evaluado en dominio sobre XBMU-AMDO31: se esperan más errores con otros hablantes, dialectos (kham, lhasa, shigatse) o condiciones de grabación distintas.
-- El CER de 0,1047 y el SER de 0,2281 corresponden al conjunto de test del propio corpus; no son extrapolables a audio real arbitrario.
-- Riesgo de alucinación en ASR: el modelo puede producir transcripciones plausibles pero incorrectas en segmentos ruidosos o con vocabulario fuera de dominio.
-- Sesgos derivados de la composición del corpus (hablantes, género, edad y condiciones de grabación de XBMU-AMDO31), no documentados en la información disponible.
-- Licencia Apache 2.0 en los pesos, pero el corpus de entrenamiento XBMU-AMDO31 está bajo CC BY-SA 4.0; conviene revisar las obligaciones de atribución y compartición si se redistribuye el modelo o se usa comercialmente.
-- No hay selección de checkpoint: los pesos publicados son los finales de un presupuesto de entrenamiento fijo, no necesariamente los óptimos.
-- No se documentan requisitos de normalización de texto tibetano ni de formato de audio (frecuencia de muestreo) en la información disponible; habrá que consultar la documentación de `wav2vec2` y el preprint.
+- La model card advierte explícitamente de que es un checkpoint de investigación, no un modelo de producción, y que no pretende ser el mejor ASR tibetano disponible.
+- Entrenado y evaluado en dominio sobre XBMU-AMDO31: se esperan más errores con otros hablantes, dialectos (Kham, Lhasa, Shigatse) o condiciones de grabación.
+- Riesgo de alucinación y de transcripciones plausibles pero incorrectas en audio ruidoso o con solapamiento de voces, inherente a los modelos CTC.
+- Sesgos: no se documentan análisis de sesgo por género, edad o acento dentro de la model card.
+- Cobertura de idioma restringida a tibetano amdo; no hay garantía de funcionamiento en otras variedades del tibetano ni en code-switching.
+- Restricción de licencia relevante: el modelo es Apache 2.0, pero el corpus de entrenamiento XBMU-AMDO31 es CC BY-SA 4.0, lo que puede condicionar la redistribución de derivados y exige atribución.
+- Presupuesto de entrenamiento fijo y sin selección de checkpoint: los pesos publicados son los finales de una única ejecución, no necesariamente el mejor punto.
+- Métricas declaradas por el autor y marcadas como no verificadas en el `model-index`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/billingsmoore/tibetan-asr-xbmu-amdo31-wav2vec2-base
 - Colección Tibetan ASR: https://huggingface.co/collections/billingsmoore/tibetan-asr-6b297ea763ed64dff0417ab2
-- Dataset XBMU-AMDO31 en el Hub: https://huggingface.co/datasets/syzym/xbmu_amdo31
+- Preprint (arXiv:2610.27002): https://arxiv.org/abs/2610.27002
+- Artículo IEEE Access (DOI: 10.1109/ACCESS.2026.3709206): https://doi.org/10.1109/ACCESS.2026.3709206
+- Dataset XBMU-AMDO31 en Hugging Face: https://huggingface.co/datasets/syzym/xbmu_amdo31
 - Repositorio del dataset: https://github.com/sendream/xbmu_amdo31
-- OpenSLR SLR133: https://www.openslr.org/133/
-- Preprint arXiv:2610.27002: https://arxiv.org/abs/2610.27002
-- Artículo IEEE Access (doi 10.1109/ACCESS.2026.3709206): https://doi.org/10.1109/ACCESS.2026.3709206
+- OpenSLR SLR133: https://openslr.org/133/
 - Modelo base: https://huggingface.co/facebook/wav2vec2-base

@@ -2,97 +2,107 @@
 
 ## Resumen
 
-uno-320m es un modelo de clasificación probabilística de decisiones tipadas desarrollado por jasperan como proyecto independiente. No es un modelo generativo: dado un estado (texto que describe una situación, típicamente el contexto de un agente) y una o varias preguntas con opciones definidas por el llamante, devuelve en una sola pasada hacia delante una probabilidad calibrada para cada opción. Se enmarca en la categoría de modelos "System One" o de decisión rápida, pensados para insertarse en bucles de agentes como compuerta probabilística.
+uno-320m es un modelo de clasificación de texto de 307,5 millones de parámetros desarrollado por el usuario jasperan, diseñado específicamente para tomar decisiones probabilísticas tipadas (lo que el autor denomina "System One" o estilo Jev). En lugar de generar texto, recibe un estado textual y un conjunto de preguntas con opciones definidas por el usuario, y devuelve una distribución de probabilidad sobre cada opción en un único forward pass.
 
-El modelo parte del backbone `jhu-clsp/mmBERT-base` (MIT), al que se le ha practicado un ajuste fino completo y se le ha añadido una cabeza de decisión con marcadores de opción entrenada desde cero. Cuenta con 307.533.313 parámetros reales en safetensors (el autor lo describe como ~322M) y una ventana de contexto limitada a 512 tokens. Soporta inglés y español, y está enfocado a decisiones de memoria de agente (almacenar, actualizar, olvidar, recuperar, ignorar), control de agente (continuar, observar, escalar, parar), enrutamiento y triaje de flujos de trabajo.
+El modelo se construye sobre el backbone jhu-clsp/mmBERT-base (MIT), completamente fine-tuneado, al que se añade una cabeza de decisión que puntúa un marcador por opción. Soporta tres tipos de pregunta: `noul` (binaria), `choice` (distribución sobre opciones) y `score` (ordinal con nivel esperado). Está orientado a memoria de agentes (store/update/forget/retrieve/ignore), control de agentes, enrutamiento y triaje de flujos de trabajo, con soporte para inglés y español.
 
-Su relevancia radica en que ofrece una alternativa determinista y calibrada a usar un LLM generativo para decisiones binarias o de elección múltiple dentro de pipelines de agentes: menor latencia, menor coste y probabilidades explícitas sobre las que aplicar umbrales. Publica métricas de calibración (ECE 0.033 en test interno) y resultados en un conjunto externo de decisiones tipadas (0.759 de accuracy).
+Su relevancia radica en ofrecer una alternativa ligera y calibrada a los LLM generativos para tareas de decisión estructurada en pipelines de agentes, donde la latencia, el coste y la calibración de probabilidades importan más que la generación libre de texto. La ventana de entrada está limitada a 512 tokens.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (backbone `jhu-clsp/mmBERT-base`) con cabeza de decisión de marcadores de opción entrenada desde cero |
-| Parametros totales | 307.533.313 (safetensors); el autor indica ~322M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite declarado en limitaciones) |
-| Tipos de cuantizacion | Exportación ONNX en fp16 incluida (`model_fp16.onnx`); no se documentan otras cuantizaciones |
-| Idiomas soportados | Inglés y español |
-| Licencia | Apache-2.0 (backbone mmBERT-small MIT; licencias del dataset por fuente) |
-| Formato de pesos | safetensors, PyTorch, ONNX (fp16) |
+| Arquitectura | Transformer encoder (jhu-clsp/mmBERT-base) + cabeza de decisión por opción |
+| Parámetros totales | 307.533.313 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantización | FP16 (ONNX), INT8 (ONNX, pesos 8-bit con activaciones float, MatMulNBits) |
+| Idiomas soportados | Inglés (en), español (es) |
+| Licencia | Apache-2.0 (backbone MIT) |
+| Formato de pesos | PyTorch (safetensors), ONNX (fp16 e int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza un encoder transformer `jhu-clsp/mmBERT-base` completamente ajustado y le añade una cabeza de decisión propia basada en marcadores de opción. Soporta tres tipos de pregunta: `noul` (probabilidad binaria de "sí"), `choice` (distribución sobre un conjunto de opciones) y `score` (distribución ordinal más nivel esperado). La inferencia se realiza en una única pasada hacia delante por decisión, sin generación de texto, y el orden de las opciones se aleatoriza durante el entrenamiento para evitar sesgos posicionales.
+El modelo parte de jhu-clsp/mmBERT-base, un encoder tipo BERT multilingüe, y lo fine-tunea por completo añadiendo una cabeza de decisión que asigna una puntuación a cada opción de una pregunta tipada. El mecanismo permite obtener una distribución de probabilidad sobre opciones arbitrarias definidas en tiempo de inferencia, sin generación autoregresiva. Las temperaturas de calibración se ajustan por tipo de pregunta únicamente sobre el split de calibración, y el orden de las opciones se aleatoriza durante el entrenamiento.
 
-El entrenamiento se realizó sobre el split de train del dataset `jasperan/uno-decisions` (101.957 decisiones, incluyendo enriquecimiento v2) con entropía cruzada suave contra distribuciones de probabilidad gold, 5 épocas con early stopping (mejor época: 2). Posteriormente se aplicó un ajuste fino estilo RLCD con funciones de scoring propias (Brier, log score, ranked probability score) anclado por KL al checkpoint de SFT, 1 época seleccionada en validación. Las temperaturas de escalado por tipo de pregunta se ajustaron únicamente en el split de calibración. Se incluye un export ONNX fp16 con una diferencia máxima de probabilidad de 0.0003 respecto al modelo PyTorch.
+El entrenamiento se realizó sobre 237.265 decisiones procedentes del dataset `uno-decisions` más preguntas de workflow, policy, memory y factor, junto con recasts de los splits de train de WANLI, CLINC, CommonsenseQA, QASC y HelpSteer2. Se entrenó durante 2 épocas con entropía cruzada suave (soft cross-entropy), sin etapa de proper scoring. No se empleó RLHF ni DPO, al tratarse de un modelo discriminativo de clasificación.
 
 ## Capacidades
 
-- Clasificación probabilística de decisiones tipadas: devuelve una probabilidad calibrada por opción en una sola pasada.
-- Tres tipos de pregunta: `noul` (binaria), `choice` (distribución sobre opciones) y `score` (ordinal con nivel esperado).
-- Decisiones de memoria de agente: store, update, forget, retrieve, ignore.
-- Control de agente: continue, observe, escalate, stop, needs-review, riesgo y urgencia.
-- Enrutamiento de intenciones y triaje de flujos de trabajo.
-- Multilingüe inglés y español, incluyendo ejemplos con code-switching EN/ES.
-- Robustez a permutación de opciones (91,8% de acuerdo en argmax, |Δp| medio 0.026 en 800 filas de validación).
-- Resistencia a inyección de prompt en el estado (un intento de inyección no alteró una decisión de forget, que se mantuvo en 0.90).
-- No genera texto, no hace tool calling ni razonamiento multi-paso; es una compuerta probabilística.
+- Clasificación probabilística tipada con tres tipos de pregunta: `noul` (binaria), `choice` (distribución sobre opciones) y `score` (ordinal con nivel esperado).
+- Decisión sobre memoria de agentes: store, update, forget, retrieve, ignore.
+- Control de agentes y enrutamiento de flujos de trabajo (workflow triage).
+- Salida calibrada: temperaturas ajustadas por tipo de pregunta para mejorar la calibración de probabilidades.
+- Soporte multilingüe limitado a inglés y español.
+- No genera texto: devuelve probabilidades por opción en un único forward pass.
+- No dispone de tool calling, function calling ni modo de razonamiento multi-paso en el sentido de un LLM generativo.
 
 ## Casos de uso
 
-- Memoria de agentes conversacionales: decidir si una información debe almacenarse, actualizarse o descartarse antes de escribir en la memoria a largo plazo, usando la probabilidad calibrada para fijar umbrales conservadores.
-- Enrutamiento de intenciones en asistentes: clasificar la consulta del usuario entre un conjunto cerrado de herramientas o flujos con una distribución de probabilidad explícita, sin coste de generación.
-- Triaje de riesgo y urgencia: puntuar `score` ordinal para priorizar tickets o alertas, aprovechando el nivel esperado que devuelve el modelo.
-- Control de bucles de agente: decidir entre continuar, observar, escalar o parar en cada iteración, con latencia de ~21 ms por decisión en GPU A10.
-- Filtrado previo a revisión humana en acciones irreversibles: usar la probabilidad como señal de escalado cuando cae por debajo de un umbral configurable.
-- Procesamiento por lotes de decisiones: con ~2,7 ms por decisión en lotes de 32 en A10, apto para clasificar grandes volúmenes de estados estructurados en pipelines offline.
-- Soporte bilingüe en operaciones con usuarios hispanohablantes: decisiones de memoria e intención en español con calidad cercana al inglés (0.733 frente a 0.764 en test).
+- Gestión de memoria en agentes conversacionales: el modelo decide si una información debe almacenarse, actualizarse, olvidarse o ignorarse en la memoria a largo plazo del agente, usando preguntas `choice` y `noul` sobre el estado actual. Es adecuado por su calibración (ECE 0,028 en su test set) y su baja latencia al no generar texto.
+- Enrutamiento de peticiones en pipelines multi-agente: dado un estado y un conjunto de agentes o herramientas candidatas, el modelo devuelve una distribución `choice` sobre a quién derivar la tarea, integrándose como clasificador previo a un LLM generativo.
+- Triaje de tickets y flujos de trabajo: con preguntas `score` ordinales, el modelo asigna un nivel de urgencia o prioridad esperado, útil en sistemas de soporte donde se requiere una puntuación calibrada en lugar de una etiqueta dura.
+- Filtrado de información en RAG: antes de recuperar o almacenar documentos, el modelo decide con preguntas `noul` si una pieza de contexto es relevante o debe descartarse, reduciendo llamadas costosas al LLM.
+- Clasificación de intenciones en asistentes: con preguntas `choice` sobre opciones definidas por el usuario, el modelo puede clasificar la intención de un turno de usuario en inglés o español para dirigir la conversación.
+- Control de acciones irreversibles en agentes: como capa previa de decisión, el modelo puede marcar con probabilidad si una acción requiere confirmación humana, aunque el autor advierte explícitamente que no sustituye la revisión humana.
+- Evaluación de preferencias y factores: preguntas `score` y `choice` sobre factores definidos por el usuario permiten puntuar alternativas en tareas de ranking ligero.
 
 ## Benchmarks y rendimiento
 
-| Eval | n | Accuracy | Brier | ECE |
+Resultados declarados por el autor (no verificados):
+
+| Evaluación | n | Accuracy | Brier | ECE |
 |---|---:|---:|---:|---:|
-| uno-decisions test | 6.976 | 0.754 | 0.333 | 0.033 |
-| uno-decisions validation | 6.218 | 0.768 | 0.309 | 0.045 |
-| LocalLLaMA typed-decisions test (externo, nunca entrenado) | 2.000 | 0.759 | 0.341 | 0.060 |
+| uno-decisions test | 6.976 | 0,747 | 0,327 | 0,028 |
+| uno-decisions validation | 6.218 | 0,767 | 0,300 | 0,026 |
+| LocalLLaMA/typed-decisions test | 2.000 | 0,775 | 0,063 | 0,081 |
 
-Desglose en test: inglés 0.764 (n=4.630), español 0.733 (n=2.346). Por tipo: choice 0.767, noul 0.796, score 0.700. La versión v1 obtuvo 0.712 en test y 0.744 en el conjunto externo; el enriquecimiento v2 y la pasada RLCD explican la mejora (SFT-only v2: 0.740 / 0.735). El autor compara con el especialista Laya de 421M (0.766 en flujos typed-decisions) y con su hermano `uno-150m` (0.759), señalando que las definiciones de métrica pueden diferir y que Laya no se ejecutó localmente.
+Métricas adicionales declaradas:
 
-Latencia declarada: ~21 ms por decisión individual en GPU A10, ~2,7 ms en lote de 32; ~26 ms por decisión en CPU con 8 hilos bajo carga moderada.
+| Evaluación | Métrica | Valor |
+|---|---|---:|
+| LocalLLaMA/typed-decisions test | KL from gold | 0,1252 |
+| DecideBench v2 (zero-shot, n=450) | Accuracy | 0,3933 |
+| DecideBench v2 (zero-shot, n=450) | Pair accuracy | 0,1067 |
+| DecideBench v2 (zero-shot, n=450) | Random accuracy | 0,251 |
+
+Desglose de uno-decisions test por tipo de pregunta: choice 0,768, noul 0,757, score 0,698. Por idioma: EN 0,752, ES 0,736.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene ~307M parámetros; en fp32 requiere aproximadamente 1,2 GB de pesos, en fp16 unos 0,6 GB. Con overhead de activaciones y runtime, cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: A10 (referencia de latencia del autor), cualquier RTX 30/40 series, T4, L4, A100/H100 para despliegues de alto throughput.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2-4 GB de VRAM; también es viable en CPU (26 ms por decisión con 8 hilos).
-- Opciones de despliegue: PyTorch con `transformers` + `safetensors` (scripts `uno_model.py` e `inference.py` incluidos en el repo), export ONNX fp16 (aplicando las temperaturas de `config.json` a los logits). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (el modelo no es generativo).
-- Latencia y throughput: ~21 ms/decisión en A10 individual, ~2,7 ms/decisión en lote de 32; ~26 ms/decisión en CPU de 8 hilos.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en FP16 (307,5M parámetros) y unos 0,6 GB en INT8 ONNX.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo está sobredimensionado para GPUs de gama alta.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: PyTorch con `transformers` y `safetensors` (según el autor), ONNX Runtime (probado con 1.32) y ONNX Runtime Web (1.23). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un encoder de clasificación.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy (typed-decisions) | Idiomas | Licencia |
-|---|---:|---|---|---|---|
-| uno-320m | ~307M | 512 | 0.759 (externo) | EN, ES | Apache-2.0 |
-| uno-150m (mismo autor) | ~150M | no disponible | 0.759 (externo) | EN, ES | no disponible en la informacion |
-| Laya (especialista typed-decisions, Convai) | 421M | no disponible | 0.766 (publicado por el autor de Laya) | no disponible | no disponible en la informacion |
-| jhu-clsp/mmBERT-base (backbone) | ~307M | no disponible | no aplica (no es especialista en decisiones) | multilingüe | MIT |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| uno-320m | 307,5M | 512 tokens | Clasificación probabilística tipada | Apache-2.0 | Hugging Face |
+| uno-150m | menos de la mitad que uno-320m | no disponible | Clasificación probabilística tipada | no disponible | Hugging Face |
+| jhu-clsp/mmBERT-base | no disponible | no disponible | Encoder multilingüe base | MIT | Hugging Face |
 
-Nota: la comparación con Laya procede de la model card de uno-320m; el autor advierte que las definiciones de métrica pueden diferir y que no ejecutó Laya localmente.
+El autor indica que uno-150m es un modelo hermano con menos de la mitad de parámetros y rendimiento similar en tareas familiares. No se dispone de comparativas con otros clasificadores de decisión de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado mayoritariamente con estados sintéticos o estructurados: se espera degradación con prosa real desordenada, documentos largos (tope de 512 tokens) y dominios fuera de operaciones de agente, enrutamiento de intención/herramientas y los flujos del entrenamiento.
-- Fuentes de test más débiles: supply-chain 0.40, healthcare claims 0.49, procedural 0.57, SOC disposition 0.56; algunas etiquetas del harness son solo resultados débilmente predecibles desde los campos visibles.
-- Calibración buena en distribución (ECE 0.033 en test) pero peor en externo (0.060): conviene reajustar temperaturas con decisiones etiquetadas propias antes de usar las probabilidades como compuerta de acciones irreversibles.
-- El español es más fuerte en decisiones de memoria e intención; los estados estilo harness en español con valores de campo en inglés también están representados en el entrenamiento.
-- No es un chatbot general, ni un guardrail de seguridad, ni sustituye la revisión humana en acciones irreversibles.
-- Licencia Apache-2.0 para el modelo; las licencias de los datos de entrenamiento son por fuente según la dataset card, lo que puede condicionar el uso comercial de derivados.
-- Sin descargas ni likes en el momento de la consulta (modelo recién publicado), lo que limita la validación independiente de los resultados.
+- No es un chatbot, ni un guardrail de seguridad, ni un sustituto de la revisión humana de acciones irreversibles.
+- Entrenamiento mayoritariamente sintético y con estados estructurados; se espera peor rendimiento con prosa desordenada.
+- La entrada superior a 512 tokens se recorta desde el final del estado.
+- Rendimiento débil en políticas no vistas: 39,3% de accuracy en DecideBench v2 zero-shot frente a 25,1% de azar, y la confianza no señala de forma fiable esos errores.
+- Fuentes de test más débiles: harness_supply 0,37, harness_healthcare 0,39, harness_soc 0,55, procedural 0,58; algunas etiquetas son solo débilmente predecibles a partir de los campos visibles.
+- La calibración empeora fuera de distribución (ECE 0,081 en typed-decisions frente a 0,028 en su propio test set); se recomienda reajustar temperaturas con decisiones etiquetadas propias.
+- Licencia Apache-2.0 para el modelo y MIT para el backbone; el autor no detalla las licencias de los datasets de entrenamiento más allá de mencionarlas.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones erróneas con confianza alta fuera de distribución.
+- El modelo está limitado a inglés y español.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jasperan/uno-320m
-- Dataset de entrenamiento: https://huggingface.co/datasets/jasperan/uno-decisions
-- Modelo hermano: https://huggingface.co/jasperan/uno-150m
-- Backbone: https://huggingface.co/jhu-clsp/mmBERT-base
+- Hugging Face: https://huggingface.co/jasperan/uno-320m
+- Modelo hermano uno-150m: https://huggingface.co/jasperan/uno-150m
+- Backbone jhu-clsp/mmBERT-base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Dataset jasperan/uno-decisions: https://huggingface.co/datasets/jasperan/uno-decisions
+- Dataset LocalLLaMA/typed-decisions: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
+- Dataset choyiny/decidebench: https://huggingface.co/datasets/choyiny/decidebench

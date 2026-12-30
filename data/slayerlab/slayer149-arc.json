@@ -26,8 +26,8 @@
     "text-generation",
     "custom_code",
     "en",
-    "base_model:SlayerLab/Slayer149-balanced",
-    "base_model:finetune:SlayerLab/Slayer149-balanced",
+    "base_model:FabrykaAI/Slayer149-balanced",
+    "base_model:finetune:FabrykaAI/Slayer149-balanced",
     "license:apache-2.0",
     "region:us"
   ],
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Slayer149-ARC",
+  "renamed_at": "2026-12-30T06:29:54.151Z",
   "benchmarks": [],
   "sources": [
     {

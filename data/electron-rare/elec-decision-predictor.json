@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "electron-rare/elec-decision-predictor",
+  "slug": "electron-rare-elec-decision-predictor",
+  "author": "electron-rare",
+  "url": "https://huggingface.co/electron-rare/elec-decision-predictor",
+  "created_at": "2026-12-30T12:41:53.000Z",
+  "updated_at": "2026-12-30T12:42:30.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "tabular-classification",
+  "library": null,
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "safetensors",
+    "electronics",
+    "ngspice",
+    "numpy",
+    "tabular-classification",
+    "fr",
+    "dataset:electron-rare/elec-decision-trajectories",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 518480,
+  "parameters_human": "518480",
+  "storage_bytes": 4153040,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Build cross-platform desktop apps with JavaScript, HTML, and CSS | Electron",
+      "url": "https://www.electronjs.org/",
+      "snippet": "With the power of modern Chromium, Electron gives you an unopinionated blank slate to build your app. Choose to integrate your …"
+    },
+    {
+      "title": "Introduction | Electron",
+      "url": "https://www.electronjs.org/docs/latest",
+      "snippet": "By embedding Chromium and Node.js into its binary, Electron allows you to maintain one JavaScript codebase and create cross …"
+    },
+    {
+      "title": "GitHub - electron/electron: :electron: Build cross-platform desktop ...",
+      "url": "https://github.com/electron/electron",
+      "snippet": "The Electron framework lets you write cross-platform desktop applications using JavaScript, HTML and CSS. It is based on Node.js …"
+    },
+    {
+      "title": "Electron - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Electron",
+      "snippet": "The electron (e− , or β− in nuclear reactions) is a subatomic particle whose electric charge is negative one elementary charge. It is …"
+    },
+    {
+      "title": "Électron — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/%C3%89lectron",
+      "snippet": "« The researchers discovered that the effect of this cloud of virtual particles in shielding the electron's charge was reduced the closer …"
+    }
+  ]
+}

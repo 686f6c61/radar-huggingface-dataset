@@ -1,80 +1,83 @@
 # ggufvault/Agents-A1-4B-i1-GGUF
 
 ## Resumen
-Agents-A1-4B-i1-GGUF es un paquete de cuantizaciones GGUF en formato IQ4_XS del modelo multimodal Agents-A1-4B, originalmente publicado por InternScience y cuantizado por ggufvault mediante llama.cpp con protección de tensores de salida y embedding en Q8_0. El modelo base tiene 4.205.751.296 parámetros según los metadatos del Hub (la model card indica 4,54B), usa la arquitectura Qwen3_5ForConditionalGeneration y está orientado a uso agentico con soporte de visión y de llamada a herramientas.
+Agents-A1-4B-i1-GGUF es la edición cuantizada en GGUF del modelo multimodal Agents-A1-4B, desarrollado por InternScience. La cuantización la firma ggufvault y está pensada para inferencia local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El modelo base combina capacidades de texto, visión e imagen (pipeline de image-text-to-text) con perfil "agéntico" y soporte de tool calling mediante plantilla ChatML.
 
-Su relevancia práctica reside en que permite ejecutar localmente un modelo multimodal de más de 4.000 millones de parámetros con cuantización Q4, pensado para entornos como Ollama, llama.cpp, LM Studio, Jan y Open WebUI. La ficha incluye una plantilla de chat ChatML compatible con plantillas Jinja y con etiquetas think, además de una plantilla específica para invocación de herramientas.
+El modelo maneja aproximadamente 4,54 × 10⁹ parámetros (4,54 B) con arquitectura Qwen3_5ForConditionalGeneration, una arquitectura condicional habilitada para multimodal. El repositorio cuantizado ocupa 2,7 GB y se distribuye bajo licencia Apache 2.0. Esta edición usa cuantizaciones no lineales IQ* con protección Q8_0 en tensores de salida y embedding, calibrada con el corpus bartowski_v6.
 
-El repositorio ocupa 2,7 GB y se distribuye bajo licencia Apache 2.0. No se han publicado datos de benchmarks en la información disponible.
+Su relevancia radica en que permite ejecutar un modelo multimodal y orientado a agentes fuera de la nube, en hardware de consumo, conservando la plantilla de chat con soporte de razonamiento y herramientas. No obstante, la ficha del cuantizador no aporta detalles sobre idiomas soportados, longitud de contexto ni resultados de benchmarks del propio modelo cuantizado.
 
 ## Especificaciones técnicas
-| Parametro | Valor |
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (vision-lenguaje) |
-| Parametros totales | 4.205.751.296 según metadatos del Hub (4,54B indicado en la model card) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ4_XS (calibración iMatrix, perfil tensor-protected kaggle_27b_q8); las variantes Q8_0, Q6_K, Q5_K_M y Q4_K_M se ofrecen en ggufvault/Agents-A1-4B-GGUF |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 2,7 GB) |
+| Arquitectura | Qwen3_5ForConditionalGeneration |
+| Parámetros totales | 4,54 B (metadatos del Hub: 4.205.751.296) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GGUF con cuantización IQ* no lineal, perfil i1-GGUF; incluye IQ4_XS; protección Q8_0 en proyección de salida y embeddings |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo base emplea la arquitectura Qwen3_5ForConditionalGeneration, un modelo de lenguaje multimodal de tipo vision-lenguaje con pipeline image-text-to-text. La plantilla de chat incrustada en el tokenizador incluye marcadores de visión para imágenes y vídeo (etiqueta vision_start, image_pad, vision_end) y soporta mensajes multimodales con contenido estructurado.
+El modelo base usa la arquitectura Qwen3_5ForConditionalGeneration, propia de modelos causales con componentes condicionales para multimodalidad. La model card incluye etiquetas de visión e imagen-texto, y la plantilla Jinja2 incrusta marcadores especiales para imagen y vídeo (`<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`, `<|vision_end|>`), lo que confirma la capacidad de recibir contenido visual como entrada.
 
-La cuantización se ha realizado con llama.cpp usando una corrección no lineal IQ* con calibración iMatrix sobre un corpus híbrido denominado bartowski_v6 o GGUFVault v6 (chat, herramientas, código y razonamiento). El conjunto de calibración combina portion de Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. La model card indica una plantilla ChatML con soporte de razonamiento (etiquetas think) de 8.913 caracteres y lista de parada con los tokens de control de ChatML.
+La cuantización i1-GGUF de ggufvault emplea métodos no lineales IQ* con el perfil de protección de tensores "kaggle_27b_q8" y el corpus de referencia bartowski_v6. La calibración combina el dataset `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` y `iamtarun/python_code_instructions_18k_alpaca`, es decir, una mezcla de chat multi-turno, llamadas a herramientas, razonamiento matemático y código. Se copia la plantilla ChatML (Qwen / Thinking-Ready) del modelo base, con tokens EOS/stop `<|im_end|>` y `<|im_start|>`.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus del modelo base, ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
-- Generación de lenguaje natural conversacional con plantilla ChatML.
-- Razonamiento en cadena y modo de pensamiento mediante etiquetas think en la plantilla.
-- Invocación de herramientas y funciones mediante bloques de llamada a herramienta con nombre y argumentos en JSON, según la plantilla de tools del repositorio.
-- Flujos agenticos y de varios pasos, indicado por la etiqueta agentic.
-- Procesamiento de entrada multimodal de imagen y vídeo según la plantilla de chat y las etiquetas vlm y vision.
-- Orientado a usos de tipo conversacional, text-generation e image-text-to-text.
-- Indexado y ejecución en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Soporte de plantillas Jinja (flag --jinja) y de consultas compatibles con endpoints.
+- Generación de texto conversacional en formato ChatML con soporte de razonamiento (Thinking-Ready).
+- Entrada multimodal de imagen (y, según los marcadores de la plantilla, también vídeo), orientada a tareas image-text-to-text.
+- Tool calling y function calling: la plantilla del prompt contempla la sección `# Tools` con `<tools>` y la emisión de bloques `<tool_call>`.
+- Perfil "agentic": apta para razonamiento multietapa y uso como agente con herramientas.
+- Generación de código (presente en la mezcla de calibración, aunque no hay métricas).
+- Capacidad multilingüe: no disponible (no se especifica).
+- Compatibilidad de plantilla con el servidor de llama.cpp (`--jinja`).
+- No hay confirmación de soporte de audio en la información disponible.
 
 ## Casos de uso
-- Asistente conversacional local: puede desplegarse en un equipo de escritorio para mantener conversaciones multi-turno sobre cadenas de herramientas, con la plantilla ChatML ya incrustada en el tokenizador.
-- Automatización de atención al cliente con llamada a funciones: la plantilla de tools del repositorio permite que el modelo emita llamadas JSON a APIs internas, delegando la ejecución a un orquestador externo.
-- Análisis de capturas y documentos visuales: al admitir entrada de imagen en la plantilla, se pueden enviar pantallazos para extraer texto o resumir contenido.
-- Asistente de programación en el IDE: su perfil de calibración incluye código Python y sendas de razonamiento, apto para autocompletado y explicación de fragmentos.
-- Agentes de automatización sobre ficheros locales: mediante Ollama o llama.cpp se puede integrar en scripts de escritorio para tareas repetitivas de resumen o clasificación de documentos.
-- Prototipado de evaluación de modelos multimodal en investigación: por su licencia Apache 2.0 y bajo requisito de memoria en Q4, es adecuado para validar hipótesis en máquinas de desarrollo.
-- Despliegue en interfaz de chat web local: compatible con Open WebUI, sirve como backend para consultas con adjuntos de imagen y razonamiento visible.
-- Prototipado de agentes con razonamiento explícito: la plantilla incluye marcadores de pensamiento que pueden ocultarse al usuario final en interfaces de producto.
+- Asistente local con visión: se puede desplegar en Ollama o LM Studio para describir imágenes, extraer texto y responder preguntas sobre capturas o documentos escaneados sin salida a la nube.
+- Automatización de agentes con herramientas: la plantilla nativa de tool calling permite conectar el modelo a funciones locales en un bucle de agente para consultar APIs, ejecutar búsquedas o manipular archivos.
+- Atención al cliente en local: la ventana de contexto no está documentada, por lo que solo es adecuado para conversaciones multi-turno si se valida el contexto real del modelo base; el soporte de ChatML facilita el despliegue.
+- Asistencia de código en el editor: la calibración incluye instrucciones de Python, lo que lo hace utilizable en plugins locales compatibles con GGUF (por ejemplo, extensiones de VS Code con llama.cpp).
+- Procesamiento de documentos con imagen: OCR asistido y resumen de facturas, formularios o informes en entornos con requisitos de privacidad, usando la rama de visión.
+- Prototipado de agentes de investigación: como modelo ligero en hardware de consumo para validar flujos de razonamiento con herramientas antes de escalar a modelos mayores.
+- Integración en pipelines de automatización local con Open WebUI o Jan, para equipos que no pueden usar servicios en la nube.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio enlaza las figuras del modelo base (informe técnico y logos), pero no presenta tablas con métricas numéricas.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a las figuras del informe técnico del modelo base (InternScience/Agents-A1-4B), pero no incluye cifras numéricas en este repositorio. Tampoco hay métricas de degradación por cuantización para esta edición IQ4_XS.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: en torno a 2,7 GB de ficheros en IQ4_XS; se necesita añadir la caché KV y los búferes de visión, por lo que se recomienda reservar entre 4 y 6 GB en Q4, y más en contextos largos.
-- GPU recomendadas: GPU con al menos 6-8 GB de VRAM, como RTX 3060, RTX 4060 hacia arriba; para mayor velocidad RTX 4070, 4080 o 4090; en servidores A100, H100 o L40S.
-- Cabe en GPUs consumer: sí, en la mayoría de tarjetas actuales por encima de 8 GB; ejecución completamente en CPU también es viable con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI según la propia model card; el repositorio también indica compatibilidad con endpoints tipo OpenAI mediante servidores de inferencia.
-- Latencia y throughput: no disponibles; dependen del hardware y del número de tokens de contexto usados.
+- VRAM estimada: con IQ4_XS, aproximadamente 2,5 a 3 GB para los pesos, más overhead de contexto KV; el repositorio completo ocupa 2,7 GB.
+- GPU recomendadas (estimación): una RTX 3060 12 GB, RTX 4070, RTX 4080 o RTX 4090 ejecutan esta cuantización con holgura. En GPUs de gama de entrada con 4 a 6 GB puede caber en cuantizaciones más bajas, no disponibles en este repo.
+- Cabida en GPU de consumo: sí, en tarjetas con 6 GB o más de VRAM para IQ4_XS; también en Apple Silicon con 8 GB de memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, según la propia model card. Compatibilidad con vLLM no confirmada.
+- Latencia y throughput: no disponible. No hay mediciones publicadas para esta cuantización.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+
+| Modelo | Parámetros | Contexto | Licencia | Modalidad | Notas |
 |---|---|---|---|---|---|
-| Agents-A1-4B-i1-GGUF (IQ4_XS) | 4,205B (4,54B en model card) | No disponible | Apache 2.0 | Hugging Face (ggufvault) | Multimodal VLM, plantilla ChatML con herramientas |
-| Agents-A1-4B-GGUF (K-quants) | Mismos parámetros | No disponible | Apache 2.0 | Hugging Face (ggufvault) | Variantes Q8_0, Q6_K, Q5_K_M y Q4_K_M del mismo modelo base |
-| InternScience/Agents-A1-4B | 4.205.751.296 | No disponible | Apache 2.0 | Hugging Face (InternScience) | Pesos originales sin cuantizar del modelo base |
+| Agents-A1-4B-i1-GGUF (IQ4_XS) | 4,54 B | no disponible | apache-2.0 | texto + visión | cuantización IQ4_XS de ggufvault |
+| Agents-A1-4B-GGUF (K-Quants) | 4,54 B | no disponible | apache-2.0 | texto + visión | Q8_0, Q6_K, Q5_K_M, Q4_K_M del mismo autor |
+| InternScience/Agents-A1-4B (base) | 4,54 B | no disponible | apache-2.0 | texto + visión | pesos sin cuantizar, referencia |
+
+No se dispone de comparativas frente a otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo entrenado con corpus web cabe esperar sesgos culturales e idiomáticos, pero no se documentan.
-- Riesgo de alucinación: no se han publicado evaluaciones ni tasas de error; como cualquier modelo de 4B, puede emitir contenido inventado en preguntas abiertas.
-- Limitaciones de contexto o idioma: la longitud de contexto y el listado de idiomas no están documentados en el repositorio, por lo que se debe asumir la del modelo base sin garantía.
-- Cuantización IQ4_XS: la cuantización en 4 bits introduce degradación frente a los pesos originales; para aplicaciones sensibles conviene usar variantes superiores (Q5_K_M o Q6_K).
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución; no se especifican restricciones adicionales.
-- Compatibilidad multimodal: la plantilla admite imagen y vídeo en los marcadores, pero la cuantización GGUF en formato text-generation puede no soportar de forma directa entradas de imagen en todos los motores; conviene verificar el motor de despliegue.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: menor evidencia de uso real, por lo que conviene validar su funcionamiento antes de llevar a producción.
+- Es un modelo cuantizado: la cuantización IQ4_XS introduce pérdida de precisión no medida; no hay benchmarks del cuantizado que la cuantifiquen.
+- La model card no documenta sesgos, riesgos de alucinación ni evaluaciones de seguridad.
+- La longitud de contexto y el listado de idiomas no están disponibles; no asumir capacidades multilingües ni ventanas largas sin verificarlas en el modelo base.
+- La rama de visión y vídeo depende de la plantilla y del runtime; el soporte real de imágenes puede variar según la versión de llama.cpp o Ollama utilizada.
+- Licencia Apache 2.0: permite uso comercial con atribución y avisos correspondientes; verificar términos del modelo base si el uso es crítico.
+- El aviso de la model card sobre la plantilla de chat recomienda usar `--jinja` en llama.cpp para el tool calling; sin esa opción, el formato de herramientas puede no funcionar.
+- La ficha no ofrece datos de contexto, benchmarks ni latencia, así que su adopción en producción debería ir precedida de pruebas propias.
 
 ## Enlaces
-- Repositorio GGUF: https://huggingface.co/ggufvault/Agents-A1-4B-i1-GGUF
+- Hugging Face (cuantización IQ4_XS): https://huggingface.co/ggufvault/Agents-A1-4B-i1-GGUF
+- Cuantizaciones K-Quants: https://huggingface.co/ggufvault/Agents-A1-4B-GGUF
 - Modelo base: https://huggingface.co/InternScience/Agents-A1-4B
-- Variantes K-quants: https://huggingface.co/ggufvault/Agents-A1-4B-GGUF
-- Perfil de ggufvault: https://huggingface.co/ggufvault
-- Figuras del modelo base: https://huggingface.co/InternScience/Agents-A1-4B/resolve/main/figures/24px.svg y https://huggingface.co/InternScience/Agents-A1-4B/resolve/main/figures/hf-logo.svg
-- llama.cpp (referenciado): https://github.com/ggml-org/llama.cpp
-- Dataset de calibración (mencionado): https://huggingface.co/datasets/teknium/OpenHermes-2.5, https://huggingface.co/datasets/openai/gsm8k, https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp

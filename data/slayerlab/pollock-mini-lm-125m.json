@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/pollock-mini-lm-125m",
+  "renamed_at": "2026-12-30T06:30:16.118Z",
   "benchmarks": [
     {
       "task": "Language modeling",

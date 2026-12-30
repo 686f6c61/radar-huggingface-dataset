@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Phi-4-mini-instruct-MLX-4bit",
   "created_at": "2026-12-03T06:19:16.000Z",
-  "updated_at": "2026-12-28T11:01:11.000Z",
+  "updated_at": "2026-12-30T03:46:14.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 403,
+  "downloads_30d": 419,
   "trending_score": 0,
   "parameters": 3836021760,
   "parameters_human": "3.84B",
@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Learn how to build a DIY cat tower, cat condo, cat tree - dadand.com",
-      "url": "https://dadand.com/diy-cat-tower/",
-      "snippet": "Download plans and view step by step instructions on building your own DIY cat tree, or DIY cat tower, or whatever you call it. All for …"
-    }
-  ]
+  "sources": []
 }

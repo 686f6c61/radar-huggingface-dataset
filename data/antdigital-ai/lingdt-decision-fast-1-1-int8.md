@@ -1,75 +1,96 @@
 # antdigital-ai/LingDT-Decision-Fast-1.1-INT8
 
 ## Resumen
+LingDT-Decision-Fast-1.1-INT8 es la version cuantizada en INT8 de LingDT-Decision-Fast-1.1, un modelo de decision no autorregresivo desarrollado por Ant Digital sobre el backbone Ling-3.0-Tiny. A diferencia de los LLM generativos, no produce texto token a token: dispone de cabezas especializadas que predicen directamente salidas estructuradas en tareas de seleccion multiple (multi-choice), extraccion de informacion, eleccion unica, juicios Noul y puntuaciones Score. La arquitectura combina atencion hibrida (bailing_hybrid) con un diseno de mezcla de expertos (MoE).
 
-LingDT-Decision-Fast-1.1-INT8 es un modelo publicado por antdigital-ai en Hugging Face bajo licencia Apache 2.0. El identificador sugiere un modelo orientado a tareas de decisión ("Decision"), una variante rápida ("Fast"), versión 1.1 y cuantizada a 8 bits (INT8). No obstante, la model card disponible únicamente contiene la declaración de licencia, sin descripción técnica, arquitectura, datos de entrenamiento ni capacidades declaradas.
+El modelo esta pensado para enrutamiento de agentes, clasificacion multi-etiqueta, extraccion de informacion y prediccion estructurada, con una ventana de contexto de 64K y aproximadamente 7.9B parametros totales de los que unos 1.3B estan activos. Su relevancia practica radica en la eficiencia: segun la model card, frente a la inferencia por opcion (Noul) con los mismos pesos, el modo Multi-choice nativo mejora el Micro SetEM en 9,47 puntos porcentuales y multiplica por 6,60 el throughput, con una reduccion del 82,75% en la latencia P95.
 
-El repositorio no presenta descargas ni likes en el momento de la consulta, y no incluye pipeline declarado ni idiomas soportados. Toda la información técnica más allá de la licencia y el nombre del modelo debe considerarse no disponible.
+Esta ficha cubre la variante INT8, publicada como modelo cuantizado del base LingDT-Decision-Fast-1.1 con licencia Apache 2.0. El repositorio ocupa 17,3 GB y se distribuye en formato safetensors con codigo personalizado (custom_code).
 
-Por su nombre y cuantización INT8, el modelo parece pensado para inferencia de baja latencia en entornos de producción, pero no hay documentación pública que permita confirmar su arquitectura, tamaño ni rendimiento.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | INT8 (según el nombre del modelo) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer hibrido con atencion bailing_hybrid y mezcla de expertos (MoE); modelo de decision no autorregresivo con cabezas especializadas |
+| Parametros totales | 7,9B (segun la model card del modelo base) |
+| Parametros activos | Aproximadamente 1,3B (MoE) |
+| Longitud de contexto | 64K |
+| Tipos de cuantizacion | INT8 (esta variante); el modelo base se publica sin cuantizar |
+| Idiomas soportados | Ingles y chino (segun la model card); el campo de idiomas de Hugging Face no esta disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (con custom_code) |
 
 ## Arquitectura y entrenamiento
+LingDT-Decision-Fast-1.1 se construye sobre el backbone Ling-3.0-Tiny (inclusionAI). Combina atencion hibrida del tipo bailing_hybrid con una estructura MoE de 7,9B parametros totales y aproximadamente 1,3B activos, y anade cabezas especializadas que predicen salidas estructuradas de forma directa, evitando la decodificacion token a token propia de los modelos autorregresivos. Esta variante concreta es una cuantizacion INT8 del modelo base, con relacion `quantized` respecto a `antdigital-ai/LingDT-Decision-Fast-1.1`.
 
-No se ha publicado información sobre la arquitectura del modelo en la model card disponible. El sufijo "INT8" indica que los pesos se distribuyen en precisión de 8 bits, lo que sugiere un proceso de cuantización posterior al entrenamiento o durante el mismo, pero no se detalla el método (por ejemplo, GPTQ, AWQ, bitsandbytes o cuantización nativa).
-
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La informacion disponible se centra en el diseno de inferencia (prediccion directa por cabezas, multi-choice nativo) y en la evaluacion sobre el conjunto ZeroToN y otros 13 benchmarks de seleccion multiple, 10 de extraccion y 15 de eleccion unica. Existe un informe tecnico asociado en arXiv (2612.26357).
 
 ## Capacidades
-
-- No se han documentado capacidades específicas en la model card.
-- No hay confirmación de soporte de generación de texto, razonamiento, código o matemáticas.
-- No hay confirmación de soporte de tool calling o function calling.
-- No hay confirmación de soporte de agentes o razonamiento multi-paso.
-- No hay confirmación de capacidades multilingües.
-- No hay confirmación de modos especiales (thinking mode, visión, audio).
+- Seleccion multiple nativa (multi-choice): selecciona el conjunto completo de opciones correctas sin conocer de antemano cuantas son correctas (N entre 0 y 28 en ZeroToN, con M de 2 a 147 candidatos).
+- Extraccion de informacion estructurada (modo Extract): prediccion directa de campos o spans sobre texto de entrada.
+- Eleccion unica (single-choice) con prediccion directa y baja latencia.
+- Juicios Noul y puntuaciones Score como modos adicionales de decision.
+- Clasificacion multi-etiqueta y prediccion estructurada.
+- Enrutamiento de agentes (agent routing) y extraccion de informacion.
+- Inferencia no autorregresiva: sin decodificacion token a token, lo que reduce latencia y coste por peticion.
+- Soporte multilingue limitado a ingles y chino segun la model card.
+- No se documentan capacidades de generacion de texto libre, vision, audio, tool calling ni razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
-
-- Evaluación de modelos de decisión: el nombre "Decision" sugiere aplicaciones de toma de decisiones automatizada, pero sin documentación no es posible confirmar el escenario concreto de uso.
-- Inferencia de baja latencia en producción: la cuantización INT8 apunta a despliegues con requisitos de rendimiento ajustados, aunque no se especifican métricas.
-- Integración en pipelines existentes: al distribuirse bajo Apache 2.0, puede incorporarse en productos comerciales, pero se desconoce su interfaz de uso.
-- Experimentación en investigación: el modelo puede servir como punto de partida para comparativas, aunque carece de benchmarks publicados.
-- Despliegue en entornos con memoria limitada: la cuantización INT8 reduce el consumo de VRAM frente a precisiones mayores, si bien no se conoce el tamaño base.
-- Fine-tuning posterior: la licencia permisiva facilita adaptaciones, pero no hay información sobre el formato de pesos ni sobre si el modelo base está disponible.
+- Enrutamiento de agentes: el modelo puede decidir a que herramienta o subagente derivar una peticion usando el modo single-choice o multi-choice, con latencia mediana de 1,99 s en el benchmark System One, lo que lo hace apto para routers en linea.
+- Extraccion de informacion en documentos: en modo Extract, predice directamente campos estructurados (entidades, atributos, relaciones) sin generar texto intermedio, util en pipelines de procesamiento de facturas, contratos o formularios.
+- Clasificacion multi-etiqueta en produccion: para etiquetado de tickets, correos o contenidos con un numero variable de etiquetas correctas, donde el modo Multi-choice nativo evita iterar opcion por opcion y multiplica el throughput por 6,60 frente a Noul.
+- Evaluacion automatica de respuestas: el modo Score permite puntuar salidas de otros modelos o respuestas de candidatos en procesos de evaluacion o ranking, con menor coste que un LLM generativo.
+- Moderacion y deteccion de intencion: los benchmarks de deteccion de intencion y reconocimiento de emociones incluidos en la evaluacion de 13 tareas de seleccion multiple sugieren su uso en clasificacion de intenciones de usuario y analisis de sentimiento.
+- Clasificacion legal y lectura comprensiva: la evaluacion incluye tareas de clasificacion legal y comprension lectora, por lo que puede emplearse en triaje documental juridico o respuesta a preguntas de opcion multiple sobre textos largos (contexto de 64K).
+- Seleccion de candidatos en pipelines de recuperacion: dado un conjunto de documentos o respuestas candidatas, el modo multi-choice puede seleccionar el subconjunto relevante sin fijar de antemano el numero de aciertos.
 
 ## Benchmarks y rendimiento
+Los datos siguientes corresponden al modelo base LingDT-Decision-Fast-1.1 segun la model card; no se publican resultados especificos de la variante INT8.
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Benchmark / metrica | Resultado | Posicion |
+|---|---|---|
+| ZeroToN Micro SetEM | 79,66% | 1.º de 14 configuraciones |
+| ZeroToN Micro F1 | 92,39% | 1.º de 14 configuraciones |
+| ZeroToN MN Macro SetEM | 61,94% | 4.º de 14 configuraciones |
+| Multi-choice (13 benchmarks, macro SetEM) | 71,39% | 1.º de 24 modelos (+25,77 pp sobre Fastino/GLiDE) |
+| Extract (10 benchmarks, media) | 65,95% | Lidera 7 de 10; +0,88 pp sobre baseline generativo Qwen-27B |
+| Single-choice (15 benchmarks, macro accuracy) | 85,37% | 6.º de 16; +1,61 pp sobre start-lux-4b |
+| Throughput ZeroToN (H20, batch 256) | 125,92 preguntas/s (vs. 19,07 con Noul) | — |
+| Latencia P95 ZeroToN | 2,24 s (vs. 12,97 s con Noul; -82,75%) | — |
+| Latencia mediana System One | 1,99 s (P99 = mediana + 90,45 ms) | Menor entre 17 configuraciones |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible (depende del número de parámetros, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. El repositorio INT8 ocupa 17,3 GB, lo que da una referencia del peso en disco; la VRAM real dependera de la implementacion y del batch.
+- GPU recomendadas: la model card reporta mediciones sobre NVIDIA H20 con batch 256 para ZeroToN. No se documentan pruebas en A100, H100 ni RTX 4090.
+- GPU de consumo: no se confirma compatibilidad con GPU de consumo; el tamano del repositorio (17,3 GB) sugiere que no cabe en tarjetas con menos de 24 GB en la configuracion completa.
+- Opciones de despliegue: no se detallan en la informacion disponible; el modelo requiere custom_code y dispone de una guia de inferencia (USAGE.md) en el repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 125,92 preguntas/s y P95 de 2,24 s en H20 con batch 256; 1,99 s de latencia mediana en System One (baselines historicos de ejecuciones separadas, por lo que el hardware y la configuracion de servicio pueden diferir).
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre el modelo (arquitectura, tamaño, contexto) para identificar alternativas comparables de forma rigurosa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Resultado en benchmarks citados |
+|---|---|---|---|---|---|
+| LingDT-Decision-Fast-1.1-INT8 | 7,9B totales / ~1,3B activos | 64K | Decision no autorregresiva, MoE, INT8 | Apache 2.0 | No disponible para la variante INT8 |
+| LingDT-Decision-Fast-1.1 (base) | 7,9B totales / ~1,3B activos | 64K | Decision no autorregresiva, MoE | Apache 2.0 | Multi-choice 71,39% macro SetEM; Extract 65,95%; Single-choice 85,37% |
+| Fastino/GLiDE | No disponible | No disponible | No disponible | No disponible | 25,77 pp por debajo en multi-choice (13 benchmarks) |
+| Qwen-27B (baseline generativo) | 27B | No disponible | LLM generativo | No disponible | 0,88 pp por debajo en Extract (10 benchmarks) |
+| start-lux-4b | 4B | No disponible | No disponible | No disponible | 1,61 pp por debajo en single-choice (15 benchmarks) |
 
 ## Limitaciones y advertencias
-
-- La model card no documenta sesgos conocidos; al no haber información sobre datos de entrenamiento, el riesgo de sesgo es indeterminado.
-- Riesgo de alucinación: no evaluable sin documentación ni benchmarks.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; no se identifican restricciones adicionales en la información disponible.
-- Caveat para producción: la ausencia de documentación técnica, benchmarks y formato de pesos impide validar el modelo para despliegues reales sin una evaluación propia.
-- El repositorio no registra descargas ni likes, lo que sugiere un modelo sin adopción pública verificable.
+- Sesgos conocidos: no se documentan en la informacion disponible; al entrenarse sobre datos en ingles y chino, es esperable un rendimiento inferior en otros idiomas.
+- Riesgo de alucinacion: al ser un modelo de decision con prediccion directa de conjuntos de opciones, el riesgo se traslada a seleccionar opciones incorrectas o extraer campos inexistentes; conviene validar las salidas en produccion.
+- Limitaciones de contexto o idioma: contexto de 64K y soporte declarado solo de ingles y chino. El campo de idiomas de Hugging Face figura como no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantia; revisar las obligaciones de la licencia en despliegues derivados.
+- Caveats para produccion: el modelo requiere custom_code, por lo que no funciona con cargadores estandar sin confiar en codigo remoto. Los benchmarks comparan baselines historicos de ejecuciones separadas, con hardware y configuracion de servicio potencialmente distintos. No se han publicado metricas de la variante INT8, por lo que la perdida de precision respecto al base no esta cuantificada. El numero de descargas (19) y likes (0) indica adopcion muy temprana.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.1-INT8
+- Modelo en Hugging Face: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.1-INT8
+- Modelo base: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.1
+- Backbone Ling-3.0-Tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.26357
+- Repositorio ZeroToN: https://github.com/antdigital-ai/ZeroToN
+- Coleccion en ModelScope: https://www.modelscope.cn/collections/antdigital/LingDT-Decision-Fast-11
+- OpenRouter (endpoints de Ant Digital): https://openrouter.ai/antdigital
+- Documentacion de la Decisions API de OpenRouter: https://openrouter.ai/docs/guides/features/decisions#5-multi_choice-multi-label-selection
+- DTMaaS (servicio gestionado): https://maas.antdigital.com/models/modelservice-1795057387430001240

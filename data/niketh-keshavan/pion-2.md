@@ -2,91 +2,119 @@
 
 ## Resumen
 
-Pion-2 (pronunciado "py-on") es un derivado de `thinkingmachines/Inkling-2-Mini` especializado en Python 3.11+ y en entornos cientificos y Jupyter, desarrollado por el usuario de Hugging Face `niketh-keshavan`. Se trata de un modelo de solo texto, con la torre de vision eliminada, podado a nivel de mezcla de expertos (MoE) y cuantizado en formato GGUF para ejecutarse en 10 GB de memoria o menos mediante `llama.cpp` estandar en Apple Silicon y GPU de consumo.
+Pion-2 ("py-on") es un modelo derivado de `thinkingmachines/Inkling-2-Mini`, especializado en Python 3.11+ y en flujos de trabajo cientificos con Jupyter, publicado por el usuario de Hugging Face niketh-keshavan el 27 de diciembre de 2026 bajo licencia Apache 2.0. Se distribuye exclusivamente en formato GGUF y esta pensado para funcionar con `llama.cpp` sin modificar, lo que incluye un borrador especulativo companion (DSpark) y un imatrix calibrado especificamente para Python.
 
-El modelo parte de una arquitectura de transformer con bucles: 24 capas fisicas en las que las capas 6 a 17 se ejecutan tres veces, lo que da 48 capas logicas. Sobre esa base, el autor elimina 48 de los 128 expertos enrutados (un 37,5 % de reduccion), reduciendo el total de parametros de 26,4 B a 17,2 B manteniendo 3,4 B activos. La poda se guia por el perfilado de la masa de enrutamiento en los tres pasos del bucle sobre 151 000 tokens de codigo Python cientifico y moderno.
+El modelo elimina el torre de vision del original, poda los expertos MoE de 128 a 80 mediante un perfilado de router en tres pasadas y cura el modelo resultante con LoRA de destilacion (Teacher-KL mas entropia cruzada sobre Python). Conserva ~16,95B de parametros totales con ~3,4B activos y ofrece variantes cuantizadas desde 33,87 GB (BF16) hasta 6,19 GB (mini), lo que permite ejecutarlo en GPUs consumer de 8 GB y en Apple Silicon de 16-24 GB.
 
-Es relevante porque demuestra un flujo completo de compresion orientada a dominio (perfilado de router, poda de expertos, curacion con destilacion KL y perdida de entropia cruzada, cuantizacion con `imatrix` sensible al bucle y decodificacion especulativa nativa con DSpark) que permite pasar de unos 20 GB en NVFP4/MXFP8 a menos de 9,5 GB con una precision efectiva de 3,9-4,0 bpw, apto para portatiles y equipos de escritorio con GPU de gama alta.
+Su relevancia para desarrolladores e investigadores radica en que combina una ventana de contexto configurable (hasta 64k con KV en f16), decodificacion especulativa integrada y un rendimiento medido en tareas ejecutables de Python cientifico, todo bajo licencia permisiva y sin dependencias de infraestructura propietaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas en bucle (`inkling2_loop`): 24 capas fisicas, capas 6-17 repetidas 3 veces (48 capas logicas) |
-| Parametros totales | ~17,2 B (base sin podar: 26,4 B) |
-| Parametros activos | 3,4 B (top-8 de 80 expertos enrutados) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con `imatrix` sensible al bucle y sonda ΔKL (`--dkl-probe`); precision efectiva ~3,9-4,0 bpw; borrador DSpark en Q8_0 y Q4_K_M |
-| Idiomas soportados | No disponible en la model card; orientado a Python cientifico en ingles, con degradacion esperada en otros idiomas |
+| Arquitectura | `inkling2_loop` (MoE con capas recurrentes), text-only |
+| Parametros totales | ~16,95B (16.894.786.944 segun metadatos del Hub) |
+| Parametros activos | ~3,4B (top-8 de 80 expertos enrutados) |
+| Longitud de contexto | Hasta 65.536 tokens (configurado en `llama.cpp` con KV en f16) |
+| Tipos de cuantizacion | BF16, Q5_0/Q5_1 (nucleo bucleado), Q6_K/Q8_0 (atencion), IQ3_S/IQ3_XXS (mini), Q4_K_M (borrador DSpark); sin tensores de 2 bits |
+| Idiomas soportados | Ingles (`en`); modelos derivados orientados a codigo Python |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`pion-2.gguf`, `pion-2-dspark-Q8_0.gguf`) mas `pion-2-python.imatrix` para recuantizacion |
+| Formato de pesos | GGUF (llama.cpp), mas imatrix `.imatrix` |
 
 ## Arquitectura y entrenamiento
 
-Pion-2 hereda de Inkling-2-Mini una arquitectura MoE con capas en bucle: 24 capas fisicas, de las cuales las capas 6 a 17 se ejecutan tres veces, lo que da 48 capas logicas y un nucleo de razonamiento iterativo. El modelo original tenia 128 expertos enrutados con top-8 activo y un total de 26,4 B de parametros; Pion-2 mantiene 80 expertos enrutados con top-8 activo (3,4 B activos) y elimina la torre de vision (`visual.*`) para liberar presupuesto de memoria hacia contexto de codigo y mayor precision de cuantizacion.
+La arquitectura `inkling2_loop` utiliza 24 capas fisicas con las capas 6-17 bucleadas tres veces, resultando en 48 capas logicas. El bloque MoE dispone de 80 expertos enrutados con top-8 activos. Respecto al modelo base, se ha eliminado completamente el componente de vision (`visual.*`) y se ha reducido el numero de expertos de 128 a 80 mediante un perfilado del router en tres pasadas sobre Python, reteniendo el 91,48% de la masa de enrutado en Python (92,51% en el nucleo bucleado tres veces).
 
-La poda se guio perfilando la masa de activacion del router a traves de los tres pasos del bucle en las 12 capas intermedias (6-17) sobre 151 000 tokens de Python cientifico/Jupyter y Python 3.11+ moderno. Conservar los 80 expertos principales preservo el 91,48 % de la masa de enrutamiento global en Python/Jupyter (92,51 % en el nucleo con bucle 3x) con solo +0,043 de perplejidad en evaluacion zero-shot antes de la curacion. La recuperacion de capacidad se hizo con LoRA por experto, LoRA de atencion y calibracion del router, entrenados con un 70 % de destilacion KL top-32 desde el profesor de 128 expertos y un 30 % de entropia cruzada sobre respuestas verificadas de Python/Jupyter. Los datos de calibracion y curacion provienen de splits publicos disjuntos, ponderados al 60 % en Python cientifico/Jupyter y al 40 % en Python 3.11+ moderno, incluyendo `bigcode/self-oss-instruct-sc2-exec-filter-50k` y `m-a-p/CodeFeedback-Filtered-Instruction`.
-
-La cuantizacion emplea `llama.cpp` con una matriz de importancia (`imatrix`) calibrada sobre un corpus de 7,5 MiB de Python/Jupyter y una sonda de sensibilidad ΔKL que degrada una proyeccion cada vez, asignando automaticamente mas bits a las capas con bucle 3x y a las proyecciones sensibles. Ademas, se publica un borrador de decodificacion especulativa DSpark (`pion-2-dspark-Q8_0.gguf`, 386 MB) compatible con `llama-server`.
+La cura del modelo podado se realizo sobre 655k tokens combinando un 70% de KL Top-32 respecto al profesor de 128 expertos y un 30% de entropia cruzada especifica de Python, con LoRA por experto (`r=16`), LoRA de atencion y compuertas de router. Los datos de entrenamiento provienen de divisiones disjuntas de `bigcode/self-oss-instruct-sc2-exec-filter-50k` y `m-a-p/CodeFeedback-Filtered-Instruction`, con una ponderacion del 60% para Python cientifico/Jupyter (numpy, scipy, matplotlib, pandas, sympy, pytest, dataclasses, h5py) y un 40% para Python 3.11 moderno. La variante `pion-2-mini.gguf` aplica ademas poda Wanda ponderada por activaciones, que reduce `expert_feed_forward_length` de 1152 a 1024 (reteniendo el 97,15% de la energia de activacion de la FFN) para habilitar bloques de 256 en `IQ3_S`/`IQ3_XXS` en `ffn_down_exps` sin recurrir a `Q2_0`. El modelo incluye un borrador especulativo DSpark que actua como draft model en `llama.cpp` mediante `--spec-type draft-dspark`.
 
 ## Capacidades
 
-- Generacion de texto y codigo especializada en Python 3.11+ con tipado moderno (`dataclasses`, `typing`) y librerias cientificas: `numpy`, `scipy`, `matplotlib`, `pandas`, `sympy`, `pytest`, `h5py`.
-- Generacion de cuadernos y flujos Jupyter para computo cientifico interactivo.
-- Razonamiento iterativo dentro del bucle de capas, orientado a tareas de depuracion y refactorizacion multiturno (el corpus de curacion incluye datos de depuracion).
-- Decodificacion especulativa nativa con el borrador DSpark, pensada para acelerar la generacion estructurada de Python/Jupyter en `llama-server`.
-- Ejecucion en inferencia local con `llama.cpp` en menos de 10 GB de memoria objetivo.
-- Capacidades multilingues: no garantizadas; la model card advierte de degradacion fuera del ingles.
-- Vision: eliminada deliberadamente (entrada solo texto).
-- Tool calling / function calling y soporte de agentes: no documentados en la informacion disponible.
+- Generacion de texto y codigo Python 3.11+ con enfasis en librerias cientificas y notebooks de Jupyter.
+- Razonamiento multi-paso configurable mediante `reasoning_effort` en la plantilla de chat (valores `minimal`, `low` y `high`, por defecto `0.9`).
+- Soporte de plantilla de chat Jinja (`--jinja`), lo que permite integracion con el servidor OpenAI-compatible de `llama.cpp`.
+- Capacidad de ejecucion de tareas ejecutables: las pruebas del autor verifican el codigo generado con aserciones `exec` sobre `curve_fit`, `scipy.signal.welch`, pandas, SymPy y NumPy.
+- Multilingue: no disponible; la model card solo declara `en`.
+- Vision: eliminada respecto al modelo base.
+- Decodificacion especulativa nativa con el borrador DSpark (aceptacion medida entre 57,4% y 83,0% segun configuracion).
 
 ## Casos de uso
 
-- Asistente en cuadernos Jupyter: autocompletado y generacion de celdas para analisis de datos con `pandas`, `numpy`, `scipy` y `matplotlib`, aprovechando la curacion especifica en Python cientifico y la ejecucion local en menos de 10 GB.
-- Refactorizacion y depuracion de codigo Python 3.11+: reescritura de funciones con tipado moderno y correccion de errores en conversaciones multiturno, con un costo de memoria compatible con portatiles Apple Silicon.
-- Generacion de pruebas unitarias con `pytest`: creacion de casos de prueba a partir de funciones existentes dentro de un flujo de integracion continua local, con la decodificacion especulativa DSpark reduciendo la latencia en salidas estructuradas.
-- Computo simbolico y prototipado matematico: generacion de scripts con `sympy` para derivacion simbolica, resolucion de ecuaciones o conversion de expresiones en un entorno de notebook.
-- Aplicaciones educativas de programacion cientifica: asistente offline en el aula o laboratorio que explica codigo de analisis de datos y propone ejemplos ejecutables sin depender de servicios en la nube.
-- Experimentos reproducibles en investigacion: generacion de scripts y notebooks con lectura de ficheros HDF5 (`h5py`) y resultados reproducibles ejecutados en un equipo con una GPU RTX 4090 o superior.
-- Herramientas de linea de comandos locales: integracion mediante `llama-server` en utilidades de desarrollo que sugieren parches o funciones para proyectos de Python cientifico.
+- Asistente de cuadernos Jupyter para investigacion cientifica: el modelo esta afinado sobre 60% de Python cientifico (numpy, scipy, matplotlib, pandas, sympy) y mantiene contexto de hasta 65k tokens, adecuado para pegar celdas, trazas y documentacion previa en una misma conversacion.
+- Generacion de codigo de analisis de datos con validacion ejecutable: los benchmarks del autor evaluan directamente codigo que debe ejecutarse con aserciones, por lo que encaja en pipelines que generan scripts de analisis y los validan antes de fusionarlos.
+- Autocompletado y refactorizacion en entornos de desarrollo integrados: la cuantizacion `pion-2-mini.gguf` (6,19 GB) cabe en GPUs de 8 GB y en portatiles Apple Silicon de 16 GB, lo que permite uso local sin infraestructura de servidor.
+- Servicio de codigo para uso educativo o de prototipado: el servidor OpenAI-compatible de `llama.cpp` permite exponer el modelo como endpoint local para plataformas tipo JupyterHub o entornos de formacion.
+- Procesado de scripts largos con contexto extendido: con `-c 65536` y KV en f16, es viable analizar repositorios medianos o scripts de decenas de miles de tokens en una sola pasada.
+- Generacion de pruebas y aserciones para codigo cientifico: la combinacion de `pytest` en el dataset de entrenamiento y la evaluacion con `exec` sugiere buen comportamiento en la produccion de tests unitarios para funciones numericas.
+- Investigacion en tecnicas de poda y curacion de MoE: las variantes `pion-2`, `compact` y `mini` documentan el impacto de la poda de expertos y de la poda Wanda con metricas de perplejidad, utiles como referencia academica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta metricas internas del proceso de poda: 91,48 % de masa de enrutamiento preservada en Python/Jupyter (92,51 % en el nucleo de 3x bucle) y un incremento de perplejidad zero-shot de +0,043 antes de la curacion. No hay datos de MMLU, HumanEval, GSM8K ni de perplejidad final tras la curacion.
+Perplejidad sobre documentos de Python/Jupyter no vistos, medida con `llama-perplexity` sobre 25 fragmentos a `c=2048` (300 documentos):
+
+| Modelo | Tamano | Perplejidad | Delta vs BF16 |
+|---|---:|---:|---:|
+| `pion-2-bf16.gguf` | 33,87 GB | 1,7096 ± 0,0136 | 0,0000 |
+| `pion-2.gguf` | 9,96 GB (9,28 GiB) | 1,7126 ± 0,0136 | +0,0030 |
+| `pion-2-compact.gguf` | 7,55 GB (7,03 GiB) | 1,7127 ± 0,0137 | +0,0031 |
+| `pion-2-mini.gguf` | 6,19 GB (5,76 GiB) | 1,7228 ± 0,0139 | +0,0132 |
+
+Suite de 6 tareas ejecutables de Python cientifico con aserciones `exec`, `temp=0.1`:
+
+| Modelo | `minimal` (0,1) | `low` (0,2) |
+|---|---:|---:|
+| `pion-2.gguf` + DSpark Q8_0 | 5/6 | 5/6 (6/6 combinado) |
+| `pion-2-compact.gguf` + DSpark Q8_0 | 4/6 | 6/6 |
+| `pion-2-mini.gguf` + DSpark Q8_0 | 3/6 | 5/6 |
+
+Rendimiento en Apple M5 (24 GB) con Metal, `llama.cpp`, `-fa on`, `c=16384` y KV en f16:
+
+| Configuracion | RSS | Prefill (tok/s) | Decode (tok/s) | Aceptacion DSpark |
+|---|---:|---:|---:|---:|
+| `pion-2` `llama-bench` (`pp512`/`tg128`) | n/a | 302,1 | 21,2 | n/a |
+| `pion-2` servidor standalone | 10,74 GiB | 81,0 | 19,7 | n/a |
+| `pion-2` + DSpark Q8_0 | 11,18 GiB | 79,3 | 25,8-33,8 | 57,4%-83,0% |
+| `pion-2-mini` `llama-bench` | n/a | 320,0 | 23,7 | n/a |
+| `pion-2-mini` servidor standalone | 7,23 GiB | 80,9 | 20,8 | n/a |
+| `pion-2-mini` + DSpark Q8_0 | 7,87 GiB | 91,9 | 28,8 | 62,5% |
+
+En perplejidad BF16 tras la cura, el modelo podado y curado alcanza 1,9077 frente a 1,9842 antes de curar y 1,9410 del modelo sin podar con 128 expertos. No se han publicado resultados estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 10 GB o menos en total; el GGUF principal ocupa como maximo 9,5 GB y el borrador DSpark Q8_0 anade 386 MB (216 MB en Q4_K_M).
-- GPU recomendadas: no especificadas por el autor; por presupuesto de memoria serian adecuadas tarjetas con 12 GB o mas (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090, A10) y Apple Silicon con memoria unificada de 16 GB o mas.
-- Memoria de GPU de consumo: disenado explicitamente para "consumer GPUs" y Apple Silicon con Metal; no requiere GPU de centro de datos.
-- Integracion con Apple Metal: la cuantizacion busca una descompresion mas rapida en Metal al pasar de 2,3 bpw a 3,9-4,0 bpw dentro del mismo presupuesto de 9,5 GB.
-- Opciones de despliegue: `llama.cpp` y `llama-server` (soporte nativo del modelo y del borrador DSpark). No se documentan despliegues con vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles; el autor solo indica que la decodificacion especulativa DSpark "acelera" la generacion estructurada, sin cifras.
+- VRAM/RAM estimada para inferencia: `pion-2-mini.gguf` 6,19 GB (7,23 GiB RSS en servidor con c=16384), `pion-2-compact.gguf` 7,55 GB (7,03 GiB), `pion-2.gguf` 9,96 GB (9,28 GiB), `pion-2-bf16.gguf` 33,87 GB.
+- GPU recomendadas: RTX 2000 Ada (16 GB) para `pion-2` con offload parcial o `pion-2-compact` totalmente en GPU; GPUs de 8-12 GB para `pion-2-mini` y `pion-2-compact`; Apple Silicon de 16-24 GB como hardware de referencia medido (M5 24 GB).
+- Cabe en GPU consumer: si, hasta `pion-2-compact.gguf` (7,03 GiB) en GPUs de 8 GB y `pion-2.gguf` en GPUs de 12 GB o superiores; con `pion-2-compact.gguf` en una RTX de 16 GB quedan ~6-7 GB libres.
+- Opciones de despliegue: `llama.cpp` (version `b13728` o superior), `llama-server` con plantilla Jinja y API compatible con OpenAI, `llama-bench`, y cualquier frontend compatible con llama.cpp (por ejemplo, Ollama si se importa el GGUF).
+- Latencia y throughput medidos: en Apple M5 24 GB, prefill 302,1 tok/s y decode 21,2 tok/s con `llama-bench`; con DSpark Q8_0 en servidor, decode 25,8-33,8 tok/s en `pion-2` y 28,8 tok/s en `pion-2-mini`. Latencia en GPU NVIDIA no disponible.
+- Offload de expertos a CPU: `-ot "blk\.([0-5]|1[89]|2[0-3])\.ffn_.*_exps\.weight=CPU"` mantiene en GPU el nucleo bucleado (blk.6-17), toda la atencion y el borrador DSpark con KV de 64k en f16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Estado en la informacion |
-|---|---|---|---|---|---|
-| Pion-2 | ~17,2 B totales / 3,4 B activos (MoE, 80 expertos) | no disponible | Python 3.11+ y Jupyter cientifico, sin vision | Apache 2.0 | GGUF <= 9,5 GB con borrador DSpark |
-| Inkling-2-Mini (base) | 26,4 B totales / 3,4 B activos (MoE, 128 expertos) | no disponible | Texto + vision, proposito general | Apache 2.0 | NVFP4/MXFP8 (~20 GB) y borrador `mtp.safetensors` (607 MB) |
-| Inkling-2-Mini podado sin curacion | ~17,2 B | no disponible | Igual que el base | Apache 2.0 | No publicado como artefacto independiente |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| Pion-2 (`niketh-keshavan/pion-2`) | 16,95B totales / 3,4B activos | Hasta 65.536 | PPL 1,7126 en Python/Jupyter; 6/6 en suite ejecutable | Apache 2.0 | GGUF en Hugging Face, llama.cpp |
+| Inkling-2-Mini (`thinkingmachines/Inkling-2-Mini`) | 128 expertos enrutados | No disponible | PPL BF16 1,9410 (128 expertos, sin curar) | No disponible en la informacion | Hugging Face |
+| Pion-2-compact | 16,95B totales / 3,4B activos | Hasta 65.536 | PPL 1,7127; 6/6 en suite ejecutable | Apache 2.0 | GGUF en Hugging Face |
+| Pion-2-mini | ~16,9B totales / 3,4B activos (n_ff 1024) | Hasta 65.536 | PPL 1,7228; 5/6 en suite ejecutable | Apache 2.0 | GGUF en Hugging Face |
 
-La unica alternativa directamente documentada es el modelo base `thinkingmachines/Inkling-2-Mini`: Pion-2 reduce un 34,8 % de parametros totales, elimina la modalidad de vision y sacrifica cobertura multilingue y de escritura creativa a cambio de un presupuesto de cuantizacion casi duplicado (de 2,3 bpw a 3,9-4,0 bpw) a igualdad de memoria. Para modelos comparables de otros autores (CodeLlama, DeepSeek-Coder, Qwen2.5-Coder) no hay datos disponibles en la informacion proporcionada.
+No se dispone de datos comparativos con modelos de codigo de proposito general (Meta Llama, Qwen-Coder, CodeLlama) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializacion de dominio: la eliminacion de 48 de 128 expertos optimiza para Python cientifico/Jupyter en ingles y codigo general; lenguajes no ingleses, escritura creativa y conocimiento general sufren degradacion mayor que el modelo base.
-- Solo texto: no admite entradas de imagen; la torre de vision fue eliminada.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o benchmarks de alucinacion; el uso en produccion de codigo deberia verificar los resultados con ejecucion y pruebas unitarias.
-- Idioma: la model card no aclara los idiomas soportados y advierte explicitamente de la degradacion en idiomas distintos del ingles.
-- Calibracion de cuantizacion dependiente de dominio: el `imatrix` se calibro con un corpus de 7,5 MiB de Python/Jupyter; recuantizar con otros datos puede alterar el equilibrio de precision entre capas.
-- Uso comercial: permitido bajo Apache 2.0, con atribucion a Thinking Machines Lab, Inc. como autor del modelo base.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de validacion independiente.
-- Longitud de contexto y soporte de tool calling no documentados, lo que impide usarlo con garantias en flujos de agentes.
+- Modelo orientado exclusivamente a texto e ingles (`en`); la vision del original se ha eliminado. Idiomas distintos del ingles no estan declarados.
+- El dataset de afinado cubre principalmente Python y librerias cientificas; el comportamiento en otros lenguajes o en codigo de sistemas no esta documentado.
+- El borrador especulativo DSpark solo funciona con versiones recientes de `llama.cpp` (`b13728`+) y con la opcion `--spec-type draft-dspark`; sin el, el rendimiento de decodificacion cae a ~20 tok/s en Apple M5.
+- El ajuste por defecto de la plantilla de chat es `reasoning_effort=0.9` ("high"), lo que puede aumentar latencia y consumo de tokens; conviene configurarlo explicitamente en produccion.
+- Riesgo de alucinacion en codigo: las pruebas del autor muestran tasas de exito inferiores al 6/6 en modo `minimal`, por lo que la validacion ejecutable sigue siendo recomendable antes de desplegar codigo generado.
+- La poda de expertos reduce el modelo a 80 de 128 expertos; aunque retiene ~91,5% de la masa de enrutado en Python, el comportamiento en otras distribuciones de codigo no se ha medido.
+- `pion-2-mini` aplica poda Wanda sobre la FFN; retiene 97,15% de la energia de activacion, pero es la variante con mayor degradacion de perplejidad (+0,0132 frente a BF16) y menor tasa de exito en la suite ejecutable.
+- Licencia Apache 2.0: permite uso comercial y modificaciones con atribucion, pero conviene verificar los terminos del modelo base (`thinkingmachines/Inkling-2-Mini`), cuya licencia no aparece en la informacion disponible.
+- El tipo de tarea declarado es `text-generation` y el modelo no ofrece cabeceras de tool calling verificadas; su uso como agente depende de la plantilla Jinja y del harness que lo invoque.
+- Las cifras de throughput medidas corresponden a Apple M5 con Metal; no hay mediciones publicadas en GPUs NVIDIA o AMD para estimar latencia en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/niketh-keshavan/pion-2
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Dataset de curacion: https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k
-- Dataset de curacion: https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction
+- Dataset de entrenamiento 1: https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k
+- Dataset de entrenamiento 2: https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "benson123dc/7f06eb391c39a32bbda23539",
+  "slug": "benson123dc-7f06eb391c39a32bbda23539",
+  "author": "benson123dc",
+  "url": "https://huggingface.co/benson123dc/7f06eb391c39a32bbda23539",
+  "created_at": "2026-12-30T04:09:08.000Z",
+  "updated_at": "2026-12-30T04:12:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "research",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5609618522,
+  "storage_human": "5.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

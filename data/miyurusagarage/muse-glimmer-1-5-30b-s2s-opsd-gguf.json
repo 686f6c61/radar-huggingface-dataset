@@ -26,7 +26,7 @@
     "conversational"
   ],
   "likes": 13,
-  "downloads_30d": 0,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": 27854794240,
   "parameters_human": "27.85B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "whizzle-io/Muse-Glimmer-1.5-30B-S2S-OPSD-GGUF",
+  "renamed_at": "2026-12-30T12:54:07.158Z",
   "benchmarks": [],
   "sources": []
 }

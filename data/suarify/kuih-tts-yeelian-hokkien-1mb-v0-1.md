@@ -1,86 +1,81 @@
 # Suarify/kuih-tts-yeelian-hokkien-1mb-v0.1
 
 ## Resumen
+Kuih TTS · Yeelian Hokkien 1MB v0.1 es un modelo de síntesis de voz (text-to-speech) desarrollado por Suarify que convierte texto en hanzi tradicional o simplificado en audio de 24 kHz mono de hokkien de Singapur y Malasia. Se distribuye como un único archivo ONNX de 986.120 bytes (menos de 1 MB) y requiere diccionarios de pronunciación compartidos de 10,53 MB adicionales.
 
-Kuih TTS · Yeelian Hokkien 1MB v0.1 es un modelo de síntesis de voz (text-to-speech) en formato ONNX desarrollado por Suarify, orientado a la variante hokkien de Singapur y Malasia. El modelo convierte texto en hanzi tradicional o simplificado en audio mono de 24 kHz, y su peso principal ocupa 986.120 bytes (menos de 1 MB), lo que lo convierte en una propuesta de despliegue muy ligero.
+El modelo es una adaptación compacta del decodificador residual de 144 canales de Kuih Yeeling 1MB, reentrenado con objetivos de temporización y acústicos extraídos de la voz original Yeelian Hokkien 9MB sobre 740 prompts, seguida de calibración de pesos de baja precisión y limitación de picos. Su interés reside en el despliegue en entornos con restricciones severas de almacenamiento y memoria (dispositivos embebidos, navegador, móvil) manteniendo una diferencia media absoluta de duración del 2,87 % frente a la voz original de 9 MB en diez frases de demostración.
 
-Se trata de una adaptación de un decodificador residual de 144 canales derivado de Kuih Yeeling 1MB, entrenado con objetivos de temporización y acústicos extraídos de la voz original Yeelian Hokkien 9MB sobre 740 prompts. El modelo se publica bajo licencia Apache-2.0 y es de acceso público sin necesidad de token de Hugging Face.
-
-Su relevancia radica en la combinación de tamaño mínimo y soporte de una lengua regional de bajos recursos (hokkien de Singapur y Malasia) con un pipeline ONNX ejecutable localmente, aunque la propia model card advierte que la calidad de pronunciación y naturalidad requiere revisión auditiva.
+La licencia declarada es Apache-2.0, aunque el frontend incorpora dependencias con términos no comerciales y el modelo deriva de audio docente generado con MERaLiON-OmniVoice-Hokkien-TTS (A*STAR), lo que exige revisar los avisos de terceros antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador residual de 144 canales (adaptado de Kuih Yeeling 1MB), formato ONNX |
-| Parametros totales | No disponible (peso del archivo ONNX: 986.120 bytes) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo text-to-speech) |
-| Tipos de cuantizacion | Calibracion de pesos de baja precision (low-bit weight calibration) |
-| Idiomas soportados | Hokkien de Singapur y Malasia (etiqueta de idioma: nan) |
-| Licencia | Apache-2.0 (con terminos upstream no comerciales en la libreria frontend Paradee-Hokkien) |
+| Arquitectura | Decodificador residual de 144 canales (adaptado de Kuih Yeeling 1MB); arquitectura completa del backbone no disponible |
+| Parametros totales | No disponible (el archivo ONNX ocupa 986.120 bytes) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (modelo TTS); longitud maxima de texto por inferencia no disponible |
+| Tipos de cuantizacion | Pesos ONNX con calibracion de baja precision (nivel de bit no especificado) |
+| Idiomas soportados | Hokkien de Singapur y Malasia, con entrada en hanzi tradicional o simplificado; codigo de idioma declarado en la model card: nan |
+| Licencia | Apache-2.0, con excepciones por licencias upstream (frontend Paradee-Hokkien con terminos no comerciales; MERaLiON Public Licence) |
 | Formato de pesos | ONNX (`kuih-tts-yeelian-hokkien-1mb-v0.1.onnx`) |
 
 ## Arquitectura y entrenamiento
+El modelo reutiliza un decodificador residual de 144 canales procedente de Kuih Yeeling 1MB, adaptado para producir la voz Yeelian. El entrenamiento se realizo sobre 740 prompts con objetivos de temporizacion y acusticos derivados de la voz original Yeelian Hokkien 9MB, a la que se imita en duracion y perfil acustico. Posteriormente se aplico una calibracion de pesos de baja precision y limitacion de picos para reducir el tamano del artefacto ONNX hasta 986.120 bytes.
 
-El modelo adapta un decodificador residual de 144 canales procedente de Kuih Yeeling 1MB. El entrenamiento utilizo objetivos de temporización y acústicos extraídos de la voz original Yeelian Hokkien 9MB sobre un conjunto de 740 prompts. Posteriormente se aplico calibracion de pesos de baja precision y limitacion de picos (peak limiting).
-
-El texto de entrada se procesa mediante un frontend que incluye el componente Paradee-Hokkien de Sivasubramanian Ramanathan, junto con diccionarios de pronunciacion compartidos que anaden 10,53 MB. La salida es audio mono a 24 kHz. Las comprobaciones de sintesis y amplitud cubrieron 60 prompts; en diez frases de demostracion, la diferencia media absoluta de duracion respecto al modelo original fue del 2,87%, metrica que mide solo la temporizacion y no la precision de pronunciacion ni la naturalidad.
+La salida es audio mono a 24 kHz a partir de texto en hanzi. El pipeline completo incluye un frontend de conversion de texto a fonemas basado en Paradee-Hokkien (de Sivasubramanian Ramanathan) y los diccionarios de pronunciacion compartidos (10,53 MB), que no forman parte del archivo de pesos. No se documentan en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni el uso de RLHF o DPO. El autor advierte explicitamente que la evaluacion realizada mide solo temporizacion: la precision de pronunciacion y la naturalidad, especialmente tonos y finales de silaba, requieren revision por escucha.
 
 ## Capacidades
-
-- Sintesis de voz (text-to-speech) a partir de hanzi tradicional o simplificado.
-- Soporte de las variantes de hokkien de Singapur y Malasia.
-- Generacion de audio mono a 24 kHz.
-- Control de prosodia mediante parametros de pitch (en semitonos), range y speed (multiplicadores).
-- Ejecucion local mediante ONNX con script de sintesis (`synth.py`).
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
+- Sintesis de voz (text-to-speech) a partir de hanzi tradicional o simplificado en hokkien de Singapur y Malasia.
+- Salida de audio a 24 kHz, canal mono.
+- Control de prosodia basico: tono (en semitonos), rango y velocidad (multiplicadores).
+- Ejecucion local mediante libreria ONNX y script `synth.py` incluido en el repositorio.
+- Medidas de control de picos aplicadas durante la generacion.
+- No se documentan capacidades de clonacion de voz, vision, audio de entrada, tool calling, razonamiento agentico ni streaming.
 
 ## Casos de uso
-
-- Síntesis de voz para aplicaciones de accesibilidad en hokkien: el modelo permite leer texto en hanzi en voz alta para usuarios de Singapur y Malasia dentro de una aplicacion movil o de escritorio, con un peso inferior a 1 MB que facilita la distribucion integrada.
-- Asistentes de voz en dispositivos con recursos limitados: al ocupar 986.120 bytes el archivo ONNX principal, puede desplegarse en entornos embebidos o moviles donde un modelo TTS convencional no cabria.
-- Contenido educativo para aprendizaje de hokkien: la generacion de audio a partir de hanzi tradicional o simplificado permite crear material de practica auditiva y pronunciacion.
-- Doblaje o locucion de bajo coste: el control de pitch, range y speed permite ajustar la locucion de frases concretas para demos, anuncios o audios internos.
-- Prototipado de interfaces conversacionales multilingues: integrable en pipelines ONNX junto a modulos de reconocimiento de voz para probar flujos de conversacion en hokkien.
-- Generacion de muestras de audio para investigacion linguistica: la model card incluye archivos de comparacion A/B y diez muestras compactas que sirven como referencia para evaluar la temporizacion frente al modelo original de 9 MB.
+- Asistente de voz en dispositivos embebidos: el archivo ONNX de 986.120 bytes cabe en microcontroladores y SoC con pocos MB de flash; el modelo puede generar avisos y respuestas habladas en hokkien sin conexion, siempre que se reserve espacio para los diccionarios (10,53 MB) y el runtime ONNX.
+- Aplicaciones web en el navegador: al ser un artefacto ONNX pequeno, puede ejecutarse via ONNX Runtime Web para leer instrucciones o conversaciones en hokkien en comunidades de habla hokkien de Singapur y Malasia sin enviar texto a servidores externos.
+- Accesibilidad y preservacion linguistica: sintesis de noticias, articulos o textos comunitarios en hanzi para usuarios con presbicia o dificultades de lectura en hokkien, aprovechando el tamano reducido para empotrarlo en aplicaciones moviles de bajo consumo de almacenamiento.
+- Sistemas de megafonia y avisos automaticos: generacion de locuciones para transporte, comercio o instalaciones publicas en zonas donde el hokkien es lengua habitual, con variacion de velocidad y rango para adaptarse a distintos contextos de ruido.
+- Prototipado de interfaces conversacionales: integracion como capa de salida de voz en asistencia al cliente en hokkien, con el script `synth.py` para pruebas de concepto rapidas y el frontend Paradee-Hokkien para la normalizacion de texto a phonemas.
+- Modulos de lectura para aplicaciones educativas: lectura en voz alta de frases de ejemplo en hanzi para enseñar hokkien de Singapur y Malasia, usando los parametros de tono y velocidad para ajustar la locucion a nivel principiante.
+- Generacion de contenido en lote sin GPU: al ser un modelo tan pequeno y ejecutarse en CPU, permite producir audios masivos (por ejemplo, las 740 prompts o conjuntos mas grandes) a coste energetico minimo en un portatil.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la diferencia media absoluta de duracion del 2,87% frente a la voz original en diez frases de demostracion, que mide temporizacion y no calidad percibida.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo aportado por el autor es la diferencia media absoluta de duracion del 2,87 % frente a la voz original de 9 MB en diez frases de demostracion, que mide solo temporizacion. Las comprobaciones de sintesis y amplitud cubrieron 60 prompts.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; el archivo ONNX principal ocupa 986.120 bytes y los diccionarios compartidos 10,53 MB, por lo que la huella de memoria es muy reducida.
-- GPU recomendadas: no disponibles ni documentadas; el formato ONNX permite ejecucion en CPU y en GPU compatibles con ONNX Runtime.
-- Compatibilidad con GPU de consumo: previsiblemente si en cualquier GPU de consumo actual gracias al tamano del modelo, aunque no hay datos oficiales.
-- Opciones de despliegue: ONNX Runtime mediante el script `synth.py` incluido en el repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. El modelo en disco ocupa 986.120 bytes y se ejecuta mediante ONNX, por lo que el consumo tipico de memoria sera del orden de decenas o centenas de MB, dominado por el runtime y los diccionarios (10,53 MB), no por los pesos.
+- GPU recomendadas: no disponible. El tamano reducido permite ejecucion en CPU; solo se menciona el runtime ONNX, sin recomendaciones de GPU concretas.
+- Cabida en GPU de consumo: si. Cualquier GPU de consumo con soporte ONNX (incluidas GPUs integradas) puede ejecutarlo; no se especifican modelos concretos.
+- Opciones de despliegue: ONNX Runtime con el frontend y `synth.py` del repositorio; `requirements.txt` incluido. No se citan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este modelo TTS.
+- Latencia y throughput: no disponibles. El autor no publica mediciones de tiempo real ni factor de tiempo real (RTF).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Idioma | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kuih TTS Yeelian Hokkien 1MB v0.1 | 986.120 bytes (ONNX) + 10,53 MB diccionarios | Hokkien de Singapur y Malasia | ONNX | Apache-2.0 (con terminos upstream no comerciales en frontend) | Publico en Hugging Face |
-| Kuih TTS Yeelian Hokkien 9MB v0.1 | 9 MB (segun model card) | Hokkien de Singapur y Malasia | No disponible | No disponible en la informacion | Publico en Hugging Face |
-| MERaLiON-OmniVoice-Hokkien-TTS | No disponible | Hokkien | No disponible | No disponible en la informacion | Publico en Hugging Face (A*STAR I2R) |
+| Kuih TTS Yeelian Hokkien 1MB v0.1 | 986.120 bytes en ONNX (no disponible en parametros) | No aplica | 2,87 % de diferencia media de duracion vs. la voz de 9 MB; sin benchmarks publicados | Apache-2.0 con restricciones upstream | Publico en Hugging Face |
+| Kuih TTS Yeelian Hokkien 9MB v0.1 | ~9 MB en disco | No aplica | Referencia de calidad para el modelo 1MB | No disponible en la informacion proporcionada | Publico en Hugging Face (enlazado como voz original) |
+| MERaLiON-OmniVoice-Hokkien-TTS (A*STAR) | No disponible | No disponible | Modelo docente usado para generar el audio de entrenamiento | MERaLiON Public Licence v3 | Publico en Hugging Face |
 
 ## Limitaciones y advertencias
-
-- La model card indica explicitamente que la precision de pronunciacion y la naturalidad requieren revision auditiva, especialmente en tonos y finales de silaba.
-- La metrica reportada (2,87% de diferencia de duracion) mide solo temporizacion, no calidad acustica ni inteligibilidad.
-- Sesgos conocidos: no documentados.
-- Riesgo de alucinacion: no documentado; al ser un modelo TTS, el riesgo se traduce en errores de pronunciacion o entonacion no verificados.
-- Cobertura linguistica limitada al hokkien de Singapur y Malasia; el campo de idioma aparece como `nan`.
-- Restricciones de licencia: aunque los pesos y el codigo de ejecucion son Apache-2.0, la model card advierte de terminos upstream no comerciales en el frontend Paradee-Hokkien y de licencias como CC BY-SA 4.0 (Wiktionary, lexicos de hokkien) o CC BY 4.0 (fuentes de cantonés), que deben revisarse antes de uso comercial.
-- El repositorio figura con tamano de 0.0 GB en Hugging Face, dato que no coincide con el peso del archivo ONNX descrito en la model card.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- El autor declara explicitamente que la precision de pronunciacion y la naturalidad no se han validado objetivamente: tonos y finales de silaba requieren revision por escucha, por lo que no se recomienda uso en produccion sin evaluacion propia.
+- La metrica de 2,87 % mide solo temporizacion y no la calidad acustica ni la inteligibilidad.
+- El modelo esta restringido al hokkien de Singapur y Malasia con entrada en hanzi; no admite pinyin, romanizacion POJ ni otros idiomas.
+- El repositorio figura con tamano 0,0 GB y 0 descargas en la informacion proporcionada, y el archivo de pesos de 986.120 bytes es significativamente menor que los 9 MB de la voz original; el propio autor advierte sobre riesgos de calidad respecto a la version completa.
+- La licencia Apache-2.0 queda condicionada por los avisos de terceros: Paradee-Hokkien incluye terminos upstream no comerciales y el modelo es una obra derivada de audio generado con MERaLiON-OmniVoice-Hokkien-TTS bajo MERaLiON Public Licence v3; deben consultarse `LICENSE` y `NOTICE` en el repositorio GitHub antes de un uso comercial.
+- Los diccionarios de pronunciacion (10,53 MB) y las dependencias de Python y runtime no estan incluidos en el tamano del archivo ONNX y anaden almacenamiento al despliegue.
+- El modelo se distribuye "AS IS", sin garantia de ningun tipo, y los creadores declinan responsabilidad por reclamaciones derivadas del uso.
+- No se documentan sesgos conocidos, tasas de alucinacion ni comportamiento fuera del dominio de texto hanzi previsto.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Suarify/kuih-tts-yeelian-hokkien-1mb-v0.1
-- Voz original Kuih TTS Yeelian Hokkien 9MB: https://huggingface.co/Suarify/kuih-tts-yeelian-hokkien-9mb-v0.1
-- MERaLiON-OmniVoice-Hokkien-TTS: https://huggingface.co/MERaLiON/MERaLiON-OmniVoice-Hokkien-TTS
-- Repositorio GitHub: https://github.com/suarify/kuih-tts
-- Avisos de terceros del frontend: frontend/vendor/paradee_hokkien/NOTICE
-- Licencia del frontend: frontend/vendor/paradee_hokkien/LICENSE
+- [Modelo en Hugging Face](https://huggingface.co/Suarify/kuih-tts-yeelian-hokkien-1mb-v0.1)
+- [Repositorio GitHub suarify/kuih-tts](https://github.com/suarify/kuih-tts)
+- [Voz original Kuih TTS Yeelian Hokkien 9MB v0.1](https://huggingface.co/Suarify/kuih-tts-yeelian-hokkien-9mb-v0.1)
+- [MERaLiON-OmniVoice-Hokkien-TTS (A*STAR)](https://huggingface.co/MERaLiON/MERaLiON-OmniVoice-Hokkien-TTS)
+- [MERaLiON Public Licence v3 (PDF)](https://huggingface.co/MERaLiON/MERaLiON-OmniVoice-Hokkien-TTS/resolve/main/MERaLiON-Public-Licence-v3.pdf)
+- [Comprativa de muestras A/B](https://huggingface.co/Suarify/kuih-tts-yeelian-hokkien-1mb-v0.1/blob/main/samples/Yeelian_AB.wav)
+- [Diez muestras compactas](https://huggingface.co/Suarify/kuih-tts-yeelian-hokkien-1mb-v0.1/blob/main/samples/Yeelian_1MB.wav)
+- [Archivo de validacion](https://huggingface.co/Suarify/kuih-tts-yeelian-hokkien-1mb-v0.1/blob/main/validation.json)

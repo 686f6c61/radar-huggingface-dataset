@@ -5,7 +5,7 @@
   "author": "ambuj1",
   "url": "https://huggingface.co/ambuj1/cnot-circuits-8-qubits-frugl",
   "created_at": "2026-12-29T08:28:14.000Z",
-  "updated_at": "2026-12-29T08:28:53.000Z",
+  "updated_at": "2026-12-29T13:46:16.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

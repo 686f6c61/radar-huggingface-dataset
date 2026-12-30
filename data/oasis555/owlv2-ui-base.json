@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "oasis555/owlv2-ui-base",
+  "slug": "oasis555-owlv2-ui-base",
+  "author": "oasis555",
+  "url": "https://huggingface.co/oasis555/owlv2-ui-base",
+  "created_at": "2026-12-29T15:34:52.000Z",
+  "updated_at": "2026-12-30T10:48:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "zero-shot-object-detection",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "owlv2",
+    "zero-shot-object-detection",
+    "ui",
+    "screenshots",
+    "open-vocabulary-detection",
+    "en",
+    "base_model:google/owlv2-base-patch16-ensemble",
+    "base_model:finetune:google/owlv2-base-patch16-ensemble",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 154966791,
+  "parameters_human": "155.0M",
+  "storage_bytes": 619918824,
+  "storage_human": "620 MB",
+  "context_length": null,
+  "base_model": "google/owlv2-base-patch16-ensemble",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

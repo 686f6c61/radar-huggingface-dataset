@@ -2,96 +2,96 @@
 
 ## Resumen
 
-`ggtejas/qwen3-0.6b-math-grpo-lora` es un adaptador LoRA de rango 64 sobre el modelo base `Qwen/Qwen3-0.6B-Base`, entrenado con GRPO (Group Relative Policy Optimization) para mejorar el razonamiento matemático. Lo publica el usuario de Hugging Face ggtejas y está pensado como una pieza experimental: un adaptador ligero (0,2 GB de repositorio en formato safetensors) que se aplica sobre los pesos del modelo base de 0,6 mil millones de parámetros de la familia Qwen3.
+`ggtejas/qwen3-0.6b-math-grpo-lora` es un adaptador LoRA de rango 64 entrenado sobre el modelo base `Qwen/Qwen3-0.6B-Base` mediante aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization) para mejorar el razonamiento matemático. Lo desarrolla el usuario de Hugging Face ggtejas y se distribuye bajo licencia Apache 2.0.
 
-El entrenamiento se hizo durante 600 actualizaciones de GRPO con un conjunto de 1.667 problemas del dataset MATH, seleccionados porque el modelo base los resolvía en alguno de 8 intentos pero no siempre. La recompensa era binaria: 1 si la respuesta dentro de `\boxed{}` era correcta y 0 en caso contrario, con un recorte de la ratio por token de 0,2. El resultado declarado por el autor es una mejora notable en pass@1 sobre MATH-500 (de 27,6 % a 46,4 %) y en GSM8K (de 47,8 % a 63,5 %).
+El adaptador se entrenó durante 600 actualizaciones de GRPO sobre 1.667 problemas del conjunto MATH de EleutherAI, seleccionados por ser aquellos que el modelo base resolvía en algunas de 8 intentos pero no en todos. La recompensa era binaria: 1 si la respuesta final dentro de `\boxed{}` era correcta y 0 en caso contrario. El resultado principal es un aumento notable de la fiabilidad en un solo intento (pass@1): en MATH-500 con límite de 1.024 tokens pasa del 27,6 % al 46,4 %, y en GSM8K del 47,8 % al 63,5 %.
 
-Su relevancia es metodológica más que de producción: demuestra que un ajuste LoRA pequeño con GRPO puede desplazar de forma sustancial el rendimiento matemático de un modelo de 0,6B, y publica el código y los resultados completos en un repositorio de GitHub. No obstante, es un adaptador muy joven (creado el 27 de diciembre de 2026, con 0 descargas), entrenado con una única semilla y sin evaluación exhaustiva fuera de los conjuntos matemáticos.
+Es relevante porque demuestra que un modelo de 0,6 mil millones de parámetros puede ganar capacidad matemática significativa mediante RL ligero y un adaptador de apenas 0,2 GB, sin necesidad de reentrenar los pesos completos. La mejora se concentra en pass@1 y se diluye en pass@64 (del 81,0 % al 88,0 % en MATH-500 a 1.024 tokens).
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 64) sobre transformer denso Qwen3-0.6B-Base |
-| Parámetros totales | no disponible (base de 0,6B; el adaptador LoRA ocupa 0,2 GB en repositorio) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3-0.6B-Base; no se especifica en la model card) |
-| Tipos de cuantización | no disponible (el repositorio contiene safetensors del adaptador; la cuantización depende del modelo base) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer decoder-only (Qwen3-0.6B-Base) con adaptador LoRA de rango 64 |
+| Parametros totales | Base: aproximadamente 0,6 mil millones; adaptador LoRA: no disponible (repo de 0,2 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (evaluado con límites de 1.024 y 2.048 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre `Qwen/Qwen3-0.6B-Base`, un transformer denso de 0,6 mil millones de parámetros de la familia Qwen3. Al tratarse de un adaptador PEFT, no redefine la arquitectura: se inyectan matrices de bajo rango (rank 64) en las capas del modelo base, de modo que la inferencia requiere cargar primero `Qwen/Qwen3-0.6B-Base` y después aplicar el adaptador con la librería `peft`.
+El modelo es un adaptador LoRA de rango 64 acoplado al transformer decoder-only `Qwen/Qwen3-0.6B-Base`. El entrenamiento emplea GRPO con recorte de ratio de tokens en un rango de 0,2 y un total de 600 actualizaciones. El conjunto de entrenamiento son 1.667 problemas del dataset `EleutherAI/hendrycks_math` filtrados por dificultad relativa al modelo base: se conservaron solo aquellos que el base resolvía en al menos uno de 8 intentos y no en todos, lo que concentra el gradiente en problemas con margen de mejora.
 
-El entrenamiento utiliza GRPO mediante `trl`, con 600 actualizaciones sobre 1.667 problemas de MATH. El conjunto de entrenamiento se filtró para quedarse con problemas que el modelo base resolvía en al menos uno de 8 intentos pero no en todos, lo que concentra el aprendizaje en casos con señal de recompensa. La recompensa es binaria según la corrección del contenido de `\boxed{}`, y el ratio de probabilidad por token se recorta en un rango de 0,2. No se documenta el número total de tokens de entrenamiento, la composición completa del dataset ni si hubo etapas adicionales de RLHF o DPO; el autor señala explícitamente que es una única ejecución con una sola semilla.
-
-Un detalle operativo importante: el prompt esperado es texto plano, sin plantilla de chat. El formato indicado es la pregunta, un salto de línea, la instrucción `Please reason step by step, and put your final answer within \boxed{}.` y un salto de línea final. La model card menciona etiquetas think de forma implícita al hablar de razonamiento paso a paso, pero el entrenamiento se hizo sin plantilla conversacional.
+La recompensa es una función binaria basada en verificar si la respuesta dentro de `\boxed{}` coincide con la solución. El prompt de entrenamiento y evaluación es texto plano sin plantilla de chat: la pregunta, un salto de línea y la instrucción `Please reason step by step, and put your final answer within \boxed{}.` seguida de un salto de línea. No se menciona RLHF con preferencias humanas ni DPO. Se trata de una única ejecución de entrenamiento con una sola semilla, lo que limita la robustez estadística de los resultados.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a razonamiento matemático paso a paso.
-- Resolución de problemas aritméticos y de matemáticas de competición (MATH, GSM8K, GSM-Symbolic).
-- Producción de respuestas finales en formato `\boxed{}`, lo que facilita la extracción automática de la solución.
-- Razonamiento de un solo turno con instrucción fija en texto plano; no se documenta soporte de plantilla de chat.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
-- Capacidad multilingüe limitada al inglés según la etiqueta `language: en`.
+- Generación de texto en inglés con razonamiento matemático paso a paso.
+- Resolución de problemas aritméticos y algebraicos de nivel escolar y competitivo (MATH y GSM8K).
+- Generación de cadenas de razonamiento largas, con respuestas finales formateadas en `\boxed{}`.
+- Mejora sustancial de la fiabilidad en pass@1 frente al modelo base (por ejemplo, +18,8 puntos en MATH-500 a 1.024 tokens).
+- Soporte de decodificación con muestreo a temperatura 1,0 y evaluación pass@k.
+- No se documenta tool calling, function calling, soporte de agentes, visión ni audio.
+- Multilingüe: solo inglés.
 
 ## Casos de uso
 
-- Evaluación de métodos de RL para matemáticas: el adaptador sirve como referencia reproducible de cómo GRPO con recompensa binaria y LoRA rank 64 mejora un modelo de 0,6B; el repositorio de GitHub incluye código y resultados completos.
-- Generación aumentada con verificación en pipelines educativos: el formato `\boxed{}` permite extraer la respuesta y comprobarla contra una solución de referencia, lo que encaja en tutores automáticos de matemáticas básicas.
-- Prototipado de bajo coste en GPU de consumo: al ser un adaptador de 0,2 GB sobre un base de 0,6B, se puede probar en portátiles o GPUs modestas antes de invertir en modelos mayores.
-- Benchmark interno de modelos pequeños: útil como línea base para comparar estrategias de ajuste (SFT frente a GRPO, distintos ranks LoRA) sobre el mismo modelo base.
-- Investigación sobre el efecto del filtrado de datos: el conjunto de 1.667 problemas filtrados por tasa de éxito del base es un ejemplo concreto para estudiar cómo influye la selección de datos en el rendimiento final.
-- Análisis de la brecha entre pass@1 y pass@k: con resultados publicados a k=1 y k=64 en MATH-500, el adaptador permite estudiar cuánto de la mejora viene de resolver mejor y cuánto de terminar la respuesta con más frecuencia.
+- Tutoría matemática automatizada: el adaptador puede resolver problemas de nivel secundario y generar soluciones paso a paso en inglés, aprovechando la mejora en GSM8K (63,5 % en pass@1).
+- Generación y verificación de soluciones en pipelines educativos: dado el formato `\boxed{}`, es fácil extraer y comparar la respuesta final de forma automática en plataformas de ejercicios.
+- Evaluación de técnicas de RL: el modelo sirve como caso de estudio reproducible de GRPO con LoRA sobre un modelo pequeño, gracias al código y a las muestras publicadas.
+- Prototipado de razonamiento matemático en hardware limitado: con 0,6 mil millones de parámetros y un adaptador de 0,2 GB, puede desplegarse en GPU de consumo para demos e investigación.
+- Generación de datos sintéticos de matemáticas: todas las respuestas muestreadas (excepto GSM-Symbolic) están publicadas, y el modelo puede usarse para producir soluciones candidatas que luego se filtran por corrección.
+- Investigación sobre fiabilidad de razonamiento: los resultados pass@1 frente a pass@64 permiten analizar hasta qué punto la mejora proviene de respuestas más consistentes y no de más aciertos cuando se muestrea muchas veces.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (pass@k a temperatura 1,0, hasta 1.024 tokens nuevos):
+Resultados publicados por el autor, con muestreo a temperatura 1,0 y respuestas evaluadas según la corrección dentro de `\boxed{}`:
 
-| Conjunto de test | k | Base | Este adaptador |
-|---|---|---|---|
-| MATH-500 | 1 | 27,6 % | 46,4 % |
-| MATH-500 | 64 | 81,0 % | 88,0 % |
-| GSM8K | 1 | 47,8 % | 63,5 % |
-| GSM-Symbolic | 1 | 39,1 % | 57,9 % |
+| Conjunto de prueba | Límite de tokens | k | Base | Adaptador |
+|---|---|---|---|---|
+| MATH-500 | 1.024 | 1 | 27,6 % | 46,4 % |
+| MATH-500 | 1.024 | 64 | 81,0 % | 88,0 % |
+| MATH-500 | 2.048 | 1 | 30,1 % | 47,1 % |
+| MATH-500 | 2.048 | 64 | 86,2 % | 89,4 % |
+| GSM8K | 1.024 | 1 | 47,8 % | 63,5 % |
+| GSM-Symbolic | 1.024 | 1 | 39,1 % | 57,9 % |
 
-El autor advierte de que parte de la ganancia procede de terminar la respuesta con más frecuencia y que los datos corresponden a una única ejecución con una sola semilla. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval u otros) en la información disponible.
+Advertencia del propio autor: la ganancia a 64 intentos es pequeña y parte de ella proviene de que el adaptador termina más respuestas. Con igual número de respuestas terminadas a 2.048 tokens, la mejora baja de +3,2 a +1,4 puntos, lo que podría ser cero.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; por el tamaño del base (0,6B) y del adaptador (0,2 GB), la inferencia en fp16/bf16 debería situarse en torno a 1,2-2 GB de VRAM, y menos con cuantización de 4 bits, aunque el autor no publica mediciones.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos 4 GB de VRAM sería suficiente en teoría.
-- GPU de consumo: cabe previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, así como en Apple Silicon con suficiente memoria unificada, siempre que se pueda cargar `Qwen/Qwen3-0.6B-Base`.
-- Opciones de despliegue: al ser un adaptador PEFT, se carga con `peft` sobre el modelo base; también sería convertible a GGUF mediante herramientas de la comunidad, aunque no se documenta en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 0,6 mil millones de parámetros en fp16 serían necesarios del orden de 1,2 GB para los pesos, más la memoria del contexto y del adaptador LoRA (cifra orientativa no publicada en la model card).
+- GPU recomendadas: no especificadas por el autor.
+- Compatibilidad con GPU de consumo: previsiblemente cabe en cualquier GPU moderna de consumo, pero no hay datos publicados que lo confirmen.
+- Opciones de despliegue: la librería declarada es PEFT; el formato LoRA safetensors requiere cargar el modelo base y fusionar o aplicar el adaptador. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento matemático | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ggtejas/qwen3-0.6b-math-grpo-lora` | 0,6B base + LoRA rank 64 | no disponible | MATH-500 pass@1 46,4 %; GSM8K 63,5 % | Apache 2.0 | Hugging Face (0 descargas) |
-| `Qwen/Qwen3-0.6B-Base` | 0,6B | no disponible aquí | MATH-500 pass@1 27,6 %; GSM8K 47,8 % | Apache 2.0 | Hugging Face |
-| Otros adaptadores matemáticos de 0,6B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa directa más sólida es contra su propio modelo base, ya que el autor publica ambas columnas. No se dispone de datos de otros adaptadores o modelos de tamaño equivalente en la información proporcionada.
+| Qwen/Qwen3-0.6B-Base | ~0,6 mil millones | No disponible | MATH-500 pass@1: 27,6 % (1.024 tokens); GSM8K: 47,8 % | Apache 2.0 | Hugging Face |
+| ggtejas/qwen3-0.6b-math-grpo-lora | ~0,6 mil millones + LoRA rango 64 | No disponible | MATH-500 pass@1: 46,4 % (1.024 tokens); GSM8K: 63,5 % | Apache 2.0 | Hugging Face |
+| Otros modelos de 0,5–1 mil millones | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado con una única semilla y una sola ejecución: la variabilidad de los resultados no está cuantificada.
-- Conjunto de entrenamiento pequeño (1.667 problemas) y filtrado según el comportamiento del base, lo que puede introducir sesgo hacia problemas de dificultad intermedia.
-- Evaluación limitada a MATH-500, GSM8K y GSM-Symbolic; no hay datos de razonamiento general ni de código.
-- Soporte exclusivamente en inglés (`language: en`); el comportamiento en castellano no está validado.
-- Requiere prompt en texto plano sin plantilla de chat; usar una plantilla conversacional puede degradar el rendimiento.
-- La recompensa binaria basada en `\boxed{}` no verifica el razonamiento intermedio, solo la respuesta final, por lo que puede premiar cadenas de razonamiento incorrectas que acaban en una respuesta correcta.
-- Riesgo de alucinación en problemas fuera de la distribución matemática del entrenamiento.
-- Licencia Apache 2.0, permisiva para uso comercial, pero el adaptador se apoya en el modelo base Qwen3, cuyas condiciones de uso también aplican.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de validación independiente.
+- Un solo entrenamiento con una sola semilla: los resultados pueden variar con otra ejecución.
+- La mejora en pass@64 es pequeña y podría no ser significativa tras ajustar por número de respuestas terminadas.
+- Filtro del entrenamiento: solo se usaron problemas que el base resolvía en 1–7 de 8 intentos, por lo que el adaptador no está entrenado para problemas muy fáciles ni para problemas fuera del alcance del base.
+- Idiomas: solo inglés; no hay datos sobre comportamiento en otros idiomas.
+- Formato rígido: requiere texto plano sin plantilla de chat y la instrucción exacta de razonamiento y `\boxed{}`; fuera de ese formato el rendimiento no está documentado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento tienen sus propias condiciones que conviene verificar.
+- Riesgo de alucinación en cadenas de razonamiento largas no cuantificado; no se publican evaluaciones fuera de MATH y GSM8K.
+- No se documentan cuantizaciones, requisitos de hardware ni latencias, lo que dificulta planificar despliegues en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ggtejas/qwen3-0.6b-math-grpo-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Código y resultados completos: https://github.com/garg-tejas/teaching-mistral-to-think/tree/claude/optimistic-fermi-5om2kh
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/EleutherAI/hendrycks_math
+- Muestras de respuestas: https://huggingface.co/datasets/ggtejas/qwen3-0.6b-math-rl-samples
+- Código y resultados completos: https://github.com/garg-tejas/teaching-mistral-to-think

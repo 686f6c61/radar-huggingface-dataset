@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "dronefreak/rareplanes-yolo11n",
+  "slug": "dronefreak-rareplanes-yolo11n",
+  "author": "dronefreak",
+  "url": "https://huggingface.co/dronefreak/rareplanes-yolo11n",
+  "created_at": "2026-12-30T11:04:30.000Z",
+  "updated_at": "2026-12-30T11:06:27.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "safetensors",
+    "object-detection",
+    "detectionbench",
+    "pytorch",
+    "computer-vision",
+    "satellite-imagery",
+    "remote-sensing",
+    "aerial-imagery",
+    "overhead-imagery",
+    "aircraft-detection",
+    "worldview-3",
+    "dataset:dronefreak/RarePlanes",
+    "arxiv:2410.17725",
+    "base_model:Ultralytics/YOLO11",
+    "base_model:finetune:Ultralytics/YOLO11",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2606581,
+  "parameters_human": "2.6M",
+  "storage_bytes": 14657097,
+  "storage_human": "15 MB",
+  "context_length": null,
+  "base_model": "Ultralytics/YOLO11",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Object Detection",
+      "dataset": "RarePlanes",
+      "metric": "mAP@50 (test split)",
+      "value": 62.76
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "RarePlanes",
+      "metric": "mAP@50-95 (test split)",
+      "value": 50.11
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "RarePlanes",
+      "metric": "Precision (test split)",
+      "value": 79.58
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "RarePlanes",
+      "metric": "Recall (test split)",
+      "value": 60.81
+    }
+  ],
+  "sources": []
+}

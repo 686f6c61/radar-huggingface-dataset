@@ -2,104 +2,100 @@
 
 ## Resumen
 
-OmniEVIE-4B-MLX-8bit es una cuantizacion en 8 bits para MLX del modelo OmniEVIE-4B, un modelo de recuperacion multimodal y multi-vector de 4.54B de parametros desarrollado por Tencent IMA Product Center y Tencent Youtu Lab. La version original esta construida sobre Qwen3.5 con capas de atencion bidireccional completa y esta disenada para tareas de feature extraction y retrieval, no para generacion de texto libre. Este checkpoint concreto, publicado por Xylolabs, reduce el peso de 9.09 GB en BF16 a 5.15 GB manteniendo (e incluso superando ligeramente) la calidad del original, con 80.10 frente a 80.03 en ViDoRe V3 CS nDCG@10.
+OmniEVIE-4B es un modelo de recuperación multimodal multi-vector desarrollado por Tencent IMA Product Center y Tencent Youtu Lab. Está construido sobre Qwen3.5 y se especializa en búsqueda y trazabilidad sobre documentos visuales, páginas densas y clips de vídeo, con un único checkpoint que sirve para dos modos de recuperación: Full (todos los tokens a 2048D) y Compressed (hasta 128 vectores int8 de 64D por documento).
 
-La relevancia de este modelo radica en que unifica la recuperacion de documentos visuales, texto e imagenes en un unico checkpoint, con dos modos de operacion: modo Full, que conserva todos los tokens en vectores de 2048D sin compresion, y modo Compressed, que destila cada documento en como maximo 128 vectores int8 de 64D (unos 9.472 bytes por registro, 8.82 GiB por millon de registros), permitiendo barrer un millon de registros en 54.2 ms en un solo hilo de CPU. Ocupa el primer puesto en el MMEB-Leaderboard (excluyendo audio) en 190 tareas.
-
-Esta ficha describe la cuantizacion MLX 8-bit, pensada para ejecutarse en Macs con memoria unificada (16 GB permiten los 5.15 GB de pesos con 8K de contexto). La precision de los vectores de salida es de 2048 dimensiones, y la licencia es Apache-2.0 con el NOTICE de Tencent.
+Esta versión, OmniEVIE-4B-MLX-8bit, es una cuantización a 8 bits publicada por Xylolabs para el ecosistema MLX de Apple Silicon. El peso del repositorio es de 5,15 GB frente a los 9,09 GB de los pesos BF16 originales de Tencent, y según la model card mantiene (y en algunos benchmarks mejora) la precisión de recuperación: obtiene 80,10 en ViDoRe V3 CS nDCG@10 frente a 80,03 de la versión BF16. Es relevante porque permite ejecutar un modelo de recuperación multimodal de nivel de leaderboard (MMEB #1 excluyendo audio) en un Mac con 16 GB de memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3.5 con capas de atencion bidireccional completa; proyeccion Prefix-MRL; ST-HAC (clustering Ward espacio-temporal); query_gate |
-| Parametros totales | 4.54B (modelo base); parametros activos: no aplica (no es MoE) |
-| Parametros activos | no aplica |
-| Longitud de contexto | 8K (indicado en la model card para GPU Mac con 16 GB); longitud maxima oficial: no disponible |
-| Tipos de cuantizacion | 8-bit (MLX); existe tambien una variante MLX 4-bit publicada por el mismo autor |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer basado en Qwen3.5 con capas de atención bidireccional completa, proyección Prefix-MRL, clustering espacio-temporal Ward (ST-HAC) y query saliency gate |
+| Parametros totales | 4,5B (4B según el identificador del modelo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 8K de contexto en configuraciones con 16 GB de memoria unificada (según la model card de la cuantización) |
+| Tipos de cuantizacion | MLX 8-bit (esta versión); existe también versión MLX 4-bit |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 (con NOTICE de Tencent) |
-| Formato de pesos | safetensors (MLX), repo de 5.2 GB; pesos de 5.15 GB en 8-bit (frente a 9.09 GB en BF16) |
-| Pipeline | feature-extraction |
-| Dimension de vectores | 2048D (modo Full); hasta 128 x 64D int8 por documento (modo Compressed) |
-| Libreria | mlx |
+| Formato de pesos | safetensors (librería MLX) |
 
 ## Arquitectura y entrenamiento
 
-OmniEVIE-4B es un modelo de retrieval multimodal y multi-vector que parte de Qwen3.5, sustituyendo las capas de atencion causal por atencion bidireccional completa, lo que permite que cada token vea todo el contexto de la entrada. Incorpora varias innovaciones: proyeccion Prefix-MRL para representaciones multi-vector de longitud variable; ST-HAC, un clustering Ward espacio-temporal que agrupa tokens visuales y los comprime en hasta 128 vectores de 64D; y una compuerta aprendida de saliencia de consulta (query_gate.safetensors) que pondera los tokens relevantes segun la query.
+OmniEVIE-4B se basa en Qwen3.5 y emplea un diseño multi-vector con interacción tardía (late interaction), similar en filosofía a ColBERT: en lugar de colapsar cada documento en un único vector, conserva representaciones por token y aplica MaxSim para puntuar la relevancia. Sobre esa base incorpora capas de atención bidireccional completa, proyección Prefix-MRL (Matryoshka Representation Learning) para permitir dimensiones de vector reducidas, clustering espacio-temporal Ward (ST-HAC) para estructurar la información visual y una compuerta de saliencia de consulta aprendida (`query_gate.safetensors`).
 
-El entrenamiento se realiza con un unico checkpoint que soporta dos modos de inferencia: modo Full, que mantiene todos los tokens en 2048D sin compresion (60.68 en la metrica de retrieval del benchmark), y modo Compressed, que destila cada documento en como maximo 128 vectores int8 de 64D (60.06), con un coste de almacenamiento de <= 9.472 bytes por registro. No se especifica en la model card el volumen de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO (no disponible). El modelo reside en el MMEB-Leaderboard con primer puesto (excluyendo audio) en 190 tareas, incluyendo los subconjuntos de Visual Doc (84.70), Text (52.97) y Agent (54.14).
-
-Esta cuantizacion de Xylolabs se obtiene con la libreria mlx y ocupa 5.15 GB, con similitud coseno de 0.9948 en tokens de query y 0.9526 en tokens de pagina respecto a los pesos FP32 de Tencent. La variante 4-bit tiene 3.36 GB y 79.89 en ViDoRe V3 CS; la 8-bit alcanza 80.10.
+El modelo ofrece dos modos: Full, que conserva todos los tokens a 2048D sin compresión (puntuación 60,68 en el benchmark interno de la model card) y Compressed, que destila cada documento en hasta 128 vectores int8 de 64D, con un tamaño máximo de 9.472 bytes por registro (8,82 GiB por millón de registros). El modo comprimido alcanza 60,06 y recorre un millón de registros en 54,2 ms con un solo hilo de CPU, permitiendo además trazar cada resultado hasta la región de página o el segundo de vídeo que lo sustenta. La información sobre datos de entrenamiento (número de tokens, composición o uso de RLHF/DPO) no está disponible en la model card facilitada.
 
 ## Capacidades
 
-- Recuperacion multi-modal (imagen, texto, documento visual) mediante embeddings multi-vector de 2048D (modo Full) o vectores int8 comprimidos (modo Compressed).
-- Late interaction: MaxSim entre vectores de query y documento para puntuacion de ranking.
-- Feature extraction para pipelines de retrieval, con soporte a documentos visuales (paginas, capturas) e imagenes.
-- Indexacion y recuperacion a escala de millones de registros, con trazabilidad de cada hit a la region de pagina o segundo de video.
-- Dos modos operativos: Full (precision sin compresion) y Compressed (128 x 64D int8, 8.82 GiB por millon).
-- Capacidad reputada como #1 en MMEB-Leaderboard (excluyendo audio) en 190 tareas, incluyendo Visual Doc, Text y Agent.
-- No es un modelo generativo de texto (pipeline feature-extraction): no genera respuestas, codigo ni realizan razonamiento conversacional.
-- Soporte multilingue: no disponible.
-- Tool calling, agentes y thinking mode: no disponible.
+- Recuperación multimodal multi-vector: empareja consultas en texto con documentos visuales (páginas, capturas, tablas, figuras) y con vídeo.
+- Interacción tardía (late interaction) con puntuación MaxSim, heredada del enfoque ColBERT.
+- Doble modo de codificación: Full (2048D, todos los tokens) y Compressed (hasta 128 vectores int8 de 64D).
+- Extracción de características (pipeline `feature-extraction`).
+- Trazabilidad de resultados hasta la región de página o el segundo de vídeo que justifica la coincidencia.
+- Proyección MRL que permite reducir la dimensión de los vectores.
+- Codificación de consultas y de documentos mediante API dedicada (`encode_query`, `encode_document`).
+- No se documentan capacidades de generación de texto, tool calling, agentes ni visión generativa: es un modelo exclusivamente de embeddings/recuperación.
 
 ## Casos de uso
 
-- Busqueda documental empresarial a gran escala: el modo Compressed permite indexar conjuntos de millones de paginas con 8.82 GiB por millon de registros y recuperar en 54.2 ms por consulta en un solo hilo de CPU.
-- Busqueda visual de paginas y tablas en PDF: el modelo puntua regiones especificas de una pagina (celdas de tablas, imagenes) con MaxSim sobre vectores 2048D, apropiado para compliance y auditoria sobre documentacion escaneada.
-- Recuperacion de video por contenido visual y temporal: ST-HAC permite trazar cada hit a un segundo concreto del video, util en archivos de medios y produccion audiovisual.
-- RAG multimodal sobre archivos con imagenes: al ser feature-extraction, se integra como retriever en pipelines que alimentan un LLM generativo, con embeddings densos de 2048D (Full) o comprimidos (Compressed).
-- Despliegue local en Mac para prototipado: un Mac con 16 GB de memoria unificada ejecuta los 5.15 GB de pesos a 8K de contexto, ideal para desarrolladores que quieren evaluar retrieval multimodal sin GPU dedicada.
-- Evaluacion y benchmarking de sistemas de retrieval: el autor proporciona comparativas ViDoRe V3 CS, MSCOCO t2i y Wiki-SS-NQ, lo que permite usar el modelo como linea base comparable frente a otros modelos de retrieval.
-- Agentes de busqueda: el modelo puntua alto en la categoria Agent del MMEB (54.14), por lo que es adecuado como modulo de recuperacion en agentes de navegacion y uso de herramientas.
+- Búsqueda documental empresarial: indexar páginas, tablas y figuras en modo Compressed (8,82 GiB por millón de registros) y consultar en decenas de milisegundos; adecuado por la compresión extrema con pérdida mínima respecto al modo Full.
+- Trazabilidad en auditoría y cumplimiento: localizar la cláusula o celda exacta de una tabla que respalda una respuesta; adecuado porque el modelo devuelve la región de página o el segundo de vídeo asociado.
+- Recuperación sobre vídeo de vigilancia o formación: buscar un gesto o una escena en clips de varios minutos; adecuado por el clustering espacio-temporal ST-HAC y el soporte de vídeo.
+- Triaje de facturas y recibos: emparejar consultas con campos concretos de PDFs escaneados; adecuado por la capacidad de manejar tablas densas y figuras.
+- Recomendación visual basada en texto: devolver imágenes relevantes para una consulta textual (MSCOCO hit@1 de 80,2 en esta cuantización).
+- Prefiltrado de corpus a escala masiva: usar el modo Compressed para seleccionar candidatos a millones de registros antes de una reordenación con el modo Full o con un reranker.
+- Despliegue en macOS sin GPU dedicada: servir el modelo en un Mac con 16 GB de memoria unificada mediante MLX para prototipos o estaciones de trabajo.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por Xylolabs comparan la cuantizacion MLX 8-bit con la 4-bit y la referencia BF16 (9.09 GB), en vectores de 2048 dimensiones:
+Datos publicados en la model card de la cuantización:
 
-| Formato | Tamano (GB) | ViDoRe V3 CS nDCG@10 | MSCOCO t2i hit@1 | Wiki-SS-NQ hit@1 | Query-token cosine | Page-token cosine |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| MLX 4-bit | 3.36 | 79.89 | 80.6 | 85.4 | 0.9356 | 0.8860 |
-| **MLX 8-bit** | 5.15 | 80.10 | 80.2 | 85.6 | 0.9948 | 0.9526 |
-| BF16 (original) | 9.09 | 80.03 | no disponible | no disponible | no disponible | no disponible |
+| Formato | Tamaño (GB) | ViDoRe V3 CS nDCG@10 | MSCOCO t2i hit@1 | Wiki-SS-NQ hit@1 | Cosine query-token | Cosine page-token |
+|---|---:|---:|---:|---:|---:|---:|
+| OmniEVIE-4B BF16 (Tencent) | 9,09 | 80,03 | no disponible | no disponible | — | — |
+| OmniEVIE-4B-MLX-4bit | 3,36 | 79,89 | 80,6 | 85,4 | 0,9356 | 0,8860 |
+| **OmniEVIE-4B-MLX-8bit** | 5,15 | 80,10 | 80,2 | 85,6 | 0,9948 | 0,9526 |
 
-El modelo original reporta en MMEB-Leaderboard (190 tareas, #1 excluyendo audio): Visual Doc 84.70, Text 52.97, Agent 54.14. En el modo Full (2048D sin compresion) obtiene 60.68 y en Compressed 60.06 (metrica de retrieval del benchmark). No se publican tablas detalladas de MMLU, HumanEval o GSM8K, dado que no es un modelo generativo.
+Además, el modelo original declara la posición #1 en el MMEB-Leaderboard excluyendo audio (190 tareas), y #1 en Visual Doc (84,70), Text (52,97) y Agent (54,14). Los resultados de los dos modos en el benchmark interno son 60,68 (Full) y 60,06 (Compressed). No se proporcionan números de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a un modelo de recuperación.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: 5.15 GB de pesos en 8-bit; un Mac con 16 GB de memoria unificada lo ejecuta a 8K de contexto. Se necesita margen adicional para activaciones y para el indice (un millon de registros en modo Compressed ocupan 8.82 GiB).
-- GPU recomendadas: entornos Apple Silicon (MLX). En GPU NVIDIA no aplica este formato MLX; habria que usar los pesos BF16 del modelo base (9.09 GB) con otros runtimes.
-- Cabe en consumer GPU: si, en Macs Apple Silicon con >= 16 GB de memoria unificada; en GPUs dedicadas se recomienda usar la version BF16 y evaluar VRAM segun activaciones (16-24 GB recomendables).
-- Opciones de despliegue: MLX (instalacion con `pip install mlx-vlm` y el paquete `omnievie-mlx` v0.1.2); vLLM, llama.cpp, Ollama y TGI: no disponibles para este formato especifico.
-- Latencia y throughput: el autor indica 54.2 ms para barrer un millon de registros en un solo hilo de CPU y 8.82 GiB por millon en modo Compressed; la latencia de encoding de imagenes individuales no se especifica.
+- Peso de los tensores: 5,15 GB en MLX 8-bit; los pesos BF16 originales ocupan 9,09 GB.
+- Memoria unificada del sistema: un Mac con 16 GB de memoria unificada permite cargar los pesos a 8K de contexto, según la model card.
+- GPU recomendadas: Apple Silicon (serie M) en macOS con soporte MLX; el modelo está cuantizado para esta plataforma.
+- Compatibilidad con GPU de consumidor: sí, en Apple Silicon con al menos 16 GB de RAM unificada. No está previsto para CUDA en esta versión.
+- Opciones de despliegue: librería `mlx-vlm` y el paquete `omnievie-mlx` (v0.1.2), que expone `OmniEVIEMLX.load`, `encode_query`, `encode_document` y `maxsim`.
+- Rendimiento: el modo Compressed recorre un millón de registros en 54,2 ms con un solo hilo de CPU (según la model card del modelo original). No hay datos de latencia ni throughput para la inferencia de codificación en MLX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Destacar | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OmniEVIE-4B-MLX-8bit | 4.54B | 8K | 80.10 ViDoRe V3 CS; 5.15 GB | Apache-2.0 | MLX (Hugging Face) |
-| OmniEVIE-4B (BF16) | 4.54B | no disponible | 80.03 ViDoRe V3 CS; #1 MMEB sin audio; 9.09 GB | Apache-2.0 | Hugging Face |
-| OmniEVIE-4B-MLX-4bit | 4.54B | no disponible | 79.89 ViDoRe V3 CS; 3.36 GB | Apache-2.0 | MLX (Hugging Face) |
+| OmniEVIE-4B (Tencent, BF16) | 4,5B | no disponible | ViDoRe V3 CS 80,03; MMEB #1 excluyendo audio | Apache-2.0 | Hugging Face (tencent/OmniEVIE-4B) |
+| OmniEVIE-4B-MLX-8bit | 4,5B | 8K en 16 GB | ViDoRe V3 CS 80,10; MSCOCO hit@1 80,2; Wiki-SS-NQ hit@1 85,6 | Apache-2.0 | Hugging Face (Xylolabs) |
+| OmniEVIE-4B-MLX-4bit | 4,5B | no disponible | ViDoRe V3 CS 79,89; MSCOCO hit@1 80,6; Wiki-SS-NQ hit@1 85,4 | Apache-2.0 | Hugging Face (Xylolabs) |
 
-No se dispone de datos publicados de otros modelos comparables de retrieval multimodal en la informacion proporcionada (no disponible).
+No se dispone de comparativas con otros modelos de recuperación multimodal en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, codigo ni respuestas; su uso debe ser como modulo de recuperacion o feature extraction dentro de un pipeline.
-- Sesgos conocidos: no se documentan sesgos en la informacion disponible; el rendimiento en idiomas distintos del ingles no esta documentado (idiomas soportados: no disponible), por lo que la recuperacion multilingue debe validarse.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero la calidad de rankings fuera de distribucion puede degradarse; los hit@1 publicados (MSCOCO t2i 80.2, Wiki-SS-NQ 85.6) indican que una parte no despreciable de consultas no obtiene el resultado correcto en primera posicion.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y NOTICE de Tencent; revisar el NOTICE por obligaciones adicionales.
-- Caveats de produccion: la cuantizacion 8-bit degrada la similitud coseno de tokens de pagina a 0.9526; para tareas sensibles se recomienda el modo Full o los pesos BF16. El contexto de 8K y el requisito de Mac con 16 GB limitan casos con documentos muy largos. No hay datos de latencia para encoding de imagen ni de throughput en GPU.
-- El alcance del recuento de parametros no esta verificado; no se debe inferir tamano de pesos o VRAM a partir de el.
+- La información sobre el modelo original (datos de entrenamiento, sesgos, idiomas) no está disponible más allá de lo publicado en la model card.
+- Al ser un modelo de embedding y recuperación, no genera texto; no debe usarse como modelo de chat ni para tool calling.
+- La cuantización 8-bit es cercana a la precisión BF16 (cosine 0,9948 en query-token), pero introduce pequeñas diferencias; con 4-bit la caída es mayor (cosine 0,9356).
+- La versión MLX depende de Apple Silicon y macOS; para GPU NVIDIA habría que usar los pesos originales de Tencent.
+- La licencia Apache-2.0 exige conservar el NOTICE de Tencent; no hay restricciones adicionales documentadas para uso comercial.
+- La card indica que el recuento de parámetros no está verificado y no debe usarse para inferir el tamaño de los pesos ni la VRAM.
+- Como en toda recuperación por embeddings, existe riesgo de falsos positivos por similitud léxica o visual; conviene validar con reordenación en casos críticos.
+- Los idiomas soportados no están documentados; no se garantiza comportamiento multilingüe fuera del inglés.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/OmniEVIE-4B-MLX-8bit
-- Modelo base: https://huggingface.co/tencent/OmniEVIE-4B
-- Variante MLX 4-bit: https://huggingface.co/Xylolabs/OmniEVIE-4B-MLX-4bit
-- Informe tecnico (arXiv): https://arxiv.org/abs/2611.32203
-- Codigo y CLI: https://github.com/Tencent/OmniEVIE
-- Repositorio omnievie-mlx: https://github.com/XylolabsInc/omnievie-mlx
-- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/omnievie-4b-mlx-8bit/
-- MMEB-Leaderboard: https://huggingface.co/spaces/TIGER-Lab/MMEB-Leaderboard
+- [Hugging Face: Xylolabs/OmniEVIE-4B-MLX-8bit](https://huggingface.co/Xylolabs/OmniEVIE-4B-MLX-8bit)
+- [Modelo base: tencent/OmniEVIE-4B](https://huggingface.co/tencent/OmniEVIE-4B)
+- [Versión MLX 4-bit](https://huggingface.co/Xylolabs/OmniEVIE-4B-MLX-4bit)
+- [Repositorio GitHub: Tencent/OmniEVIE](https://github.com/Tencent/OmniEVIE)
+- [Repositorio de la cuantización: XylolabsInc/omnievie-mlx](https://github.com/XylolabsInc/omnievie-mlx)
+- [Informe técnico arXiv:2611.32203](https://arxiv.org/abs/2611.32203)
+- [MMEB Leaderboard (TIGER-Lab)](https://huggingface.co/spaces/TIGER-Lab/MMEB-Leaderboard)
+- [Guía de ejecución del Model Zoo](https://modelzoo.xylolabs.com/m/omnievie-4b-mlx-8bit/)
+- [BENCHMARKS.md en el repositorio](https://huggingface.co/Xylolabs/OmniEVIE-4B-MLX-8bit/blob/main/BENCHMARKS.md)

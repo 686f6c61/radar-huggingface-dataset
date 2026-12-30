@@ -22,13 +22,13 @@
     "chat",
     "en",
     "pl",
-    "base_model:SlayerLab/Slayer1B-1.10-checkpoints",
-    "base_model:finetune:SlayerLab/Slayer1B-1.10-checkpoints",
+    "base_model:FabrykaAI/Slayer1B-1.10-checkpoints",
+    "base_model:finetune:FabrykaAI/Slayer1B-1.10-checkpoints",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 273,
+  "downloads_30d": 275,
   "trending_score": 0,
   "parameters": 1073912832,
   "parameters_human": "1.07B",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Slayer1B-1.10-Finance-Econ-Instruct",
+  "renamed_at": "2026-12-30T06:30:00.372Z",
   "benchmarks": [],
   "sources": []
 }

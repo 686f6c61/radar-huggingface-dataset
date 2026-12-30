@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "ttsfree/mirror-mrryoutchengdev-khmer-voice-tts-small",
+  "slug": "ttsfree-mirror-mrryoutchengdev-khmer-voice-tts-small",
+  "author": "ttsfree",
+  "url": "https://huggingface.co/ttsfree/mirror-mrryoutchengdev-khmer-voice-tts-small",
+  "created_at": "2026-12-30T11:10:16.000Z",
+  "updated_at": "2026-12-30T11:10:27.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 120937325,
+  "storage_human": "121 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "TTSFree: Free Text to Speech Online - TTSFree.com",
+      "url": "https://ttsfree.com/",
+      "snippet": "TTSFree provides a high-quality free TTS service that allows you to convert text to speech, download MP3 files, and use them freely. …"
+    },
+    {
+      "title": "TTSFree — Free Text to Speech Online",
+      "url": "https://ttsfree.net/en",
+      "snippet": "TTSFree turns text into natural speech in seconds: 49 Vietnamese voices plus voices in 13 more languages — English, Japanese, …"
+    },
+    {
+      "title": "Free TTS & Text to Speech AI Voice Generator | tts-free.com",
+      "url": "https://www.tts-free.com/",
+      "snippet": "Convert text to speech online for free with natural AI voices in 44 languages. Private browser synthesis, instant voice previews, and …"
+    },
+    {
+      "title": "TTSFree.com - Text to Speech Free",
+      "url": "https://ttsfree.com/fr",
+      "snippet": "TTSFree.com - Text to Speech Free. Text to speech online free. Converter text to voice with natural sounding voices. Free mp3 …"
+    },
+    {
+      "title": "Free AI Text to Speech & Voice Tools | TTSFree India",
+      "url": "https://ttsfree.in/",
+      "snippet": "TTSFree is an AI voice platform made in India by Nandi Studio. Its main job is text to speech: you type or paste text, choose a …"
+    }
+  ]
+}

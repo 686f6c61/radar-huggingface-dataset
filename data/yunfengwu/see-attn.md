@@ -2,49 +2,51 @@
 
 ## Resumen
 
-See-Attn es un adaptador LoRA de atención dispersa (sparse attention) para generación de vídeo a partir de texto, publicado por el usuario yunfengWu sobre el modelo base OpenVDN/vdn-minimax-h3. El repositorio se etiqueta con los identificadores `minimax-h3`, `see_attn_h3`, `see-attn`, `video-generation`, `lora`, `sparse-attention` y `text-to-video`, y referencia el artículo arXiv:2612.22110. El pipeline declarado en Hugging Face es `text-to-video` y la librería asociada es `minimax-h3`.
+See-Attn es un adaptador LoRA de atención dispersa (sparse attention) diseñado para la generación de vídeo a partir de texto (text-to-video) sobre el modelo base VDN-MiniMax-H3 de OpenVDN. Lo publica el usuario yunfengWu en Hugging Face y se apoya en la librería propietaria minimax-h3, con pipeline text-to-video. El repositorio tiene un tamaño de 8,8 GB, lo que indica que incluye pesos en un formato de gran tamaño (no disponible el desglose entre adaptador y otros artefactos).
 
-El modelo resuelve el problema del coste cuadrático de la atención en la generación de vídeo de larga duración: en lugar de atender de forma densa a todos los tokens espacio-temporales, aplica un mecanismo de atención dispersa (See-Attn) que reduce el número de pares consulta-clave evaluados. Al distribuirse como LoRA sobre un backbone existente, permite aplicar el mecanismo sin reentrenar los pesos completos del modelo base.
+La relevancia del modelo radica en que sustituye la atención densa habitual en los transformers de vídeo por una atención dispersa selectiva, con el objetivo de reducir el coste computacional cuadrático en secuencias de vídeo largas sin degradar la coherencia espacio-temporal. Según las etiquetas del repositorio, el modelo referencia el artículo arXiv:2612.22110 y el modelo base está alojado en OpenVDN/vdn-minimax-h3.
 
-Es relevante ahora porque la generación de vídeo con modelos de difusión transformer a escalas de cientos o miles de fotogramas está limitada por memoria y tiempo de inferencia, y las técnicas de atención dispersa son una de las vías activas para reducir ambos factores. El repositorio ocupa 8,8 GB y su acceso está restringido (gated): requiere aceptar las condiciones en Hugging Face antes de descargarlo.
+El acceso está restringido (gated): requiere aceptar la licencia minimax-h3-community-license-agreement antes de descargar. El repositorio es muy reciente (creado el 27 de diciembre de 2026) y acumula 54 descargas y 1 like, por lo que el ecosistema de validación externa es todavía mínimo.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA con atención dispersa (see_attn_h3) sobre el modelo base OpenVDN/vdn-minimax-h3; arquitectura interna del backbone no disponible |
-| Parámetros totales | No disponible |
+| Arquitectura | Adaptador LoRA con mecanismo de atención dispersa (see_attn_h3) sobre un transformer de generación de vídeo (base: OpenVDN/vdn-minimax-h3) |
+| Parámetros totales | No disponible (repo de 8,8 GB; no se desglosa el número de parámetros del adaptador nI del base) |
 | Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantización | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | minimax-h3-community-license-agreement (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | No disponible (el repositorio ocupa 8,8 GB; no se detalla el formato de los ficheros) |
+| Licencia | minimax-h3-community-license-agreement (acceso restringido, requiere aceptación) |
+| Formato de pesos | No disponible (repo de 8,8 GB; no especificado en la información disponible) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es un LoRA (`lora` en los tags) asociado al modelo base OpenVDN/vdn-minimax-h3. La innovación declarada es See-Attn, un esquema de atención dispersa para generación de vídeo texto-a-vídeo: la atención densa se sustituye por un patrón selectivo que limita los pares consulta-clave procesados, lo que reduce el coste computacional y de memoria en secuencias espacio-temporales largas. El prefijo `minimax-h3` y el tag `see_attn_h3` indican que el adaptador está construido específicamente para la familia MiniMax H3.
+See-Attn se presenta como un LoRA para el modelo base OpenVDN/vdn-minimax-h3, etiquetado como text-to-video. La innovación técnica explícita es el uso de atención dispersa ("sparse-attention", "see_attn_h3") dentro de un stack de generación de vídeo etiquetado como minimax-h3. La atención dispersa reduce el número de pares query-key computados por token, lo que típicadamente rebaja el coste de atención de O(n²) a un coste subcuadrático y permite procesar secuencias de vídeo más largas con la misma memoria de VRAM.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre hiperparámetros del LoRA (rango, alpha, módulos objetivo). Tampoco se detalla la arquitectura interna del backbone (tipo de transformer de difusión, mecanismo de atención del modelo base ni estrategia de compresión latente). El artículo referenciado, arXiv:2612.22110, es la fuente técnica asociada, pero su contenido no está incluido en la información proporcionada.
+El LoRA se publica como adaptador (base_model:adapter:OpenVDN/vdn-minimax-h3), lo que implica que los pesos originales del transformer de vídeo se congelan y solo se entrenan matrices de baja dimensión insertadas en las capas de atención. No se dispone en la información proporcionada de datos sobre los tokens de entrenamiento, la composición del corpus, la duración de los clips, el uso de recompensas o cualquier etapa de RLHF/DPO, ni del número exacto de parámetros entrenables. La librería asociada es minimax-h3, específica del conjunto de herramientas de generación de vídeo de MiniMax.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (pipeline `text-to-video`).
-- Aplicación de atención dispersa sobre el backbone MiniMax H3 para reducir el coste de la atención densa.
-- Distribución como LoRA: permite cargar el adaptador sobre el modelo base OpenVDN/vdn-minimax-h3 sin sustituir los pesos completos.
-- Compatibilidad declarada con la librería `minimax-h3`.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni multimodalidad de entrada.
-- No se documenta soporte multilingüe ni idiomas concretos.
+- Generación de vídeo a partir de texto (pipeline text-to-video): el adaptador se aplica sobre el modelo base para producir clip de vídeo condicionado por una descripción textual.
+- Atención dispersa selectiva: mecanismo "see_attn_h3" que reduce el coste de atención en el procesamiento de secuencias de vídeo.
+- Adaptación mediante LoRA: permite aplicar el adaptador sobre el modelo base OpenVDN/vdn-minimax-h3 sin reentrenar el modelo completo.
+- Soporte de cuantización: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible (no es una capacidad declarada para modelos de generación de vídeo).
+- Capacidades multi-agente o razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible; el idioma de los prompts no está especificado.
+- Modo "thinking": no aplica / no disponible.
 
 ## Casos de uso
 
-- Generación de clips publicitarios cortos: cargar el LoRA sobre el backbone MiniMax H3 y generar planos a partir de prompts descriptivos, aprovechando la atención dispersa para mantener tiempos de inferencia acotados en secuencias de varios segundos.
-- Prototipado de vídeo en investigación: usar See-Attn como punto de partida para experimentar con patrones de atención dispersa en modelos de difusión transformer, comparando calidad y coste frente a la atención densa del modelo base.
-- Pipelines de previsualización en estudios de animación: generar borradores de escenas a baja resolución antes del render final, reduciendo el coste por iteración gracias a la menor complejidad de la atención.
-- Evaluación comparativa de adaptadores LoRA: servir como referencia para medir el impacto de un LoRA de atención dispersa frente al backbone sin adaptador en métricas de calidad visual y latencia.
-- Integración en servicios de generación de vídeo bajo demanda: desplegar el adaptador con la librería `minimax-h3` detrás de una API para producir clips a partir de prompts de usuario, siempre que la licencia comunitaria lo permita.
-- Investigación sobre eficiencia en difusión: analizar el equilibrio entre número de pares de atención evaluados y fidelidad temporal en vídeos de larga duración, usando el adaptador como configuración experimental reproducible.
-- Ajuste de dominio sobre el adaptador: al ser un LoRA, permite entrenar capas adicionales sobre él para estilos o dominios concretos sin tocar los pesos del backbone.
+- Prototipado de generación de vídeo con coste de atención reducido: se usa el LoRA sobre VDN-MiniMax-H3 para experimentar con clips cortos a partir de prompts, aprovechando la atención dispersa para reducir el coste de memoria en GPU consumer.
+- Investigación en mecanismos de atención dispersa para vídeo: el adaptador sirve como banco de pruebas para evaluar cómo la selección dispersa afecta a la coherencia temporal y espacial de la generación.
+- Generación de clips cortos para publicidad y redes sociales: combinado con el modelo base, el adaptador puede integrarse en un pipeline de storyboard a vídeo breve para demos de producto.
+- Aumento de datos sintéticos para entrenamiento de modelos de vídeo: generar variaciones de clips etiquetados para alimentar datasets de vídeo- texto adicionales.
+- Edición de vídeo condicionada por prompt: aplicar el adaptador sobre el modelo base en entornos de creación de contenido para obtener variaciones a partir de un mismo prompt.
+- Evaluación de escalado de ventana temporal: usar la atención dispersa para testear cuántos frames puede mantener el modelo antes de que aparezcan artefactos, lo que informa decisiones de configuración en producción.
+- Integración en pipelines de inferencia con vLLM/TGI-equivalente para vídeo: no disponible la confirmación de soporte; se indicaría como caso de uso solo tras validar compatibilidad.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +54,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 8,8 GB, pero se desconoce si ese tamaño corresponde únicamente al adaptador o incluye otros artefactos, por lo que no se puede derivar una estimación fiable de memoria.
-- GPU recomendadas: no disponible. Al depender del backbone OpenVDN/vdn-minimax-h3 y de la resolución y duración del vídeo generado, los requisitos vendrán determinados por el modelo base, cuyas especificaciones no se incluyen.
-- Encaje en GPU de consumo: no disponible; no hay datos que permitan confirmarlo.
-- Opciones de despliegue: la librería declarada es `minimax-h3`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros servidores de inferencia.
+- VRAM estimada: no disponible de forma explícita. El repo es de 8,8 GB, lo que sugiere que el adaptador junto con el base puede requerir una GPU con al menos 12-16 GB en precisión de 16 bits, pero es una estimación no confirmada.
+- GPU recomendadas: no disponible. Para generación de vídeo con un modelo base comparable y atención dispersa, serían razonables A100, H100 o RTX 4090, pero no hay confirmación en la información proporcionada.
+- GPU consumer: no confirmado; la atención dispersa sugiere intención de reducir requisitos, pero no se especifica en qué tarjeta cabe.
+- Opciones de despliegue: la librería declarada es minimax-h3; no se indica soporte de vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible: la información proporcionada no incluye modelos comparables de la misma categoría (LoRA de atención dispersa para generación de vídeo texto-a-vídeo) ni datos de rendimiento frente a alternativas.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Licencia | Acceso | Contexto | Notas |
 |---|---|---|---|---|---|
-| See-Attn (yunfengWu/See-Attn) | No disponible | No disponible | No disponible | minimax-h3-community-license-agreement | Gated en Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| yunfengWu/See-Attn | LoRA de atención dispersa sobre generador de vídeo | minimax-h3-community-license-agreement | Restringido | No disponible | Repo de 8,8 GB; 54 descargas |
+| OpenVDN/vdn-minimax-h3 | Modelo base de generación de vídeo | No disponible | No disponible | No disponible | Base sobre la que se aplica el LoRA |
+| Alternativas de generación de vídeo open source | No disponible en la información proporcionada | - | - | - | - |
 
 ## Limitaciones y advertencias
 
-- El acceso es restringido (gated): es necesario aceptar las condiciones del repositorio en Hugging Face antes de la descarga, lo que impide el uso automatizado sin credenciales.
-- La licencia `minimax-h3-community-license-agreement` es una licencia comunitaria con términos específicos; no se ha verificado en la información disponible si permite uso comercial, por lo que debe revisarse el texto completo antes de cualquier despliegue en producción.
-- El modelo es un adaptador LoRA dependiente del backbone OpenVDN/vdn-minimax-h3: no es autónomo y hereda las limitaciones, sesgos y requisitos del modelo base.
-- Al ser un modelo de generación de vídeo, existe riesgo de producir contenido visual no fiel al prompt, artefactos temporales y sesgos heredados de los datos de entrenamiento del backbone; no se documentan mecanismos de mitigación.
-- No hay información sobre idiomas soportados en los prompts, por lo que no se puede garantizar el comportamiento multilingüe.
-- No se han publicado métricas de calidad, latencia ni requisitos de memoria, lo que impide validar afirmaciones de eficiencia sin reproducir la evaluación.
-- El repositorio no tiene descargas ni likes en el momento de la consulta y fue creado y actualizado el mismo día (27 de diciembre de 2026), lo que indica un artefacto recién publicado y sin validación comunitaria.
-- No se especifica el formato de pesos ni los ficheros concretos incluidos en los 8,8 GB, lo que dificulta planificar la carga y el almacenamiento.
+- Acceso restringido: es necesario aceptar la minimax-h3-community-license-agreement en Hugging Face antes de poder descargar los pesos.
+- Licencia "other": las condiciones concretas de la licencia comunitaria de MiniMax no se detallan en la información disponible; se recomienda revisar la licencia antes de cualquier uso comercial o redistribución.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación y artefactos visuales: inherente a los modelos generativos de vídeo; no se documenta una evaluación específica.
+- Idiomas: no se especifica el idioma de los prompts; el funcionamiento con prompts en castellano no está garantizado.
+- Contexto: no se especifica la longitud de contexto (frames/segundos) soportada por el adaptador.
+- Validación externa mínima: con 54 descargas y 1 like, el repositorio no cuenta con una comunidad amplia que haya validado su funcionamiento en diferentes configuraciones.
+- Requiere el modelo base OpenVDN/vdn-minimax-h3 y la librería minimax-h3; cualquier incompatibilidad de versión puede impedir la carga del adaptador.
+- No se ha confirmado soporte para cuantización, lo que puede limitar el despliegue en GPU consumer.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yunfengWu/See-Attn
+- Hugging Face: https://huggingface.co/yunfengWu/See-Attn
 - Modelo base: https://huggingface.co/OpenVDN/vdn-minimax-h3
-- Artículo asociado: https://arxiv.org/abs/2612.22110
+- Artículo asociado (arXiv): https://arxiv.org/abs/2612.22110
+- Librería: minimax-h3 (no disponible URL oficial en la información proporcionada)

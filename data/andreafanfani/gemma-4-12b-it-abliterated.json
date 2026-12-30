@@ -44,11 +44,11 @@
   "is_conversational": false,
   "gated": true,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-11-30T07:06:03.616Z",
-  "removal_pattern": "reupload",
-  "renamed_to": null,
-  "renamed_at": null,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": "LLM-Exploring/gemma-4-12B-it-abliterated",
+  "renamed_at": "2026-12-30T08:07:53.698Z",
   "benchmarks": [],
   "sources": []
 }

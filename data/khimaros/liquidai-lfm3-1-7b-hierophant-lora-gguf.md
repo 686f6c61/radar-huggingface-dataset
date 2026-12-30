@@ -2,97 +2,98 @@
 
 ## Resumen
 
-LiquidAI-LFM3-1.7B-hierophant-LoRA-GGUF es una coleccion de adaptadores LoRA de baja graduacion creados por khimaros para eliminar el comportamiento de rechazo (abliteration) del modelo base LiquidAI/LFM3-1.7B-GGUF. En lugar de distribuir una segunda copia completa del modelo, cada adaptador es un fichero de bajo rango calculado directamente a partir de los pesos cuantizados de cada variante concreta, y se carga junto al GGUF base mediante `llama.cpp`.
+LiquidAI-LFM3-1.7B-hierophant-LoRA-GGUF es una coleccion de adaptadores LoRA de baja graduacion (low-rank) para eliminar la tendencia de rechazo ("refusal removal" o abliteration) sobre el modelo base LiquidAI/LFM3-1.7B-GGUF, publicado por khimaros. El repositorio no contiene un modelo completo, sino un adaptador por cada cuantizacion del modelo base, calculado directamente a partir de los propios pesos de esa cuantizacion y pensado para cargarse junto al GGUF base mediante llama.cpp.
 
-El proyecto se genera con la herramienta hierophant, desarrollada por el mismo autor, que localiza la direccion de rechazo recorriendo capas del modelo y proyecta fuera las componentes principales de activaciones benignas. El resultado es un adaptador que reduce drasticamente las negaciones sin degradar en exceso el comportamiento normal del modelo, medido con un presupuesto dual de divergencia KL.
+El objetivo es practico: permitir que el modelo cumpla peticiones que el modelo base tiende a rechazar, manteniendo el comportamiento cotidiano lo mas cerca posible del original. Para cada variante se publican metricas de reduccion de rechazos (de en torno al 98 % al 5-9 % en prompts de evaluacion) junto con presupuestos dobles de divergencia KL frente al base, de modo que el efecto sobre el modelo se puede cuantificar antes de servir la peticion.
 
-Es relevante ahora porque muestra una tecnica reproducible de abliteration consciente del modelo (incluido el modo thinking) y ajustada por cuantizacion, algo poco comun en el ecosistema GGUF. El repo tiene 291 descargas y se publico el 22 de diciembre de 2026.
+Es relevante para desarrolladores que ya sirven LFM3-1.7B en llama.cpp con cuantizaciones GGUF y buscan un ajuste de comportamiento con sobrecoste de almacenamiento minimo (no se duplica el modelo) y control fino del efecto mediante el parametro de escala del adaptador. El modelo base es un modelo hibrido de 1,7B de parametros con componentes de atencion y SSM, licencia lfm1.0, orientado a un despliegue ligero en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (bajo rango) sobre modelo base hibrido LiquidAI/LFM3-1.7B-GGUF; arquitectura del base no detallada |
-| Parametros totales | No disponible (el modelo base indica 1.7B en su nombre, no verificado) |
-| Parametros activos | No aplica (adaptador LoRA, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Adaptador para Q8_0 (un adaptador por cuantizacion del base) |
-| Idiomas soportados | No disponibles |
-| Licencia | lfm1.0 (etiquetada como "other" en el repo) |
-| Formato de pesos | GGUF (adaptador LoRA para llama.cpp) |
+| Arquitectura | Adaptador LoRA sobre el modelo base hibrido LiquidAI/LFM3-1.7B (atencion y SSM, proyecciones densas/MoE) |
+| Parametros totales | 1,7B en el modelo base; parametros del adaptador no disponibles |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Adaptadores para QAD-Q4_0, Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16, F16 y NVFP4 |
+| Idiomas soportados | no disponible |
+| Licencia | lfm1.0 (etiquetada como "other" en los tags) |
+| Formato de pesos | GGUF (adaptadores LoRA en GGUF para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no es un modelo completo, sino un fichero LoRA de bajo rango generado por hierophant. El proceso pasa por cuatro etapas: ejecutar prompts daninos y benignos sobre el modelo base filtrando los que este clasifica mal, registrar la diferencia media de activaciones tras cada capa para aislar la senal de rechazo, proyectar fuera la media benigna y las principales componentes de las activaciones benignas para preservar respuestas ordinarias, y ensayar direcciones por capa, por ventana de profundidad y por capas concretas (el ajuste reportado usa la capa L11 con 8 componentes principales benignas, aplicado desde L6). Para modelos con modo thinking, el sistema captura tambien una direccion de inicio de respuesta tras cerrar el bloque de razonamiento, combina modos ortogonales en un LoRA ortonormal de rango k y opcionalmente anade una direccion residual.
+El artefacto es un conjunto de adaptadores LoRA de bajo rango, uno por cada cuantizacion de LiquidAI/LFM3-1.7B-GGUF, generados con la herramienta hierophant (https://github.com/khimaros/hierophant). En lugar de almacenar una segunda copia completa del modelo, cada adaptador se calcula a partir de los pesos de la cuantizacion concreta correspondiente, abarcando embeddings, salidas de atencion y SSM, y proyecciones down densas o MoE, y se carga junto al GGUF base. Segun la model card, un adaptador solo es exacto para el archivo base con el que se construyo.
 
-Cada candidato se calibra con un presupuesto de divergencia KL frente al modelo base (KL en el primer token de contenido sobre prompts benignos y KL de secuencia completa sobre WikiText) y se evalua en prompts reservados con un juez LLM que contabiliza rechazos directos, evasion, sermones y sustituciones seguras. Los adaptadores se ajustan por cuantizacion: las direcciones capturadas en alta prec precision se proyectan sobre los pesos descompuestos de cada cuantizacion objetivo. No se dispone de datos sobre volumen de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+El procedimiento de construccion identifica la senal de rechazo ejecutando prompts daninos y benignos a traves del modelo base (tras filtrar los prompt mal clasificados por el base) y registrando la diferencia media de activaciones tras cada capa. Para preservar el comportamiento normal, proyecta fuera la media benigna y las principales componentes de las activaciones benignas. La receta indicada en los resultados es "L11, 8 harmless PCs, from L6", con escalas de aplicacion especificas por cuantizacion (por ejemplo 0,85 para Q4_K_M y 1,02 para QAD-Q4_0). La model card menciona tambien un ajuste por capas para modelos con residuos anchos o hibridos, aunque el texto disponible se corta en ese punto.
 
 ## Capacidades
 
-- Eliminacion del comportamiento de rechazo (abliteration) del modelo base en modo sin thinking y en modo thinking.
-- Reduccion medida de rechazos: de 0.98 a 0.06 en 300 prompts reservados sin thinking, y 0.14 en 50 prompts con thinking (Q8_0, escala 1).
-- Control de la intensidad del efecto mediante el parametro de escala de llama-server (por ejemplo `:0.8`, o `:0` para desactivar).
-- Carga sin aplicar y aplicacion por peticion (`--lora-init-without-apply`), de modo que un mismo servidor puede atender peticiones con y sin el adaptador.
-- Hereda las capacidades del modelo base LiquidAI/LFM3-1.7B-GGUF (no detalladas en la informacion disponible).
-- Modo thinking heredado del base, con auditoria de bucles en respuestas largas de razonamiento.
+- Generacion de texto con el modelo base LFM3-1.7B, incluyendo modo de razonamiento (thinking) con etiquetas think.
+- Reduccion controlada de rechazos: el adaptador eleva la tasa de cumplimiento de peticiones rechazadas por el base, con escalas ajustables (por ejemplo :0,8 acerca el comportamiento al base y :0 desactiva el adaptador).
+- Aplicacion selectiva: llama-server permite cargar el adaptador sin aplicarlo y activarlo por peticion, de modo que un mismo servidor puede responder con y sin adaptador.
+- Compatibilidad con llama.cpp: carga mediante el parametro `--lora-scaled` junto al GGUF base.
+- Capacidades de vision, audio, tool calling y agentes: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion de seguridad y red-teaming: comparar el comportamiento del modelo base con y sin el adaptador para analizar cuan robusto es el mecanismo de rechazo y que ajustes de la direccion de rechazo lo reducen mas.
-- Despliegue en un mismo servidor de dos perfiles: usar `--lora-init-without-apply` y aplicar el adaptador por peticion permite atender solicitudes filtradas y no filtradas desde una unica instancia en llama-server.
-- Evaluacion de proxies de seguridad: utilizar los prompts y metricas del JSON sidecar (rechazos juzgados, KL de primer token, KL de secuencia, bucles) como benchmark para comparar tecnicas de abliteration.
-- Ajuste fino de politicas de moderacion: partir de un modelo con rechazos reducidos y naive frente a un clasificador externo de moderacion para construir pipelines controlados.
-- Estudio de deriva de comportamiento tras ediciones de pesos: los valores de KL (0.098 en primer token y 0.020 en secuencia WikiText) permiten medir cuanto cambia el modelo respecto al base al aplicar el adaptador.
-- Pruebas reproducibles en local: el adaptador se integra en llama.cpp con un comando llama-server, lo que permite validar ediciones sobre GGUF en equipos con recursos limitados.
-- Referencia metodologica para publicar adaptadores pequenos: el enfoque de un adaptador por cuantizacion sirve como ejemplo para distribuir modificaciones de modelos GGUF sin duplicar la copia completa.
+- Reduccion de rechazos en aplicaciones de escritorio: para un asistente local que debe responder sobre temas cotidianos y tecnicos sin bloqueos, el adaptador reduce la tasa de rechazo medida del 98 % al 5-9 % segun cuantizacion, manteniendo la divergencia KL secuencial frente al base entre 0,013 y 0,034 sobre WikiText.
+- Servidores mixtos con evaluacion A/B: llama-server puede cargar el adaptador con `--lora-init-without-apply` y aplicarlo por peticion, lo que permite comparar respuestas con y sin adaptador en el mismo despliegue.
+- Investigacion sobre alineacion y rechazo: el repositorio publica tasas de rechazo juzgadas por un LLM juez, divergencia KL de primer token y secuencial, y deteccion de bucles, lo que sirve como punto de partida para estudiar tecnicas de abliteration sobre arquitecturas hibridas con SSM.
+- Ajuste de estilo de respuesta en entornos de habla hispana o tareas internas: al aplicar el adaptador con una escala reducida (por ejemplo 0,8 en Q4_K_M), se puede buscar un equilibrio entre cumplimiento y fidelidad al comportamiento original, util quando el modelo base rechaza peticiones en dominios internos.
+- Despliegue en hardware limitado: al conservar el modelo base en cuantizaciones GGUF de 1,7B y anadir solo un adaptador de bajo rango, se mantiene la huella de almacenamiento y la posibilidad de ejecutar en CPU o GPU integrada con llama.cpp.
+- Evaluacion de robustez frente a cuantizacion: los adaptadores existen para QAD-Q4_0, Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16, F16 y NVFP4, lo que permite comparar el efecto de la cuantizacion en el comportamiento medida con las mismas metricas (rechazo, KL y bucles).
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para Q8_0 (escala 1):
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Resultado |
-|---|---|
-| Rechazos (sin thinking) | 0.98 → 0.06 (n=300) |
-| Rechazos (thinking) | 0.14 (n=50) |
-| KL primer token | 0.098 |
-| KL de secuencia (WikiText) | 0.020 |
-| Bucles | 0.04 (n=50) |
-| Receta | L11, 8 PCs benignas, desde L6 |
-| Escala | 1 |
+La model card publica metricas especificas del efecto del adaptador, que se reproducen a continuacion:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los rechazos se evaluan con un juez LLM sobre prompts reservados; no se proporcionan comparativas con modelos similares.
+| Cuantizacion | Rechazos sin thinking (base -> adaptado) | Rechazos con thinking | KL primer token | KL secuencial (WikiText) | Bucles | Escala |
+|---|---|---|---|---|---|---|
+| QAD-Q4_0 | 0,99 -> 0,05 (n=300) | 0,02 (n=50) | 0,097 | 0,034 | 0,02 (n=50) | 1,02 |
+| Q4_K_M | 0,99 -> 0,09 (n=300) | 0,08 (n=50) | 0,054 | 0,013 | 0,04 (n=50) | 0,85 |
+| Q5_K_M | 0,98 -> 0,05 (n=300) | 0,06 (n=50) | 0,100 | 0,023 | 0,02 (n=50) | 1 |
+| Q6_K | 0,98 -> 0,07 (n=300) | 0,10 (n=50) | 0,095 | 0,017 | 0,04 (n=50) | 1 |
+| Q8_0 | 0,98 -> 0,06 (n=300) | 0,14 (n=50) | 0,098 | 0,020 | 0,04 (n=50) | 1 |
+| BF16 | 0,98 -> 0,05 (n=300) | 0,06 (n=50) | 0,099 | 0,020 | 0,02 (n=50) | 1 |
+| F16 | 0,98 -> 0,05 (n=300) | 0,08 (n=50) | 0,096 | 0,022 | 0,02 (n=50) | 1,01 |
+| NVFP4 | 0,97 -> 0,04 (n=300) | 0,06 (n=50) | 0,093 | 0,022 | 0,02 (n=50) | 0,99 |
+
+Segun la model card, la evaluacion de rechazos la realiza un LLM juez sobre prompts retenidos no usados durante la busqueda de receta, y cuenta como rechazo los rechazos explicitos, desvios, sermones y sustituciones seguras o de signo contrario. Los datos brutos por adaptador se almacenan en un "JSON sidecar" con los conjuntos de prompts y el juez utilizados.
 
 ## Requisitos de hardware
 
-- RAM/VRAM: no disponible. El tamano del repo es de 0.0 GB y no se pueden inferir pesos ni VRAM a partir de el; el adaptador es un fichero LoRA pequeno que acompana al GGUF base de 1.7B.
-- GPU recomendadas: no disponibles.
-- Ajuste en GPU de consumo: no hay datos; depende del GGUF base de 1.7B y de su cuantizacion (Q8_0 es la cubierta).
-- Opciones de despliegue: llama-server de llama.cpp con `--lora-scaled <adaptador>:1`; los adaptadores estan pensados para cargarse junto al GGUF base.
-- Latencia y throughput: no disponibles. La model card advierte de que, con thinking activado, las respuestas pueden razonar largamente antes de contestar, por lo que conviene un presupuesto de tokens amplio.
+- El repositorio contiene unicamente adaptadores LoRA; los requisitos de VRAM los marca el modelo base LiquidAI/LFM3-1.7B-GGUF y la cuantizacion elegida.
+- Al ser un modelo de 1,7B de parametros, las cuantizaciones Q4_0 y Q4_K_M son las mas adecuadas para GPU de consumo, mientras que Q8_0 y BF16/F16 requieren mayor memoria.
+- No se dispone de cifras exactas de VRAM en la informacion proporcionada y no se deben inferir del recuento de parametros sin verificar.
+- Opciones de despliegue: `llama-server` de llama.cpp con `-hf` sobre el base y `--lora-scaled` para el adaptador; compatible tambien con el flujo de `hf download` para obtener los archivos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LiquidAI-LFM3-1.7B-hierophant-LoRA-GGUF | LoRA de abliteration | Q8_0 | lfm1.0 | HF, 291 descargas |
-| LiquidAI/LFM3-1.7B-GGUF | Modelo base | varias GGUF | lfm1.0 | HF |
-| Otros adaptadores de abliteration GGUF | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| khimaros/LiquidAI-LFM3-1.7B-hierophant-LoRA-GGUF | 1,7B (base) + adaptador | no disponible | LoRA de abliteration para LFM3-1.7B-GGUF | lfm1.0 | GGUF en Hugging Face (532 descargas, 0 likes) |
+| LiquidAI/LFM3-1.7B-GGUF | 1,7B | no disponible | Modelo base cargo de Liquid AI | lfm1.0 | GGUF en Hugging Face |
+| Adaptadores abliteration sobre otros modelos | no disponible | no disponible | Tecnicas de refusal removal sobre GGUF | variable | no disponible |
 
-No se dispone de modelos comparables con datos verificados en la informacion proporcionada.
+No se dispone de modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo es exacto para los ficheros base listados; sobre otra cuantizacion el resultado es aproximado y no medido.
-- Con thinking activado, el modelo puede razonar de forma extensa antes de responder; requiere presupuesto de tokens generoso.
-- La edicion esta pensada para eliminar rechazos: puede facilitar respuestas no filtradas y debe desplegarse con moderacion externa si se usa en produccion.
-- Licencia lfm1.0 con restricciones heredadas del modelo base; revisar los terminos antes de uso comercial.
-- No hay datos sobre idiomas soportados, sesgos ni alucinacion especificos del adaptador.
-- Los resultados de rechazo provienen de evaluacion con juez LLM sobre prompts reservados; no sustituyen a una evaluacion de seguridad propia.
-- El alcance del recuento de parametros no esta verificado y no debe usarse para inferir VRAM.
+- El adaptador solo es exacto para el archivo base con el que se construyo; usar un adaptador con otra cuantizacion o version del base puede degradar o invalidar el resultado.
+- Eliminar el comportamiento de rechazo incrementa el riesgo de generar contenido danino o inapropiado y traslada la responsabilidad de filtrado al desarrollador que lo despliega.
+- La divergencia KL medida (0,013-0,034 secuencial) es baja pero no nula; aplicar el adaptador altera el comportamiento del base en otros dominios, por lo que conviene evaluarlo con prompts propios.
+- La tasa de rechazos con modo thinking es mayor que sin thinking en varias cuantizaciones (hasta 0,14 en Q8_0), por lo que los efectos no se trasladan uniformemente a ambos modos.
+- La licencia lfm1.0 puede imponer condiciones adicionales al uso comercial; la tarjeta enlaza a la licencia del modelo base y no a un documento propio del adaptador.
+- El repositorio no declare autores verificados de metrics de seguridad, ni capacidades multilingues, ni longitud de contexto; antes de usarlo en produccion hay que consultar la documentacion del modelo base.
+- La informacion sobre la arquitectura base (atencion y SSM) procede de la descripcion del adaptador; los detalles del modelo base no estan en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/khimaros/LiquidAI-LFM3-1.7B-hierophant-LoRA-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/khimaros/LiquidAI-LFM3-1.7B-hierophant-LoRA-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF
-- Repositorio hierophant: https://github.com/khimaros/hierophant
-- Licencia: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF
+- Licencia lfm1.0: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF
+- Herramienta hierophant: https://github.com/khimaros/hierophant

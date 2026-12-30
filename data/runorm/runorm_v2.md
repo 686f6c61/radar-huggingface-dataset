@@ -2,98 +2,92 @@
 
 ## Resumen
 
-RUNorm v2.1 es un conjunto de pesos para la librería `runorm` dedicada a la normalización de texto en ruso antes de la síntesis de voz (TTS). Su función es convertir a palabras, con la declinación gramatical correcta, elementos como números, fechas, cantidades monetarias, unidades de medida, abreviaturas, siglas y texto en alfabeto latino, de modo que un sistema TTS pueda leerlos de forma natural en lugar de deletrearlos o ignorarlos.
+RUNorm v2.1 es un sistema de normalización de texto en ruso pensado para su uso previo a la síntesis de voz (TTS). Convierte a palabras, con la flexión de caso correcta, todo aquello que un motor TTS leería mal: números, fechas, importes monetarios, unidades de medida, abreviaturas, siglas y fragmentos en alfabeto latino. Lo desarrolla el proyecto RUNorm, con código abierto en GitHub y un paquete en PyPI (`runorm`) que descarga los pesos automáticamente en el primer uso.
 
-Lo desarrolla el autor RUNorm sobre el código de `Den4ikAI/runorm` y se distribuye con licencia MIT (código, datos y pesos). La versión 2.1 elimina la dependencia de `torch` y `transformers` en inferencia: el tokenizador `ByteBPE` es puro Python y la ejecución se hace con ONNXRuntime o NumPy. Ofrece dos variantes: `base` (RuModernBERT en ONNX, ~323 MB de pesos) y `lite` (clasificador y lector destilados en INT8, 10,7 MB, solo NumPy).
+La relevancia técnica está en su despliegue sin dependencias de aprendizaje profundo pesadas: la inferencia es Python puro (tokenizador ByteBPE) con ONNXRuntime o NumPy, sin `torch` ni `transformers`. Se ofrece en dos variantes: `base`, construida sobre RuModernBERT exportada a ONNX, y `lite`, una combinación de clasificador de slots de 4 capas con dimensión 256 en RoPE y un lector con atención cruzada multi-cabeza, cuantizado a INT8 y ejecutable solo con NumPy (15,4 MB de pesos frente a los ~323 MB de `base`).
 
-Es relevante para equipos que construyen pipelines TTS en ruso en producción con requisitos de RAM y latencia estrictos: la variante `lite` alcanza 90,87 % de acierto en el conjunto de dominios (12 800 casos) con ~158 MB de RAM y ~8 ms por frase, mientras que `base` llega al 91,24 % y 73/73 en el conjunto golden.
+El modelo se especializa en un único idioma, ruso, y en una única tarea, la normalización textual previa al habla. Su conjunto de artefactos incluye además un transliterador cirílico para latino fuera de vocabulario (char-RoFormer) y cabezas específicas para expandir abreviaturas y elegir el modo de lectura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador transformer `RuModernBERT` (clasificador de slots + backbone lector con cabezas ONNX); `lite` usa clasificador y lector destilados en INT8; kirilizador de latín OOV con char-RoFormer |
-| Parametros totales | No disponible en la información proporcionada (tamaños de fichero: 132 MB + 132 MB + 13 MB + 13 MB + 33 MB en `base`) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (modelos `lite`, formato `.npz`); `base` en ONNX sin cuantizar declarada |
-| Idiomas soportados | Ruso (`ru`) |
-| Licencia | MIT |
-| Formato de pesos | ONNX (`.onnx`) para `base`; NumPy comprimido (`.npz`) para `lite`; también `.pt` en directorios `case_clf_prod/`, `reader_prod/`, `tag_translit/` (~330 MB) |
+| Arquitectura | `base`: RuModernBERT (encoder transformer) exportada a ONNX, con clasificador de slots y lector bicabecera (backbone + cabezas de abreviatura y de modo de lectura). `lite`: clasificador de slots de 4 capas, d=256, RoPE, y lector de 4 capas d=256 con atención cruzada multi-cabeza (INT8 NumPy) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (variante `lite`, artefactos `.npz`); ONNX en coma flotante para `base` (precisión exacta no disponible) |
+| Idiomas soportados | ruso (ru) |
+| Licencia | MIT (código, datos y pesos) |
+| Formato de pesos | ONNX (`.onnx`), NumPy (`.npz`) y `.pt` para los artefactos de entrenamiento; tokenizadores en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-La pipeline es de dos etapas sobre `RuModernBERT`: un clasificador de slots (`onnx/classifier.onnx`, 132 MB, marcado como NaN-safe) que identifica los fragmentos a normalizar y un lector (`onnx/reader_bb.onnx`, 132 MB, entrenado con focal loss y *soup*) con dos cabezas especializadas: expansión de abreviaturas (`reader_head_abbr.onnx`, 13 MB) y elección del modo de lectura (`reader_head_read.onnx`, 13 MB). Además, un kirilizador basado en char-RoFormer (`tag_translit.onnx`, 33 MB) translitera al cirílico el texto latino fuera de vocabulario.
+La variante `base` se apoya en RuModernBERT como codificador: un clasificador de slots (`onnx/classifier.onnx`, 138 MB) identifica los segmentos normalizables del texto, un backbone lector (`onnx/reader_bb.onnx`, 138 MB) codifica el contexto y dos cabezas de 13,1 MB cada una deciden la expansión de abreviaturas y el modo de lectura. El modelo está marcado como «NaN-safe» y el backbone del lector se ha entrenado con «focal + soup» (pérdida focal y promediado de modelos). Para el latino fuera de vocabulario se emplea `onnx/tag_translit.onnx` (34,4 MB), un char-RoFormer de cirilización.
 
-La variante `lite` aplica destilación sobre el clasificador (`fast_clf.npz`, 4,4 MB) y el lector (`fast_reader.npz`, 6,3 MB) en INT8 para ejecutarse solo con NumPy. No se han proporcionado detalles en la información disponible sobre volumen de tokens, composición del dataset ni uso de RLHF o DPO.
+La variante `lite` sustituye la red grande por dos módulos compactos de 4 capas y dimensión 256: un clasificador de slots con codificación posicional rotatoria (RoPE) y un lector con atención cruzada multi-cabeza, ambos cuantizados a INT8 y almacenados en NumPy (6,0 MB y 9,4 MB) y ejecutables sin Runtime ONNX. No se han publicado detalles sobre el volumen de tokens ni la composición del corpus de entrenamiento; el material disponible no menciona etapas de RLHF ni DPO, y habla de entrenamiento supervisado por tarea. Los datos y los pesos se distribuyen bajo MIT.
 
 ## Capacidades
 
-- Normalización de números cardinales y ordinales a palabras en ruso.
-- Conversión de fechas, importes monetarios (símbolo ₽ y otros), unidades de medida y numeración de documentos (por ejemplo, «№ 48217» → «номер сорок восемь тысяч двести семнадцать»).
-- Expansión de abreviaturas y siglas con declinación en el caso gramatical correcto.
-- Transliteración al cirílico de texto latino fuera de vocabulario (OOV).
-- Detección de slots (clasificación) previa a la lectura, para decidir qué fragmentos normalizar.
-- Ejecución sin `torch` ni `transformers` en inferencia: tokenizador `ByteBPE` en Python puro con ONNXRuntime o NumPy.
-- Descarga automática de pesos por el paquete `runorm` en el primer uso.
-- Compatibilidad de API con RUNorm v1 (`load(model_size="big"|"lite", device="cpu", workdir=...)`).
-- No dispone de tool calling, modo thinking, capacidades de visión, audio ni generación de texto libre.
+- Normalización de números cardinales y ordinales con la flexión de caso correspondiente («15 450» → «пятнадцать тысяч четыреста пятьдесят»).
+- Normalización de fechas, horas e importes monetarios, incluyendo el nombre de la divisa.
+- Expansión de unidades de medida, abreviaturas y siglas con cabezas dedicadas que eligen la lectura.
+- Cirilización de fragmentos en alfabeto latino fuera del vocabulario mediante un modelo char-RoFormer, pensado para marcas, nombres o acrónimos técnicos.
+- Selección del modo de lectura (por ejemplo, indicación de número, identificador o cifra leída letra a letra).
+- Inferencia sin `torch` ni `transformers`: dos modos de despliegue, `base` (ONNXRuntime + NumPy) y `lite` (solo NumPy, INT8).
+- Función de normalización de un solo paso vía paquete `runorm`; no se documentan capacidades de tool calling, razonamiento multi-paso ni modo de pensamiento.
 
 ## Casos de uso
 
-- Síntesis de voz en producción: preparar el texto antes de enviarlo al motor TTS para que números, fechas y moneda se lean como palabras y no se deletreen; `lite` con ~8 ms por frase permite hacerlo en tiempo real incluso en volúmenes altos.
-- Lectura de notificaciones y alertas financieras: convertir «15 450 ₽» o fechas como «14.03» en su forma hablada con la declinación correcta, evitando errores de caso que suenan artificiales en TTS.
-- Accesibilidad para usuarios con discapacidad visual: normalizar contenido web o de aplicaciones antes de pasarlo a un lector de pantalla con voz rusa, incluyendo siglas y abreviaturas.
-- Despliegue en entornos con RAM limitada: la variante `lite` (10,7 MB de pesos, ~158 MB de RSS) cabe en contenedores pequeños o en dispositivos periféricos sin GPU.
-- Sustitución de v1 sin cambios de código: los equipos que ya usan la API `RUNorm` pueden actualizar a v2.1 y cambiar entre modelos `base` y `lite` mediante parámetro.
-- Procesamiento por lotes de corpus rusos: normalizar grandes volúmenes de texto para entrenar o evaluar modelos TTS, usando `base` (91,24 % en el conjunto de dominios) cuando la precisión pesa más que la latencia.
-- Normalización de texto latino en documentos mixtos: el kirilizador `tag_translit.onnx` convierte el latín OOV a cirílico, útil en manuales técnicos y catálogos con marcas extranjeras.
+- Normalización previa a un motor TTS en producción: insertar `runorm` en la pipeline justo antes del sintetizador para convertir fechas, cifras y abreviaturas en texto pronunciable, con 96,4 % de líneas sin errores y 93,6 % de entidades estrictamente correctas en el conjunto «Live» de 501 líneas y 1 086 entidades.
+- Telefonía y asistentes de voz en tiempo real: la variante `lite` procesa 99,5 líneas por segundo con un solo hilo y latencia mediana de 7,1 ms, con 202 MB de RSS, apropiada para entornos de baja latencia.
+- Servicios en contenedores o dispositivos de borde: `lite` pesa 15,4 MB en pesos INT8 y no requiere ONNXRuntime ni torch, lo que simplifica el empaquetado y evita conflictos de dependencias en despliegues ligeros.
+- Locución de documentos financieros y facturas: los importes con símbolos monetarios y los identificadores («чек № 48217») se expanden con la flexión correcta, tal como muestra el ejemplo publicado de la model card.
+- Accesibilidad y lectores de pantalla en ruso: el modelo convierte de forma sistemática fechas, horas y unidades de medida en palabras, reduciendo el error de lectura de cifras por parte de los motores de síntesis.
+- Traducción de cifras a habla en kioscos, navegadores o sistemas de mensajería automática: permite normalizar entradas con siglas y marcas latinas (no incluidas en el vocabulario ruso) gracias al cirilizador OOV.
+- Evaluación y preprocesamiento de corpus rusos: la variante `base` logra 86,5 % de exactitud y 91,2 % de política en el conjunto de 12 800 dominios, con 73/73 en el conjunto «golden», utilizable como paso previo a la lectura automática de contenido.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (v2.1):
+Datos publicados por el autor (v2.1.1):
 
-| Modelo | Pesos | RAM (VmRSS) | Arranque en frío | Velocidad (Live 501) | Dominios 12 800 (policy) | Golden |
+| Modelo | Pesos | RAM (VmRSS) | Arranque | Velocidad (Live 300) | Dominios 12 800 (exact / policy) | Golden |
 |---|---:|---:|---:|---:|---:|---:|
-| `base` | ~323 MB ONNX | ~553 MB | ~1,7 s | ~24,4 ms/frase (4 hilos) | 91,24 % (11 679) | 73/73 |
-| `lite` | 10,7 MB INT8 | ~158 MB | ~0,7 s | ~8,0 ms/frase (p50 5,3 ms, 1 hilo) | 90,87 % (11 631) | 70/73 |
+| `base` | ~323 MB ONNX | ~553 MB | ~1,8 s | 36,7 líneas/s (4 hilos, p50 17,9 ms) | 86,5 % / 91,2 % | 73/73 |
+| `lite` | 15,4 MB INT8 | ~202 MB | ~0,6 s | 99,5 líneas/s (1 hilo, p50 7,1 ms) | 86,1 % / 90,7 % | 72/73 |
+| `ml=False` | 0 MB | ~90 MB | ~0,4 s | 696,1 líneas/s (1 hilo, p50 1,3 ms) | 77,1 % / 81,6 % | — |
 
-Resultados adicionales sobre texto real (`base`, 501 líneas / 1 090 entidades): 98,2 % de entidades correctas, 93,6 % de líneas sin errores y 0 casos de corrupción de texto.
+Sobre texto vivo (`base`, 501 líneas y 1 086 entidades): 96,4 % de líneas sin errores (483/501), 93,6 % de entidades estrictamente correctas (98,2 % contando ambigüedades) y 0 casos de corrupción del texto. En `lite`, el 92,0 % de coincidencia bit a bit con `base` sobre esas mismas 501 líneas.
 
 ## Requisitos de hardware
 
-- Inferencia solo CPU: ninguna de las dos variantes requiere GPU.
-- RAM estimada: ~553 MB de RSS para `base`; ~158 MB de RSS para `lite`.
-- GPU recomendadas: no aplica; el modelo está orientado a CPU (ONNXRuntime o NumPy).
-- Caben en cualquier equipo de consumo: `lite` funciona en máquinas con menos de 1 GB de RAM disponible.
-- Opciones de despliegue: paquete `runorm` (`pip install "runorm[lite]"` o `pip install "runorm[ml]"`), ONNXRuntime para `base` y NumPy para `lite`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: `base` ~24,4 ms por frase con 4 hilos y arranque en frío de ~1,7 s; `lite` ~8,0 ms por frase (mediana 5,3 ms con 1 hilo) y arranque de ~0,7 s.
+- Inferencia por CPU recomendada en ambos casos: el modelo está diseñado para CPU y no publica requisitos de GPU.
+- `base`: ~553 MB de RSS en ejecución, arranque de ~1,8 s y 36,7 líneas/s con 4 hilos (p50 17,9 ms); requiere ONNXRuntime y NumPy.
+- `lite`: ~202 MB de RSS, arranque de ~0,6 s y 99,5 líneas/s a un hilo (p50 7,1 ms); solo requiere NumPy y pesa 15,4 MB en INT8.
+- Modo sin modelos (`ml=False`): 0 MB de pesos, ~90 MB de RSS y 696,1 líneas/s a un hilo (p50 1,3 ms), con menor exactitud (77,1 % / 81,6 %).
+- Cabe en cualquier CPU contemporánea, incluidos entornos de borde; no se documentan requisitos de VRAM ni GPUs recomendadas.
+- Opciones de despliegue: uso directo del paquete `runorm` en Python, inserción en servidores o pipelines TTS, y contenedores con `pip install "runorm[lite]"` o `pip install "runorm[ml]"`. No se documenta soporte nativo en vLLM, llama.cpp, Ollama o TGI, por tratarse de un modelo de normalización y no de un generador de texto.
+- El cirilizador OOV (`tag_translit.onnx`, 34,4 MB) es opcional en `lite` y sólo se carga si está presente localmente y hay ONNXRuntime instalado.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de resultados de benchmarks ni especificaciones de modelos comparables (por ejemplo, normalizadores rusos para TTS de otros autores). Los únicos puntos de comparación internos son `base` frente a `lite`:
-
-| Aspecto | RUNorm `base` | RUNorm `lite` |
-|---|---|---|
-| Pesos | ~323 MB ONNX | 10,7 MB INT8 |
-| RAM (VmRSS) | ~553 MB | ~158 MB |
-| Arranque en frío | ~1,7 s | ~0,7 s |
-| Velocidad | ~24,4 ms/frase (4 hilos) | ~8,0 ms/frase (1 hilo) |
-| Dominios (12 800) | 91,24 % | 90,87 % |
-| Golden | 73/73 | 70/73 |
-| Dependencias | ONNXRuntime + NumPy | NumPy (opcionalmente ONNXRuntime para transliteración) |
+No se han publicado tablas comparativas con otros modelos de normalización de texto para TTS en la información disponible. La model card ofrece, en cambio, la comparación interna entre los tres modos de ejecución (`base`, `lite` y `ml=False`) recogida en la sección de benchmarks. Los modelos comparables de la categoría (normalizadores de texto rusos integrados en pipelines TTS) no están identificados en el material proporcionado, por lo que no se ofrece comparativa externa.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en ruso: no admite otros idiomas de forma declarada.
-- Es un normalizador de texto para TTS, no un modelo generativo: no produce respuestas, resúmenes ni código.
-- La-longitud de contexto y la composición del dataset de entrenamiento no están documentadas en la información disponible, lo que dificulta anticipar el comportamiento en entradas anómalas o muy largas.
-- En la variante `lite` el kirilizador `tag_translit.onnx` solo se carga si está instalado `onnxruntime` y el fichero está presente en local; en caso contrario se pierde la transliteración de latín OOV.
-- La variante `lite` obtiene 70/73 en el conjunto golden frente a 73/73 de `base`, por lo que en casos de normalización delicados conviene preferir `base`.
-- No hay datos publicados sobre sesgos, tasa de alucinación ni errores sistemáticos por dominio; la evaluación se limita a los conjuntos declarados (golden, dominios 12 800 y Live 501).
-- Licencia MIT sin restricciones de uso comercial, pero conviene conservar el aviso de copyright y la atribución del autor.
+- Especialización por idioma: sólo cubre ruso; no se documenta cobertura multilingüe.
+- Tarea acotada: no es un modelo generativo ni un asistente; su salida es una normalización determinista del texto de entrada, sin razonamiento ni comprensión de diálogo.
+- Riesgo de errores en entidades ambiguas: el autor reconoce un margen de discrepancia con el criterio «policy» (91,2 % frente a 86,5 % de exactitud en dominios), lo que indica decisiones de normalización que pueden variar según convención.
+- La variante `lite` no reproduce exactamente a `base`: 92,0 % de coincidencia bit a bit en el conjunto Live y 72/73 en el «golden».
+- No se han publicado detalles sobre sesgos del corpus de entrenamiento, datos demográficos ni composición del dataset.
+- Advertencia de producción: el autor califica la salida de «0 corrupciones de texto» en la evaluación, pero no hay garantía explícita fuera de los conjuntos publicados; conviene validar sobre el dominio propio antes de desplegar.
+- Licencia MIT sin restricciones comerciales documentadas; no se han publicado cláusulas adicionales, condiciones de uso aceptable ni notas de responsabilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RUNorm/RUNorm_v2
-- Repositorio del paquete `runorm`: https://github.com/Den4ikAI/runorm
+- Demo en línea (Space): https://huggingface.co/spaces/RUNorm/RUNorm-demo
+- Código fuente: https://github.com/Den4ikAI/runorm
+- Paquete en PyPI: https://pypi.org/project/runorm/
+- Paper: no disponible
+- Blog técnico: no disponible

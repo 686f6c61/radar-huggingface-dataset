@@ -2,93 +2,88 @@
 
 ## Resumen
 
-Patch-MFFT y TriaLoc es un conjunto de checkpoints de investigación publicados por MohsinElis (repositorio `MohsinElis/patch-mfft-trialoc`) para detección y localización de manipulación en imágenes. El modelo clasifica una imagen en tres clases (auténtica, completamente generada por IA o editada localmente) y, en el caso de edición local, devuelve una máscara con los píxeles modificados. El trabajo estudia explícitamente hasta qué punto el rendimiento medido depende de atajos (shortcut learning) presentes en las colecciones de entrenamiento y no de la edición en sí misma.
+Patch-MFFT y TriaLoc es un repositorio de checkpoints, predicciones y ficheros de corpus asociados a un articulo academico sobre forense de imagenes (image forensics). El autor, MohsinElis, publica aqui los modelos entrenados que resuelven una tarea de clasificacion en tres clases —imagen autentica, imagen generada integramente por IA o imagen editada localmente— y, en el caso de las imagenes editadas, localizan los pixeles modificados mediante una mascara de segmentacion.
 
-Técnicamente combina dos propuestas: Patch-MFFT, una familia de clasificadores de parches con transformada de Fourier (versiones Tiny, Base y Large) evaluada sobre el Corpus A (60.000 imágenes, 34 ejecuciones), y TriaLoc, un localizador de ediciones entrenado y evaluado sobre el Corpus B (59.998 imágenes) a 384 px y 640 px, con y sin bandas de Fourier. Se incluyen además nueve líneas base, diez ablaciones y cuatro fuentes mantenidas fuera del entrenamiento (`logo_holdout_*`) para medir la generalización.
+El trabajo se centra en un problema metodologico: hasta que punto el rendimiento medido depende de atajos (shortcut learning) presentes en las colecciones de entrenamiento y no de la manipulacion en si. Para ello se entrenan variantes de Patch-MFFT (Tiny, Base y Large, con arquitectura basada en transformada de Fourier) y el localizador TriaLoc, y se comparan con nueve lineas base, diez ablaciones y cuatro fuentes retenidas fuera del entrenamiento.
 
-Es relevante porque publica no solo pesos, sino también predicciones por imagen, manifiestos, auditorías del probe de atajos, espectros y resultados de localizadores externos (TruFor y PSCC-Net), lo que permite reproducir todas las tablas y figuras del artículo sin GPU. El repositorio ocupa 8,5 GB y el artículo asociado está en revisión, por lo que no hay cita publicada ni resultados de benchmarks en el material disponible.
+Es relevante ahora por su enfoque de auditoria reproducible: el repositorio incluye predicciones por imagen, hashes de verificacion y scripts que recalculan todas las tablas del articulo sin GPU ni token. El repositorio ocupa 8,5 GB y el articulo esta en revision, por lo que no hay cifras oficiales de benchmarks publicadas en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Patch-MFFT (clasificador por parches con transformada de Fourier) y TriaLoc (localizador de ediciones); definiciones en `model/patch_mfft.py`, `pilot/pilot_jobs.py` y `first_study/pipeline_v2.py` |
-| Parametros totales | no disponible (variantes Tiny, Base y Large de Patch-MFFT; sin recuento publicado) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible (modelo de visión; resolución de entrada de TriaLoc: 384 px y 640 px) |
-| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch `best.pt`/`last.pt`, sin versiones GGUF ni cuantizadas publicadas) |
-| Idiomas soportados | no disponible (modelo de imagen; no aplica texto) |
+| Arquitectura | No disponible en detalle; red basada en transformada de Fourier por parches (Patch-MFFT) y localizador TriaLoc |
+| Parametros totales | No disponible (variantes Tiny, Base y Large; numero exacto no indicado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision por imagen; resoluciones de entrenamiento 384 px y 640 px en el segundo estudio) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo linguistico) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (`torch.load`, diccionario con claves `model`, `epoch`, `val_macro_f1`); predicciones en `.npz`; manifiestos en `.csv` y `.json` |
+| Formato de pesos | Checkpoints PyTorch `.pt` (`best.pt`, `last.pt`); predicciones en `.npz` |
 
 ## Arquitectura y entrenamiento
 
-Patch-MFFT analiza la imagen por parches y utiliza características espectrales (transformada de Fourier, MFFT) para decidir si la imagen es auténtica, completamente sintética o editada de forma local. Se entrenaron tres tamaños (Tiny, Base y Large) con varias semillas sobre el Corpus A (60.000 imágenes) dentro del primer estudio (`runs_v2/`), que también incluye nueve líneas base, diez ablaciones y cuatro fuentes excluidas del entrenamiento (`logo_holdout_*`) para medir la fuga de pistas del corpus.
+Patch-MFFT es una red de clasificacion de imagenes que incorpora la transformada de Fourier aplicada sobre parches, en linea con la etiqueta `fourier-transform` del modelo. El repositorio incluye tres escalas (Tiny, Base y Large) entrenadas con varias semillas, junto a nueve lineas base (`bl_*`), diez ablaciones (`abl_*`) y cuatro ejecuciones de fuentes retenidas (`logo_holdout_*`). TriaLoc es el componente de localizacion que produce la mascara de pixeles editados; sus definiciones de red estan en el repositorio de codigo (`model/patch_mfft.py`, `first_study/pipeline_v2.py` y `pilot/pilot_jobs.py`).
 
-TriaLoc es el localizador de ediciones: predice una máscara por píxel de la región editada. Su búsqueda de diseño se documenta en `runs_pilot/` (evaluada solo sobre validación) y su evaluación final en `runs_v3/` sobre el Corpus B (59.998 imágenes) en tres configuraciones: TriaLoc a 384 px (`s3_encoder_*`), TriaLoc con bandas de Fourier (`s3_bands_*`) y TriaLoc a 640 px (`s3_encoder640_*`), cada una con semillas 42, 123 y 456. El estudio incluye conjuntos de test degradados (JPEG, blur, ruido y reescalado), predicciones de TruFor y PSCC-Net como localizadores de referencia, y un `audit_v3.json` con un probe de atajos y espectros en `spectra_v3.npz`. No se detalla en la información disponible el número de tokens, la composición exacta del dataset, ni si se empleó RLHF o DPO (no tiene sentido en una tarea de visión de este tipo, pero no está documentado).
+El entrenamiento se realizo en dos estudios. El primero usa el Corpus A con 60.000 imagenes (34 ejecuciones). El segundo usa el Corpus B con 59.998 imagenes, con TriaLoc a 384 px, TriaLoc con bandas de Fourier y TriaLoc a 640 px, cada uno con las semillas 42, 123 y 456. Las imagenes provienen de CASIA v2.0, DEFACTO, SAGI-D, COCO 2017, Places365, OpenImages, CocoGlide y colecciones de imagenes generadas. No se indica en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se empleo RLHF o DPO (no aplicable a un modelo de vision). El repositorio incluye un `audit_v3.json` con una sonda de atajos (shortcut probe) y espectros en `spectra_v3.npz`, lo que evidencia que el analisis de sesgo de correlacion en los datos es parte central del diseno experimental.
 
 ## Capacidades
 
-- Clasificación de imágenes en tres clases: auténtica, completamente generada por IA y editada localmente.
-- Localización de edición por píxel: devuelve máscara con métricas de intersección, unión y área (`inter`, `union`, `mask_area` en las predicciones).
-- Detección de inpainting y de manipulación local (`inpainting-detection`, `image-manipulation-detection`).
-- Detección de imágenes generadas por IA (`ai-generated-image-detection`).
-- Análisis en el dominio de la frecuencia mediante transformada de Fourier (etiqueta `fourier-transform`, bandas de Fourier en TriaLoc).
-- Evaluación de robustez frente a degradaciones: JPEG, desenfoque, ruido y reescalado (conjuntos `predictions_test_<jpeg|blur|noise|rescale>_*.npz`).
-- Soporte de tool calling, agentes, multi-step reasoning y capacidades multilingües: no disponible (el modelo es de imagen; no se documentan).
-- Modo de razonamiento explícito con etiquetas think: no disponible.
-- Auditoría de atajos: el paso de auditoría permite comprobar si las decisiones dependen de pistas del corpus (`audit_v3.json`, `spectra_v3.npz`).
+- Clasificacion de imagenes en tres clases: autentica, generada integramente por IA y editada localmente.
+- Localizacion de manipulaciones: genera una mascara de pixeles editados (metricas de interseccion, union y area de mascara).
+- Deteccion de inpainting especifica (`inpainting-detection`).
+- Deteccion de imagenes generadas por IA (`ai-generated-image-detection`).
+- Analisis basado en dominio de Fourier mediante transformada sobre parches.
+- Evaluacion robusta frente a degradaciones: el segundo estudio incluye conjuntos de prueba degradados con JPEG, desenfoque, ruido y reescalado.
+- Capacidades multilingues: no aplica (modelo de vision).
+- Tool calling / agentes: no disponible.
 
 ## Casos de uso
 
-- Verificación de autenticidad en redacciones y agencias de prensa: clasificar imágenes recibidas de terceros en auténtica, generada o editada y señalar visualmente la zona modificada mediante la máscara de TriaLoc.
-- Detección de inpainting en comercio electrónico y catálogos: localizar retoques locales sobre fotografías de producto antes de su publicación para cumplir políticas de transparencia.
-- Moderación de contenido en plataformas: usar la salida de tres clases como primer filtro (todo auténtico, todo sintético o edición parcial) y enviar a revisión humana solo la clase editada con su máscara.
-- Análisis forense de documentos y evidencias: localizar regiones manipuladas en capturas y fotografías aportadas como prueba, con métricas IoU y área de máscara registradas por imagen.
-- Investigación en seguridad de modelos generativos: evaluar cómo se degrada la detección bajo compresión JPEG, ruido o reescalado usando los conjuntos de test degradados publicados.
-- Detección de logos y marcas alterados: los conjuntos `logo_holdout_*` permiten medir la generalización a fuentes no vistas, útil en protección de marca.
-- Auditoría de sesgo de benchmark: el probe de atajos y los espectros permiten comprobar si un detector de manipulación está aprendiendo del contenido del corpus en lugar de la edición.
-- Reproducción de resultados: `python analysis/reproduce.py` verifica hashes y recalcula todas las tablas y figuras del artículo sin GPU, útil para revisión por pares y replicación.
+- Verificacion de procedencia en medios de comunicacion: clasificar imagenes recibidas como autenticas, generadas por IA o editadas localmente antes de su publicacion, usando la salida de tres clases del modelo.
+- Deteccion de inpainting en fotografia editorial: localizar regiones manipuladas (por ejemplo, eliminacion de objetos) mediante la mascara de pixeles generada por TriaLoc y las metricas de interseccion y union.
+- Auditoria de datasets de entrenamiento: usar la sonda de atajos (`audit_v3.json`) y los resultados por imagen para identificar si el rendimiento del clasificador se apoya en correlaciones espurias del corpus en lugar de la manipulacion.
+- Investigacion reproducible: ejecutar `python analysis/reproduce.py` para reconstruir tablas y figuras del articulo a partir de las predicciones `.npz` sin necesidad de GPU ni token.
+- Evaluacion de robustez en pipelines de produccion: comparar predicciones sobre versiones degradadas (JPEG, blur, ruido, reescalado) para medir la caida de rendimiento ante compresion o redimensionado.
+- Comparacion de metodos forenses: usar los resultados por imagen de TruFor y PSCC-Net incluidos en `data_v3/` como referencia frente a Patch-MFFT y TriaLoc en una misma particion de datos.
+- Analisis forense de imagenes en dispositivos de borde: cargar `best.pt` con PyTorch en CPU para clasificacion sin requerir GPU, dado que el checkpoint se carga con `torch.load(map_location="cpu")`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio sí contiene los datos necesarios para calcularlos: registros por época (`metrics/metrics.csv`), métricas almacenadas (`results.json`), predicciones por imagen (`test_predictions.npz`, `predictions_val.npz`, `predictions_test.npz`, `predictions_extra.npz`), intervalos de confianza de AUC y de área (`auc_ci.json`, `area_ci.json`) y las tablas LaTeX del artículo en `analysis/tables/`. El checkpoint guarda `val_macro_f1` como criterio de selección, pero no se indica su valor en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el articulo esta en revision y que las tablas se reconstruyen desde `analysis/`, pero no incluye cifras concretas (MMLU, HumanEval, GSM8K, F1, AUC ni mAP) en el texto proporcionado. No se deben inferir numeros de la descripcion cualitativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en los datos provided. El repositorio pesa 8,5 GB con decenas de checkpoints (34 ejecuciones del primer estudio, ejecuciones piloto y tres configuraciones de TriaLoc con tres semillas cada una); el tamaño aproximado por checkpoint es de decenas a cientos de MB, pero no se publica el recuento de parámetros.
-- GPU recomendadas: no disponible. Inferencia en CPU posible con `torch.load(..., map_location="cpu")`; el propio autor indica que la reproducción de tablas y figuras no requiere GPU ni tokens.
-- Encaje en GPU de consumo: probable pero no confirmado, al no conocerse parámetros totales ni resolución exacta de toda la red.
-- Opciones de despliegue: no hay conversión a GGUF, ONNX ni TensorRT publicada; el uso previsto es PyTorch con las definiciones de red del repositorio de código (`github.com/MIHMahmudEli/patch-mfft-trialoc`). vLLM, llama.cpp, Ollama y TGI no son aplicables a un modelo de clasificación de imagen.
-- Latencia y throughput: no disponible.
-- Almacenamiento: unos 8,5 GB para el repositorio completo; solo el checkpoint necesario con `hf_hub_download` (no hace falta descargar el conjunto).
+- VRAM estimada para inferencia: no disponible. El repositorio total ocupa 8,5 GB, pero no se indica el tamano de cada checkpoint ni el pico de memoria.
+- GPU recomendadas: no disponible en la informacion. Los checkpoints se cargan explicitamente en CPU (`map_location="cpu"`), lo que sugiere que la inferencia puede ejecutarse sin GPU.
+- Capacidad en GPU de consumo: no disponible; no se especifica si cabe en RTX 4090, RTX 3090 u otras.
+- Despliegue: PyTorch (libreria declarada). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de vision de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Params | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Patch-MFFT / TriaLoc | Clasificación y localización de manipulación | no disponible | no disponible (384 px y 640 px en TriaLoc) | Resultados no publicados; predicciones y métricas en el repo | MIT | HF `MohsinElis/patch-mfft-trialoc` + GitHub |
-| TruFor | Localización de manipulación | no disponible | no disponible | Usado como referencia en el Corpus B; resultados en `data_v3/trufor/` | Licencia de sus autores | Código y pesos oficiales |
-| PSCC-Net | Localización de manipulación | no disponible | no disponible | Usado como referencia en el Corpus B; resultados en `data_v3/pscc/` | Licencia de sus autores | Código y pesos oficiales |
-| Resto de baselines del artículo (9) | Clasificación de manipulación | no disponible | no disponible | Ejecuciones `bl_*` en `runs_v2/` | no disponible | Código del repo del autor |
+| Patch-MFFT / TriaLoc | Vision, Fourier por parches | Clasificacion 3 clases + localizacion | No disponible | No aplica | MIT | Hugging Face + GitHub |
+| TruFor | Vision forense | Localizacion de manipulacion | No disponible | No aplica | Licencia de sus autores | Referenciado en `data_v3/trufor/` |
+| PSCC-Net | Vision forense | Localizacion de manipulacion | No disponible | No aplica | Licencia de sus autores | Referenciado en `data_v3/pscc/` |
+
+No se dispone de datos de rendimiento comparativo publicados en la informacion proporcionada; la comparativa se limita a disponibilidad y licencia.
 
 ## Limitaciones y advertencias
 
-- Repositorio de artefactos de investigación, no producto: el README lo describe como material de experimentos de un artículo aún en revisión; no hay model card de inferencia, API ni versionado de pesos.
-- Riesgo documentado de shortcut learning: el propio trabajo mide cuánto del rendimiento procede de pistas del corpus de entrenamiento; los resultados de clasificación deben interpretarse con esa advertencia.
-- Sin datos de rendimiento publicados en el repositorio: cualquier número de precisión, AUC o IoU debe recalcularse a partir de las predicciones.
-- Idiomas y datos no documentados en la información disponible: no se indica la composición exacta de los corpus ni los criterios de exclusión más allá de `rejected_v3.json`.
-- Las imágenes de entrenamiento no se redistribuyen: provienen de CASIA v2.0, DEFACTO, SAGI-D, COCO 2017, Places365, OpenImages, CocoGlide y colecciones de imágenes generadas, cada una bajo sus propios términos. La licencia MIT del repositorio no cubre esas imágenes ni los pesos de TruFor y PSCC-Net.
-- Licencia MIT para los pesos, pero sin declaración explícita de uso comercial permitido más allá del texto de la licencia; falta la cita del artículo hasta su publicación.
-- Los conjuntos de test incluyen versiones degradadas (JPEG, blur, ruido, reescalado): conviene verificar el rendimiento en la degradación real del despliegue objetivo y no solo en el test limpio.
-- Número de descargas y de likes igual a cero: no hay señales de uso comunitario ni validación independiente de los checkpoints.
+- El articulo esta en revision; no hay cifras de benchmarks verificadas publicamente en la model card.
+- Riesgo de atajos de aprendizaje (shortcut learning) reconocido explicitamente por el autor: el rendimiento puede depender de cues del corpus de entrenamiento y no de la manipulacion real.
+- Las imagenes no se redistribuyen: provienen de CASIA v2.0, DEFACTO, SAGI-D, COCO 2017, Places365, OpenImages, CocoGlide y colecciones de imagenes generadas, cada una bajo sus propios terminos; la reproducibilidad completa depende de obtener esos datos por separado.
+- TruFor y PSCC-Net se ejecutaron con su codigo y pesos oficiales, sujetos a las licencias de sus autores, no a la licencia MIT del repositorio.
+- Licencia MIT para los checkpoints y resultados propios; conviene revisar terminos de los datasets subyacentes antes de uso comercial.
+- No se especifican sesgos conocidos, limitaciones de idioma (no aplica) ni riesgos de alucinacion (no aplica a un clasificador).
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa de la comunidad.
+- No se indica el numero de parametros ni el coste de inferencia, lo que dificulta planificar el despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MohsinElis/patch-mfft-trialoc
-- Repositorio de código, pipelines y análisis: https://github.com/MIHMahmudEli/patch-mfft-trialoc
-- Reproducción de resultados (sin GPU): comando `python analysis/reproduce.py` del repositorio de código
-- Checkpoint de ejemplo: `runs_v3/s3_encoder_s42/checkpoints/best.pt` en el repositorio de Hugging Face
-- Artículo: en revisión (referencia pendiente de añadir por el autor)
-- Datasets citados, no redistribuidos: CASIA v2.0, DEFACTO, SAGI-D, COCO 2017, Places365, OpenImages, CocoGlide
-- Localizadores de referencia: TruFor y PSCC-Net, con su código y pesos oficiales bajo las licencias de sus autores
+- Repositorio de codigo: https://github.com/MIHMahmudEli/patch-mfft-trialoc
+- Script de reproduccion: `python analysis/reproduce.py` (dentro del repositorio de codigo)
+- Articulo: en revision; referencia pendiente de publicacion segun la model card.

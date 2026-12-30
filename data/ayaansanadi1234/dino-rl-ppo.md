@@ -2,82 +2,92 @@
 
 ## Resumen
 
-`AyaanSanadi1234/dino-rl-ppo` es un agente de refuerzo (RL) entrenado con PPO para jugar al juego Dino de Chrome en un motor C++17 headless ("dino-rl"). Lo desarrolla AyaanSanadi y lo publica en Hugging Face como registro de modelos automatizado (MLOps) que promociona generaciones de forma continua. No es un modelo de lenguaje: es una política Actor-Critic representada por redes neuronales pequeñas que mapean el estado del entorno (24 características) a 3 acciones discretas (saltar, agacharse, no hacer nada).
+`dino-rl-ppo` es un agente de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) mediante la librería Stable-Baselines3 para jugar al juego Chrome Dino. Lo mantiene el usuario AyaanSanadi1234 como registro automatizado de MLOps del proyecto open source dino-rl, que proporciona un motor headless en C++17 del juego para ejecutar y entrenar episodios sin interfaz gráfica.
 
-El modelo se implementa con Stable-Baselines3 y se distribuye en dos formatos: `champion.zip` (checkpoint de entrenamiento SB3) y `champion.npz` (pesos NumPy ligeros para inferencia sin dependencias de PyTorch). La generación campeona actual es la Gen 12, con una puntuación media de 54.510 y una desviación estándar de 333, tras 300.000 pasos de entrenamiento.
+El modelo no es un LLM: es una política neuronal Actor-Critic de dimensiones reducidas (24 entradas, dos capas ocultas de 64 neuronas y salidas de 3 acciones para el actor y 1 valor para el crítico). El repositorio publica checkpoints serializados de SB3, los pesos ligeros en formato NumPy y metadatos de cada generación entrenada.
 
-Es relevante como ejemplo de ciclo MLOps completo reproducible (entrenamiento, evaluación, promoción automática por criterio de puntuación y registro versionado) aplicado a un problema de RL discreto con presupuesto computacional mínimo.
+Su relevancia es práctica: muestra un flujo completo de entrenamiento continuo con promoción automática de checkpoints, donde la generación 17 lidera con una puntuación media de 54510,0 y una desviación típica de 333,0 tras 300 000 pasos de entrenamiento. Es útil como referencia de un pipeline de RL reproducible más que como modelo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Actor-Critic MLP: Actor 24 → 64 → 64 → 3, Critic 24 → 64 → 64 → 1 |
-| Parametros totales | No disponible de forma explícita; estimación a partir de las capas totalmente conectadas: Actor ≈ 6.275 y Critic ≈ 6.209 (total ≈ 12.484) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (agente RL sin contexto de tokens; observación de 24 características por paso) |
-| Tipos de cuantizacion | No disponible (pesos en punto flotante FP32 en `.npz`/`.zip`) |
-| Idiomas soportados | No disponible (no es un modelo multilingüe) |
+| Arquitectura | Actor-Critic MLP (24 → 64 → 64 → 3 actor; 24 → 64 → 64 → 1 crítico) |
+| Parámetros totales | no disponible (arquitectura completamente conectada de dimensiones reducidas) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (agente RL sin ventana de contexto) |
+| Tipos de cuantización | no disponible (no se publican versiones cuantizadas) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.zip` (checkpoint Stable-Baselines3) y `.npz` (pesos NumPy para inferencia) |
+| Formato de pesos | `.zip` (checkpoint nativo de Stable-Baselines3) y `.npz` (pesos NumPy para inferencia ligera) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política PPO (Proximal Policy Optimization) implementada con Stable-Baselines3, compuesta por dos redes MLP independientes: una red Actor con arquitectura `24 → 64 → 64 → 3` que produce la distribución de probabilidad sobre 3 acciones discretas, y una red Critic con arquitectura `24 → 64 → 64 → 1` que estima el valor del estado. La observación de 24 características corresponde al estado del entorno Dino, extraído del motor C++17 headless.
+El agente sigue el patrón PPO Actor-Critic de Stable-Baselines3. La política Actor recibe un vector de estado de 24 dimensiones y produce 3 salidas de acción discretas a través de dos capas ocultas de 64 neuronas; la red Critic comparte la misma topología de entrada y ocultas pero emite un único valor escalar de estimación del valor. El entorno es el motor C++17 headless del repositorio dino-rl, que permite entrenar sin depender del navegador.
 
-El entrenamiento es continuo y automatizado: cada generación se entrena durante 300.000 pasos con hiperparámetros variables (learning rate en {0.0001, 0.0003} y coeficiente de entropía en {0.005, 0.015}, con semillas distintas por generación). El historial de 12 generaciones muestra una mejora desde una puntuación media de 140 (Gen 1) hasta 54.510 (Gen 5), y de ahí se estanca en 54.510 con std 333 hasta la Gen 12. Solo se promueve una nueva generación cuando su puntuación media supera la del campeón vigente, lo que explica que las generaciones 5 a 12 contengan el mismo modelo ligeramente promocionado o reevaluado.
+El entrenamiento se ejecuta en ciclos denominados generaciones: cada generación consume exactamente 300 000 pasos de entorno y varía hiperparámetros como el learning rate (0,0001 o 0,0003), el coeficiente de entropía (0,005 o 0,015) y la semilla. El repositorio incluye 17 generaciones registradas entre el 24 y el 29 de diciembre de 2026, con un mecanismo de promoción automática que solo reemplaza al campeón si mejora la puntuación media. Las generaciones 1 a 4 escalan rápidamente (de 140,0 a 650,0), mientras que de la 5 a la 17 la puntuación se estanca en 54510,0 con desviación de 333,0. El proyecto no publica detalles sobre tamaño de lote, número de épocas por actualización, clipping de PPO, normalización de observaciones ni recompensa configurada.
 
 ## Capacidades
 
-- Control de política discreta en el entorno Dino: seleccionar entre 3 acciones (saltar, agacharse, permanecer en suelo).
-- Inferencia ligera mediante pesos NumPy (`champion.npz`), sin necesidad de PyTorch en producción.
-- Reproducibilidad completa: semillas e hiperparámetros registrados por generación en `history.json`.
-- Evaluación automatizada y promoción por criterio de puntuación media.
-- No soporta tool calling, agentes multi-paso, razonamiento simbólico ni capacidades lingüísticas.
+- Control de políticas discretas en entornos de simulación: selecciona una de 3 acciones a partir de un vector de estado de 24 dimensiones.
+- Inferencia con pesos NumPy: el archivo `champion.npz` permite desplegar el agente sin dependencias de SB3 ni PyTorch.
+- Compatibilidad con el ecosistema Stable-Baselines3: el checkpoint `.zip` puede recargarse con `PPO.load()` para evaluar o continuar el entrenamiento.
+- Proceso de MLOps reproducible: cada generación queda documentada con semilla, hiperparámetros, número de pasos, puntuación media, desviación típica y marca temporal de promoción.
+- No soporta tool calling, agentes multi-paso, visión, audio, generación de texto, multilingüismo ni razonamiento simbólico: es un agente de RL específico del dominio Chrome Dino.
 
 ## Casos de uso
 
-- Benchmark de RL discreto de bajo coste: sirve para validar pipelines de entrenamiento PPO sin necesidad de GPU ni datasets extensos, ya que el entorno es un juego con recompensa determinista.
-- Demostración de ciclo MLOps versionado: el patrón de registro por generación con `metadata.json` y `history.json` es reutilizable como plantilla para proyectos de RL en producción.
-- Servido de bajo latencia en CPU: los pesos `.npz` (≈12.500 parámetros) permiten inferencia en microsegundos sin aceleración hardware.
-- Investigación en estabilización de PPO: el historial muestra una meseta a partir de la Gen 5, lo que lo convierte en un caso de estudio sobre saturaciones de recompensa y ajuste de entropía.
-- Educación en RL: el código del entorno headless en C++17 y el agente SB3 son fáciles de inspeccionar para explicar actor-critic.
-- Integración en entornos de test automatizados de videojuegos: el agente puede sustituir a un bot heurístico en pruebas de regresión del motor.
+- Reproducción de pipelines de RL: reentrenar el agente con las semillas e hiperparámetros documentados en `history.json` para validar la reproducibilidad de la puntuación media de 54510,0.
+- Integración en entornos de benchmarking: usar el motor C++17 headless y el agente PPO como referencia de un agente bien entrenado frente a políticas aleatorias o redes de menor tamaño.
+- Aprendizaje y docencia de PPO: el tamaño reducido de la red (dos capas de 64 neuronas, 24 entradas) facilita inspeccionar pesos y activaciones en un laboratorio de RL.
+- Servicio de inferencia ligero: desplegar `champion.npz` en un bucle de control que consuma observaciones de 24 dimensiones sin requerir GPU ni framework de deep learning.
+- Registro de experimentos MLOps: incorporar el formato de `metadata.json` y `history.json` como plantilla para trackear generaciones con promoción condicional de checkpoints.
+- Comparación de hiperparámetros: analizar las 17 generaciones publicadas para estudiar cómo las variaciones de learning rate (0,0001 frente a 0,0003) y del coeficiente de entropía (0,005 frente a 0,015) afectan a la convergencia del agente.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Gen 1 | Gen 3 | Gen 4 | Gen 5-12 (campeón) |
-|---|---|---|---|---|
-| Puntuación media | 140.0 | 350.0 | 650.0 | 54.510.0 |
-| Desviación estándar | 156.2 | 335.4 | 458.8 | 333.0 |
-| Pasos de entrenamiento | 300.000 | 300.000 | 300.000 | 300.000 |
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es la puntuación del entorno Dino reportada por el autor en el registro de generaciones:
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Generación | Puntuación media | Desviación típica | Pasos | LR | Coef. entropía | Semilla |
+|---|---|---|---|---|---|---|
+| Gen 17 (campeón) | 54510,0 | 333,0 | 300 000 | 0,0003 | 0,015 | 1701 |
+| Gen 16 | 54510,0 | 333,0 | 300 000 | 0,0001 | 0,015 | 1603 |
+| Gen 5 | 54510,0 | 333,0 | 300 000 | 0,0003 | 0,005 | 502 |
+| Gen 4 | 650,0 | 458,8 | 300 000 | 0,0003 | 0,015 | 401 |
+| Gen 3 | 350,0 | 335,4 | 300 000 | 0,0003 | 0,005 | 302 |
+| Gen 2 | 180,0 | 60,0 | 300 000 | 0,0001 | 0,005 | 204 |
+| Gen 1 | 140,0 | 156,2 | 300 000 | 0,0003 | 0,015 | 101 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 MB (pesos ≈ 50 KB en FP32); irrelevante para cualquier GPU.
-- GPU recomendadas: ninguna en particular; CPU suficiente (inferencia en microsegundos).
-- Cabe en cualquier consumer GPU y en CPU embebida.
-- Opciones de despliegue: inferencia directa con NumPy sobre `champion.npz`; entrenamiento o reanudación con Stable-Baselines3 (requiere PyTorch); sin soporte nativo en vLLM, llama.cpp, Ollama o TGI (no son herramientas aplicables a un agente RL).
-- Latencia y throughput: no disponibles de forma explícita; por el tamaño de la red se espera latencia sub-milisegundo por paso en CPU.
+- VRAM estimada: no disponible de forma explícita; para una red MLP de dos capas de 64 neuronas la inferencia cabe holgadamente en unos pocos MB de memoria de sistema o GPU.
+- GPU recomendadas: no se publican; el entrenamiento con 300 000 pasos por generación es viable en CPU, y cualquier GPU consumer (RTX 3060 o superior) acelerará el muestreo de entorno si el motor C++17 lo admite.
+- Viabilidad en GPU consumer: sí, con margen muy amplio, al ser una política de dimensiones mínimas.
+- Opciones de despliegue: carga directa del checkpoint `.zip` con `stable_baselines3.PPO.load()`, o inferencia con el `.npz` mediante NumPy; no se documentan servidores como vLLM, TGI o llama.cpp, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La información proporcionada no incluye modelos comparables de la misma categoría (agentes PPO específicos del juego Dino). Como alternativa dentro de Stable-Baselines3 se puede señalar el propio algoritmo PPO de referencia de SB3 con red por defecto, pero no se dispone de datos de rendimiento comparativo. En consecuencia: no disponible.
+No se han identificado modelos directamente comparables en la información disponible; el proyecto dino-rl publica únicamente sus propias generaciones (de la 1 a la 17) como referencia interna.
+
+| Modelo | Arquitectura | Salida | Puntuación en su entorno | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dino-rl-ppo Gen 17 | Actor-Critic MLP 24→64→64→3/1 | 3 acciones discretas | 54510,0 (Dino) | MIT | Hugging Face, `.zip` y `.npz` |
+| dino-rl-ppo Gen 4 | Actor-Critic MLP idéntico | 3 acciones discretas | 650,0 (Dino) | MIT | Mismo repositorio |
+| dino-rl-ppo Gen 1 | Actor-Critic MLP idéntico | 3 acciones discretas | 140,0 (Dino) | MIT | Mismo repositorio |
+| Otras alternativas de la categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: solo resuelve el entorno Dino definido por el motor `dino-rl`; no generaliza a otras tareas.
-- Meseta de rendimiento: a partir de la Gen 5 la puntuación media se congela en 54.510 pese a variar learning rate, entropía y semilla, lo que sugiere saturación del entorno o de la arquitectura.
-- Sesgo de evaluación: la puntuación depende del motor y de la política de terminación del entorno; no es comparable con marcas humanas o de otros motores sin normalización.
-- Licencia MIT: permite uso comercial, modificación y redistribución sin restricciones relevantes.
-- Riesgo de alucinación: no aplica (no es un modelo de lenguaje generativo).
-- No incluye tokenizador, idiomas ni contexto; cualquier expectativa de uso como LLM carece de fundamento.
-- El repo reporta un tamaño de 0.0 GB, coherente con pesos minúsculos; verificar la integridad de los artefactos antes de desplegar.
+- Sesgos conocidos: no disponible; el agente solo consume el vector de estado del entorno Dino y no procesa texto ni imágenes, por lo que los sesgos lingüísticos o visuales no son aplicables.
+- Riesgo de sobreajuste al entorno: las puntuaciones de las generaciones 5 a 17 son idénticas (54510,0 con desviación 333,0) para hiperparámetros y semillas distintas, lo que sugiere una meseta o un límite del entorno y aconseja cautela antes de interpretar las mejoras.
+- Alcance restringido: el modelo no generaliza fuera del entorno Chrome Dino; no es multilingüe, no es conversacional y no dispone de ventana de contexto.
+- Restricciones de licencia: MIT permite uso comercial y modificación con atribución; no se mencionan restricciones adicionales en la información disponible.
+- Caveats para producción: el sistema depende del motor C++17 de dino-rl para generar observaciones; sin ese entorno, los pesos no son utilizables. La única referencia de rendimiento procede del propio autor y no hay evaluación independiente ni suites de benchmark públicas.
+- Detalles de entrenamiento incompletos: no se publican tamaños de lote, épocas, clipping de PPO, normalización de observaciones ni configuración de recompensa, lo que dificulta la reproducción exacta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AyaanSanadi1234/dino-rl-ppo
-- Repositorio del proyecto: https://github.com/AyaanSanadi123/dino-rl
-- Stable-Baselines3 (librería): no se proporcionan enlaces adicionales en la información disponible.
+- Repositorio en Hugging Face: https://huggingface.co/AyaanSanadi1234/dino-rl-ppo
+- Repositorio del proyecto dino-rl en GitHub: https://github.com/AyaanSanadi123/dino-rl
+- Artículos, demos o documentación adicional: no disponible en la información proporcionada.

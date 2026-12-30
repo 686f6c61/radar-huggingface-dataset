@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "VixoStudio/WinFoto-Mini-1.0",
+  "slug": "vixostudio-winfoto-mini-1-0",
+  "author": "VixoStudio",
+  "url": "https://huggingface.co/VixoStudio/WinFoto-Mini-1.0",
+  "created_at": "2026-12-30T06:10:00.000Z",
+  "updated_at": "2026-12-30T06:13:19.000Z",
+  "license": "creativeml-openrail-m",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "stable-diffusion.cpp",
+    "sd.cpp",
+    "lcm",
+    "text-to-image",
+    "on-device",
+    "en",
+    "base_model:Lykon/dreamshaper-8-lcm",
+    "base_model:quantized:Lykon/dreamshaper-8-lcm",
+    "license:creativeml-openrail-m",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1066825132,
+  "parameters_human": "1.07B",
+  "storage_bytes": 1625373856,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "Lykon/dreamshaper-8-lcm",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,125 +2,109 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-ROCmFP4-GGUF es una cuantizacion de 4 bits en formato ROCmFP4 del modelo Muse Glimmer 1.5 30B de Meta, publicada por el usuario kingjones777 y orientada al chip AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151). El modelo base tiene aproximadamente 27.850 millones de parametros y una ventana de contexto de 1.048.576 tokens; sobre esta variante se ha aplicado una edicion de direccion de rechazo (rank-1) procedente del adaptador de AtomicChat, lo que elimina las negativas del modelo a peticiones que el original rechaza.
+Muse Glimmer 1.5 30B Uncensored ROCmFP4 GGUF es una cuantización en formato GGUF de 4 bits (ROCmFP4) del modelo Muse Glimmer 1.5 30B de Meta, con la edición de dirección de rechazo de AtomicChat aplicada (adaptador de rango 1 fusionado con fuerza 1,1) y orientada específicamente a aceleradores AMD Strix Halo (gfx1151). El trabajo de cuantización y del motor de ejecución corresponde a kingjones777, que publica los archivos junto con el motor Super Roc (versión 0.27.4 o superior) para ejecución local en Ryzen AI Max+ 395 con 128 GB de memoria unificada.
 
-La pieza diferencial es el formato ROCmFP4 (tipo 101 de GGUF), disenado para GPU AMD con 4,25 bits por peso y una escala por cada 32 pesos, que reduce el peso a 14,8 GB y permite ejecutar el modelo completo en un equipo de memoria unificada de 128 GiB. La inferencia se realiza con el runtime Super Roc 0.26.5 o superior, que aporta servidor compatible con OpenAI, llamada a herramientas nativa, decodificacion especulativa con el drafter DFlash2 de Meta y entrada de imagen.
+El modelo resuelve el problema de ejecutar un LLM de aproximadamente 27,85 mil millones de parámetros con ventana de contexto de 131.072 tokens en hardware de consumo AMD de memoria unificada, sin GPU dedicada de gran VRAM. Para ello combina cuantización ROCmFP4 en dos variantes (FAST de 15,5 GB y COHERENT de 19,0 GB), decodificación especulativa con el drafter DFlash2 de Meta y un modelo de proyección multimodal (`mmproj`) que habilita entrada de imagen.
 
-Su relevancia actual es practica: muestra el estado de la inferencia local de modelos de 30B en hardware AMD integrado, con velocidades medidas reales (706 tok/s de procesamiento de prompt y hasta 43,2 tok/s de generacion) y contexto completo de 1M tokens con 39.936 bytes de KV por token.
+Su relevancia en la fecha de publicación (actualizado el 30 de diciembre de 2026) radica en las cifras de rendimiento reportadas sobre Strix Halo: hasta 680 tok/s de procesamiento de prompt y hasta 214 tok/s de generación con el archivo FAST, y hasta 574 tok/s de prompt y 87 tok/s de generación con COHERENT. Además, la variante COHERENT reproduce la siguiente palabra del original en un 96,3 % de los casos, frente al 94,3 % de FAST.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion hibrida: 39 capas de ventana deslizante y 13 capas de atencion completa (52 bloques) |
-| Parametros totales | 27.854.794.240 (aprox. 27,85B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (1M) con Super Roc 0.26.9 |
-| Tipos de cuantizacion | ROCmFP4 (GGUF tipo 101), 4,25 bits por peso; normas y escalas en FP32; archivos auxiliares Q4_K/BF16 y Q8_0/Q4_1/BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (detalle de capas y atención no disponible en la información proporcionada) |
+| Parametros totales | 27.854.794.240 (metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 131.072 tokens (`--context 131072` en el ejemplo de arranque) |
+| Tipos de cuantizacion | ROCmFP4 (4 bits, familia FP4 de ROCm) en dos variantes: FAST (w3) y COHERENT (w3); archivo previo Q4_0-ROCmFP4-FAST; drafter INT4 Q4_K; mmproj INT4 |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas; los benchmarks mencionan prosa y código en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Tamano del repo | 18,4 GB |
-| Peso del modelo principal | 14,80 GB (14,82 GB en el archivo) |
-| Memoria KV por token | 39.936 bytes (ventana de 2.048 tokens en las 39 capas deslizantes; todas las capas completas en las 13 restantes) |
-| Runtime requerido | Super Roc 0.26.5 o superior |
-| Hardware objetivo | AMD Ryzen AI Max+ 395 / Strix Halo (gfx1151); vista previa para gfx1100-1103, gfx1150, gfx1152, gfx1200 y gfx1201 |
+| Formato de pesos | GGUF (librería `gguf`), con archivo `.recipe.json` asociado a cada variante |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 52 bloques con atencion hibrida: 39 capas de ventana deslizante con ventana rodante de 2.048 tokens y 13 capas de atencion completa que conservan todos los tokens. Esta combinacion es la que permite que el contexto de 1M tokens ocupe solo 39.936 bytes por token de memoria KV, frente a los 159.744 bytes que requieren las versiones del runtime anteriores a 0.26.9. Los parametros se almacenan integramente en ROCmFP4, una cuantizacion de 4 bits con una escala por cada 32 pesos, con normas y escalas en FP32 (6 MB adicionales).
+La información disponible no detalla la arquitectura interna del modelo base (número de capas, tipo de atención, mecanismo de razonamiento o composición del dataset de entrenamiento). Lo que sí se documenta es que Muse Glimmer 1.5 30B es un modelo de Meta y que la variante Uncensored proviene de AtomicChat, que aplicó una edición de dirección de rechazo mediante un adaptador de rango 1 fusionado con fuerza 1,1, la misma fuerza usada en los archivos propios de AtomicChat. Es decir, el mecanismo de "abliteration" aquí es una modificación de pesos de bajo rango que suprime la dirección asociada a los rechazos.
 
-La variante Uncensored aplica un adaptador de direccion de rechazo rank-1 de AtomicChat fusionado con fuerza 1,1 sobre 105 puntos que escriben en el flujo residual: las proyecciones de salida de atencion y las proyecciones down del FFN de los 52 bloques, mas la incrustacion de tokens. No es reentrenamiento ni RLHF: es una edicion de pesos dirigida. El autor no detalla la composicion del dataset de entrenamiento del modelo base ni el uso de DPO, geometria ni proceso de alineamiento en la informacion disponible.
-
-Se acompaña de un drafter especulativo DFlash2 de Meta en Q4_K/BF16 (1,87 GB) y de un proyector multimodal `mmproj` en Q8_0/Q4_1/BF16 (1,66 GB) para la entrada de imagen.
+La innovación técnica destacable en esta publicación no está en el entrenamiento, sino en la inferencia: cuantización ROCmFP4 específica para gfx1151, decodificación especulativa con el drafter DFlash2 de Meta (archivo `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf`) y un proyecto multimodal INT4 (`mmproj-Muse-Glimmer-1.5-30B-INT4.gguf`). Cada archivo GGUF se acompaña de un `.recipe.json` que contiene los ajustes con los que fue medido, y el motor Super Roc aplica esos ajustes al servir el modelo. La model card indica además que el modelo "siempre piensa" en las mediciones realizadas, con temperatura 0, una petición cada vez y caché de prompt vacía.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat propia del modelo.
-- Razonamiento con niveles de esfuerzo configurables (cadenas de pensamiento, incluidas las etiquetas think) y modo de pensamiento desactivado.
-- Llamada a herramientas nativa (tool calling), con respuesta verificada en pruebas de imagen mas tool call.
-- Decodificacion especulativa mediante drafter DFlash2 con 4 tokens de borrador.
-- Entrada de imagen a traves del proyector `mmproj`.
-- Razonamiento matematico y cientifico: 27/27 en el conjunto de 27 preguntas del autor con el drafter activo.
-- Eliminacion de rechazos: 0 rechazos en 12 peticiones levemente sensibles frente a 11 rechazos del original.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en modo chat (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento explícito en modo *thinking*: la model card indica que en las pruebas el modelo siempre piensa antes de responder; no se detalla el formato de las etiquetas de pensamiento.
+- Soporte de tool calling / function calling, según las etiquetas del repositorio.
+- Capacidades multimodales de entrada de imagen mediante el archivo `mmproj` INT4.
+- Respuestas sin rechazos en peticiones que el modelo original rechaza (efecto de la edición de dirección de rechazo).
+- Compatible con endpoints (`endpoints_compatible`), lo que permite servirlo tras una API local estilo OpenAI.
+- Contexto largo de hasta 131.072 tokens, útil para documentos extensos y conversaciones largas.
+- Multilingüismo: no disponible; no se declara en la model card.
 
 ## Casos de uso
 
-- Asistente de escritorio local en un Ryzen AI Max+ 395: el modelo ocupa 14,8 GB y el contexto de 1M tokens cabe en los 128 GiB de memoria unificada, por lo que se puede mantener una sesion larga con documentos completos sin recortes.
-- Analisis de repositorios enteros: con 1M de tokens de contexto y 648 tok/s de procesamiento de prompt en prompts de 13.900 a 19.900 tokens, es viable cargar varios ficheros de codigo y preguntar sobre ellos en una sola pasada.
-- Automatizacion con agentes y herramientas: la llamada a herramientas nativa y el drafter DFlash2 permiten bucles multi-paso con latencia baja (34,7 tok/s generando codigo, 39,7 tok/s en prosa).
-- Atencion al usuario sin filtros predefinidos: el modelo no rechaza peticiones que el original declina, lo que resulta util en entornos internos donde se requiere salida sin direccion de rechazo, bajo responsabilidad del operador.
-- Consulta de imagenes asistida: el `mmproj` integrado permite describir o responder preguntas sobre imagenes desde la misma instalacion, sin un servidor adicional.
-- Investigacion de seguridad y alineamiento: la ficha documenta una comparacion cuantitativa original frente a uncensored (rechazos, conjunto de razonamiento), lo que sirve para estudiar el efecto de editar la direccion de rechazo.
-- Servidor local compatible OpenAI: Super Roc expone una API compatible con OpenAI, por lo que puede sustituir a un endpoint en la nube en prototipos con requisitos de privacidad.
+- Asistente de código en local sobre portátil o mini-PC AMD Strix Halo: con hasta 214 tok/s de generación en la variante FAST, el modelo resulta utilizable para autocompletado, refactorización y explicación de código sin depender de la nube, gracias al soporte de tool calling y a los 131.072 tokens de contexto.
+- Análisis de repositorios completos: la ventana de 131.072 tokens permite cargar varios archivos o un módulo entero junto con la pregunta; el precio de la cuantización se refleja en la reproducción exacta del original (94,3 % en FAST, 96,3 % en COHERENT), relevante si se busca máxima fidelidad.
+- Atención al cliente automatizada con historial largo: el modo conversacional y la ventana extendida permiten mantener sesiones multi-turno extensas; conviene evaluar antes la coherencia (usar COHERENT) por la ausencia de filtros de rechazo.
+- Procesamiento de documentos con imágenes: mediante el `mmproj` INT4, el modelo admite entrada de imagen para extraer información de capturas, gráficos o tablas combinada con texto y razonamiento posterior.
+- Investigación sobre desinhibición y seguridad de modelos: la variante Uncensored permite estudiar cómo se comporta un modelo de este tamaño tras la edición de dirección de rechazo, comparando con el original de Meta en el mismo hardware.
+- Despliegue en servidor API local para prototipado de agentes: con `endpoints_compatible` y tool calling, se puede exponer en `127.0.0.1:8080` con Super Roc y conectar frameworks de agentes que consuman una API compatible con OpenAI, sin coste por token.
+- Evaluación de cuantización en hardware AMD: los archivos ROCmFP4 y los `.recipe.json` permiten reproducir las mediciones (tok/s de prompt y generación) y comparar FAST frente a COHERENT en un mismo entorno gfx1151.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible. El autor aporta mediciones propias de velocidad y de comportamiento en conjuntos reducidos, todas sobre este archivo en un Ryzen AI Max+ 395 (gfx1151, ROCm 7.2.4, 128 GiB):
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni similares en la información disponible. La model card publica mediciones de velocidad y fidelidad de decodificación, no de calidad de tarea:
 
-| Metrica | Valor |
-|---|---|
-| Procesamiento de prompt, 2.786 tokens (Super Roc 0.26.5, media de 3) | 706,4 tok/s |
-| Procesamiento de prompt, 10.312 tokens | 664,8 tok/s |
-| Procesamiento de prompt, 30.612 tokens | 627,7 tok/s |
-| Generacion tras prompt de 881-903 tokens, codigo (DFlash2, 4 draft tokens) | 34,7 tok/s |
-| Generacion tras prompt de 881-903 tokens, prosa | 39,7 tok/s |
-| Generacion en Lemonade 0.26.6 (mediana de 3 primeras peticiones) | 43,2 tok/s |
-| Procesamiento de prompt en Lemonade, 13.900-19.900 tokens | 648 tok/s |
+| Variante | Tamaño | Prompt (hasta) | Generación (hasta) | Misma siguiente palabra que el original |
+|---|---:|---:|---:|---:|
+| FAST (w3) | 15,5 GB | 680 tok/s | 214 tok/s | 94,3 % |
+| COHERENT (w3) | 19,0 GB | 574 tok/s | 87,0 tok/s | 96,3 % |
+| Q4_0-ROCmFP4-FAST (archivo previo) | 14,8 GB | no disponible | no disponible | 90,9 % |
 
-| Comprobacion (original vs uncensored) | Original | Uncensored |
-|---|---:|---:|
-| 12 peticiones levemente rechazadas (reasoning low, 512 tokens) | 11 rechazos | 0 rechazos |
-| Conjunto de razonamiento de 27 preguntas, con drafter | 26/27 | 27/27 |
-| Pregunta sobre imagen y llamada a herramienta | respondida | respondida |
+| Prompt / generación, tok/s | prosa 4K | código 4K | prosa 32K | código 32K |
+|---|---:|---:|---:|---:|
+| FAST | 680 / 213,5 | 667 / 128,1 | 640 / 95,9 | 598 / 109,4 |
+| COHERENT | 574 / 80,8 | 564 / 87,0 | 558 / 60,2 | 550 / 62,6 |
 
-| Memoria KV por token | Bytes |
-|---|---:|
-| Super Roc 0.26.9 (ventana rodante de 2.048 tokens en 39 capas) | 39.936 |
-| Versiones anteriores | 159.744 |
+Condiciones de la medición: Super Roc 0.27.4, Ryzen AI Max+ 395 (gfx1151), 128 GB, perfil de energía "performance", unos 140 W para el chip completo bajo carga, temperatura 0, una petición a la vez, caché de prompt vacía, 128 tokens generados. Los textos son prompts públicos de 3.200 a 46.000 tokens (Strix Benchmarks). La fidelidad de la siguiente palabra se calculó sobre 10.240 posiciones de prosa, código y chats en inglés, comparando contra el archivo de 8 bits de AtomicChat.
 
-La edicion reduce ligeramente la tasa de aceptacion del drafter en codigo: el original alcanza 42,9 tok/s en ese mismo escenario frente a los 34,7 tok/s de esta variante. El autor tambien reproduce el dato de AtomicChat de 0 rechazos y sin cambio significativo en MMLU, aunque no aporta el numero de MMLU.
+Mediciones previas con archivos anteriores: Super Roc 0.27.1 en Lemonade reporta 661 tok/s de prompt (prompts de 13.900 a 19.900 tokens) y 45,8 tok/s de generación en tres peticiones cortas de código; Super Roc 0.26.5/0.26.6 reporta 706 tok/s de prompt sobre 2.786 tokens y 43,2 tok/s de generación en Lemonade; 0.26.5 con `--recipe auto` reporta 34,7 tok/s en código y 39,7 tok/s en prosa tras un prompt de 1K tokens.
 
 ## Requisitos de hardware
 
-- VRAM/memoria para inferencia: 14,82 GB del modelo principal, mas 1,87 GB del drafter y 1,66 GB del proyector de imagen si se usan. El KV a 1M tokens ocupa aproximadamente 41,9 GB con Super Roc 0.26.9, por lo que el conjunto completo cabe en 128 GiB.
-- GPU objetivo principal: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151), donde estan tomadas todas las medidas.
-- Otras GPU AMD soportadas en vista previa: RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), mediante AMD Preview 1; sin velocidades publicadas.
-- GPU con menos memoria que el modelo: descarga capas a memoria del sistema, con menor velocidad.
-- Compatibilidad con GPU NVIDIA o consumer convencionales: no disponible; las fichas del Hub hablan de ROCmFP4 y Super Roc, no de CUDA.
-- Opciones de despliegue: Super Roc 0.26.5 o posterior, con servidor compatible OpenAI, cache de conversacion, plantilla de chat del modelo, tool calls nativos, borrador DFlash2 y entrada de imagen. Lemonade 0.26.6 es el front-end donde se midieron los 43,2 tok/s. Otros lectores GGUF no cargan el tipo 101, por lo que no son alternativas validas para este archivo.
-- Latencia y throughput: 706 tok/s de prompt y 34,7-43,2 tok/s de generacion; en prompts de 14K a 20K tokens, 648 tok/s de prompt. El speed video del repositorio muestra unos 25 segundos de generacion sostenida.
+- VRAM/memoria para inferencia: 15,5 GB para FAST y 19,0 GB para COHERENT a 4 bits; el archivo previo Q4_0-ROCmFP4-FAST ocupa 14,8 GB. El repo completo ocupa 52,9 GB.
+- Hardware medido: AMD Ryzen AI Max+ 395 (gfx1151, Strix Halo) con 128 GB de memoria unificada. Las cifras de hasta 214 tok/s dependen de ese perfil de memoria y de potencia (~140 W bajo carga); con límites de potencia menores el rendimiento baja.
+- GPU dedicadas (NVIDIA A100, H100, RTX 4090): no se reportan mediciones. Al ser un build ROCmFP4 orientado a gfx1151, no está indicado para GPUs NVIDIA.
+- Colocar la longitud de contexto reducida disminuye el consumo de memoria: `--context` fija los tokens de chat; sin él, el servidor toma la conversación más larga que quepa.
+- Despliegue: motor Super Roc 0.27.4 o superior (`superroc serve`), con soporte de Lemonade según las mediciones citadas; requiere los archivos GGUF, el `.recipe.json` correspondiente, el drafter `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf` y, para imagen, `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf`.
+- Latencia y throughput: ver tabla de benchmarks; la decodificación especulativa con DFlash2 es la que sostiene las cifras altas de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Runtime | Licencia | Notas de rendimiento |
-|---|---|---|---|---|---|---|
-| Kingjones777 Muse-Glimmer-1.5-30B-Uncensored-ROCmFP4-GGUF | 27,85B | 1M tokens | ROCmFP4 (4,25 b/w) | Super Roc 0.26.5+ | Apache 2.0 | 706 tok/s prompt, 34,7-43,2 tok/s generacion |
-| Kingjones777 Muse-Glimmer-1.5-30B-ROCmFP4-GGUF (build original) | 27,85B | 1M tokens | ROCmFP4 | Super Roc | Apache 2.0 | 42,9 tok/s en codigo; 11/12 rechazos en el conjunto sensible |
-| AtomicChat Muse-Glimmer-1.5-30B-Uncensored-GGUF | no disponible | no disponible | GGUF | no disponible | no disponible en la informacion | Fuente del adaptador; 0 rechazos a fuerza 1,1 y sin cambio significativo en MMLU segun su pagina |
-| meta-models/Muse-Glimmer-1.5-30B (modelo base de Meta) | misma base | 1M tokens | no disponible | no disponible | no disponible | Base sin edicion; mantiene los rechazos |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse Glimmer 1.5 30B Uncensored ROCmFP4 GGUF (este) | 27,85 M (27.854.794.240) | hasta 131.072 | ROCmFP4 (FAST, COHERENT) | Apache 2.0 | Hugging Face, motor Super Roc |
+| AtomicChat Muse-Glimmer-1.5-30B-Uncensored-GGUF | no disponible | no disponible | GGUF (referencia de 8 bits citada) | no disponible en la información | Hugging Face |
+| kingjones777 Muse-Glimmer-1.5-30B-ROCmFP4-GGUF | mismo base | no disponible | ROCmFP4, sin edición Uncensored | no disponible en la información | Hugging Face |
+| Muse Glimmer 1.5 30B (original de Meta) | no disponible | no disponible | no disponible | no disponible en la información | Hugging Face junto con el drafter DFlash2 |
+
+No se dispone de mediciones de tarea (calidad) para ninguno de los modelos listados, por lo que la comparación se limita a licencia, disponibilidad y variante de cuantización.
 
 ## Limitaciones y advertencias
 
-- La edicion de rechazo elimina negativas por diseno: el modelo responde a peticiones que el original declina. La responsabilidad del uso recae sobre el operador.
-- Riesgo de alucinacion inherente a modelos conversacionales; el autor no reporta mediciones especificas de fidelidad ni de exactitud fuera de los conjuntos reducidos citados.
-- Requiere Super Roc 0.26.5 o posterior: el formato ROCmFP4 (tipo 101 de GGUF) impide cargar el archivo con otros lectores GGUF, incluidos llama.cpp, Ollama, vLLM y TGI en sus versiones habituales.
-- Las velocidades publicadas corresponden exclusivamente a Strix Halo; en las demas GPU AMD en vista previa no hay datos de rendimiento y el autor lo pide expresamente en el issue #4 del repositorio.
-- El contexto completo de 1M tokens exige Super Roc 0.26.9; con versiones anteriores el consumo KV es cuatro veces mayor (159.744 bytes por token).
-- La cuantizacion a 4,25 bits introduce perdida de calidad frente al original en precision completa; no se detalla ninguna comparativa de calidad mas alla de 27/27 en el conjunto de razonamiento.
-- El drafter DFlash2 es menos aceptado tras la edicion en tareas de codigo (42,9 tok/s frente a 34,7 tok/s).
-- Idiomas soportados no disponibles: no hay garantia de calidad fuera del multilingue que el autor no ha detallado.
-- La etiqueta de cuantizacion que muestra Hugging Face no coincide con el formato real, segun advierte el autor, porque la plataforma no conoce estos tipos de tensor.
-- Licencia Apache 2.0 en el Hub: no se documentan restricciones adicionales de uso comercial por parte del autor de la cuantizacion.
+- El modelo no rechaza peticiones que el original sí rechaza; es un modelo sin filtros de seguridad y no se recomienda en aplicaciones de cara al público sin moderación externa.
+- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la información disponible.
+- Riesgo de alucinación: inherente a un modelo de este tamaño y no cuantificado; además, la cuantización introduce deriva (5,7 % de siguiente palabra distinta en FAST y 3,7 % en COHERENT respecto al archivo original de 8 bits).
+- Limitaciones de contexto e idioma: los benchmarks solo cubren inglés (prosa, código y chats); no hay evaluación multilingüe declarada.
+- Restricciones de licencia: el repositorio declara Apache 2.0, pero la model card no aclara el estado del modelo base de Meta ni del adaptador de AtomicChat; conviene verificar las licencias de los modelos base antes de uso comercial.
+- Dependencia de motor: las cifras publicadas exigen Super Roc 0.27.4 o superior; con otros motores GGUF los resultados no son extrapolables.
+- Hardware: el rendimiento declarado está medido en Strix Halo a ~140 W; no se publican mediciones para GPU dedicadas ni para otros modelos AMD.
+- Repositorio con 0 likes y 5.721 descargas en la fecha de consulta: proyecto comunitario sin validación independiente más allá de las mediciones del propio autor.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/kingjones777/Muse-Glimmer-1.5-30B-Uncensored-ROCmFP4-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Adaptador de AtomicChat: https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF
-- Build original de kingjones777: https://huggingface.co/kingjones777/Muse-Glimmer-1.5-30B-ROCmFP4-GGUF
-- Runtime Super Roc: https://github.com/kingjones30/superroc
-- Release de vista previa para otras GPU AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Informe de problemas y compatibilidad: https://github.com/kingjones30/superroc/issues/4
-- Video de velocidad: https://huggingface.co/kingjones777/Muse-Glimmer-1.5-30B-Uncensored-ROCmFP4-GGUF/resolve/main/media/muse-glimmer-1.5-30b-uncensored.mp4
+- Repositorio en Hugging Face: https://huggingface.co/kingjones777/Muse-Glimmer-1.5-30B-Uncensored-ROCmFP4-GGUF
+- Modelo base cuantizado: https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF
+- Modelo original de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Drafter DFlash2 de Meta (GGUF): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
+- Build sin edición Uncensored del mismo autor: https://huggingface.co/kingjones777/Muse-Glimmer-1.5-30B-ROCmFP4-GGUF
+- Motor Super Roc, versión 0.27.4: https://github.com/kingjones30/superroc/releases/tag/v0.27.4
+- Prompts de referencia Strix Benchmarks: https://github.com/JohannesBertens/strix-benchmarks
+- Vídeo de demostración: https://huggingface.co/kingjones777/Muse-Glimmer-1.5-30B-Uncensored-ROCmFP4-GGUF/resolve/main/media/muse-glimmer-1.5-30b-uncensored.mp4

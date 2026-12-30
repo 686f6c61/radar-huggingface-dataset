@@ -2,102 +2,112 @@
 
 ## Resumen
 
-Word2Energy es un modelo de embeddings de palabras para 5.000 términos en inglés, desarrollado por el usuario nel020513 y publicado en Hugging Face. No es un modelo de lenguaje generativo: es una representación de embeddings de tipo energy-based model que responde a la tarea clásica de skip-gram con negative sampling (SGNS), es decir, decidir si un par de palabras es real o aleatorio. La particularidad es que la respuesta se obtiene mediante un modelo de Ising disperso cuyos campos (sesgos) se entrenan a partir de muestras de espines acoplados.
+Word2Energy es un conjunto de vectores de palabras (word embeddings) para 5.000 palabras en ingles, entrenado desde numeros aleatorios mediante muestras de espines acoplados, sin usar vectores preentrenados ni modelos profesor. Lo desarrolla el usuario nel020513 y es un modelo de investigacion que reformula la tarea skip-gram con negative sampling (SGNS) de Word2Vec como un problema de energia: un modelo de Ising disperso responde si un par de palabras es real o aleatorio, y la senal de aprendizaje se obtiene contando muestras de espines.
 
-El modelo se entrenó sin vectores preentrenados ni modelo profesor, partiendo de números aleatorios, y el muestreo se realizó en el simulador THRML (nada se ejecutó en un chip físico). Cuenta con 480.000 parámetros enteros entrenados (1,92 MB) y una dimensión de embedding de 48 por palabra (48 como palabra y 48 como contexto). Es relevante como prueba de concepto de entrenamiento de embeddings con modelos de Ising y como referencia académica, no como herramienta de producción: el propio autor indica que Word2Vec obtiene puntuaciones medias superiores en todas las medidas evaluadas.
+Cada palabra dispone de 48 numeros entrenados como palabra y 48 como contexto, interpretados como campos (sesgos) de espines individuales. Los 96 campos se agrupan en 16 "ruedas" de tres dimensiones alrededor de un espin central (hub) cuyo estado (+1 real / -1 aleatorio) activa o desactiva el acoplamiento entre los espines de ambas palabras. El muestreo se realizo en el simulador THRML; nada se ejecuto en un chip fisico.
+
+El modelo usa solo 480.000 parametros enteros entrenados (1,92 MB) y tiene relevancia como prueba de concepto de aprendizaje por muestreo en hardware de tipo Ising: el autor documenta que retiene el 87 % de la ganancia de Word2Vec en la tarea de entrenamiento, pero recomienda Word2Vec u otros embeddings para uso practico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de Ising disperso con 16 ruedas en cadena; cada rueda tiene un hub (real/aleatorio) y 3 dimensiones por palabra; embeddings de 48 números por palabra y contexto |
-| Parametros totales | 480.000 enteros entrenados (1,92 MB) |
+| Arquitectura | Modelo de Ising disperso con 16 ruedas en cadena; cada palabra tiene 48 campos como palabra y 48 como contexto; 271 espines y 414 acoplamientos por par de palabras |
+| Parametros totales | 480.000 enteros entrenados (1,92 MB); solo se entrenan los campos, los acoplamientos son fijos y compartidos por todas las palabras |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de contexto; ventana de 5 palabras en el entrenamiento) |
-| Tipos de cuantizacion | No aplica; pesos almacenados como int32 que se multiplican por 2⁻¹⁴ |
-| Idiomas soportados | Inglés (en) |
-| Licencia | No disponible (el autor no declara licencia específica para los pesos) |
-| Formato de pesos | safetensors (model.safetensors), con vocab.json, graph.json, config.json y w2e.py |
+| Longitud de contexto | No disponible (embedding de palabras de 48 dimensiones por rol; no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible (los pesos son enteros de campos; no se documentan esquemas de cuantizacion) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors, acompanado de graph.json y energy_landscape.html |
 
 ## Arquitectura y entrenamiento
 
-Cada palabra dispone de 48 números entrenados como palabra y 48 como contexto, donde cada número es el campo (sesgo) de un espín. Cada tres dimensiones forman una rueda alrededor de un espín hub; el hub significa "real" (+1) o "aleatorio" (−1) y conmuta el acoplamiento entre los espines de las dos palabras. Las 16 ruedas se enlazan en cadena para que los hubs compartan evidencia a través de los espines. Por cada par de palabras hay 271 espines y 414 acoplamientos, con un máximo de 8 acoplamientos por espín; solo se entrenan los campos, mientras que los acoplamientos son fijos y compartidos por todas las palabras.
+El modelo implementa la tarea de skip-gram con negative sampling como un modelo de Ising: para cada par (palabra, contexto) existe un grafo de 271 espines y 414 acoplamientos, donde cada espin central ("hub") representa si el par es real (+1) o aleatorio (-1) y conmuta el acoplamiento entre los espines de ambas palabras. Las 16 ruedas estan enlazadas en cadena, de modo que los hubs comparten evidencia a traves de los espines. El entrenamiento compara los recuentos de espines con los hubs fijados a +1 y a -1; los campos son los unicos parametros entrenados.
 
-El entrenamiento compara los recuentos de espines con los hubs fijados en +1 y en −1; sin el acoplamiento entre las dos palabras no se aprende nada (control con ganancia de 0,0006). Se usaron 12.000 artículos de WikiText-103 (texto de Wikipedia bajo CC BY-SA): 4,8 millones de pares reales y cinco pares aleatorios por cada uno, con ventana de cinco palabras. Los pesos publicados corresponden a la semilla 0, elegida como primera semilla y no como la mejor. El muestreo se hizo en el simulador THRML de extropic-ai; no se ejecutó nada en un chip físico. Los conjuntos de evaluación y el texto de entrenamiento no están incluidos en el repositorio.
+Se entrenaron 5.000 palabras en ingles sobre el dataset Salesforce/wikitext. El autor incluye controles: sin los enlaces entre ruedas la ganancia cae a .0579 y eliminando el acoplamiento entre palabras la ganancia es .0006 (una semilla), lo que demuestra que el acoplamiento es necesario para el aprendizaje. El grafo esta mapeado en posiciones de una rejilla ideal Extropic Z1, verificada solo geometricamente (no en precision, rango de acoplamiento ni comportamiento en dispositivo). Las muestras las genero el simulador THRML; el componente `sample` del codigo de inferencia es un muestreador NumPy independiente para demostracion.
 
 ## Capacidades
 
-- Embeddings de palabras para un vocabulario de 5.000 términos en inglés, con 48 dimensiones por palabra.
-- Búsqueda de vecinos más cercanos (`nearest`) sobre el vocabulario entrenado.
-- Comparación de similitud entre dos palabras (`compare`).
-- Cálculo exacto de la probabilidad de que un par sea real (`pair`), mediante fórmula exacta.
-- Estimación de la misma probabilidad a partir de muestras de espines por hub (`sample`), con un pequeño muestreador en NumPy incluido para demostración.
-- Evaluación de pares palabra-contexto según la tarea SGNS (real frente a aleatorio).
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües.
+- Representacion de palabras: embedding de 48 dimensiones por palabra y por contexto; `m["music"]` devuelve el vector de 48 numeros.
+- Similitud entre palabras: `nearest` (vecinos mas cercanos) y `compare` (comparacion de pares), calculados con vectores ordinarios h + g.
+- Puntuacion de pares: `pair` devuelve P(par real) mediante formula exacta; `sample` la estima a partir de muestras de espines por hub.
+- Funciones de energia: `energy` calcula la energia de un patron de 48 espines de contexto; `landscape` situa las 5.000 palabras en el paisaje de energia de una palabra dada.
+- Visualizacion interactiva offline: `energy_landscape.html` muestra la rejilla Z1 con los 271 espines y 414 acoplamientos y muestreo en vivo en el navegador (no es una ejecucion en chip); interfaz en ingles con boton para malayo.
+- Deteccion de relaciones por coocurrencia en texto: los valles profundos indican pares esperables en texto, no sinonimos (los valles de `river` incluyen `highway` y `road`).
+- No dispone de generacion de texto, tool calling, capacidades de agente, vision ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Investigación sobre modelos de Ising y energía: el modelo sirve como banco de pruebas reproducible para estudiar cómo un modelo de Ising disperso puede sustituir la capa de puntuación de Word2Vec en SGNS, comparando muestras de espines frente a gradiente exacto.
-- Docencia y divulgación de energy-based models: permite ilustrar el funcionamiento de campos, hubs y acoplamientos con un modelo de 480.000 parámetros que se carga en segundos y requiere poco espacio (1,92 MB).
-- Experimentos de cuantización o mapeo a hardware: `graph.json` incluye posiciones sobre una rejilla ideal Extropic Z1, útil para estudiar la colocación de espines y acoplamientos antes de portar el modelo a hardware.
-- Evaluación de técnicas de entrenamiento sin profesor: el repo permite reproducir el flujo (`verify`, `nearest`, `pair`, `sample`) y comparar el efecto de eliminar enlaces entre ruedas o acoplamientos.
-- Análisis de similitud léxica en un subconjunto reducido de inglés: para palabras con vecinos sensatos (por ejemplo `music`, `team`, `red`), se puede usar `nearest` o `compare` en ejercicios exploratorios de similitud.
-- Base para prototipos académicos de embeddings con hardware neuromórfico: el modelo y su grafo son un punto de partida para investigar despliegues en chips de espines, aunque el autor advierte de que no se ha medido ni velocidad ni energía.
+- Experimento de aprendizaje por muestreo en hardware Ising: el modelo permite validar si una red de espines con hubs conmutables puede aprender relaciones entre palabras contando muestras, usando `verify`, `pair` y `sample` como banco de pruebas.
+- Investigacion sobre paisajes de energia y coocurrencia: `landscape("river")` coloca las 5.000 palabras en el paisaje de energia de una palabra y permite estudiar que palabras caen en valles profundos (contexto esperado), utilizarse como herramienta exploratoria en estudios de semantica distribucional.
+- Docencia y demostraciones de modelos de Ising: el HTML interactivo con la rejilla Z1 y muestreo en navegador sirve para explicar acoplamientos, campos y muestreo boltzmanniano en un curso de fisica estadistica o IA, sin necesidad de GPU.
+- Baseline de referencia en articulos de SGNS alternativos: cualquier nuevo metodo de entrenamiento por muestreo puede compararse contra los numeros publicados (ganancia .0850 con muestras, .0913 con gradiente exacto, .0981 de Word2Vec) usando los mismos 300 articulos no vistos.
+- Estudio de ablaciones de arquitectura de grafos: el codigo permite reproducir los controles del autor (sin enlaces entre ruedas, sin acoplamiento) para medir el efecto de cada componente en la senal de aprendizaje.
+- Prototipado de estimacion de probabilidad de pares de palabras: `pair` y `sample` ofrecen dos estimadores de P(pair real) (formula exacta y muestreo) utiles para comparar estimadores exactos frente a Monte Carlo en modelos de energia de juguete.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Ganancia (AUC − 0,5) en 300 artículos no vistos |
+Los datos publicados en la model card corresponden a la media de tres semillas, con la semilla 0 (pesos publicados) entre parentesis.
+
+Tarea de entrenamiento sobre 300 articulos no vistos (ganancia = AUC - 0,5):
+
+| Modelo | Ganancia |
 |---|---:|
-| Word2Vec, mismos pares y tamaño | 0,0981 |
-| Mismo modelo de espines, gradiente exacto | 0,0913 |
-| Word2Energy, muestras de espines | 0,0850 (semilla 0: 0,0852) |
-| Sin enlaces entre ruedas, muestras de espines | 0,0579 |
-| Acoplamiento eliminado (una semilla) | 0,0006 |
+| Word2Vec, mismos pares y tamano | .0981 |
+| Mismo modelo de espines, gradiente exacto | .0913 |
+| Word2Energy, muestras de espines | .0850 (.0852) |
+| Sin enlaces entre ruedas, muestras de espines | .0579 |
+| Acoplamiento eliminado (una semilla) | .0006 |
 
 Word2Energy conserva el 87 % de la ganancia de Word2Vec (intervalo del 95 %: 86–88 %).
 
-| Medida de similitud (pares cubiertos) | Word2Vec | Word2Energy |
-|---|---:|---:|
-| Uso similar en otros artículos (12,5 millones) | 0,692 | 0,674 (0,674) |
-| MEN, relatedness (899) | 0,539 | 0,508 (0,518) |
-| WordSim-353 (178) | 0,492 | 0,405 (0,426) |
-| SimLex-999, similitud estricta (398) | 0,182 | 0,176 (0,186) |
+Similitud entre palabras (correlacion de Spearman tras eliminar el efecto de frecuencia; subconjunto cubierto de cada conjunto, no comparable con puntuaciones publicadas):
 
-Estas puntuaciones usan el subconjunto cubierto de cada conjunto y una corrección por frecuencia, por lo que no son comparables con puntuaciones publicadas. La diferencia en SimLex-999 no es concluyente. Las tablas dan la media de tres semillas con la semilla 0 entre paréntesis.
+| Medida (pares cubiertos) | Word2Vec | Word2Energy |
+|---|---:|---:|
+| Similitud de uso en otros articulos (12,5 millones) | .692 | .674 (.674) |
+| MEN, relacion semantica (899) | .539 | .508 (.518) |
+| WordSim-353 (178) | .492 | .405 (.426) |
+| SimLex-999, similitud estricta (398) | .182 | .176 (.186) |
+
+La diferencia en SimLex-999 no es concluyente. No hay datos de MMLU, HumanEval ni GSM8K por tratarse de un modelo de embeddings, no de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB; los pesos ocupan 1,92 MB en int32 y el vocabulario y el grafo son ficheros JSON pequeños.
-- GPU recomendadas: no se requiere GPU; el modelo cabe en CPU, Raspberry Pi o cualquier entorno con Python y NumPy.
-- Cabe en GPU de consumo: sí, en cualquier GPU (incluso integradas); no supone una restricción de memoria.
-- Opciones de despliegue: el repositorio incluye `w2e.py` como cargador y línea de comandos; requiere instalar `requirements.txt`. No hay integración declarada con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles. El autor declara explícitamente que no se midió ni velocidad ni energía.
+- VRAM estimada para inferencia: minimo; los pesos entrenados ocupan 1,92 MB (480.000 enteros) y la tabla de 5.000 palabras son 96 numeros por palabra, por lo que cabe en CPU.
+- GPU recomendadas: no se requiere GPU; el muestreo de demostracion es NumPy y corre en CPU.
+- GPU de consumo: cabe en cualquier CPU o GPU, incluido un portatil sin GPU dedicada.
+- Opciones de despliegue: script Python propio (`w2e.py`, dependencias en requirements.txt) y HTML interactivo offline (`energy_landscape.html`); no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor declara que no se han medido velocidad ni consumo energetico.
+- Entrenamiento: el muestreo se realizo en el simulador THRML, no en chip fisico; no se publican requisitos de entrenamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (ganancia SGNS) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Word2Energy | 480.000 enteros | No aplica | 0,0850 | No disponible | Hugging Face (nel020513/word2energy) |
-| Word2Vec (mismos pares y tamaño) | No disponible | No aplica | 0,0981 | No disponible | Referencia del propio autor |
-| Mismo modelo de espines con gradiente exacto | No disponible | No aplica | 0,0913 | No disponible | Referencia del propio autor |
-| Word2Vec clásico de Google | No disponible | No aplica | No disponible | No disponible | Disponible ampliamente fuera del repositorio |
+| Modelo | Parametros / tamano | Representacion | Ganancia (tarea SGNS, 300 articulos) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Word2Energy | 480.000 enteros (1,92 MB) | 48 dim. palabra + 48 dim. contexto | .0850 | No disponible | Hugging Face |
+| Word2Vec (mismos pares y tamano) | Referencia del autor | Embeddings clasicos | .0981 | No disponible | Libreria estandar |
+| Mismo modelo de espines, gradiente exacto | Referencia del autor | Igual que Word2Energy | .0913 | No disponible | No disponible como pesos publicados |
 
-Fuera de los controles incluidos en la model card no se han publicado comparaciones con otros modelos de embeddings en la información disponible.
+Frente a Word2Vec y al gradiente exacto, Word2Energy queda por detras en todas las medidas de la model card: ganancia .0850 frente a .0981 y .0913, y correlaciones de Spearman inferiores en las cuatro medidas de similitud.
 
 ## Limitaciones y advertencias
 
-- Vocabulario pequeño (5.000 palabras) y vecinos desiguales: `music`, `team` y `red` tienen vecinos sensatos, mientras que `car`, `money` y `happy` no.
-- Un único significado por palabra: no se usa el contexto oracional.
-- Un ordenador convencional sigue haciendo parte del trabajo: durante el entrenamiento eligió los pares, escribió los campos, almacenó la tabla y sumó los recuentos; además, las puntuaciones de similitud y `pair` usan fórmulas exactas, no muestras.
-- No se ha medido velocidad ni energía; el autor no hace afirmaciones al respecto.
-- Sesgo de texto: el modelo refleja artículos de Wikipedia y puede reproducir sus sesgos.
-- Es un modelo de investigación: en todas las medidas evaluadas, Word2Vec entrenado con los mismos pares obtiene puntuaciones medias superiores. El autor recomienda Word2Vec u otro embedding más nuevo para uso práctico.
-- Restricciones de licencia: el autor no declara una licencia específica para los pesos; el texto de entrenamiento proviene de WikiText-103 bajo CC BY-SA. Conviene verificar las condiciones antes de un uso comercial.
-- La colocación en la rejilla Extropic Z1 se comprobó solo geométricamente, no en precisión, rango de acoplamiento ni comportamiento sobre dispositivo.
-- El muestreador `sample` en NumPy es una demostración y es distinto del código THRML usado en entrenamiento.
+- Vocabulario pequeno (5.000 palabras) y vecinos desiguales: `music`, `team` y `red` tienen vecinos razonables; `car`, `money` y `happy` no.
+- Un solo significado por palabra; no se usa el contexto oracional (bolsa de palabras).
+- Un ordenador convencional hace parte del trabajo: durante el entrenamiento eligio los pares, escribio los campos, almaceno la tabla y sumo los recuentos; las puntuaciones de similitud y `pair` usan formulas exactas, no muestras.
+- No hay afirmaciones de velocidad ni de energia porque no se midieron.
+- Sesgo de texto: el modelo refleja los articulos de Wikipedia y puede repetir sus sesgos (el texto de la model card aparece cortado en este punto).
+- El paisaje de energia (`energy` y `landscape`) no se ha evaluado como medida de similitud para este modelo; los valles indican coocurrencia esperada, no sinonimos.
+- El mapeo en la rejilla ideal Extropic Z1 se verifico solo en geometria, no en precision, rango de acoplamiento ni comportamiento sobre dispositivo.
+- Los pesos publicados corresponden a la semilla 0, elegida por ser la primera, no la mejor.
+- Licencia no disponible: no se puede confirmar el regimen de uso comercial; conviene consultarla antes de cualquier uso en produccion.
+- Es un modelo de investigacion: el propio autor recomienda Word2Vec o un embedding mas reciente para uso practico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nel020513/word2energy
-- Repositorio THRML: https://github.com/extropic-ai/thrml
-- Dataset WikiText-103: https://huggingface.co/datasets/Salesforce/wikitext
+- Modelo en Hugging Face: https://huggingface.co/nel020513/word2energy
+- Simulador THRML: https://github.com/extropic-ai/thrml
+- Dataset Salesforce/wikitext: https://huggingface.co/datasets/Salesforce/wikitext
+- Visualizacion interactiva: energy_landscape.html (incluido en el repositorio del modelo, uso offline)

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Elshaday/mms-1b-all-tigrinya",
+  "slug": "elshaday-mms-1b-all-tigrinya",
+  "author": "Elshaday",
+  "url": "https://huggingface.co/Elshaday/mms-1b-all-tigrinya",
+  "created_at": "2026-12-28T11:59:22.000Z",
+  "updated_at": "2026-12-30T07:32:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "ti"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "wav2vec2",
+    "automatic-speech-recognition",
+    "tigrinya",
+    "speech-recognition",
+    "low-resource-language",
+    "ti",
+    "base_model:facebook/mms-1b-all",
+    "base_model:finetune:facebook/mms-1b-all",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 7,
+  "trending_score": 0,
+  "parameters": 964944487,
+  "parameters_human": "964.9M",
+  "storage_bytes": 3925334057,
+  "storage_human": "3.9 GB",
+  "context_length": null,
+  "base_model": "facebook/mms-1b-all",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

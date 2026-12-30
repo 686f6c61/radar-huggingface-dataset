@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Raon-1-nano-Uncensored-MLX-6bit",
   "created_at": "2026-11-26T16:41:23.000Z",
-  "updated_at": "2026-12-28T09:26:20.000Z",
+  "updated_at": "2026-12-29T17:49:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

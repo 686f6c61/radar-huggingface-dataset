@@ -2,97 +2,104 @@
 
 ## Resumen
 
-Seren SM8550 es un repositorio de dos variantes experimentales derivadas de LiquidAI/LFM3-VL-2B, un modelo vision-lenguaje de 2 000 millones de parametros de Liquid AI, a partir de la conversion comunitaria litert-community/LFM3-VL-2B-LiteRT (revision f100a8b9ad22625ed5d15c8ca3c521802827e231). El autor, skyline624, ha recompilado y requantizado los grafos para el SoC Qualcomm SM8550 (Snapdragon 8 Gen 2) con QAIRT 2.53.0.261127, con el objetivo de habilitar ejecucion en NPU/GPU de dispositivos moviles mediante el formato LiteRT-LM (archivos .litertlm).
+Seren SM8550 es un conjunto de cuatro variantes experimentales derivadas del modelo vision-lenguaje LFM3-VL-2B de Liquid AI, redistribuidas en formato LiteRT-LM y compiladas para ejecutarse en la NPU Hexagon v73 del SoC Qualcomm SM8550 (Snapdragon 8 Gen 2). El autor, skyline624, parte de la conversión oficial de `litert-community/LFM3-VL-2B-LiteRT` (revisión `f100a8b9ad22625ed5d15c8ca3c521802827e231`) y sustituye el encodeador de visión y, en tres de las variantes, también el decodificador de texto por grafos compilados con QAIRT 2.53.0.261127.
 
-El problema que aborda es el despliegue on-device de un modelo multimodal de 2B en hardware Android con aceleracion Qualcomm: el decodificador de texto se mantiene en INT4 (por bloques en una variante, por canal en la otra) con contexto de 4 096 tokens, y el codificador de vision se sustituye por una version precompilada para SM8550. Resulta relevante porque documenta el proceso de delegacion de operaciones en NPU (694/694 operaciones delegadas en la variante vision-SM8550) y los recuentos de grafos, aunque el propio autor advierte que no garantiza la ejecucion real en NPU ni la calidad numerica de las respuestas.
+El objetivo es llevar un modelo multimodal de 2.000 millones de parámetros a la NPU de un teléfono, manteniendo una ventana de contexto de 4.096 tokens y cuantización INT4. Cada variante explora una estrategia distinta de cuantización y de compilación: INT4 por bloques con visión en SM8550, INT4 por canal con texto y visión compilados, una versión compacta con menos grafos y una variante que reorganiza las actualizaciones de las cachés K y V mediante `SELECT_V2`.
 
-El repositorio tiene 3,7 GB, 0 descargas y 0 likes en el momento de la consulta, y se distribuye bajo LFM Open License v1.0. No se aportan datos de evaluacion de calidad, idiomas ni pipeline.
+La relevancia de este repositorio es acotada y debe entenderse como trabajo de ingeniería de despliegue: las variantes son experimentales, no garantizan compatibilidad con LiteRT-LM ni con el dispositivo, y la única prueba en hardware real documentada en la model card (un Galaxy Z Flip5 SM-F731B) falló al crear el contexto QNN con un error de asignación de memoria. Es un punto de partida para quien depure la ejecución de un VLM de 2B en NPU, no un artefacto listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de LFM3-VL-2B (modelo vision-lenguaje con decodificador de texto y codificador de vision); arquitectura exacta del backbone no disponible |
-| Parametros totales | 2B (segun nombre del modelo base LFM3-VL-2B) |
-| Parametros activos | No aplica / no disponible |
-| Longitud de contexto | 4 096 tokens (ctx4096 en ambos archivos) |
-| Tipos de cuantizacion | INT4 por bloques (variante vision-SM8550); INT4 por canal (variante text-vision-SM8550) |
-| Idiomas soportados | No disponibles |
-| Licencia | LFM Open License v1.0 (license: other) |
-| Formato de pesos | LiteRT-LM (.litertlm), precompilado para Qualcomm SM8550 con QAIRT 2.53.0.261127 |
+| Arquitectura | Decodificador de texto transformer (LFM3-VL-2B) más encodeador de visión, compilados como grafos QNN/HTP para Hexagon v73 (SM8550); no se detalla la arquitectura interna del modelo base en la información disponible |
+| Parametros totales | 2B (según la denominación LFM3-VL-2B del modelo base) |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | 4.096 tokens |
+| Tipos de cuantizacion | INT4 por bloques (variante `vision-SM8550`); INT4 por canal (variantes `text-vision-SM8550`, `compact-SM8550` y `kvaxis-SM8550`) |
+| Idiomas soportados | no disponible |
+| Licencia | LFM Open License v1.0 (etiqueta `other` en el repo) |
+| Formato de pesos | LiteRT-LM (`.litertlm`) con grafos QNN/HTP para SM8550 |
 
-Tabla de artefactos del repositorio:
+Tabla de artefactos:
 
-| Archivo | Tamano (bytes) | SHA-256 |
+| Fichero | Tamano (bytes) | SHA-256 |
 |---|---:|---|
-| LFM3-VL-2B_INT4_ctx4096_vision-SM8550.litertlm | 1 766 457 344 | 045f3135134cc5e2dde61ca33fbad2ab54bbf5233cabeff26c89164c0b00f705 |
-| LFM3-VL-2B_INT4-channel_ctx4096_text-vision-SM8550.litertlm | 1 953 988 608 | c12cbdadb89f3dd53261a4a127c7ec5348c1445f839fc6e40d03faa3e9d4ae9e |
+| `LFM3-VL-2B_INT4_ctx4096_vision-SM8550.litertlm` | 1.766.457.344 | `045f3135134cc5e2dde61ca33fbad2ab54bbf5233cabeff26c89164c0b00f705` |
+| `LFM3-VL-2B_INT4-channel_ctx4096_text-vision-SM8550.litertlm` | 1.953.988.608 | `c12cbdadb89f3dd53261a4a127c7ec5348c1445f839fc6e40d03faa3e9d4ae9e` |
+| `LFM3-VL-2B_INT4-channel_ctx4096_compact-SM8550.litertlm` | 1.778.565.120 | `403b5d4b8ca14005bd223021ef683061fc4cc265e59abb903c0270b2876d12fc` |
+| `LFM3-VL-2B_INT4-channel_ctx4096_kvaxis-SM8550.litertlm` | 1.778.925.568 | `dcfdf53683acc2d28dd91038c8604b24f292c5b4b729c8dd2f2db715e94f5630` |
+
+Tamano total del repositorio: 7,3 GB.
 
 ## Arquitectura y entrenamiento
 
-Ambas variantes parten de LFM3-VL-2B de Liquid AI y de su conversion a LiteRT-LM. La variante vision-SM8550 conserva el decodificador de texto cuantizado en INT4 por bloques, con contexto de 4 096 tokens y ejecucion prevista en GPU o CPU, y sustituye el codificador de vision por una version compilada para Qualcomm SM8550 con QAIRT 2.53.0.261127; la compilacion reporto 694 operaciones delegadas sobre 694, y el adaptador de vision permanece en CPU.
+No se ha publicado información sobre el proceso de entrenamiento del modelo base en el material disponible: ni número de tokens, ni composición del dataset, ni uso de RLHF o DPO. Lo que sí documenta la model card es la cadena de conversión y compilación, que es el objeto real de estas variantes.
 
-La variante text-vision-SM8550 requantiza el texto a INT4 por canal a partir de la version por bloques y precompila tambien el decodificador para SM8550 v73 con QAIRT 2.53.0. Se confirman 67 grafos: los grafos decode y prefill_1 contienen cada uno un DISPATCH_OP; las firmas de prefill de 4 a 1024 contienen cada una 13 DISPATCH_OP y 22 DYNAMIC_UPDATE_SLICE fuera de particion. El codificador de vision tambien se compila para SM8550 y su adaptador permanece en CPU. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) en la documentacion proporcionada.
+En `vision-SM8550`, el decodificador de texto se mantiene cuantizado en INT4 por bloques y el encodeador de visión se reemplaza por una versión compilada para Qualcomm SM8550 con QAIRT 2.53.0.261127, con un resultado de compilación de 694 operaciones delegadas sobre 694; el adaptador de visión permanece en CPU. En `text-vision-SM8550`, el texto se recuantiza de INT4 por bloques a INT4 por canal y tanto el decodificador como el encodeador se precompilan para SM8550 v73. Se confirman 67 grafos: `decode` y `prefill_1` contienen un `DISPATCH_OP` cada uno, y las firmas de prefill de 4 a 1.024 contienen 13 `DISPATCH_OP` y 22 `DYNAMIC_UPDATE_SLICE` fuera de partición.
+
+La variante `compact-SM8550` reduce las firmas de texto a `prefill_16`, `prefill_1` y `decode`, con un componente de texto QNN de 1.112.596.480 bytes frente a 1.287.856.128 bytes en la versión anterior, y 15 grafos Hexagon v73 verificados frente a 67. En `kvaxis-SM8550` se conservan esas tres firmas y la visión, pero las actualizaciones KV de un solo token en `prefill_1` y `decode` se expresan con `SELECT_V2` y máscaras alineadas con los ejes distintos de las cachés K y V, mientras que `prefill_16` permanece mixto. Ninguna de las innovaciones (decodificación especulativa, atención lineal, etc.) se documenta para el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y procesamiento de imagenes, heredadas de LFM3-VL-2B (modelo vision-lenguaje): el repositorio incluye codificador de vision y decodificador de texto.
-- Contexto de hasta 4 096 tokens para conversaciones o documentos de tamano moderado.
-- Ejecucion on-device precompilada para el SoC Qualcomm SM8550 (GPU/NPU/CPU via LiteRT-LM), con delegacion de operaciones registrada en compilacion.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, audio, etc.): no disponibles.
+- Generación de texto conversacional a partir del modelo base LFM3-VL-2B.
+- Procesamiento de entradas de visión y texto (pipeline multimodal), con el adaptador de visión ejecutándose en CPU.
+- Ventana de contexto de 4.096 tokens, gestionada mediante firmas de `prefill` y `decode` compiladas.
+- Ejecución orientada a NPU Hexagon v73 (SM8550) y, según la variante, texto en NPU con visión en NPU o CPU.
+- Necesidad de un entorno LiteRT-LM con las bibliotecas de Qualcomm compatibles con el dispositivo, no incluidas en el repositorio.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso como agente, ni capacidades de audio.
 
 ## Casos de uso
 
-- Asistente multimodal en movil Qualcomm SM8550: ejecutar un modelo vision-lenguaje de 2B directamente en el dispositivo para describir imagenes o responder preguntas sobre capturas y fotos, aprovechando el formato .litertlm precompilado para el SoC.
-- Clasificacion y etiquetado de imagenes en campo sin conexion: el modelo puede procesar imagenes capturadas por la camara del telefono y generar descripciones o etiquetas, con un contexto de 4 096 tokens suficiente para lotes pequenos de prompts.
-- Accesibilidad en dispositivos moviles: lectura de documentos o carteles mediante el codificador de vision y respuestas en texto para usuarios con discapacidad visual, con latencia local y sin enviar datos a la nube.
-- Prototipado de pipelines LiteRT-LM para Qualcomm: sirve como referencia tecnica para ingenieros que quieran reproducir la compilacion con QAIRT y analizar los recuentos de grafos DISPATCH_OP y DYNAMIC_UPDATE_SLICE.
-- Evaluacion de cuantizacion INT4 por bloques frente a INT4 por canal en el dispositivo: comparar las dos variantes en tareas de texto y vision para medir impacto de la requantizacion en calidad y consumo.
-- Investigacion sobre delegacion de operaciones en NPU: los datos de compilacion (694/694 operaciones delegadas, 67 grafos) permiten estudiar cobertura de particionado en SM8550 con QAIRT 2.53.0.
+- Validación de despliegue en NPU de telefonía: usar las cuatro variantes como banco de pruebas para comprobar qué combinación de cuantización y firmas de grafo llega a instanciar el contexto QNN en un SM8550 antes de integrar un VLM en una aplicación móvil.
+- Aplicaciones de visión en el dispositivo: descripción de imágenes o lectura de documentos procesados localmente con un encodeador de visión compilado para Hexagon v73, sin salida a red.
+- Asistente conversacional corto embebido: diálogos de hasta 4.096 tokens ejecutados íntegramente en el terminal, adecuados para tareas de resumen o extracción de campos en vez de conversaciones largas.
+- Depuración de cuantización INT4: comparar la variante por bloques (`vision-SM8550`) con las de INT4 por canal para medir el impacto de la recuantización en la precisión de las respuestas sobre el mismo modelo base.
+- Reducción de huella en memoria: emplear `compact-SM8550`, que rebaja el componente de texto QNN en torno a un 13,6 % (de 1.287.856.128 a 1.112.596.480 bytes) y pasa de 67 a 15 grafos, como candidata en dispositivos con menos memoria disponible, siempre que se asuma que no ha sido probada en teléfono.
+- Estudio de cachés KV en entornos QNN: la variante `kvaxis-SM8550` sirve para evaluar el impacto de expresar las actualizaciones KV unitarias con `SELECT_V2` y máscaras por eje frente a la ejecución mixta de `prefill_16`.
+- Reproducibilidad de artefactos: los tamaños y hashes SHA-256 publicados permiten verificar la integridad de cada `.litertlm` en una cadena de compilación o en un pipeline interno de distribución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el exito de la compilacion y los recuentos de grafos no demuestran ni la ejecucion efectiva en el NPU ni la calidad numerica de las respuestas.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card únicamente aporta recuentos de compilación (694 de 694 operaciones delegadas en el encodeador de visión; 67 grafos en `text-vision-SM8550`; 15 grafos en `compact-SM8550`) y la observación de que el probe NPU autónomo produjo las 16 valores esperados en un Galaxy Z Flip5 SM-F731B. No se reportan métricas de calidad (MMLU, HumanEval, GSM8K ni equivalentes) ni de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM/tamano en memoria: los archivos .litertlm ocupan aproximadamente 1,77 GB (vision-SM8550) y 1,95 GB (text-vision-SM8550); el repositorio completo es de 3,7 GB.
-- Hardware objetivo: Qualcomm SM8550 (Snapdragon 8 Gen 2), con ejecucion prevista en GPU o CPU y grafos compilados para NPU/GPU del SoC (SM8550 v73 en la variante text-vision-SM8550).
-- Cabe en consumer GPU de escritorio: no es el objetivo del formato; no disponible.
-- Entorno de despliegue: LiteRT-LM con bibliotecas Qualcomm compatibles con el dispositivo (no incluidas en el repositorio).
-- GPUs de servidor recomendadas (A100, H100, RTX 4090): no aplicable a este formato; no disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Alternativas de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para el formato .litertlm; el modelo base LiquidAI/LFM3-VL-2B puede consultarse en su propio repositorio.
+- SoC objetivo: Qualcomm SM8550 (Snapdragon 8 Gen 2), NPU Hexagon v73. Las variantes están compiladas específicamente para esa arquitectura y no son portables sin recompilación.
+- Huella en almacenamiento: los artefactos ocupan entre 1,77 GB y 1,95 GB cada uno; el repositorio completo suma 7,3 GB.
+- Memoria: se requiere un entorno LiteRT-LM con las bibliotecas de Qualcomm compatibles con el dispositivo, no incluidas en el repositorio. En las pruebas documentadas sobre Galaxy Z Flip5 SM-F731B, la creación del contexto QNN falló con código 1002 y señal QnnDsp `0x3ea` (`QNN_COMMON_ERROR_MEM_ALLOC`); la model card aclara que esto no demuestra saturación de la RAM física.
+- GPU de escritorio: no disponible. No se documenta ejecución en A100, H100 ni tarjetas RTX; el formato `.litertlm` con grafos QNN no está pensado para ese tipo de hardware.
+- Opciones de despliegue: LiteRT-LM con el stack QNN/HTP de Qualcomm. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / objetivo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Destino | Licencia |
 |---|---|---|---|---|---|
-| skyline624/Seren-SM8550 | 2B | 4 096 | LiteRT-LM precompilado para SM8550 (QAIRT 2.53.0) | LFM Open License v1.0 | Repo HF con 2 archivos .litertlm, 0 descargas |
-| LiquidAI/LFM3-VL-2B | 2B | no disponible | Pesos originales del modelo vision-lenguaje | LFM Open License v1.0 | Modelo base de Liquid AI en Hugging Face |
-| litert-community/LFM3-VL-2B-LiteRT | 2B | no disponible | Conversion LiteRT-LM comunitaria (revision f100a8b9...) | LFM Open License v1.0 | Repo comunitario en Hugging Face |
+| skyline624/Seren-SM8550 | 2B | 4.096 | LiteRT-LM + grafos QNN | NPU SM8550 (Hexagon v73) | LFM Open License v1.0 |
+| litert-community/LFM3-VL-2B-LiteRT | 2B | no disponible | LiteRT-LM | LiteRT-LM genérico | no disponible |
+| LiquidAI/LFM3-VL-2B | 2B | no disponible | no disponible | Inferencia general | LFM Open License v1.0 |
 
-No se dispone de datos de rendimiento comparativo ni de otros modelos de la misma categoria y formato en la informacion proporcionada.
+Los tres modelos comparten el mismo backbone de 2B: Seren SM8550 es un derivado de la conversión de litert-community, que a su vez deriva de LFM3-VL-2B de Liquid AI. La diferencia frente a los dos modelos de referencia es el destino de ejecución: aquí los grafos están compilados para SM8550 y las variantes están troceadas por estrategia de cuantización y por conjuntos de firmas. No se dispone de datos de rendimiento comparativos para establecer diferencias de precisión o velocidad entre ellos.
 
 ## Limitaciones y advertencias
 
-- Experimental: el autor advierte que los archivos no garantizan compatibilidad con LiteRT-LM ni con el dispositivo, y que la compilacion exitosa no demuestra ejecucion efectiva en NPU ni calidad numerica.
-- Requiere un entorno LiteRT-LM con bibliotecas Qualcomm compatibles con el dispositivo; no se incluyen en el repositorio.
-- Licencia: LFM Open License v1.0 (license: other); hay que consultar sus condiciones antes de cualquier uso o redistribucion, incluido el comercial.
-- Contexto limitado a 4 096 tokens, lo que restringe conversaciones largas y documentos extensos.
-- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingue.
-- Riesgo de alucinacion inherente a modelos de 2B cuantizados en INT4; sin evaluacion publicada en este repositorio.
-- La requantizacion por canal (text-vision-SM8550) frente a por bloques (vision-SM8550) puede alterar la calidad numerica; no se aportan metricas al respecto.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria ni reportes de uso.
-- Atribucion: el modelo original y su licencia pertenecen a Liquid AI; la conversion base a los autores de litert-community.
+- Carácter experimental declarado por el autor: los ficheros no garantizan compatibilidad con LiteRT-LM ni con el dispositivo, y la compilación correcta y el recuento de grafos no demuestran ejecución efectiva en NPU ni calidad numérica de las respuestas.
+- Validación en dispositivo incompleta: en el Galaxy Z Flip5 SM-F731B las pruebas de texto solo y de texto con visión fallaron durante la creación del contexto QNN (código 1002, señal `QNN_COMMON_ERROR_MEM_ALLOC`).
+- La variante `compact-SM8550` no ha sido probada en teléfono, y la variante `kvaxis-SM8550` tiene ejecución y precisión pendientes de verificar en dispositivo.
+- Dependencia de bibliotecas propietarias: se exige LiteRT-LM y las bibliotecas de Qualcomm compatibles con el dispositivo, que no se distribuyen en el repositorio.
+- Licencia restrictiva: LFM Open License v1.0; deben revisarse sus condiciones antes de uso o redistribución.
+- Sin datos de idiomas soportados, sesgos, alucinación ni calidad medida: no se han publicado benchmarks ni caracterizaciones de seguridad en la información disponible.
+- Atribución: el modelo original y su licencia corresponden a Liquid AI, y la conversión base a los autores de `litert-community`.
+- Ventana de contexto limitada a 4.096 tokens, lo que descarta casos de uso con contexto largo.
+- No se documenta soporte de tool calling ni de agentes, por lo que no cabe asumir integración con pipelines que dependan de function calling.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/skyline624/Seren-SM8550
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Repositorio en Hugging Face: https://huggingface.co/skyline624/Seren-SM8550
+- Modelo base original: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Conversión LiteRT de referencia: https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT
+- Revisión concreta de la conversión: https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT/tree/f100a8b9ad22625ed5d15c8ca3c521802827e231
 - Licencia LFM Open License v1.0: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/LICENSE
-- Conversion LiteRT-LM base: https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT
-- Revision exacta de la conversion: https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT/tree/f100a8b9ad22625ed5d15c8ca3c521802827e231

@@ -1,119 +1,102 @@
 # fastforks/dinov2
 
 ## Resumen
+`fastforks/dinov2` es una ficha de modelo (no un repositorio de pesos) que empaqueta los backbones ViT self-supervised DINOv2 publicados por Meta (Oquab et al., 2023) para la extraccion de caracteristicas de imagen. El repositorio, mantenido por el usuario `fastforks`, no aloja pesos: describe las ocho variantes (S/B/L/G con parche 14 y, opcionalmente, con 4 register tokens) y enlaza los ficheros `.pth` originales de Meta verificados mediante SHA-256.
 
-DINOv2 es una familia de backbones ViT (Vision Transformer) entrenados de forma auto-supervisada por Meta AI (Oquab et al., 2023). El repositorio `fastforks/dinov2` no aloja pesos: es una model card de un paquete de inferencia (`fastforks`) que descarga los pesos originales desde los enlaces de Meta, verifica su SHA-256 y los expone mediante dos backends (`portable` y `kernels`). El pipeline declarado es `image-feature-extraction`: el modelo no genera texto ni responde a instrucciones, sino que produce caracteristicas densas por parche y una caracteristica global de imagen.
+El modelo resuelve el problema de obtener representaciones visuales densas (features por parche) y una representacion global agrupada (`pooler_output`) sin necesidad de etiquetas ni de cabeceras especificas de tarea, lo que permite reutilizar el backbone en clasificacion, recuperacion, segmentacion o deteccion con pocos ejemplos. Su relevancia actual reside en que el wrapper de `fastforks` baja los tiempos de inferencia entre 2,5x y 4,9x frente a la implementacion original en fp32 y reduce el pico de memoria hasta un 40 %, manteniendo licencia Apache-2.0 en codigo y pesos.
 
-La relevancia practica de este repositorio es que estandariza el acceso a ocho variantes de DINOv2 (tamanos S, B, L y G, con y sin tokens de registro) bajo una API comun, con aceleracion mediante kernels propios y soporte para resoluciones de entrada arbitrarias. Segun la model card, la variante `dinov2-vitb14` procesa una imagen de 3000x4000 con 1,4 GiB de memoria pico en una RTX 5060 Ti de 16 GB, lo que la hace viable en hardware de consumo para tareas de extraccion de caracteristicas a alta resolucion.
-
-Las variantes cubren desde 21 millones de parametros (ViT-S/14) hasta 1.100 millones (ViT-G/14), todas con parche de 14x14 y pesos bajo licencia Apache-2.0. El modelo es util como extractor congelado para clasificacion lineal, segmentacion semantica, recuperacion de imagenes, profundidad monocular o correspondencia densa, sin necesidad de reentrenamiento.
+La entrada admitida es una unica imagen RGB con resolucion arbitraria (H x W >= 1) que el propio modelo redimensiona o rellena internamente; el contexto en el sentido de tokens es variable y depende del tamano de imagen, con 14 px por parche.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) con parche 14x14, auto-supervisado (DINO + iBOT) |
-| Parametros totales | ViT-S/14: 21 M; ViT-B/14: 86 M; ViT-L/14: 300 M; ViT-G/14: 1.100 M (aproximados, no confirmados en la model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada de imagen de cualquier H x W >= 1 |
-| Tipos de cuantizacion | fp32 y fp16 documentados en la model card; otras no disponibles |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
-| Licencia | Apache-2.0 (codigo y pesos, segun README de facebookresearch/dinov2 en commit 7764ea0) |
-| Formato de pesos | `.pth` (PyTorch) descargados desde dl.fbaipublicfiles.com; el repo no aloja pesos |
-| Variantes | `dinov2-vits14`, `dinov2-vitb14`, `dinov2-vitl14`, `dinov2-vitg14` y sus equivalentes `-reg` (4 tokens de registro) |
-| Salidas | `last_hidden_state`, `pooler_output`, `hidden_states` |
-| Backends | `portable`, `kernels` |
-| Tamano de parche | 14x14 |
+| Arquitectura | Vision Transformer (ViT) self-supervised tipo DINOv2, parche 14x14, con variantes con 4 register tokens |
+| Parametros totales | No disponible en la informacion proporcionada (variantes S, B, L y G; cifra exacta por variante no publicada en la ficha) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica como contexto de texto; entrada de imagen de H x W >= 1, parche de 14 px (probado hasta 3000x4000) |
+| Tipos de cuantizacion | fp32 (original), fp16 (portable y TensorRT), kernels optimizados; no se listan formatos int8/int4 |
+| Idiomas soportados | No disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | Apache-2.0 en codigo y pesos; la ficha registra literalmente la nota de uso de investigacion del paquete original |
+| Formato de pesos | `.pth` (PyTorch) de los autores, enlazados externamente; el repo no aloja pesos |
 
 ## Arquitectura y entrenamiento
+DINOv2 es un Vision Transformer entrenado de forma self-supervised (sin etiquetas) sobre LVD-142M, un conjunto de 142 millones de imagenes recuperadas de rastreos web por similitud con datasets curados (ImageNet-22k/1k train, Google Landmarks y conjuntos de grano fino), segun el paper original; este dataset no se ha publicado. Las variantes `-reg` anaden 4 register tokens para mitigar artefactos en los mapas de atencion.
 
-DINOv2 emplea un Vision Transformer estandar con parche de 14x14 y sin sesgo de posicion absoluta aprendido en el sentido clasico: usa embeddings de posicion interpolables que permiten procesar imagenes de cualquier resolucion. El entrenamiento es auto-supervisado, combinando el objetivo DINO (destilacion auto-supervisada entre vistas aumentadas) con iBOT (enmascaramiento de tokens) y regularizacion por centrado y sharpen. Las variantes `-reg` anaden cuatro tokens de registro que absorben artefactos de atencion de alta norma, un problema documentado en ViTs y que degrada la calidad de los mapas de caracteristicas densas.
-
-El corpus de entrenamiento es LVD-142M: 142 millones de imagenes recuperadas de rastreos web por similitud con conjuntos curados (ImageNet-22k/1k train, Google Landmarks y conjuntos de grano fino), sin etiquetas. El dataset no se ha publicado. No se documenta en la model card el uso de RLHF, DPO ni ajuste por instrucciones, lo cual es coherente con un backbone de vision. La innovacion practica del paquete `fastforks` es el backend `kernels`, que acelera la inferencia entre 1,3x y 3,6x respecto al backend `portable` en entrada 224x224, y hasta 4,9x respecto al codigo original en el caso de `dinov2-vits14-reg`.
+La ficha de `fastforks` no documenta el esquema de optimizacion, los objetivos de entrenamiento ni el uso de RLHF/DPO (no aplica a un backbone de vision). Como innovacion tecnica relevante del wrapper, se ofrecen dos backends de ejecucion (`portable` y `kernels`, este ultimo con librerias en `fastforks/kernel-libs`) y soporte de `torch.compile` y TensorRT en fp16, con salidas `last_hidden_state`, `pooler_output` y `hidden_states`.
 
 ## Capacidades
-
-- Extraccion de caracteristicas densas por parche (`last_hidden_state`) para tareas densas: segmentacion, profundidad, flujo optico.
-- Extraccion de caracteristica global de imagen (`pooler_output`) para clasificacion, recuperacion y clustering.
-- Soporte de resolucion arbitraria: cualquier H x W >= 1, con redimensionado o padding interno.
-- Acceso a estados intermedios (`hidden_states`) para sondas lineales por capa.
-- Variantes con tokens de registro (`-reg`) que mejoran la calidad de los mapas de atencion.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni de generacion de texto.
-- No dispone de modo thinking ni de etiquetas think.
-- No procesa audio ni video de forma nativa (solo imagen RGB individual).
+- Extraccion de caracteristicas visuales densas por parche (`last_hidden_state`) y vector global agrupado (`pooler_output`).
+- Procesamiento de imagenes RGB de resolucion arbitraria (H x W >= 1), redimensionadas o rellenadas internamente; probado hasta 3000x4000.
+- Representaciones autosupervisadas aptas para tareas aguas abajo con ajuste fino ligero: clasificacion, recuperacion por similitud, segmentacion y deteccion.
+- Variantes con register tokens (`-reg`) que reducen artefactos en los mapas de atencion.
+- Ejecucion en CUDA con PyTorch; backends `portable` y `kernels`; compatibilidad declarada con `torch.compile` y TensorRT.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas o de audio.
 
 ## Casos de uso
-
-- Recuperacion de imagenes por similitud: usar `pooler_output` como embedding global e indexar en FAISS o Qdrant. La variante ViT-B/14 ofrece un equilibrio razonable entre calidad y coste, y el backend `kernels` reduce la latencia a 1,5 ms por imagen a 224x224.
-- Segmentacion semantica con sonda lineal: congelar el backbone y entrenar una cabeza ligera sobre `last_hidden_state`. Las variantes `-reg` son preferibles porque sus mapas de atencion son mas limpios.
-- Estimacion de profundidad monocular: el paper original demuestra que las caracteristicas de DINOv2 alimentan cabezas de profundidad con buen rendimiento sin ajuste del backbone.
-- Clasificacion de imagenes con pocas etiquetas: entrenar una regresion logistica sobre `pooler_output` con cientos de ejemplos por clase, aprovechando la calidad de las representaciones auto-supervisadas.
-- Deteccion de duplicados y near-duplicates en catalogos: extraer embeddings con ViT-S/14 (0,83 ms por imagen con `kernels`) y comparar por distancia coseno en lotes grandes.
-- Correspondencia densa entre imagenes para odometria visual o SLAM: usar caracteristicas por parche de ViT-L/14 o ViT-G/14, que ofrecen mayor granularidad semantica a costa de mas memoria.
-- Preprocesado para pipelines multimodales: generar caracteristicas de imagen que alimenten un LLM o un modelo de difusion, dada la compatibilidad con resoluciones altas (probado hasta 3000x4000).
-- Analisis de imagenes medicas o satelitales de alta resolucion: la entrada arbitraria y el bajo consumo de memoria de ViT-S/14 y ViT-B/14 permiten procesar tiles grandes en GPU de consumo.
+- Recuperacion de imagenes por similitud: usar `pooler_output` como embedding de 384 a 1536 dimensiones (segun variante) en un indice vectorial para busqueda visual en catalogos de producto.
+- Clasificacion con pocas etiquetas: congelar el backbone y entrenar una regresion logistica o cabecera lineal sobre las features; el modelo self-supervised evita depender de anotaciones masivas.
+- Segmentacion semantica y de instancias: emplear `last_hidden_state` (mapa de parches 14x14) como entrada a cabeceras ligeras tipo ViT-Adapter o DPT.
+- Control de calidad industrial: detectar anomalias comparando distancias entre features de imagenes de referencia y de produccion a resolucion alta (hasta 3000x4000 validado).
+- Analisis de imagenes de teledeteccion o documentales de gran formato: la entrada arbitraria y el bajo pico de memoria (0,8 GiB en `vits14` a 3000x4000) permiten procesar escaneos grandes en GPU consumer.
+- Indexado de bibliotecas de imagenes para banca o seguros: generar embeddings por lotes con `kernels` para acelerar la ingesta (hasta 4,9x frente a la implementacion original).
+- Base para sistemas multimodales: reutilizar el encoder visual congelado en pipelines de VLM o captioning.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible (no hay metricas de MMLU, ImageNet, segmentation mIoU ni similares en la ficha). Los unicos datos numericos son de rendimiento de ejecucion:
 
-La model card no incluye resultados de benchmarks de calidad (ImageNet lineal, ADE20k, etc.). Si incluye mediciones de latencia y memoria en entrada sintetica 224x224, que se reproducen a continuacion.
-
-| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico portable (MiB) |
-|---|---|---|---|---|---|---|
-| `dinov2-vits14` | 3,30 | 4,40 | 2,95 | 0,827 | 4,0x | 79 / 98 |
-| `dinov2-vits14-reg` | 4,11 | 5,59 | 2,98 | 0,832 | 4,9x | 80 / 98 |
-| `dinov2-vitb14` | 6,90 | 4,50 | 2,92 | 1,50 | 3,0x | 205 / 226 |
-| `dinov2-vitb14-reg` | 7,00 | 4,30 | 2,94 | 1,52 | 2,8x | 207 / 226 |
-| `dinov2-vitl14` | 22,8 | 9,80 | 6,13 | 4,62 | 2,1x | 622 / 644 |
-| `dinov2-vitl14-reg` | 22,5 | 10,7 | 6,38 | 4,60 | 2,3x | 624 / 646 |
-| `dinov2-vitg14` | 86,4 | 33,9 | 18,9 | 12,8 | 2,7x | 2216 / 2230 |
-| `dinov2-vitg14-reg` | 86,6 | 34,2 | 18,7 | 12,7 | 2,7x | 2217 / 2228 |
-
-Memoria pico a 3000x4000 en RTX 5060 Ti 16 GB (fp16, backend portable): ViT-S/14 0,8 GiB asignados / 1,2 GiB reservados; ViT-B/14 1,4 / 2,2 GiB; ViT-L/14 2,2 / 3,1 GiB; ViT-G/14 4,8 / 5,9 GiB.
-
-Tiempos de carga: ViT-S/14 0,07 s (portable) y 0,07 s (kernels); ViT-B/14 0,27 s y 0,19 s; ViT-L/14 2,30 s y 2,31 s; ViT-G/14 4,37 s y 2,22 s.
+| Variante | Tiempo features 224x224 (ms): original fp32 / portable / kernels | Aceleracion kernels vs original | Memoria pico (MiB alloc/reserved): original / portable / kernels |
+|---|---|---|---|
+| `dinov2-vits14` | 3,30 / 1,33 / 0,847 | 3,9x | 160/166 / 111/140 / 48/80 |
+| `dinov2-vits14-reg` | 4,11 / 1,37 / 0,845 | 4,9x | 160/168 / 111/140 / 49/80 |
+| `dinov2-vitb14` | 6,90 / 2,27 / 1,45 | 3,1x | 530/548 / 237/268 / 175/228 |
+| `dinov2-vitb14-reg` | 7,00 / 2,34 / 1,46 | 2,9x | 530/548 / 237/268 / 178/228 |
+| `dinov2-vitl14` | 22,8 / 6,24 / 3,88 | 2,5x | 1777/1784 / 654/688 / 594/628 |
+| `dinov2-vitl14-reg` | 22,5 / 6,31 / 3,89 | 2,8x | 1777/1786 / 655/688 / 597/628 |
+| `dinov2-vitg14` | 86,4 / 18,9 / 12,3 | 2,8x | 6542/6548 / 2248/2288 / 2186/2250 |
+| `dinov2-vitg14-reg` | 86,6 / 18,9 / 12,3 | 2,8x | 6542/6568 / 2217/2228 / 2191/2250 |
 
 ## Requisitos de hardware
-
-- VRAM para inferencia a 224x224: ViT-S/14 ~80 MiB, ViT-B/14 ~205 MiB, ViT-L/14 ~620 MiB, ViT-G/14 ~2,2 GiB (backend portable, fp16).
-- VRAM a 3000x4000: ViT-S/14 ~0,8 GiB, ViT-B/14 ~1,4 GiB, ViT-L/14 ~2,2 GiB, ViT-G/14 ~4,8 GiB (asignados; reservados hasta 5,9 GiB).
-- GPU recomendadas: RTX 4090, RTX 5060 Ti 16 GB, A100, H100. ViT-S/14 y ViT-B/14 caben en cualquier GPU de consumo con 4 GB o mas; ViT-L/14 requiere 4-8 GB; ViT-G/14 requiere 8 GB o mas para resoluciones altas.
-- Cabe en GPU de consumo: si, todas las variantes, con ViT-G/14 limitado a resoluciones moderadas en tarjetas de 8-12 GB.
-- Opciones de despliegue: paquete `fastforks` (backends `portable` y `kernels`), PyTorch nativo, exportacion a ONNX y TensorRT (documentada en la model card), `torch.compile`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un backbone de vision.
-- Latencia estimada a 224x224 con `kernels`: 0,83 ms (ViT-S/14), 1,50 ms (ViT-B/14), 4,62 ms (ViT-L/14), 12,8 ms (ViT-G/14). Throughput aproximado en una sola GPU: 1.200 img/s (ViT-S/14), 660 img/s (ViT-B/14), 216 img/s (ViT-L/14), 78 img/s (ViT-G/14), sin tener en cuenta el preprocesado.
+- Inferencia a 224x224 en fp16 (datos medidos en una RTX 5060 Ti de 16 GB): `vits14` 48 MiB allocados con `kernels`; `vitb14` 175 MiB; `vitl14` 594 MiB; `vitg14` 2186 MiB.
+- Imagenes de 3000x4000 en fp16: `vits14` 0,8 GiB pico (1,2 reservado); `vitb14` 1,4 GiB (2,2); `vitl14` 2,2 GiB (3,1); `vitg14` 4,8 GiB (5,9).
+- Cabe en GPU consumer: todas las variantes en cuantizacion fp16 con hasta 8 GB de VRAM para resoluciones moderadas; `vitg14` a resolucion muy alta exige al menos 6-8 GB libres.
+- Temporizacion de carga: entre 0,41 s (`vits14`, original) y 19,29 s (`vitg14`, original); los backends `portable` y `kernels` reducen la carga de `vitg14` a 1,28 s y 1,52 s respectivamente.
+- Opciones de despliegue: PyTorch con CUDA (backend `portable` o `kernels`), `torch.compile` y exportacion a ONNX con construccion de engine TensorRT (fp16 por defecto, segun la ficha).
+- Throughput y latencia: no se publican cifras de imagenes por segundo agregadas; la referencia por imagen es la tabla de tiempos anterior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DINOv2 (este repo) | 21 M - 1.100 M | ViT auto-supervisado | Imagen H x W arbitraria | Apache-2.0 | Pesos en dl.fbaipublicfiles.com |
-| CLIP ViT-L/14 (OpenAI) | ~428 M | ViT + texto, contraste | Imagen 224x224 (interpolable) | MIT (pesos) | Hugging Face |
-| SigLIP ViT-L/16 (Google) | ~878 M | ViT + texto, sigmoide | Imagen 384x384 | Apache-2.0 | Hugging Face |
-| DINOv2 original (facebookresearch) | 21 M - 1.100 M | ViT auto-supervisado | Imagen H x W arbitraria | Apache-2.0 | GitHub + dl.fbaipublicfiles.com |
+| `fastforks/dinov2` (ViT-S/B/L/G, parche 14) | No disponible en la ficha | Imagen H x W >= 1, parche 14 px | No hay metricas de calidad en la ficha; 0,845-12,3 ms por imagen 224x224 con `kernels` | Apache-2.0 | Repo de ficha en HF; pesos enlazados desde `dl.fbaipublicfiles.com` |
+| DINOv2 original (facebookresearch/dinov2) | Identicos a las variantes anteriores | Igual | Tiempos originales fp32: 3,30-86,6 ms por imagen 224x224 | Apache-2.0 | Repo GitHub y pesos de Meta |
+| CLIP ViT | No disponible en la informacion proporcionada | Imagen + texto | No disponible | No disponible | No disponible |
+| SigLIP / EVA-CLIP | No disponible en la informacion proporcionada | Imagen + texto | No disponible | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de resultados de benchmarks que permitan comparar la calidad de las representaciones frente a CLIP o SigLIP. La ventaja diferencial de DINOv2 es que no requiere texto para el entrenamiento y produce caracteristicas densas de alta calidad, mientras que CLIP y SigLIP estan optimizados para alineamiento imagen-texto.
+Nota: no se dispone de datos de benchmarks ni de especificaciones de los modelos alternativos en la informacion proporcionada; la comparativa de calidad queda, por tanto, sin cifras.
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene pesos: depende de la disponibilidad de dl.fbaipublicfiles.com para descargarlos. Si los enlaces de Meta caen, el paquete no puede funcionar.
-- La model card indica que el codigo original es un "research-use package" y que las cadenas de licencia deben revisarse antes de otros usos, pese a que la seccion License del README de Meta declara Apache-2.0 para codigo y pesos.
-- No hay datos de benchmarks de calidad en la informacion disponible; no se puede afirmar el rendimiento en ImageNet, ADE20k o tareas densas sin verificacion externa.
-- Riesgo de sesgo: el corpus LVD-142M se recupero de rastreos web, por lo que puede heredar sesgos de representacion geografica, demograficos y de dominio. La model card no documenta analisis de sesgo.
-- El modelo no genera texto ni responde a instrucciones: cualquier uso que requiera descripcion o razonamiento linguistico necesita un modelo adicional.
-- Limitacion de resolucion: aunque la entrada es arbitraria, resoluciones muy altas incrementan el coste cuadraticamente en atencion; la model card solo prueba hasta 3000x4000.
-- Las variantes `-reg` requieren 4 tokens adicionales y pueden alterar ligeramente la dimensionalidad de las salidas; verificar la compatibilidad con cabezas entrenadas sobre variantes sin registro.
-- No se documentan cuantizaciones int8 ni int4; el despliegue en GPUs con menos de 4 GB se limita a ViT-S/14 en fp16.
-- La fecha de creacion del repo (2026-10-28) es posterior a la publicacion del paper; conviene verificar que los SHA-256 de los pesos coinciden con los archivos oficiales antes de usarlos en produccion.
+- El repositorio no contiene pesos: cualquier despliegue depende de la descarga desde los enlaces de Meta y de la verificacion SHA-256 descrita en `card.toml`.
+- La ficha incluye literalmente la nota del paquete original sobre uso de investigacion: conviene revisar la evidencia de licencia (README de `facebookresearch/dinov2` en el commit `7764ea0`, donde se declara Apache-2.0 para codigo y pesos) antes de un uso comercial.
+- No hay evaluacion de sesgos, robustez ni alucinacion en la informacion disponible; al ser un backbone sin cabecera generativa, no produce texto.
+- La resolucion de entrada arbitraria puede degradar la calidad si se redimensiona de forma agresiva; la ficha solo garantiza el soporte de H x W >= 1, no la precision en cada tamano.
+- El dataset de entrenamiento (LVD-142M) no es publico, lo que impide auditar su composicion y posibles sesgos de dominio.
+- No hay soporte de texto, audio ni tool calling: no debe plantearse como sustituto de un VLM.
+- Los datos de velocidad corresponden a una unica GPU (RTX 5060 Ti 16 GB); el rendimiento en otras arquitecturas no esta verificado.
 
 ## Enlaces
-
-- Repositorio del paquete: https://huggingface.co/fastforks/dinov2
-- Codigo del paquete: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Codigo original de DINOv2 (commit 7764ea0): https://github.com/facebookresearch/dinov2
-- README original con seccion de licencia: https://github.com/facebookresearch/dinov2/blob/7764ea0/README.md
-- Pesos ViT-S/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vits14/dinov2_vits14_pretrain.pth
-- Pesos ViT-B/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_pretrain.pth
-- Pesos ViT-L/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_pretrain.pth
-- Pesos ViT-G/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitg14/dinov2_vitg14_pretrain.pth
-- Hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/features/models/dinov2/card.toml
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/dinov2
+- Codigo del wrapper: https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Card con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/features/models/dinov2/card.toml
+- Codigo original de Meta: https://github.com/facebookresearch/dinov2 (commit `7764ea0`)
+- Evidencia de licencia: https://github.com/facebookresearch/dinov2/blob/7764ea0/README.md
+- Pesos `dinov2_vitb14`: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_pretrain.pth
+- Pesos `dinov2_vitb14_reg`: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_reg4_pretrain.pth
+- Pesos `dinov2_vitg14`: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitg14/dinov2_vitg14_pretrain.pth
+- Pesos `dinov2_vitg14_reg`: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitg14/dinov2_vitg14_reg4_pretrain.pth
+- Pesos `dinov2_vitl14`: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_pretrain.pth
+- Pesos `dinov2_vitl14_reg`: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_reg4_pretrain.pth
+- Pesos `dinov2_vits14`: https://dl.fbaipublicfiles.com/dinov2/dinov2_vits14/dinov2_vits14_pretrain.pth
+- Pesos `dinov2_vits14_reg`: https://dl.fbaipublicfiles.com/dinov2/dinov2_vits14/dinov2_vits14_reg4_pretrain.pth
+- Paper DINOv2 (Oquab et al., 2023): no disponible como enlace en la informacion proporcionada

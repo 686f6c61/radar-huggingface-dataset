@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "daliusd/kalba-web",
+  "slug": "daliusd-kalba-web",
+  "author": "daliusd",
+  "url": "https://huggingface.co/daliusd/kalba-web",
+  "created_at": "2026-12-30T08:48:48.000Z",
+  "updated_at": "2026-12-30T08:49:07.000Z",
+  "license": "mixed-see-files-table",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "lt"
+  ],
+  "tags": [
+    "onnx",
+    "lithuanian",
+    "onnxruntime-web",
+    "text-to-speech",
+    "accentuation",
+    "lt",
+    "base_model:daliusd/lt_LT-sau-medium",
+    "base_model:quantized:daliusd/lt_LT-sau-medium",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 290947158,
+  "storage_human": "291 MB",
+  "context_length": null,
+  "base_model": "kristijonas/banano-kirtis-v2, daliusd/lt_LT-sau-medium",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

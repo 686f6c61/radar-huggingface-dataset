@@ -2,112 +2,121 @@
 
 ## Resumen
 
-Ter­nary Bonsai 2.5 27B CPU-LLMs es una ficha de repositorio en Hugging Face, publicada por Lemonbuds, que no contiene pesos del modelo sino el motor de inferencia para CPU que ejecuta Ternary Bonsai 2.5 27B, un modelo ternario de 27.000 millones de parámetros derivado de Qwen 3.8 27B (Alibaba Cloud) y cuantizado a tres valores por peso por PrismML. El motor consigue velocidades de 14 a 26 tokens/s generando texto y de 115 a 145 tokens/s en lectura de contexto sobre cuatro núcleos virtuales de un Xeon con AMX, frente a 2,3 y 4 tokens/s de llama.cpp en la misma máquina.
+Ternary Bonsai 2.5 27B CPU-LLMs es una ficha de motor de inferencia (no de pesos) publicada por Lemonbuds, que permite ejecutar el modelo Ternary Bonsai 2.5 27B de PrismML en CPU convencionales sin tarjeta gráfica. El modelo subyacente es una cuantización ternaria (pesos de tres valores) de Qwen 3.8 27B de Alibaba Cloud, distribuida en un archivo GGUF de 7,9 GB. Esta página describe exclusivamente el motor CPU-LLMs que carga y ejecuta ese archivo, no contiene pesos propios y no está avalada por PrismML ni por Qwen.
 
-El interés técnico reside en dos técnicas combinadas: decodificación especulativa con la propia cabeza de predicción del modelo y multiplicación de tres pesos a la vez mediante tablas de consulta, lo que permite procesar mientras se leen los 5,9 GB de pesos desde memoria. El repositorio incluye scripts de compilación, conversión y evaluación, y documenta el rendimiento en Linux, Apple Silicon (M1 Max) y con distintos conjuntos de instrucciones (AVX-512, AVX2).
+El motor está escrito en C++ con dependencias mínimas (numpy y tokenizers) y emplea estrategias específicas para acelerar la inferencia en CPU: multiplicación ternaria por tablas precalculadas, solapamiento de cómputo con lectura de memoria y decodificación especulativa mediante la propia cabeza de predicción del modelo. En un Xeon con 4 núcleos virtuales y AMX alcanza 14-16 tokens/s en prosa, 20-26 tokens/s en código y 115-145 tokens/s en lectura de contexto, frente a 2,3-4 tokens/s de llama.cpp sobre el mismo archivo.
 
-## Especificaciones tecnicas
+Es relevante porque demuestra que un modelo de 27B en pesos ternarios puede ser utilizable de forma interactiva en hardware de servidor sin GPU y con 8-12,4 GB de RAM, incluyendo contexto largo de más de 131.000 tokens con una técnica de reparación de caché tras ediciones.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen 3.8 27B, con pesos ternarios (tres valores); detalles internos no disponibles |
-| Parametros totales | 27.000 millones (según el nombre del modelo; el repositorio no detalla el desglose) |
-| Parametros activos | no disponible (el autor no indica que sea MoE) |
-| Longitud de contexto | 131.658 tokens verificados en pruebas; 131.072 tokens documentados en Apple Silicon |
-| Tipos de cuantizacion | Ternaria (pesos de tres valores); archivo de 5,9 GB tras conversión y 7,9 GB para la versión GGUF de PrismML |
-| Idiomas soportados | inglés (según la model card) |
-| Licencia | Apache 2.0 (motor y modelo) |
-| Formato de pesos | GGUF de PrismML convertido internamente por el motor a su propia disposición; fichero descargado de 5,9 GB |
+| Arquitectura | Transformer (modelo base Qwen 3.8 27B, cuantizado en pesos ternarios por PrismML); el motor CPU-LLMs es un ejecutor C++ propio |
+| Parametros totales | 27B (según el nombre del modelo base; no se detalla en la información disponible el recuento exacto tras la cuantización) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Al menos 131.658 tokens (probado en la model card); requisito de 12,4 GB de memoria para 128K de contexto |
+| Tipos de cuantizacion | Ternaria (tres valores por peso); archivo GGUF de 7,9 GB; el motor descarga un archivo convertido de 5,9 GB |
+| Idiomas soportados | Inglés (tag `en`) |
+| Licencia | Apache 2.0 (motor, modelo base y derivado) |
+| Formato de pesos | GGUF (archivo de PrismML; el motor lo convierte a su propio orden interno) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base ni los datos de entrenamiento. Como derivado de Qwen 3.8 27B con cuantización ternaria por PrismML (método Bonsai), el modelo conserva la estructura del original con pesos restringidos a tres valores. El repositorio no publica número de tokens de entrenamiento, composición del dataset ni métodos de alineación (RLHF/DPO).
+El modelo subyacente es Qwen 3.8 27B, un transformer denso de Alibaba Cloud, convertido por PrismML a pesos ternarios (tres valores posibles por parámetro) y distribuido como GGUF. La model card no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; tampoco detalla la técnica concreta de ternarización empleada por PrismML. Esta página no añade entrenamiento propio: solo ejecuta el archivo de PrismML sin modificar los pesos.
 
-Las innovaciones documentadas son del motor de inferencia, no del modelo: multiplicación de tres pesos a la vez mediante tablas, cálculo solapado con la lectura de memoria, decodificación especulativa con la propia cabeza de predicción y una atención aproximada en contexto lejano que muestrea los tokens antiguos según su peso, con un incremento de pérdida medido de 0,0020 ± 0,0014 en prosa y 0,0010 ± 0,0009 en código respecto a la búsqueda completa. La divergencia KL entre las probabilidades del motor y un cálculo en 32 bits es de 0,0003.
+La innovación técnica está en el motor CPU-LLMs. Para superar el cuello de botella de ancho de banda de memoria en CPU, el motor: (1) solapa el cómputo con la lectura de memoria, ya que cada pasada debe leer los 5,9 GB; (2) multiplica tres pesos a la vez mediante tablas precalculadas, aprovechando la estructura ternaria; (3) aplica decodificación especulativa usando la propia cabeza de predicción del modelo para proponer tokens que el modelo verifica después. En contexto largo, la atención lee una muestra de tokens antiguos ponderada por peso en lugar de recorrer todos, con un aumento de pérdida medido de 0,0020 ± 0,0014 en prosa y 0,0010 ± 0,0009 en código. Además, incluye una técnica de reparación de caché tras ediciones en textos largos: una frase insertada a mitad de 126.000 tokens produce la primera respuesta en 3,9 segundos en lugar de 18 minutos, con un coste de hasta 0,8 MB de disco por token.
 
 ## Capacidades
 
-- Generación de texto: historias, respuestas conversacionales y prosa coherente en documentos largos.
-- Generación de código: HumanEval+ al 92,7 % con modo de razonamiento y 87,2 % sin él.
-- Lectura y comprensión de documentos extensos: 26 de 26 preguntas correctas tras 131.658 tokens de contexto.
-- Modo de razonamiento opcional con la opción `--effort medium` (etiquetas think), que multiplica por unas 2,5 veces la longitud de la respuesta (1.037 tokens de media frente a 423).
-- Decodificación especulativa integrada en el motor para aumentar tokens/s por pasada.
-- Ejecución sin GPU: diseñado para CPU con AVX2, AVX-512, AMX o Apple Silicon.
-- Soporte documentado de contexto largo de 131.072 tokens en Apple Silicon.
-- Capacidad multilingüe limitada al inglés según la model card.
-- No se documenta soporte de tool calling, agentes, visión ni audio.
+- Generación de texto en inglés (prosa, código y respuestas conversacionales).
+- Razonamiento con modo de pensamiento opcional (`--effort medium`), que amplía las respuestas a aproximadamente 2,5 veces la longitud sin pensar (1.037 tokens de media frente a 423 en HumanEval+).
+- Generación de código con soporte de thinking; también modo `--code`.
+- Razonamiento sobre documentos muy largos: probado con 131.658 tokens, con 26 de 26 preguntas respondidas correctamente.
+- Decodificación especulativa integrada (no requiere modelo auxiliar externo, usa la cabeza de predicción del propio modelo).
+- Reparación de caché tras edición de contexto largo (técnica opcional, con límites documentados).
+- No se documenta soporte de tool calling, function calling, visión, audio, agentes ni multilingüismo fuera del inglés.
 
 ## Casos de uso
 
-- Generación de prosa en servidores sin GPU: con 14-16 tokens/s en modo historia sobre cuatro núcleos de Xeon, el modelo permite ejecutar asistentes de escritura en infraestructura CPU convencional donde no hay aceleradores disponibles.
-- Generación de código en entornos sin tarjeta gráfica: el motor alcanza 20-26 tokens/s escribiendo código y evalúa HumanEval+ al 92,7 %, por lo que puede servir como copiloto local en estaciones de trabajo o en procesos CI/CD sin GPU.
-- Análisis de documentos largos (hasta 131.658 tokens): el modelo responde 26 de 26 preguntas sobre un documento de esa longitud, lo que permite resumen, extracción y QA sobre contratos, informes o bases de código extensas en una sola pasada.
-- Despliegue en Apple Silicon local: con 7,9 GB de memoria y 12,6-15,3 tokens/s de historia en M1 Max (y 9,0-9,4 tokens/s con 131.072 tokens de contexto en 11,4 GB), es adecuado para desarrollo y prototipado offline en portátiles.
-- Evaluación y benchmarking de cuantizaciones ternarias: el repositorio incluye scripts (`checks/speed.py` y pruebas HumanEval+/MBPP+/LiveCodeBench) que permiten reproducir las comparativas frente a llama.cpp y medir velocidad con AMX, AVX-512 o AVX2.
-- Investigación sobre motores de inferencia en CPU: la documentación detalla el método de decodificación especulativa y la atención muestreada en contexto lejano, sirviendo como referencia reproducible para estudiar cuantización ternaria y optimizaciones para procesadores con AMX.
-- Procesamiento de código en servidores de memoria compartida: el consumo de 8 GB de RAM (12,4 GB con 128K de contexto) permite atender tareas de generación de código en máquinas multiusuario sin dedicar GPU.
-- Aplicaciones de solo inglés: dado el soporte limitado a inglés, es adecuado para pipelines internos de documentación o código en un único idioma.
+- Asistente local de desarrollo en estaciones de trabajo sin GPU: el motor alcanza 20-26 tokens/s escribiendo código en un Xeon con AMX usando 4 núcleos virtuales, lo que permite completar código y explicar funciones en editor de forma interactiva.
+- Análisis de repositorios o documentos largos: con 131.658 tokens de contexto probados y 115-145 tokens/s en lectura, se puede cargar un documento extenso y hacer preguntas sobre él (26 de 26 aciertos en la prueba documentada).
+- Edición iterativa de textos largos: la reparación de caché evita reprocesar 126.000 tokens tras insertar una frase (3,9 s en lugar de 18 minutos), adecuada para pipelines de revisión de documentación técnica.
+- Despliegue en servidores sin acelerador: un Xeon con AVX-512 sin AMX alcanza 14-20 tokens/s en prosa y código, y con AVX2 (x86 desde 2013) 6,6-8,5 tokens/s antes de la optimización del 24 de diciembre (que multiplicó por 1,4-1,7).
+- Ejecución en portátiles Apple: un M1 Max con 8 hilos escribe prosa a 19,8 tokens/s y código a 22,6 tokens/s con 7,9 GB de memoria, suficiente para uso interactivo local.
+- Evaluación de modelos ternarios en investigación: permite medir calidad (HumanEval+, MBPP+, LiveCodeBench v6) y rendimiento de la cuantización ternaria en hardware commodity sin preparar infraestructura GPU.
+- Sistemas de bajo consumo energético: al consumir 6,6 GB de disco y 8 GB de RAM (12,4 GB con 128K de contexto), encaja en entornos de memoria limitada donde no hay presupuesto para VRAM.
 
 ## Benchmarks y rendimiento
 
-| Test | Motor CPU-LLMs | Publicado de referencia |
-|---|---|---|
-| HumanEval+, 164 problemas, con thinking | 92,7 % (rango 88-96) | Versión anterior, con thinking: 93,9 % |
-| HumanEval+, 164 problemas, sin thinking | 87,2 % (rango 81-92) | No encontrado |
-| MBPP+, 378 problemas, sin thinking | 76,2 % (rango 72-80) | Versión anterior, con thinking: 81,2 % |
-| LiveCodeBench v6, 40 problemas, con thinking (M1 Max) | 70,0 % (rango 55-82) | PrismML, todos los problemas: 83,0 %; original en 16 bits: 87,6 % |
-| GPQA Diamond, AIME 2026, IFBench | No ejecutados | PrismML con thinking: 87,7 / 94,2 / 71,0; original 16 bits: 90,5 / 94,6 / 71,0 |
-| Documento de 131.658 tokens | 26/26 preguntas correctas; 5/8 tareas de código resueltas con thinking | no disponible |
+| Test | Este motor | Publicado (referencia) |
+|---|---:|---:|
+| HumanEval+ (164 problemas, con thinking) | 92,7% (rango 88-96) | 93,9 (versión anterior, con thinking) |
+| HumanEval+ (sin thinking) | 87,2% (rango 81-92) | no encontrado |
+| MBPP+ (378 problemas, sin thinking) | 76,2% (rango 72-80) | 81,2 (versión anterior, con thinking) |
+| LiveCodeBench v6 (40 problemas, con thinking, M1 Max) | 70,0% (rango 55-82) | PrismML: 83,0 (todos los problemas); original 16-bit: 87,6 |
+| GPQA Diamond | no ejecutado | 87,7 (ternario PrismML, con thinking); 90,5 (16-bit) |
+| AIME 2026 | no ejecutado | 94,2 (ternario PrismML, con thinking); 94,6 (16-bit) |
+| IFBench | no ejecutado | 71,0 (ternario PrismML, con thinking); 71,0 (16-bit) |
 
-Rendimiento por máquina (tokens/s):
+Rendimiento medido en inferencia (tokens/s, un usuario):
 
-| Máquina | Historia | Código | Lectura |
-|---|---:|---:|---:|
-| Xeon, 4 núcleos virtuales con AMX, 16 GB | 14-16 | 20-26 | 115-145 |
-| llama.cpp (misma máquina, GGUF de 7,9 GB) | 2,3 | 2,3 | 4 |
-| Xeon sin AMX, AVX-512 | 14,3 | 20,2 | 36-42 |
-| Xeon sin AMX, AVX2 | 6,6 | 8,5 | 15 |
-| Apple M1 Max, 8 hilos, 7,9 GB | 19,8 | 22,6 | 63 |
-| Apple M1 Max, contexto 131.072 tokens, 11,4 GB | 9,0 | 9,4 | 81 minutos para leer el contexto |
+| Escenario | Este motor | llama.cpp (misma máquina) |
+|---|---:|---:|
+| Historia (Xeon AMX, 4 vCPU) | 14-16 | 2,3 |
+| Código (Xeon AMX, 4 vCPU) | 20-26 | 2,3 |
+| Lectura (Xeon AMX, 4 vCPU) | 115-145 | 4 |
+| Historia tras 131.658 tokens | 13,4 (rango 9-11 en historia, 13-23 en código) | no medido |
+| AVX-512 sin AMX (antes de optimización) | 14,3 / 20,2 / 36-42 | no medido |
+| AVX2 (antes de optimización) | 6,6 / 8,5 / 15 | no medido |
+| M1 Max (8 hilos) | 19,8 historia / 22,6 código / 63 lectura | no medido |
+
+Divergencia KL del motor frente a cómputo en 32 bits: 0,0003. Tras 131.072 tokens en M1 Max: 9,0 y 9,4 tokens/s en escritura, 11,4 GB de memoria y 81 minutos de lectura.
 
 ## Requisitos de hardware
 
-- Memoria RAM: 8 GB libres para uso normal y 12,4 GB para 128K de contexto; 11,4 GB en M1 Max con 131.072 tokens.
-- Disco: 6,6 GB, de los cuales 5,9 GB son el archivo de pesos descargado y convertido.
-- GPU: no requiere GPU; el repositorio no documenta requisitos de VRAM ni compatibilidad con GPU.
-- Cabe en cualquier CPU x86 con AVX2 (desde 2013), con mayor rendimiento en AVX-512 y AMX; en Apple Silicon (probado en M1 Max).
-- Sistemas operativos: Linux o macOS con procesador Apple; la primera conversión tras la descarga solo se probó en Linux.
-- Herramientas: compilador de C++, Python 3.9 o superior, `numpy` y `tokenizers`.
-- Opciones de despliegue: motor propio en C++ con scripts `setup.py`, `chat.py` y `checks/speed.py`; se compara con llama.cpp (2,3/4 tokens/s en la misma máquina).
-- Latencia y throughput: 14-26 tokens/s generando, 115-145 tokens/s leyendo y 13,4 tokens/s tras 131.658 tokens de contexto en Xeon con AMX; en M1 Max 19,8/22,6/63 y 9,0-9,4 tokens/s con contexto de 131K. Respuestas con thinking: 1.037 tokens de media a 12,7 tokens/s mientras el equipo tenía otra carga.
+- Memoria: 8 GB de RAM libre para uso normal; 12,4 GB para 128K de contexto; 11,4 GB medidos en M1 Max tras 131.072 tokens.
+- Disco: 6,6 GB (descarga de 5,9 GB y archivo convertido).
+- CPU: x86 con AVX2 (prácticamente cualquier x86 desde 2013) o AVX-512; mejor rendimiento con AMX (Xeon Sapphire Rapids y posteriores). También ARM Apple (probado en M1 Max).
+- Sistema operativo: Linux o macOS con procesador Apple. El primer comando tras la descarga solo se probó íntegramente en Linux.
+- Compilador C++ y Python 3.9 o superior con numpy y tokenizers.
+- No requiere GPU; no hay datos de VRAM porque el motor es exclusivamente CPU.
+- Despliegue: motor propio CPU-LLMs (repositorio GitHub de Lemonbuds); llama.cpp se usa como referencia comparativa y ejecuta el GGUF original de PrismML (7,9 GB).
+- Throughput: 14-16 tokens/s en prosa y 20-26 en código en Xeon con AMX; 6,6-8,5 en AVX2 antes de la optimización de diciembre; 1,4-1,7 veces más rápido tras ella. En horas de carga del servidor compartido el rendimiento baja aproximadamente un tercio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
+| Modelo / motor | Parámetros | Contexto | Rendimiento observado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ternary Bonsai 2.5 27B (motor CPU-LLMs) | 27B (ternario) | 131.658 tokens verificados | HumanEval+ 92,7 % con thinking; LiveCodeBench v6 70 % (40 problemas) | Apache 2.0 | Pesos en repositorio de PrismML; motor en GitHub |
-| Qwen 3.8 27B original en 16 bits | 27B | no disponible | LiveCodeBench v6 87,6 %; GPQA 90,5; AIME 94,6; IFBench 71,0 | no disponible en la información | HF de Qwen |
-| T-Qwen4 35B-A3B (motor CPU-LLMs) | 35B (A3B) | no disponible | 38-70 tokens/s en el mismo motor; el autor lo describe como más débil en código | no disponible | HF de Lemonbuds |
+| Ternary Bonsai 2.5 27B + CPU-LLMs (este) | 27B, ternario | ≥131K | 14-26 tokens/s (Xeon AMX); HumanEval+ 92,7 con thinking | Apache 2.0 | Repositorio GitHub de Lemonbuds + GGUF de PrismML |
+| Ternary Bonsai 2.5 27B GGUF + llama.cpp | 27B, ternario | ≥131K | 2,3-4 tokens/s en la misma máquina | Apache 2.0 | Hugging Face (PrismML) |
+| Qwen 3.8 27B original 16-bit | 27B, 16-bit | no disponible | LiveCodeBench 87,6; GPQA 90,5 | Apache 2.0 | Hugging Face (Qwen) |
+| T-Qwen4 35B-A3B + CPU-LLMs | 35B MoE | no disponible | 38-70 tokens/s; "más rápido y más débil en código" según la model card | no disponible en la información | Hugging Face (Lemonbuds) |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: debe descargar el GGUF de PrismML; el modelo no ha sido aprobado por PrismML ni por Qwen.
-- Limitado al inglés: la model card declara solo inglés como idioma soportado.
-- LiveCodeBench v6 con 40 problemas da un intervalo de confianza amplio (55-82 %); en 9 de 40 problemas el razonamiento se cortó a 28.000 tokens.
-- Riesgo de alucinación no evaluado con benchmarks específicos; GPQA, AIME e IFBench no se ejecutaron en este motor.
-- La atención aproximada en contexto lejano añade pérdida (0,0020 en prosa, 0,0010 en código); se advierte de posibles errores si un texto se repite en sincronía con los números aleatorios del muestreo, aunque se han aleatorizado.
-- Solo se probó Linux para la conversión inicial; no se midió ningún procesador de escritorio y Windows no se menciona.
-- El singleton de prueba con 1 usuario y "noche tranquila" pierde un tercio de rendimiento en horas de día en máquina compartida.
-- Licencia Apache 2.0 tanto para motor como para modelo, por lo que el uso comercial está permitido; la model card no incluye restricciones adicionales.
-- El ADN de la ficha no documenta arquitectura interna ni datos de entrenamiento, lo que limita la evaluación del modelo.
+- Esta página no contiene pesos: es solo el motor. Cualquier uso requiere descargar el GGUF de PrismML.
+- Ni PrismML ni Qwen han fabricado ni aprobado el motor; no hay aval oficial.
+- Idioma: únicamente inglés. No se documentan capacidades multilingües.
+- Sin soporte documentado de tool calling, function calling, visión, audio ni agentes.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual ni de calibración; GPQA Diamond, AIME 2026 e IFBench no se ejecutaron en este motor.
+- Calidad inferior a la referencia 16-bit en los benchmarks disponibles: LiveCodeBench v6 70,0% frente a 87,6% del original en 16 bits; MBPP+ 76,2% frente a 81,2% de la versión anterior con thinking.
+- Contexto largo aproximado: la atención muestrea tokens antiguos, con aumento de pérdida medido; la reparación de caché es una aproximación con límites documentados y consume hasta 0,8 MB de disco por token.
+- La decodificación especulativa interrumpe pensamientos a 28.000 tokens (ocurrió 9 veces en LiveCodeBench; 2 de esos problemas se resolvieron y 26 de los 31 restantes).
+- Solo se probó el flujo completo en Linux; en macOS y en otras configuraciones hay resultados parciales.
+- El rendimiento en servidores compartidos puede caer un tercio en horas de carga.
+- Licencia Apache 2.0 en motor y modelo: permite uso comercial con las obligaciones estándar de atribución y aviso de cambios; no se documentan restricciones adicionales.
+- El motor es un proyecto de autor individual (Lemonbuds) con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte no verificables.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Lemonbuds/Ternary-Bonsai-2.5-27B-CPU-LLMs
-- Pesos GGUF de Ternary Bonsai 2.5 27B (PrismML): https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Qwen 3.8 27B original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Motor CPU-LLMs en GitHub: https://github.com/Lemonbuds/CPU-llms
-- Detalles del motor ternario: https://github.com/Lemonbuds/CPU-llms/tree/main/engines/ternary
-- Resultados y condiciones: https://github.com/Lemonbuds/CPU-llms/blob/main/docs/results.md
-- Benchmarks en HF Datasets: https://huggingface.co/datasets/Lemonbuds/CPU-LLMs-Benchmarks
-- T-Qwen4 35B-A3B con el mismo motor: https://huggingface.co/Lemonbuds/T-Qwen4-35B-A3B-CPU-LLMs
+- Página de Hugging Face: https://huggingface.co/Lemonbuds/Ternary-Bonsai-2.5-27B-CPU-LLMs
+- Modelo GGUF de PrismML: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+- Modelo base Qwen 3.8 27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio del motor CPU-LLMs: https://github.com/Lemonbuds/CPU-llms
+- Motor ternario (método y comprobaciones): https://github.com/Lemonbuds/CPU-llms/tree/main/engines/ternary
+- Reparación de caché: https://github.com/Lemonbuds/CPU-llms/tree/main/engines/cache-repair
+- Resultados completos: https://github.com/Lemonbuds/CPU-llms/blob/main/docs/results.md
+- Benchmarks comparativos: https://huggingface.co/datasets/Lemonbuds/CPU-LLMs-Benchmarks
+- T-Qwen4 35B-A3B CPU-LLMs (modelo alternativo del mismo autor): https://huggingface.co/Lemonbuds/T-Qwen4-35B-A3B-CPU-LLMs
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

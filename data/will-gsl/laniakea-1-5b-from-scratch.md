@@ -1,103 +1,99 @@
 # WILL-GSL/Laniakea-1.5B-from-scratch
 
 ## Resumen
-Laniakea-1.5B es un modelo de lenguaje decoder-only de 1.513.627.776 parámetros entrenado desde cero por el usuario WILL-GSL, sin partir de ningún checkpoint preexistente. Se entrenó sobre 2 GPU A800 de 80 GB con 45.8B tokens (41.5B principales más 4.3B de anneal) y un tokenizador propio de 65k entradas, con enfoque «Chinese-first» y soporte de inglés. El checkpoint publicado es el final de la etapa SFT-10.2 (paso 6.000), exportado a un layout compatible con `Qwen3ForCausalLM` para que cargue con `transformers` estándar sin `trust_remote_code`.
 
-Su relevancia es doble: por un lado, documenta de forma auditable un entrenamiento completo desde inicialización aleatoria con presupuesto modesto (45.8B tokens, ~21.6k tok/s, 31% de MFU en 6ND); por otro, el autor publica una «regla de evaluación» interna congelada (tablero de 610 ítems, juez determinista `judge_v5`) y compara de forma explícita contra otras ramas de entrenamiento no redistribuidas. La ventana de contexto es de 4.096 tokens y la licencia es MIT.
+Laniakea-1.5B-from-scratch es un modelo de lenguaje decoder-only de 1.513.627.776 parámetros entrenado desde inicialización aleatoria por el autor WILL-GSL, con un enfoque *Chinese-first* y un tokenizador propio de 65k tokens. Se publica como research preview bajo licencia MIT en formato bfloat16 safetensors, con una ventana de contexto de 4.096 tokens y pesos organizados en el layout de `Qwen3ForCausalLM` envueltos por una implementación propia (`model_type: laniakea`) que exige `trust_remote_code=True`.
 
-Es un «research preview»: solo SFT, sin RLHF ni DPO, sin validación de red team y sin garantía de seguridad para producción. No incluye plantilla de chat; se usa como modelo de completado con formato `问：… / 答：`.
+El checkpoint alojado en el Hub es el SFT-10.2 final (paso 6.000 tras 307.680 filas de SFT en 6.000 pasos empaquetados), resultado de un preentrenamiento de 45,8B tokens (41,5B principales + 4,3B de anneal) ejecutado sobre 2 × A800 80GB a ~21,6k tok/s y 31% de MFU en precisión 6ND. No es un fine-tune de Qwen: todos los pesos provienen de inicialización aleatoria en el run de preentrenamiento de Laniakea.
 
-## Especificaciones técnicas
+Su relevancia radica en ser un ejercicio completo y auditable de entrenamiento from-scratch con informe técnico, repositorio de código y una "regla" de evaluación interna congelada (610 ítems `judge_v5`) que permite comparar brazos experimentales del mismo autor. No obstante, su punto de referencia no es un benchmark público estándar, sino un tablero interno, y el modelo no incluye RLHF, DPO, plantilla de chat ni validación de seguridad.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (layout compatible con Qwen3: RoPE, GQA, QK-norm, SwiGLU, RMSNorm, embeddings atados) |
-| Parámetros totales | 1.513.627.776 |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only con RoPE, GQA (16 cabezas de atención / 4 KV), QK-norm, RMSNorm, SwiGLU y embeddings atados; `hidden_size=2304`, 28 capas, `head_dim=144` |
+| Parametros totales | 1.513.627.776 (1,51B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantización | No disponible (el repo publica un único archivo en bfloat16; no se distribuyen cuantizaciones GGUF ni AWQ/GPTQ) |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Tipos de cuantizacion | No disponible (solo se publican pesos bfloat16 safetensors; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors en un único archivo, bfloat16, 3,0 GB de tamaño de repo |
-
-Detalles arquitectónicos adicionales: `hidden_size=2304`, 28 capas, 16 cabezas de atención y 4 cabezas KV (GQA), `head_dim=144`, dimensión intermedia SwiGLU de 5120, QK-norm, RoPE, RMSNorm y embeddings atados.
+| Formato de pesos | safetensors (un único archivo, bfloat16); repo de 3,0 GB |
 
 ## Arquitectura y entrenamiento
-El modelo sigue una arquitectura transformer decoder-only de tipo denso. La implementación original era PyTorch propio; la exportación publicada la mapea sobre `Qwen3ForCausalLM` (RoPE, GQA, QK-norm, SwiGLU, RMSNorm, embeddings atados, `head_dim=144`). La fidelidad de la exportación se verificó comparando logits con el checkpoint de origen: similitud por coseno de 0,999833 y diferencia máxima absoluta de 0,2923 sobre el mismo prompt.
 
-El preentrenamiento partió de inicialización aleatoria y consumió 45.8B tokens (41.5B en la fase principal y 4.3B en la fase de anneal) sobre 2 × A800 de 80 GB, a ~21.6k tok/s con un 31% de MFU en el modelo de 6ND. El checkpoint base se guardó en el paso 233.000 (45.81B tokens). El tokenizador es propio, de 65k entradas. Después se aplicó SFT-10.2 con 307.680 filas y 6.000 pasos empaquetados; no hubo RLHF ni DPO. La comparación por pérdida de logits indica que el export reproduce el comportamiento del checkpoint original, no que sea un modelo Qwen ni un fine-tune de Qwen: todos los pesos provienen de la inicialización aleatoria del entrenamiento de Laniakea.
+El modelo emplea una arquitectura transformer densa decoder-only de 1,51B parámetros con `hidden_size=2304`, 28 capas, 16 cabezas de atención con 4 cabezas KV (GQA), `head_dim=144`, SwiGLU con dimensión intermedia 5.120, RoPE, QK-norm, RMSNorm y embeddings atados. El tokenizador es propio, de 65k tokens. Los pesos se exportan en el layout de `Qwen3ForCausalLM` pero se cargan mediante las clases `LaniakeaConfig`/`LaniakeaForCausalLM` (`model_type: laniakea`), por lo que la carga requiere `trust_remote_code=True`; según la model card, los logits exportados coinciden con el checkpoint fuente con coseno 0,999833 y |Δ| máximo 0,2923.
+
+El preentrenamiento consumió 45,8B tokens (41,5B principales más 4,3B de anneal) sobre 2 × A800 80GB desde inicialización aleatoria, a ~21,6k tok/s y 31% de 6ND MFU, guardando la base en el paso 233.000 (45,81B tokens). Después se aplicó SFT-10.2 sobre 307.680 filas en 6.000 pasos empaquetados. No hubo RLHF ni DPO, y el autor indica explícitamente que no se realizó validación de red teaming. La evaluación se llevó a cabo con un tablero interno congelado de 610 ítems limpios en 12 dimensiones y una regla determinista `judge_v5`; el autor advierte que sus "reglas" no son intercambiables entre brazos experimentales (comparar el 334/610 de la regla `judge_v5` con el 361 del medidor semántico antiguo de V5 clean sería incorrecto).
 
 ## Capacidades
-- Generación de texto en chino e inglés, en formato de completado (no de chat conversacional).
-- Razonamiento: mejor rendimiento relativo en la dimensión de reasoning del tablero interno (17/47 frente a 14/47 en la rama V5 clean).
-- Agentes: es la dimensión donde mayor ganancia muestra frente a V5 clean (48/125 frente a 41/125).
-- Traducción: 22/30 frente a 20/30 en la misma regla de evaluación.
-- Conocimiento general: 67/87 en el tablero interno.
-- Código: capacidad limitada; 2/25 en el tablero interno (por debajo de V5 clean).
-- Sin soporte documentado de tool calling o function calling en el checkpoint publicado; el autor menciona experimentos de código y tool-calling en una rama distinta no redistribuida (V11 HardBench, 37/90 en HardBench v1).
-- Sin modo de razonamiento explícito, visión, audio ni plantilla de chat: el prompt recomendado es `问：<pregunta>\n答：`.
-- Multilingüismo limitado a chino e inglés.
+
+- Generación de texto en modo *completion* (sin plantilla de chat ni comportamiento de asistente).
+- Razonamiento y tareas agénticas: el autor indica que es el brazo recomendado para agentes, razonamiento intensivo y traducción, con mejoras dentro del mismo medidor frente a V5 clean (agente 48/125 vs 41/125; razonamiento 17/47 vs 14/47; traducción 22/30 vs 20/30).
+- Soporte multilingüe limitado a chino e inglés, con formato de pregunta/respuesta en chino (`问：…` / `答：`).
+- Generación en modo greedy, que es la configuración que el autor ha probado; los ajustes de muestreo no están calibrados.
+- No se documentan capacidades de visión, audio, tool calling nativo, function calling, modo thinking ni etiquetas think.
 
 ## Casos de uso
-- Completado de preguntas y respuestas en chino: el checkpoint está entrenado para completar prompts del tipo `问：… / 答：`, con decodificación greedy, lo que lo hace adecuado como base para tareas de respuesta corta en entornos de investigación.
-- Evaluación reproducible de métodos de entrenamiento desde cero: al publicar el checkpoint final de SFT junto con la regla de evaluación y las puntuaciones de las demás ramas, sirve como referencia para comparar pipelines de preentrenamiento y SFT con presupuestos de cómputo reducidos.
-- Investigación sobre tokenizadores propios de 65k entradas: el modelo permite estudiar el impacto de un vocabulario construido ad hoc frente a tokenizadores estándar en corpus chino-inglés.
-- Traducción chino-inglés en contextos de frase corta: la dimensión de translation del tablero interno es una de las que mejora en SFT-10.2, por lo que puede usarse en prototipos de traducción de longitud moderada con evaluación manual posterior.
-- Tareas agénticas experimentales en investigación: la ganancia más clara del checkpoint está en la dimensión de agentes; sirve como banco de pruebas de razonamiento multi-paso, siempre que se asuma ausencia de RLHF y de plantilla de chat.
-- Base para experimentos de cuantización e inferencia: con 1.51B parámetros y pesos en bfloat16, es un candidato cómodo para medir degradación de logits o perplejidad tras cuantizar a 8 o 4 bits, dado que el repositorio no distribuye cuantizaciones propias.
-- Docencia y reproducibilidad de arquitecturas modernas: el código y los documentos de auditoría permiten seguir, paso a paso, la correspondencia entre un transformer propio y un layout estándar de `transformers` sin `trust_remote_code`.
+
+- Evaluación comparativa interna de investigación: el checkpoint sirve como brazo de referencia (SFT-10.2) frente a los otros brazos no publicados del autor (V5 clean, V19 SFT-2, V11 HardBench, V7d) bajo una regla congelada de 610 ítems, permitiendo medir deltas por dimensión (agente, razonamiento, traducción) sin comparar tableros distintos.
+- Traducción zh↔en en pipelines de batch: el autor reporta su mejor resultado en la dimensión de traducción (22/30 frente a 20/30 del brazo V5), y el formato de completion con `问：…`/`答：` permite integrarlo en scripts de traducción por lotes sin plantilla de chat.
+- Reproducción de entrenamiento from-scratch: con el informe técnico y el repositorio de código como contexto, el checkpoint actúa como evidencia reproducible de un run completo de 45,8B tokens en 2 × A800, útil para calibrar presupuestos de cómputo, MFU y rendimiento de transformadores de ~1,5B.
+- Experimentos de confirmación de formato de prompt: al ser un modelo de completion sin chat template, sirve para estudiar cómo afectan los formatos `问：…\n答：` frente a instrucciones libres en modelos pequeños entrenados sin instrucciones, un escenario común al ajustar modelos zh-first.
+- Estudio de transferencia de layout entre arquitecturas: dado que los pesos se exportan en layout `Qwen3ForCausalLM` con un wrapper propio y el autor documenta un coseno de 0,999833 frente al checkpoint original, el modelo resulta útil para validar pipelines de conversión de pesos entre implementaciones PyTorch personalizadas y `transformers`.
+- Base de partida para proyectos de ajuste en chino de dominio restringido: la licencia MIT y los 4.096 tokens de contexto permiten usar el checkpoint como punto de partida para SFT adicional en tareas concretas (atención al cliente en chino, resúmenes técnicos), sin trabar el uso comercial por licencia, aunque con la salvedad de que no hay validación de seguridad ni RLHF.
 
 ## Benchmarks y rendimiento
-No hay resultados de benchmarks públicos estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos son de la «regla» de evaluación interna del autor, que no es intercambiable con otras:
 
-| Dimensión (tablero interno de 610 ítems, regla `judge_v5`) | SFT-10.2 final | V5 clean | Diferencia |
-|---|---|---|---|
-| Total | 334/610 (54,8%) | 330/610 | +4 |
-| Agentes | 48/125 | 41/125 | +7 |
-| Razonamiento | 17/47 | 14/47 | +3 |
-| Traducción | 22/30 | 20/30 | +2 |
-| Creatividad | 13/30 | 18/30 | −5 |
-| Código | 2/25 | 4/25 | −2 |
-| Seguridad | 35/49 | 37/49 | −2 |
-| Conocimiento | 67/87 | 69/87 | −2 |
-| EQ y dominio | empate | empate | 0 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta únicamente mediciones sobre tableros internos del autor, que se resumen a continuación por transparencia:
 
-Notas metodológicas del autor: la comparación emparejada da una discordancia de 54 frente a 50 y un McNemar exacto p = 0,769, es decir, una estimación puntual superior pero no una victoria estadísticamente concluyente. La fiabilidad de la regla se midió con un test-retest de Cohen κ = 0,990 (608/610 de acuerdo, ±2). La puntuación de V5 clean en la regla semántica antigua es 361, cifra que no debe compararse ni restarse con los 334 de la regla actual. Otras ramas del mismo entrenamiento, no publicadas, obtienen: V19 SFT-2 311/610; V11 HardBench 317/610 y HardBench v1 37/90; V7d con un juez de historias de 1,20/5.
+| Medidor (interno) | Resultado | Nota del autor |
+|---|---|---|
+| 610 clean board, regla `judge_v5` | 334/610 (54,8%) | Frente a V5 clean 330/610; McNemar exacto emparejado p = 0,769, sin significación estadística |
+| Agente (misma regla) | 48/125 | +7 frente a V5 clean (41/125) |
+| Razonamiento (misma regla) | 17/47 | +3 frente a V5 clean (14/47) |
+| Traducción (misma regla) | 22/30 | +2 frente a V5 clean (20/30) |
+| Discordancias emparejadas | 54 vs 50 | Frente a V5 clean |
+
+No hay datos MMLU, HumanEval, GSM8K ni equivalentes públicos. El autor advierte explícitamente que el medidor semántico antiguo (361 en V5 clean) y la regla `judge_v5` (334 en SFT-10.2) no son intercambiables ni restables entre sí.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en bfloat16: alrededor de 3 GB de pesos más la caché KV; con 4.096 tokens de contexto y GQA (4 cabezas KV, `head_dim=144`, 28 capas), la caché es pequeña, por lo que el uso total se mantiene en el orden de 3-4 GB.
-- GPU recomendadas: el autor reporta entrenamiento en 2 × A800 80 GB, pero para inferencia un solo acelerador de gama media es suficiente.
-- Cabe en GPU de consumo: sí. Una RTX 4090 (24 GB) permite ejecutarlo en bfloat16 con holgura y dejar espacio para batching; tarjetas de 8 GB también son suficientes en bfloat16 si se limita el contexto o el tamaño de lote.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `torch_dtype=torch.bfloat16` (configuración probada: torch 2.8.0, transformers 5.17.0, tokenizers 0.23.2, safetensors 0.8.0); el repositorio está marcado como compatible con text-generation-inference y endpoints compatibles. No se han publicado cuantizaciones GGUF, por lo que llama.cpp u Ollama requerirían generar los ficheros previamente.
-- Latencia y throughput estimados: no disponible para inferencia. El único dato de rendimiento publicado es el del entrenamiento: ~21.6k tok/s con 31% de MFU en 6ND sobre 2 × A800.
+
+- VRAM estimada para inferencia en bfloat16: en torno a 3 GB de pesos más los estados de activación; cabe en GPUs consumer con 8 GB o más, aunque no se publican mediciones de VRAM ni latencias concretas.
+- GPU recomendadas: el autor probó la carga e inferencia en A800 80GB; para uso práctico, cualquier GPU Ampere o posterior con soporte bfloat16 y suficiente VRAM (RTX 3090/4090, A10, L4, A100, H100).
+- No se reportan medidas de latencia ni throughput de inferencia. El único dato de rendimiento indicado es el del entrenamiento: ~21,6k tok/s y 31% 6ND MFU sobre 2 × A800.
+- Opciones de despliegue: carga directa con `transformers` 5.17.0 (`AutoModelForCausalLM` con `trust_remote_code=True`), `torch 2.8.0`, `tokenizers 0.23.2` y `safetensors 0.8.0`. No se documentan exportaciones a vLLM, llama.cpp, Ollama o TGI, y la necesidad de `trust_remote_code=True` con un config propio (`model_type: laniakea`) condiciona el soporte de esos motores.
+- Distribución del repositorio: 3,0 GB en un único archivo safetensors bfloat16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Laniakea-1.5B (SFT-10.2) | 1.513.627.776, denso | 4.096 | zh, en | MIT | Checkpoint único en HF, sin cuantizaciones |
-| V5 clean (misma familia) | no disponible | 4.096 (mismo preentrenamiento) | zh, en | no disponible | No publicado (host de entrenamiento, `.pt`) |
-| V19 SFT-2 (misma familia) | no disponible | 4.096 (mismo preentrenamiento) | zh, en | no disponible | No publicado; base de SFT con CPT de conocimiento |
-| V11 HardBench (misma familia) | no disponible | 4.096 (mismo preentrenamiento) | zh, en | no disponible | No publicado; orientado a código y tool calling |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad | Rendimiento público |
+|---|---|---|---|---|---|---|
+| Laniakea-1.5B (SFT-10.2) | 1,51B denso | 4.096 | zh, en | MIT | 1 checkpoint en HF, requiere `trust_remote_code` | No disponible (solo tablero interno 334/610) |
+| V5 clean (brazo interno del mismo autor) | ~1,5B (misma familia) | No disponible | zh, en | No publicada | No redistribuido (solo host de entrenamiento, `.pt`) | Tablero interno 330/610 con la misma regla |
+| V19 SFT-2 (brazo interno del mismo autor) | ~1,5B (misma familia) | No disponible | zh, en | No publicada | No redistribuido | Tablero interno 311/610 con la misma regla |
+| V11 HardBench (brazo interno del mismo autor) | ~1,5B (misma familia) | No disponible | zh, en | No publicada | No redistribuido | HardBench v1 37/90; 610 rule 317 |
 
-Comparativa frente a modelos externos del mismo tramo (1-2B parámetros, enfoque chino-inglés): no disponible, ya que la información proporcionada solo documenta las ramas internas de Laniakea y sus resultados en reglas de evaluación propias, no comparables con benchmarks públicos.
+No se dispone de una comparativa pública frente a modelos de terceros de ~1,5B (por ejemplo, familias Qwen, Gemma o SmolLM) en la información proporcionada; el autor solo compara contra sus propios brazos internos y advierte que los medidores no son intercambiables.
 
 ## Limitaciones y advertencias
-- Estado de «research preview»: solo SFT, sin RLHF ni DPO, sin validación de red team y sin garantía de seguridad en producción.
-- No incluye plantilla de chat: está pensado como modelo de completado (`问：… / 答：`). Comportarse como asistente convencional no está garantizado.
-- Comportamiento de generación: las pruebas se hicieron con decodificación greedy; no se han ajustado los parámetros de muestreo.
-- Riesgo de alucinación: es un modelo pequeño (1.51B) entrenado con 45.8B tokens; su puntuación en conocimiento es 67/87 y en código 2/25 dentro del tablero interno, y ambos caen respecto a la rama V5 clean.
-- Deterioro en creatividad, código y seguridad frente a otra rama del mismo entrenamiento (13/30 en creatividad frente a 18/30; 2/25 en código frente a 4/25; 35/49 en seguridad frente a 37/49).
-- Evaluación no estándar: las puntuaciones provienen de una regla interna de 610 ítems y no son comparables con MMLU, HumanEval, GSM8K ni con puntuaciones de otras reglas, incluida la «semántica antigua» del propio autor. La mejora sobre V5 clean no es estadísticamente significativa (p = 0,769).
-- Cobertura lingüística: solo chino e inglés; no se documenta soporte de castellano ni de otros idiomas.
-- Contexto: 4.096 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas sin resumen previo.
-- Licencia MIT: permite uso comercial y modificación con atribución y conservación del aviso de copyright; no obstante, la licencia no cubre la ausencia de garantías de seguridad ni su comportamiento en dominio público.
-- Sesgos conocidos: no disponibles; el autor no documenta análisis de sesgos.
-- Uso de `trust_remote_code=False`: gracias al layout Qwen3 nativo no hace falta código remoto, pero cualquier herramienta que asuma un `chat_template` o un formato de mensajes fallará previsiblemente.
+
+- Es un *research preview* entrenado únicamente con SFT: no hay RLHF, DPO, validación de red teaming ni garantías de seguridad en producción.
+- No incluye plantilla de chat (`chat_template`); es un checkpoint de completion. Fuera del formato `问：…\n答：` el comportamiento puede degradarse, y no debe esperarse un comportamiento de asistente general.
+- El formato de generación probado por el autor es greedy decoding; los ajustes de muestreo (temperatura, top-p) no están calibrados.
+- Riesgo de alucinación típico de un modelo de 1,5B entrenado con 45,8B tokens y sin etapa de alineación; el autor no documenta tasas de alucinación ni evalúa robustez.
+- Cobertura idiomática limitada a chino e inglés; no se documenta rendimiento en otros idiomas.
+- Ventana de contexto de 4.096 tokens, adecuada para tareas cortas pero insuficiente para documentos largos o conversaciones extendidas.
+- La carga exige `trust_remote_code=True` y un config `LaniakeaConfig` propio (`model_type: laniakea`), lo que implica ejecutar código del repositorio y reduce la compatibilidad con motores de inferencia estándar.
+- Licencia MIT: permite uso comercial sin restricciones específicas, pero el autor declara explícitamente la ausencia de garantía de seguridad en producción.
+- Los resultados reportados proceden de tableros internos del autor; no son comparables con benchmarks públicos ni con otros medidores internos, y la diferencia de +4 ítems frente a V5 clean no es estadísticamente significativa (p = 0,769).
+- Los demás brazos experimentales (V5 clean, V19 SFT-2, V11 HardBench, V7d) no están en este repositorio y, según la model card, no se redistribuyen.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/WILL-GSL/Laniakea-1.5B-from-scratch
+
+- Modelo en Hugging Face: https://huggingface.co/WILL-GSL/Laniakea-1.5B-from-scratch
+- Informe técnico (referenciado en el repo): technical-report.pdf
 - Repositorio de código de entrenamiento: https://github.com/Apple-TWININGS/Training-1.514B-transformer-from-scratch
 - Auditoría de SFT-10: https://github.com/Apple-TWININGS/Training-1.514B-transformer-from-scratch/blob/main/docs/audit/sft10-1-sft10-2-20261225.md
-- Informe técnico (PDF, referenciado en la model card): technical-report.pdf en el repositorio de HF
-- Ejemplo de inferencia (referenciado en la model card): inference_example.py en el repositorio de HF
+- Ejemplo de inferencia (referenciado en el repo): inference_example.py

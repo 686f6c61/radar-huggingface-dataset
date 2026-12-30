@@ -1,96 +1,97 @@
 # fazinahamed/Qwen4-35B-A3B-MSC-Unified
 
 ## Resumen
-Qwen4-35B-A3B-MSC-Unified es una distribucion comunitaria (no oficial) del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario fazinahamed el 15 de diciembre de 2026 y actualizada el 25 de diciembre de 2026 bajo la etiqueta de revision "Window 9.6". El repositorio empaqueta el modelo en formatos GGUF para ejecucion local en Linux, Windows nativo, macOS (MLX) y GPUs AMD (Vulkan/HIP), con el objetivo de permitir inferencia de un modelo de 56.376.690.560 parametros totales en hardware de consumo mediante un esquema de pesos divididos en dos ficheros: el modelo principal y una tabla de busqueda de expertos leida bajo demanda. Ademas incluye utilidades propias (HyperStream para Apple silicon, Relay para documentos largos con presupuesto de entrada fijo, y razonamiento matematico adaptativo) que no forman parte del modelo base.
 
-La relevancia de esta publicacion radica en que, pese a estar construida sobre un modelo grande de tipo mezcla de expertos, propone un diseno de despliegue orientado a maquinas con 12-16 GB de VRAM y a Apple silicon de 16 GB, con cifras medidas de 51,52 tokens/s en una RTX 3060 a 8K de contexto y 60,53-70,63 tokens/s en una A10G a 128K. La licencia heredada es Apache 2.0. No hay informacion sobre idiomas soportados, arquitectura del modelo base ni datos de entrenamiento en la informacion proporcionada.
+Mosaic Unified es una distribucion cuantizada y empaquetada del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) desarrollado originalmente por Qwen y adaptado por el usuario fazinahamed para ejecutarse en equipos locales modestos. El objetivo del proyecto no es crear un modelo nuevo, sino ofrecer una via practica para correr un MoE de 35B en PCs con 12 GB de VRAM o Macs de 16 GB de memoria unificada, combinando pesos GGUF con un backend propio (Mosaic) que reparte la carga entre GPU y RAM del sistema.
+
+La clave tecnica es la relacion parametros totales/activos del Qwen4-35B-A3B: aunque el modelo tiene decenas de miles de millones de parametros, solo activa aproximadamente 3B por token, lo que permite cargar las filas necesarias desde una tabla de consulta separada de 21,76 GB en lugar de mantener todos los pesos en memoria de video. Para la variante Apple silicon se ofrece un flujo MLX con streaming de pesos Q4 y un conjunto de pesos de 31,3 GB.
+
+El repositorio esta etiquetado como cuantizacion de Qwen/Qwen4-35B-A3B con licencia Apache 2.0, incluye artefactos GGUF (33,45 GB) y MLX, y se distribuye como una "release" versionada (window-9.6) con scripts de instalacion, comprobacion de integridad y servidor compatible con endpoints tipo OpenAI en localhost. Es relevante porque demuestra como un MoE grande puede ejecutarse en hardware de consumo con un esquema de memoria hifrido, algo que interesa a desarrolladores que quieren inferencia local sin GPU de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (el nombre del modelo sugiere mezcla de expertos, 35B activos de 56,4B totales, pero no se documenta la arquitectura) |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | No disponible |
-| Longitud de contexto | Configurable; se documentan ajustes de 4K, 8K, 32K y 128K segun hardware |
-| Tipos de cuantizacion | GGUF (con ficheros imatrix), MLX Q4 afín (affine Q4), pesos compactos Metal; no se detallan los niveles exactos disponibles |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer de mezcla de expertos (MoE), derivado de Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (metadatos Hub); el nombre comercial indica 35B |
+| Parametros activos | Aproximadamente 3B por token (segun la model card) |
+| Longitud de contexto | Configurable por script: 4K, 8K (valor por defecto en los ejemplos de la guia) |
+| Tipos de cuantizacion | GGUF cuantizado (imatrix), MLX Q4 con streaming de pesos; no se detallan los niveles exactos (Q4_K, Q5_K, etc.) |
+| Idiomas soportados | No disponible (el campo de idiomas del Hub esta vacio) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos ficheros: modelo principal y tabla de busqueda), MLX (separados) |
+| Formato de pesos | GGUF (33,45 GB), MLX (31,3 GB), mas scripts y binarios de backend |
 
 ## Arquitectura y entrenamiento
-No se documenta la arquitectura interna del modelo base Qwen4-35B-A3B en la informacion proporcionada. Los metadatos del Hub registran 56.376.690.560 parametros totales y el identificador "A3B" sugiere un modelo de mezcla de expertos con unos 3.000 millones de parametros activos, pero esto es una inferencia a partir del nombre y no un dato confirmado en la ficha.
 
-El autor no ofrece informacion sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO. Las innovaciones tecnicas descritas pertenecen al runtime de despliegue, no al entrenamiento: HyperStream procesa prompts largos capa a capa reutilizando pesos de expertos entre fragmentos de 128 filas, lo que segun el autor reduce las lecturas modeladas del fichero de expertos entre un 85% y un 87% al reproducir dos prompts de 8.192 tokens; la ventana 9.2 anade razonamiento matematico adaptativo (la aritmetica simple omite el modo de razonamiento y los problemas largos pueden consumir mas tokens); la 9.3 anade una cache CUDA de expertos para decodificacion en serie; la 9.4 introduce Relay, que sigue entidades entre registros de un documento UTF-8 y conserva los offsets de origen; y la 9.5-9.6 anaden un selector de pasajes entrenado y el seguimiento de nombres en archivos titulados grandes. El estudio de matematicas incluido no hallo mejora consistente, por lo que los pesos originales no se modificaron.
+El modelo subyacente es Qwen4-35B-A3B, un transformer MoE de Qwen en el que el total de parametros supera ampliamente los activos por token (del orden de 3B activos segun la model card). Mosaic Unified no reentrena el modelo: parte del checkpoint original y produce artefactos cuantizados. El autor menciona el uso de imatrix para la cuantizacion GGUF (importante en MoE porque permite asignar precision de forma desigual a expertos con distinta importancia).
+
+El componente tecnico propio del repositorio es el backend Mosaic, que en lugar de volcar todos los pesos en VRAM mantiene en GPU una parte y consulta en RAM las filas de expertos que necesita cada token desde una tabla de 21,76 GB. La guia tambien menciona soporte de "MTP" en las etiquetas (probablemente multi-token prediction) y un "expert cache" opcional que mejora el rendimiento en serial decode. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO en el modelo base.
 
 ## Capacidades
-- Generacion de texto conversacional multirrurno con decodificacion especulativa opcional (MTP) y verificacion de IDs de token.
-- Procesamiento de prompts largos: se han medido ejecuciones con 130.560 tokens de entrada en una A10G y ajustes de contexto de hasta 128K.
-- Razonamiento matematico adaptativo en el servidor GGUF: omite el razonamiento en operaciones simples y amplia el presupuesto de tokens en problemas largos.
-- Consulta de documentos largos mediante Relay, con presupuesto de entrada fijo, seguimiento de enlaces entre nombres y registros y conservacion de offsets de fuente.
-- Seleccion de pasajes relevantes en documentos con titulos (ventana 9.5) y comparacion de evidencias en archivos extensos (ventana 9.6).
-- Ejecucion multiplataforma: CUDA (Linux y Windows/WSL2), ROCm/HIP y Vulkan (AMD RDNA, Linux y Windows), Metal/MLX y modo compacto Metal en Apple silicon.
-- Compatibilidad con endpoints de tipo conversacional y flags experimentales desactivados por defecto.
-- No se documentan capacidades de vision, audio, tool calling, agentes multi-paso ni multilingue en la informacion proporcionada.
+
+- Generacion de texto conversacional en un servidor HTTP local compatible con endpoints.
+- Razonamiento y resolucion de problemas matematicos (la model card lo sugiere explicitamente).
+- Preguntas sobre archivos locales ("ask questions about your files"), con flujo de chat con documento en la variante MLX.
+- Modo MoE con activacion dispersa para reducir coste por token en hardware de consumo.
+- Decodificacion especulativa o multi-token prediction disponible en etiquetas (mtp), segun se desprende del nombre, sin detalles de implementacion en la informacion disponible.
+- Compatibilidad con backends CUDA, Vulkan y HIP/ROCm en Linux y Windows (experimental en AMD y Windows nativo).
+- Integracion con aplicaciones de chat locales mediante servidor en localhost.
 
 ## Casos de uso
-- Asistente local en estaciones de trabajo con RTX 3060 de 12 GB: el modelo cabe con contexto de 8K y entrega 51,52 tokens/s medidos, adecuado para chat privado sin dependencias de nube.
-- Analisis de contratos o documentacion extensa con Relay: el usuario formula preguntas sobre un documento UTF-8 con presupuesto de entrada fijo, el sistema sigue referencias entre nombres y conserva offsets de origen para auditar cada afirmacion; util cuando el documento excede el contexto del modelo.
-- Revision de codigo en un IDE en modo escritorio: el modo Desktop (descrito por el autor) reduce los presupuestos de memoria y descarga los pesos cuando estan inactivos, lo que permite convivir con un editor sin agotar la VRAM.
-- Servicio de chat en produccion sobre A10G a 128K: se midieron 60,53-70,63 tokens/s con entradas de 130.560 tokens, lo que encaja con asistentes que mantienen conversaciones muy largas y costosas de reindexar.
-- Auditoria de archivos titulados y comparativas documentales: el selector de pasajes entrenado y Relay 9.6 conservan sentencias junto a sus titulos y evidencias de ambos lados de una comparacion, adecuado para procesos legales o tecnicos con trazabilidad.
-- Despliegue off-line en Linux o Windows nativo sin WSL: el lanzador mosaic.cmd para Windows y las guias CUDA para Linux permiten montar el servidor en localhost con contexto corto (8K) en maquinas compartidas.
-- Prototipado en Apple silicon de 16 GB: HyperStream ejecuta chat de texto con pesos MLX Q4 entre 8 y 20 tokens/s estimados a 4K-8K, suficiente para pruebas de investigador sobre portatiles M4.
-- Servidores AMD RDNA: con builds experimentales Vulkan o HIP se puede arrancar a 8K de contexto, aunque no hay benchmarks de dispositivo; util para equipos con GPUs AMD no soportadas por CUDA.
+
+- Asistente de preguntas sobre documentacion local: el backend permite lanzar un servidor en localhost y consultar archivos propios; el flujo "relay" de la variante MLX arranca chat con un documento como contexto.
+- Razonamiento matematico asistido en escritorio: el modelo esta orientado a resolver problemas de matematicas y el reparto GPU/RAM permite usarlo en portatiles con GPU de 8-12 GB.
+- Desarrollo con agentes de codigo locales: el endpoint HTTP permite conectar IDEs y agentes que invocan el modelo sin enviar datos a la nube.
+- Prototipado de aplicaciones MoE en investigacion: sirve como banco de pruebas para medir impacto de offload GPU/RAM y caches de expertos en un MoE de ~35B.
+- Inferencia en Mac con memoria unificada: la variante MLX con streaming Q4 reduce el requisito a 16 GB de memoria unificada, util para desarrolladores en Apple silicon.
+- Servicio interno de chat sin GPU dedicada: un equipo con RTX 3060 de 12 GB y 32 GB de RAM puede servir el modelo en local como alternativa a APIs de pago.
+- Experimentacion con backends AMD: el soporte Vulkan/HIP permite probar el modelo en GPUs RDNA en Linux, algo poco comun en modelos de este tamano.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo publica medidas de rendimiento del runtime:
 
-| Hardware | Contexto | Tokens/s (decodificacion) | Base de la medida |
-|---|---:|---:|---|
-| GTX 1050 Ti (4 GB) | 4K | 2-8 | Estimacion con offload a CPU |
-| RTX 3060 (12 GB) | 8K | 51,52 | Medido con seis prompts de 49-65 tokens |
-| RTX 3060 (12 GB) | 128K | 43,30 | Medido con 6.144 tokens de entrada |
-| RTX 5060 Ti (16 GB) | 32K | 122,8-142,3 | Informe de comunidad, 34-3.729 tokens de entrada; ejecucion de codigo separada a 165,7 |
-| A10G | 128K | 60,53-70,63 | Medido con 130.560 tokens de entrada en tres perfiles |
-| M4 Air (16 GB, Metal compacto) | 8K | 20-35 | Estimacion a partir de un informe de propietario |
-| M4 Air (16 GB, MLX Q4 en streaming) | 4K-8K | 8-20 | Estimacion de baja confianza |
-| AMD RDNA | 8K o mas | No disponible | Sin benchmark de dispositivo |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si reporta una medicion de velocidad en un equipo concreto:
+
+| Configuracion | Metrica | Resultado |
+|---|---|---|
+| RTX 3060 12 GB VRAM + 32 GB RAM | Velocidad mediana de generacion (sin cache de expertos) | 35,24 tokens/s |
+| RTX 3060 12 GB VRAM + 32 GB RAM | Velocidad mediana con expert cache (serial decode) | 48,80 tokens/s |
+| Mismo equipo | Fidelidad de respuestas | 8 de 8 respuestas de 100 tokens coincidieron exactamente con el baseline serial |
 
 ## Requisitos de hardware
-- VRAM minima practica: 4 GB en configuracion "small" con offload a CPU y borrador desactivado; se recomienda 4K de contexto en GPUs de 4 GB. El tamano del repositorio es de 33,5 GB, por lo que se necesita espacio en disco equivalente o superior (el autor recomienda 40 GB libres en macOS).
-- GPU recomendadas segun datos del autor: RTX 3060 de 12 GB (51,52 tokens/s a 8K), RTX 5060 Ti de 16 GB (122,8-142,3 tokens/s a 32K), A10G (60,53-70,63 tokens/s a 128K). La GTX 1050 Ti funciona con 2-8 tokens/s en 4K con offload.
-- GPU de consumo compatibles: RTX 3060 de 12 GB y RTX 5060 Ti de 16 GB con cifras medidas; el modelo cabe en tarjetas de 4-6 GB solo recurriendo a offload a CPU.
-- Apple silicon: M4 Air de 16 GB con Metal compacto (20-35 tokens/s estimados a 8K) o con MLX Q4 en streaming (8-20 tokens/s estimados a 4K-8K). Se recomienda Python arm64 nativo 3.11 o 3.12, Git y Xcode Command Line Tools.
-- AMD RDNA: arranque recomendado a 8K con builds experimentales Vulkan o HIP; sin benchmarks de dispositivo.
-- Opciones de despliegue: servidor GGUF propio del proyecto con lanzadores CUDA, mosaic.cmd para Windows nativo y modo escritorio; HyperStream y motor "air" para Apple silicon con MLX; no se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: solo se publican las cifras de decodificacion de la tabla anterior; no se documentan latencias de prefill ni tiempos hasta primer token.
+
+- VRAM: 12 GB recomendado en NVIDIA con 32 GB de RAM del sistema; hay un perfil "small" para GPUs de 4-6 GB con offload a CPU y contexto de 4K y drafting desactivado.
+- Disco: 40 GB libres recomendados; los pesos GGUF ocupan 33,45 GB y los MLX 31,3 GB.
+- Memoria unificada: Apple silicon con 16 GB como minimo para la variante MLX con streaming Q4.
+- GPUs mencionadas: NVIDIA con CUDA (Linux/WSL2), AMD RDNA con Vulkan o HIP, Apple silicon con Metal/MLX; Windows nativo aun esta pendiente de validacion.
+- Opciones de despliegue: backend Mosaic sobre llama.cpp (llama-server), servidor local en http://127.0.0.1:8080, flujo MLX HyperStream en Mac, y scripts propios (mosaic.sh y mosaic.cmd) para planificacion, compilacion, descarga y verificacion.
+- Throughput: 35,24 a 48,80 tokens/s en RTX 3060 segun la model card; no se publica latencia ni throughput para otras configuraciones.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Notas |
+
+| Modelo | Parametros totales/activos | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MSC-Unified | 56.376.690.560 | Hasta 128K en entornos medidos | Apache 2.0 | Hugging Face, runtime propio multiplataforma | Distribucion comunitaria con GGUF, MLX, Vulkan, ROCm |
-| Qwen/Qwen4-35B-A3B | No disponible | No disponible | No disponible | Hugging Face | Modelo base oficial; sin datos adicionales en la informacion proporcionada |
-| Otras alternativas | No disponible | No disponible | No disponible | No disponible | No se identifican modelos comparables con datos en la informacion suministrada |
+| Mosaic Unified (Qwen4-35B-A3B cuantizado) | ~35-56B totales / ~3B activos | 4K-8K configurable | GGUF, MLX | Apache 2.0 | Backend propio con offload GPU/RAM y cache de expertos |
+| Qwen/Qwen4-35B-A3B (base) | ~35B / ~3B activos | No disponible en esta ficha | Safetensors originales (previsible) | Apache 2.0 | Modelo de referencia sin cuantizacion ni scripts de despliegue local |
+| Alternativas MoE de tamano similar | No disponible | No disponible | No disponible | No disponible | No hay datos suficientes en la informacion proporcionada para una comparativa fiable |
 
 ## Limitaciones y advertencias
-- La ficha no documenta sesgos conocidos ni evaluaciones de seguridad del modelo base.
-- Riesgo de alucinacion no cuantificado; las utilidades Relay y el selector de pasajes devuelven segmentos del documento, pero no verifican la correccion semantica de la respuesta.
-- No se informa de los idiomas soportados; no se puede asumir un rendimiento fiable en castellano sin una evaluacion propia.
-- La licencia Apache 2.0 permite uso comercial, pero la publicacion es no oficial y el autor no ofrece garantias sobre los pesos; conviene contrastar los checksums disponibles, que segun el propio autor verifican solo la integridad de la descarga.
-- El autor advierte de que un ZIP antiguo para macOS fue marcado como inseguro por Hugging Face y no debe abrirse; hay que usar la revision actual con ficheros fuente individuales y selector JSON.
-- Las medidas de rendimiento de M4 Air son estimaciones (una de ellas de baja confianza) y las de AMD RDNA no existen todavia; los flags experimentales CUDA, Vulkan y ROCm no deben activarse en produccion segun la guia.
-- El estudio matematico del proyecto no encontro mejoras consistentes, por lo que no se esperan ganancias en tareas de matematicas frente a los pesos originales.
-- Las cifras de A10G y de la serie RTX provienen de prompts relativamente cortos en algunos casos; el rendimiento a contextos muy largos puede degradarse por el esquema de lectura bajo demanda de la tabla de expertos.
+
+- Es una cuantizacion de un modelo ajeno: la calidad final depende del esquema de cuantizacion y del modelo base, y puede degradarse respecto al checkpoint original.
+- Los metadatos del Hub indican 56.376.690.560 parametros totales, mientras que el nombre del proyecto habla de 35B; el autor no explica la discrepancia en la informacion disponible.
+- El soporte en Windows nativo esta pendiente de pruebas segun la model card; AMD es experimental.
+- El contexto practico recomendado es de 8K (o 4K en GPUs pequenas), muy por debajo de los modelos actuales de contexto largo.
+- No se declaran idiomas soportados, por lo que la cobertura multilingue es desconocida y probablemente heredada del Qwen4 base.
+- Riesgo de alucinacion heredado del modelo base; el sistema no incluye verificacion factual.
+- La model card advierte que un ZIP antigua para Mac estaba marcado como inseguro por Hugging Face y recomienda no abrirlo; conviene usar las descargas por fichero individual con comprobacion SHA256.
+- Los scripts de instalacion ejecutan codigo de terceros y compilan backends; revisar antes de ejecutar en entornos sensibles.
+- Licencia Apache 2.0 con atribucion al proyecto Qwen; conviene conservar los avisos de licencia al redistribuir.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/fazinahamed/Qwen4-35B-A3B-MSC-Unified
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Guia de rendimiento por dispositivo (ruta relativa en el repo): evidence/device-guide.md
-- Benchmarks de razonamiento (ruta relativa): evidence/effort/README.md
-- Guia de instalacion y Relay (ruta relativa): GUIDE.md
-- Builds portables Vulkan/HIP (ruta relativa): PORTABLE.md
-- HyperStream para Apple silicon (ruta relativa): mlx/HYPERSTREAM.md
-- Modo escritorio (ruta relativa): DESKTOP.md
-- Cache CUDA de expertos (ruta relativa): multicast/README.md
-- Comparativa Relay 9.5 y 9.6 (rutas relativas): evidence/relay/README.md, evidence/relay95/README.md, evidence/relay96/README.md
+- Guia de instalacion (GUIDE.md) y guia portable (PORTABLE.md) referenciadas en la model card dentro del propio repositorio
+- Documentacion HyperStream para Apple silicon (mlx/HYPERSTREAM.md) dentro del repositorio
+- Documentacion del expert cache (multicast/README.md) dentro del repositorio
+- Binarios de llama.cpp para Windows: https://github.com/ggml-org/llama.cpp/releases
+- CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/en/guides/cli

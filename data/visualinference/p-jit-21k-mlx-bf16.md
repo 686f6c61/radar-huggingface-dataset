@@ -2,106 +2,104 @@
 
 ## Resumen
 
-P-JiT 21K es un modelo de generación de imágenes a partir de texto (text-to-image) desarrollado por Linum Inc. que emplea una arquitectura DiT (Diffusion Transformer) de 2.180 millones de parámetros que opera directamente en espacio de píxeles, sin un autoencoder latente intermedio. Esta ficha describe la exportación a MLX en precisión bf16 realizada por el usuario VisualInference, pensada para ejecución nativa en Apple Silicon. Incluye el codificador de texto Qwen3.5-4B recortado a los 28 bloques que el modelo consume efectivamente, junto con el tokenizador y los embeddings de tokens en bf16.
+P-JiT 21K MLX (bf16) es una conversion a MLX del modelo de difusion P-JiT 21K de Linum, un DiT (Diffusion Transformer) de generacion de imagen a partir de texto que opera en el espacio de pixeles en lugar de en un espacio latente comprimido. El modelo base, Linum-AI/pjit-21k, tiene 2.180 millones de parametros y se distribuye junto con un codificador de texto Qwen3.5-4B recortado a los 28 bloques que el DiT lee realmente. La conversion la firma VisualInference y anade el runner pjit-mlx, orientado a Apple Silicon.
 
-La relevancia de esta conversión es práctica: permite ejecutar el modelo en hardware de consumo de Apple con una huella de memoria notablemente inferior a la alternativa PyTorch sobre MPS. Según los datos del autor, una imagen de 1152x864 en 50 pasos tarda 72 segundos en un M4 Pro con un pico de 6,4 GB de memoria, frente a 139 segundos y 14,9 GB con PyTorch sobre MPS. El repositorio ocupa 11,9 GB, frente a los 18,0 GB de la versión PyTorch.
+La relevancia practica de esta version es que permite ejecutar un modelo de difusion de 2,18B en hardware de consumo con memoria unificada de Apple, manteniendo paridad de semilla con las imagenes publicadas por Linum sobre H100. Segun la model card, una imagen de 1152x864 a 50 pasos tarda 72 s en un M4 Pro con un pico de 6,7 GB de memoria del proceso (5,6 GB con `--low-memory`), frente a 139 s y 14,9 GB con PyTorch sobre MPS.
 
-El modelo está publicado bajo licencia Apache-2.0 tanto en sus pesos como en el codificador de texto y en la propia conversión. Está orientado a la generación de imágenes fotorrealistas a partir de descripciones densas, y no soporta renderizado de texto ni escenas con figuras de cuerpo completo o multitudes, limitaciones heredadas del modelo base.
+El repo ocupa 11,9 GB e incluye el DiT en bf16, el codificador de texto en bf16 con su tokenizador y un manifiesto `config.json` de pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) en espacio de píxeles, con codificador de texto Qwen3.5-4B recortado a 28 bloques |
-| Parametros totales | 2,18 mil millones (DiT) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bf16 (esta exportación); el runner dispone además de un tier de 8 bits |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (pesos de Linum Inc., Qwen3.5-4B de Alibaba Cloud y conversión) |
-| Formato de pesos | safetensors (MLX), con `config.json` y bloque `pjit_mlx` de metadatos |
+| Arquitectura | DiT (Diffusion Transformer) en espacio de pixeles, con codificador de texto Qwen3.5-4B recortado a 28 bloques |
+| Parametros totales | 2,18B en el DiT; el codificador de texto Qwen3.5-4B se distribuye aparte, recortado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (capsiones densas de 50-80 palabras segun la model card) |
+| Tipos de cuantizacion | bf16 (esta version); la documentacion del runner menciona tambien un tier de 8 bits |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (pesos P-JiT, Qwen3.5-4B, conversion y runner) |
+| Formato de pesos | safetensors (MLX), con `embed_tokens.safetensors` separado para el embedding en bf16 |
+| Libreria / runtime | mlx (Apple Silicon); runner pjit-mlx |
+| Pipeline | text-to-image (difusion, espacio de pixeles) |
+| Tamano del repo | 11,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Diffusion Transformer (DiT) que difunde directamente en espacio de píxeles, es decir, sin un VAE que comprima la imagen a un espacio latente. Esta elección implica que el modelo procesa representaciones de alta dimensionalidad en cada paso de muestreo, lo que explica el tamaño relativamente contenido de parámetros (2,18B) frente a otros modelos de difusión latente. El condicionamiento textual proviene de Qwen3.5-4B, del que se conservan únicamente los bloques 0 a 27, que son los que el DiT lee durante la inferencia.
+El modelo es un Diffusion Transformer puro que predice en espacio de pixeles, sin VAE ni codificador latente. Se acompaña de un Qwen3.5-4B utilizado como codificador de capsiones, del que solo se conservan los bloques 0-27 porque el DiT no lee el resto; el embedding de tokens se guarda en un safetensors aparte que se lee fila a fila mediante memory map. Segun la model card, el entrenamiento se hizo con capsiones densas de 50 a 80 palabras. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card del autor original tampoco detalla estos extremos en la información proporcionada. La innovación técnica destacable de esta exportación concreta es la fidelidad numérica: en fp32, el DiT y el codificador de texto en MLX coinciden con la referencia PyTorch con un error relativo de aproximadamente 3e-6; una ejecución completa de 50 pasos en fp32 reproduce el sampler de referencia en el 99,5 % de los píxeles, con el resto dentro de 1/255. En bf16, el modelo se sitúa en el propio ruido de redondeo bf16 de la referencia y reproduce las imágenes de la galería de Linum a partir de sus prompts y semillas publicados (15 probados, todos la misma imagen, PSNR mediano de 35 dB frente a los originales AVIF), replicando exactamente el muestreo de ruido del H100 SXM.
+La innovacion de esta version es la fidelidad de la conversion. En fp32, el DiT y el codificador de texto en MLX coinciden con la referencia de PyTorch con un error relativo de aproximadamente 3e-6; una pasada completa de 50 pasos en fp32 iguala al sampler de referencia en el 99,5 % de los pixeles, con el 0,5 % restante dentro de 1/255. En bf16 el error esta dentro del propio ruido de redondeo bf16 de la referencia. La capa bf16 reproduce las imagenes de la galeria de Linum a partir de prompt y semilla publicados (15 probados, todos la misma imagen, PSNR mediana de 35 dB frente a los originales AVIF), lo que implica reproducir exactamente el sorteo de ruido del H100 SXM. El tier de 8 bits desvia algo mas la primera prediccion: la mayoria de semillas siguen dando la imagen de galeria, pero prompts sensibles pueden divergir.
 
 ## Capacidades
 
-- Generación de imágenes fotorrealistas a partir de descripciones textuales densas de 50-80 palabras.
-- Condicionamiento textual mediante un codificador Qwen3.5-4B truncado a 28 bloques.
-- Reproducibilidad determinista: con la misma semilla y prompt, reproduce las imágenes de referencia de la galería de Linum.
-- Ejecución nativa en Apple Silicon mediante MLX, con menor huella de memoria que PyTorch sobre MPS.
-- Muestreo configurable en número de pasos (el ejemplo de referencia usa 50 pasos) y relación de aspecto (el ejemplo usa 4:3).
-- No soporta renderizado de texto en las imágenes generadas.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No dispone de modo de razonamiento (thinking mode), visión de entrada ni audio.
+- Generacion de imagenes a partir de texto (text-to-image) en espacio de pixeles, con resoluciones y relaciones de aspecto configurables desde el runner (por ejemplo `--aspect 4:3`).
+- Generacion determinista por semilla, con paridad frente a las imagenes de referencia de Linum en el tier bf16.
+- Ejecucion nativa en Apple Silicon mediante MLX, con modo `--low-memory` que evalua el DiT bloque a bloque y limita la cache de buffers de MLX sin cambiar los pixeles resultantes.
+- Control de pasos de difusion (50 pasos en las cifras publicadas).
+- No hay soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, vision de entrada, audio ni thinking mode: el modelo es exclusivamente generativo de imagen.
+- Capacidades multilingues de prompt: no disponibles (la model card no documenta idiomas; el codificador de texto es Qwen3.5, pero no se especifica cobertura).
 
 ## Casos de uso
 
-- Generación de ilustraciones para prototipos de producto: el modelo produce imágenes fotorrealistas a partir de descripciones densas, adecuado para maquetas rápidas en un Mac con Apple Silicon sin necesidad de GPU dedicada.
-- Retratos y cabezas y hombros: el ejemplo oficial de la model card es un retrato de medio cuerpo, un tipo de composición en el que el modelo rinde bien según las pruebas de la galería.
-- Reproducción de resultados de investigación: al replicar exactamente el muestreo de ruido del H100 SXM y las imágenes de la galería con PSNR mediano de 35 dB, sirve para verificar pipelines de difusión en espacio de píxeles en local.
-- Desarrollo y depuración de runners MLX: la paridad numérica con PyTorch (error relativo ~3e-6 en fp32) lo convierte en referencia para validar implementaciones de DiT en MLX.
-- Generación por lotes en estaciones de trabajo Apple: con 6,4 GB de pico de memoria en un M4 Pro, permite ejecutar varias generaciones en paralelo o mantener el modelo cargado junto a otras herramientas.
-- Creación de fondos y escenas de paisaje: descripciones como campos de hierba desenfocados o escenas al aire libre, dentro de las composiciones que el modelo maneja con soltura.
-- Evaluación comparativa de precisión (bf16 frente a 8 bits): el runner permite alternar tiers y observar cuándo las semillas sensibles divergen de la imagen de referencia.
+- Prototipado de arte conceptual en local: un desarrollador que trabaje en un Mac puede generar imagenes a 1152x864 en aproximadamente 72 s por imagen con memoria unificada, sin depender de API externas ni de GPUs en la nube.
+- Reproduccion de resultados de investigacion: como el tier bf16 reproduce la galeria de Linum con su prompt y semilla, sirve para replicar figuras comparativas y experimentos publicados con un hardware asequible.
+- Evaluacion de fallos del modelo en pipelines de benchmarking: la ausencia de renderizado de texto y los problemas con figuras de cuerpo entero y multitudes permiten diseñar pruebas de estres concretas para evaluar tecnicas de postprocesado o de nuevo modelo.
+- Generacion de imagenes para pipelines de datos sinteticos: con generacion por semilla y salida determinista, se pueden producir conjuntos de imagenes reproducibles para entrenar o validar clasificadores, siempre que las limitaciones sobre texto y multitudes no afecten a la tarea.
+- Estudio de la difusion en espacio de pixeles: al no haber VAE, la salida es directamente la imagen final, lo que simplifica el analisis de la dinamica de difusion y de la prediccion paso a paso.
+- Demos integradas en aplicaciones de escritorio para macOS: el runner pjit-mlx se instala con `pip` y expone flags de tier, semillas y aspecto, lo que permite integrarlo en herramientas de escritorio local y en scripts de generacion por lotes.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos cuantitativos disponibles son los de rendimiento en hardware Apple, no benchmarks de calidad de imagen estándar.
+La model card no publica benchmarks academicos (FID, CLIP score, MMLU o similares). Los unicos datos cuantitativos disponibles son de exactitud frente a la referencia y de rendimiento en Apple Silicon:
 
-| Metrica (M4 Pro, 1152x864, 50 pasos) | Esta exportacion (MLX bf16) | PyTorch sobre MPS |
+| Metrica | bf16 MLX (M4 Pro) | PyTorch MPS (M4 Pro) |
 |---|---|---|
-| Tiempo total | 72 s | 139 s |
-| Memoria pico | 6,4 GB | 14,9 GB |
-| Tamano de descarga | 11,9 GB | 18,0 GB |
+| Tiempo total, 1152x864, 50 pasos | 72 s | 139 s |
+| Memoria pico del proceso | 6,7 GB (5,6 GB con `--low-memory`) | 14,9 GB |
+| Descarga | 11,9 GB | 18,0 GB |
 
-| Metrica de fidelidad | Valor |
+| Metrica de exactitud | Valor |
 |---|---|
 | Error relativo MLX fp32 frente a PyTorch | ~3e-6 |
-| Coincidencia de píxeles en 50 pasos fp32 | 99,5 % (resto dentro de 1/255) |
-| PSNR mediano frente a originales AVIF (bf16, 15 semillas) | 35 dB |
-
-No se han publicado resultados de benchmarks estándar de generación de imágenes (FID, CLIP score, etc.) en la información disponible.
+| Coincidencia de pixeles, 50 pasos fp32 | 99,5 % exactos, resto a 1/255 |
+| Paridad con galeria de Linum (15 prompts/semillas, bf16) | 15/15 misma imagen; PSNR mediana 35 dB |
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 6,4 GB de pico en un M4 Pro para una imagen de 1152x864 en 50 pasos (tier bf16).
-- GPU recomendadas: Apple Silicon (M4 Pro verificado por el autor); el modelo está exportado específicamente para MLX y Apple Silicon.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos 8 GB de memoria unificada; el pico medido de 6,4 GB deja margen ajustado en configuraciones de 8 GB.
-- Opciones de despliegue: runner `pjit-mlx` (instalable con `pip install git+https://github.com/felix-ab/pjit-mlx`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 72 segundos por imagen de 1152x864 en 50 pasos en un M4 Pro; el rendimiento en otros chips Apple no está documentado.
-- Descarga: 11,9 GB para el tier bf16; el runner descarga el repositorio en el primer uso con `--tier bf16`.
+- VRAM/memoria: pico de 6,7 GB de memoria fisica del proceso en un M4 Pro para 1152x864 a 50 pasos; 5,6 GB con `--low-memory`.
+- Hardware objetivo: Apple Silicon con memoria unificada, segun la model card, probado en M4 Pro y ejecutado tambien en un Mac mini.
+- GPU compatibles: solo Apple Silicon mediante MLX; no es ejecutable directamente en CUDA con este repo.
+- Cabe en hardware de consumo: si, en Macs con al menos 8 GB de memoria unificada segun las cifras de 5,6-6,7 GB por proceso (margen adicional necesario para el sistema operativo).
+- Opciones de despliegue: runner `pjit-mlx` (`pip install git+https://github.com/felix-ab/pjit-mlx`), descarga automatica del tier con `--tier bf16` o uso de copia local con `--dit` y `--text-encoder`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato MLX.
+- Latencia y throughput: 72 s por imagen 1152x864 a 50 pasos en M4 Pro; no se publica throughput para lote ni para otras resoluciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Espacio de difusion | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| P-JiT 21K (esta exportacion MLX) | 2,18B (DiT) + Qwen3.5-4B truncado | Pixel space | No disponible | Apache-2.0 | Hugging Face, MLX |
-| P-JiT 21K (original, Linum-AI/pjit-21k) | 2,18B (DiT) | Pixel space | No disponible | Apache-2.0 | Hugging Face, PyTorch |
-| PyTorch sobre MPS (misma familia) | 2,18B (DiT) | Pixel space | No disponible | Apache-2.0 | Ejecucion local en Apple Silicon |
+No se han incluido en la informacion proporcionada resultados comparativos con otros modelos de difusion. Los unicos puntos de comparacion disponibles son la propia referencia de Linum y la ejecucion con PyTorch sobre MPS del mismo modelo:
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (DiT en espacio de píxeles de tamaño similar) en la documentación proporcionada.
+| Aspecto | P-JiT-21K-MLX-bf16 | P-JiT 21K PyTorch (MPS) | Linum P-JiT 21K en H100 |
+|---|---|---|---|
+| Parametros del DiT | 2,18B | 2,18B | 2,18B |
+| Extension | MLX safetensors | PyTorch | referencia original |
+| Tiempo, 1152x864, 50 pasos | 72 s (M4 Pro) | 139 s (M4 Pro) | no disponible |
+| Memoria pico | 6,7 GB (5,6 GB low-memory) | 14,9 GB | no disponible |
+| Paridad de salida | Reproduce la galeria | referencia equivalente | original |
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con descripciones densas de 50-80 palabras; prompts muy cortos o muy largos pueden degradar la calidad.
-- Incapaz de renderizar texto legible en las imágenes generadas.
-- Dificultades con figuras de cuerpo completo y con multitudes.
-- El tier de 8 bits desplaza algo más la primera predicción que bf16; la mayoría de semillas siguen dando la imagen de la galería, pero los prompts sensibles pueden divergir.
-- No hay información sobre sesgos demográficos, culturales o de otro tipo en la documentación disponible.
-- Riesgo de alucinación visual inherente a los modelos de difusión: puede generar detalles plausibles pero incorrectos en escenas complejas.
-- No se documentan los idiomas soportados por el codificador de texto en esta ficha.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base original de Linum y de Qwen3.5-4B de Alibaba Cloud.
-- El modelo está exportado específicamente para MLX y Apple Silicon; no es directamente portable a CUDA sin reconversión.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- Sesgos: no disponibles en la informacion publicada; las sesgos de los datos de entrenamiento no estan documentados.
+- Riesgo de alucinacion y errores estructurales: la model card indica que el modelo no puede renderizar texto, tiene dificultades con figuras de cuerpo entero y con multitudes.
+- Dependencia del prompt: se entreno con capsiones densas de 50-80 palabras; prompts muy cortos o atipicos pueden degradar la calidad.
+- Idiomas: no se documenta cobertura; el codificador Qwen3.5-4B esta recortado a 28 bloques, lo que puede afectar a representaciones linguisticas si se usan idiomas poco representados.
+- Licencia: Apache-2.0 para los pesos P-JiT (c) Linum Inc., para Qwen3.5-4B (c) Alibaba Cloud y para la conversion y el runner. Es permisiva, pero conviene conservar avisos de copyright por componente.
+- Divisibilidad de semillas: en el tier de 8 bits prompts sensibles pueden divergir respecto a la imagen de referencia; para paridad exacta conviene usar bf16.
+- Carga de memoria: el pico depende de la resolucion y del numero de pasos; `--low-memory` reduce la memoria a coste de evaluar el DiT bloque a bloque.
+- Portabilidad: este repo no sirve para CUDA; para GPUs NVIDIA habria que acudir al modelo base en PyTorch.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/VisualInference/P-JiT-21K-MLX-bf16
-- Modelo base original: https://huggingface.co/Linum-AI/pjit-21k
+- Modelo en Hugging Face: https://huggingface.co/VisualInference/P-JiT-21K-MLX-bf16
+- Modelo base: https://huggingface.co/Linum-AI/pjit-21k
 - Runner pjit-mlx: https://github.com/felix-ab/pjit-mlx
-- Sección de exactitud del runner: https://github.com/felix-ab/pjit-mlx#exactness
-- Notas de campo de Linum sobre P-JiT 21K: https://www.linum.ai/field-notes/pjit-21k
+- Notas de campo de Linum: https://www.linum.ai/field-notes/pjit-21k
+- Documentacion de exactitud del runner: https://github.com/felix-ab/pjit-mlx#exactness

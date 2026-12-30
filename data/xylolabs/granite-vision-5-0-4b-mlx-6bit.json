@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/granite-vision-5.0-4b-MLX-6bit",
   "created_at": "2026-12-28T08:24:36.000Z",
-  "updated_at": "2026-12-28T08:27:28.000Z",
+  "updated_at": "2026-12-29T10:34:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -59,7 +59,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": 4254105024,
   "parameters_human": "4.25B",

@@ -2,67 +2,67 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-ToolCalling-TR-EN-INT8 es una version cuantizada a 8 bits de Qwen/Qwen3.5-0.8B, un modelo de lenguaje de 752,8 millones de parametros, ajustado mediante LoRA (rango 16) para tool calling y function calling bilingue en turco e ingles. Lo publica el usuario ismaildlml y forma parte de una coleccion de tres checkpoints (BF16, INT8 y W4W8) que documentan un experimento de ingenieria de comportamiento en modelos pequenos.
+Qwen3.5-0.8B-ToolCalling-TR-EN-INT8 es un checkpoint cuantizado a 8 bits del modelo base Qwen/Qwen3.5-0.8B, publicado por el usuario ismaildlml. Se obtuvo fusionando un adaptador LoRA (rank 16) orientado a tool calling bilingue turco-ingles sobre los pesos originales y aplicando despues cuantizacion en INT8 con bitsandbytes. El objetivo es especializar un modelo pequeno de 0,8B en la seleccion y argumentacion de llamadas a funciones en turco e ingles, tarea en la que el modelo base rinde muy por debajo (25,60 % en BFCL TR frente a 66,80 % tras el ajuste).
 
-El modelo resuelve un problema concreto: el Qwen3.5-0.8B original obtiene solo un 25,60 % en BFCL en turco, y tras el ajuste con datos bilingues alcanza un 66,80 % en BF16 y en INT8. La cuantizacion INT8 (bitsandbytes) mantiene la precision en BFCL turco e ingles frente a BF16 y reduce el uso de memoria residente en GPU aproximadamente un tercio, a costa de una caida notable de velocidad de decodificacion en una NVIDIA L4 (de 22,62 a 6,49 tokens/s).
+El checkpoint es relevante para quienes despliegan agentes de baja latencia en hardware modesto: reduce la memoria residente a unos 970 MiB en una NVIDIA L4, aunque a costa de una caida fuerte de velocidad de generacion (de 22,62 a 6,49 tokens/s en decodificacion con batch 1). El autor documenta tambien trade-offs de precision en tareas de pares de comandos en turco, donde la cuantizacion INT8 pierde 6 puntos porcentuales frente a BF16.
 
-La ficha corresponde a un checkpoint de investigacion con 62 descargas y sin licencia declarada en el Hub, por lo que su uso en produccion requiere revisar los terminos de los datos de entrenamiento y del modelo base.
+El modelo cuenta con 752.792.960 parametros, dispone de soporte explicito para tool calling y function calling, y trabaja con los idiomas turco e ingles. La licencia del checkpoint no esta declarada, aunque los pesos base son Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tipo `qwen3_5_text`) |
+| Arquitectura | Qwen3.5 (tipo `qwen3_5_text`), no disponible el detalle de capas/attention |
 | Parametros totales | 752.792.960 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (bitsandbytes); el autor publica tambien BF16 y W4W8 en la misma coleccion |
-| Idiomas soportados | turco (tr), ingles (en) |
-| Licencia | no disponible en el Hub; el modelo base Qwen es Apache-2.0 |
-| Formato de pesos | safetensors (repo de 1,0 GB) |
+| Tipos de cuantizacion | INT8 (bitsandbytes), checkpoint derivado de un adaptador LoRA en BF16; el autor referencia tambien un checkpoint W4W8 comparativo |
+| Idiomas soportados | tr (turco), en (ingles) |
+| Licencia | no disponible en el checkpoint; los pesos base Qwen3.5-0.8B son Apache-2.0 |
+| Formato de pesos | safetensors (repo de 1.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de Qwen/Qwen3.5-0.8B, un transformer de 752,8 millones de parametros de la familia Qwen3.5. Sobre el modelo base se aplico un ajuste LoRA de rango 16 con 2.080 ejemplos de entrenamiento (1.633 unicos, 70 % en turco), combinando datos sinteticos bilingues con tres fuentes publicas: bilalabic/turkish-tool-calling (CC BY 4.0, filtrado y remuestreado), Dbmaxwell/turkish-function-calling (MIT, filtrado y remuestreado) y el subconjunto de function calling de NousResearch/hermes-function-calling-v1 (Apache-2.0).
+El checkpoint parte de Qwen/Qwen3.5-0.8B, un modelo de lenguaje de 0,8B de la familia Qwen3.5. Sobre ese base se aplico un adaptador LoRA de rank 16 entrenado con 2.080 ejemplos (1.633 unicos, 70 % en turco) que mezclan datos sinteticos bilingues con tres fuentes publicas: `bilalabic/turkish-tool-calling` (CC BY 4.0), `Dbmaxwell/turkish-function-calling` (MIT) y el subconjunto de function calling de `NousResearch/hermes-function-calling-v1` (Apache-2.0). Tras el entrenamiento se fusionaron los pesos del adaptador y se cuantizo a INT8 con bitsandbytes.
 
-Tras fusionar el adaptador se cuantizo el modelo a 8 bits con bitsandbytes. El autor documenta que la cuantizacion INT8 iguala a BF16 en BFCL turco (66,80 %) y mejora ligeramente en BFCL ingles (83,20 % frente a 82,80 %), pero degrada tareas sensibles a la precision como los pares de comando turcos (de 53,00 % a 47,00 %) y el uso mixto de herramientas en turco (de 80,00 % a 72,00 %). El modelo admite el parametro `enable_thinking` en la plantilla de chat, con el ejemplo de inferencia del autor desactivandolo.
+No se detalla en la informacion disponible la composicion exacta de la arquitectura interna (numero de capas, atencion, etc.), la longitud de contexto nativa ni si hubo etapas de RLHF o DPO. El autor indica que algunas pruebas locales se usaron para la seleccion del checkpoint, lo que introduce un sesgo de seleccion en las metricas reportadas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en turco e ingles.
-- Tool calling y function calling: seleccion de herramienta y generacion de argumentos validos segun el esquema JSON proporcionado.
-- Uso mixto de herramientas en conversaciones multi-turno (tests "mixed tool use").
-- Generalizacion a dominios nuevos de herramientas (tests "new domains": 73,89 % en turco y 93,33 % en ingles en INT8).
-- Distincion entre comandos afirmativos y prohibitivos en turco (pares como `iptal et` / `iptal etme`), aunque con precision limitada (47,00 % en pares correctos).
-- Seguimiento de instrucciones (IFEval: 56,19 % en INT8).
-- Razonamiento matematico basico (GSM8K: 51,55 % en INT8).
-- Comprension lectora y conocimiento en turco e ingles (XQuAD, Belebele, TurkishMMLU, TurBLiMP).
-- Modo thinking opcional mediante la plantilla de chat (`enable_thinking`).
+- Generacion de texto en turco e ingles.
+- Tool calling y function calling: seleccion de herramientas y generacion de argumentos validos (el ejemplo de la model card usa `cancel_order` con un `order_id`).
+- Soporte explicito de modo pensamiento desactivable (el autor usa `enable_thinking=False` en la plantilla de chat); la model card menciona etiquetas think.
+- Razonamiento de multiples pasos en contextos de uso de herramientas (los tests "mixed tool use" evaluan este escenario).
+- Seguimiento de instrucciones evaluado con IFEval.
+- Comprension lectora y QA evaluada con XQuAD y Belebele en turco e ingles.
+- Conocimiento y gramatica en turco evaluados con TurkishMMLU y TurBLiMP.
+- Razonamiento matematico basico (GSM8K).
+- No se mencionan capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Asistentes de atencion al cliente en turco: el modelo puede interpretar peticiones como cancelar un pedido y emitir la llamada de funcion correspondiente con el `order_id` extraido, gracias al ajuste especifico en tool calling turco que eleva BFCL del 25,60 % al 66,80 %.
-- Automatizacion de comandos en aplicaciones de voz o chat: integrado en un pipeline que transcribe voz a texto en turco y mapea la intencion a una funcion (`cancel_order`, `check_status`), con validacion posterior de argumentos antes de ejecutar.
-- Enrutamiento de herramientas en agentes ligeros: el modelo selecciona entre un catalogo de funciones definidas por esquema JSON, adecuado para despliegues en dispositivos con poca VRAM gracias a su huella de unos 970 MiB residentes en INT8.
-- Prototipado de function calling bilingue en entornos de investigacion: permite comparar BF16, INT8 y W4W8 con la misma API de Transformers y medir el impacto de la cuantizacion en precision y latencia.
-- Filtrado de peticiones prohibidas: el modelo puede usarse como primera capa para detectar negaciones en turco (`iptal etme`), aunque el autor advierte que la tasa de llamadas no deseadas es del 49,00 % sobre 200 prohibiciones, por lo que requiere una capa de validacion adicional.
-- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como caso de estudio reproducible para medir el compromiso entre memoria (un tercio menos), velocidad (6,49 frente a 22,62 tokens/s en L4) y precision en tareas estructuradas.
-- Clasificacion y extraccion de argumentos en formularios: dado un esquema de funcion, el modelo rellena campos a partir de texto libre en turco o ingles, util en backends de bajo coste.
+- Agentes conversacionales bilingues de atencion al cliente en turco e ingles: con 752M de parametros y cuantizacion INT8 cabe en una GPU pequeña y puede resolver intenciones como cancelar pedidos, consultar estado o agendar citas invocando funciones tipadas. Es adecuado por su bajo consumo de memoria (970 MiB residentes en L4) y su entrenamiento especifico en tool calling.
+- Automatizacion de back-office con prohibiciones y negaciones: el autor prueba pares de comandos como `iptal et` frente a `iptal etme` (cancelar / no cancelar), un patron habitual en asistentes de reservas o gestion de incidencias. Hay que validar los argumentos antes de ejecutar la llamada.
+- Enrutado de intenciones en pipelines RAG: usar el modelo como componente de seleccion de herramienta (que API llamar y con que parametros) antes de consultar una base vectorial o un microservicio.
+- Despliegue en entornos con GPU modesta (L4, T4, consumer con 8 GB): con batch 8 y 512 tokens de entrada el modelo alcanza 49,33 tokens/s de decodificacion total y 550,96 ms al primer token, lo que permite servir varias peticiones concurrentes en una sola tarjeta.
+- Prototipado academico de tool calling en lenguas de bajos recursos: es una referencia util para investigadores que necesitan un baseline turco-ingles cuantizado y reproducible en Transformers + bitsandbytes.
+- Evaluacion de cuantizacion: el autor compara BF16, INT8 y W4W8 sobre el mismo adaptador, por lo que este checkpoint sirve como material de estudio para medir perdidas de precision frente a ahorro de memoria.
+- Clasificacion de instrucciones y extraccion estructurada en ingles: los tests Belebele EN (64,00 %) e IFEval (56,19 % en INT8) sugieren un rendimiento aceptable para tareas de formato controlado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (porcentajes, comparados con el Qwen3.5-0.8B original, BF16 y W4W8):
+Resultados reportados por el autor (todas las cifras en %, salvo la ultima fila donde menor es mejor):
 
-| Tarea (%) | Original Qwen | BF16 | INT8 | W4W8 |
+| Tarea | Qwen original | BF16 | INT8 | W4W8 |
 |---|---:|---:|---:|---:|
 | BFCL · TR | 25,60 | 66,80 | 66,80 | 60,40 |
 | BFCL · EN | 64,40 | 82,80 | 83,20 | 74,00 |
-| Mixed tool use · TR | 62,00 | 80,00 | 72,00 | 60,40 |
-| Mixed tool use · EN | 93,60 | 94,80 | 90,00 | 80,40 |
-| New domains · TR | 47,78 | 77,22 | 73,89 | 62,78 |
-| New domains · EN | 81,11 | 98,33 | 93,33 | 100,00 |
-| Command pairs · TR | 5,00 | 53,00 | 47,00 | 37,50 |
-| Unwanted calls · TR (menor es mejor) | 83,50 | 43,50 | 49,00 | 43,00 |
+| Uso mixto de herramientas · TR | 62,00 | 80,00 | 72,00 | 60,40 |
+| Uso mixto de herramientas · EN | 93,60 | 94,80 | 90,00 | 80,40 |
+| Dominios nuevos · TR | 47,78 | 77,22 | 73,89 | 62,78 |
+| Dominios nuevos · EN | 81,11 | 98,33 | 93,33 | 100,00 |
+| Pares de comandos · TR | 5,00 | 53,00 | 47,00 | 37,50 |
+| Llamadas no deseadas · TR (↓) | 83,50 | 43,50 | 49,00 | 43,00 |
 | TurBLiMP · gramatica | 76,31 | 75,12 | 74,67 | 72,11 |
 | TurkishMMLU · conocimiento | 24,22 | 23,56 | 23,22 | 24,56 |
 | Belebele · TR | 37,56 | 39,11 | 37,44 | 35,33 |
@@ -72,55 +72,55 @@ Resultados publicados por el autor (porcentajes, comparados con el Qwen3.5-0.8B 
 | IFEval · seguimiento de instrucciones | 52,50 | 57,86 | 56,19 | 47,50 |
 | GSM8K · matematicas | 51,10 | 53,30 | 51,55 | 30,33 |
 
-BFCL y los tests de uso mixto cubren 250 ejemplos por idioma. El test de pares turcos evalua cambios de comando a prohibicion y solo cuenta como acierto si ambas respuestas son correctas; la ultima fila de la primera tabla cuenta llamadas no deseadas sobre 200 prohibiciones. El autor advierte que algunas pruebas informaron la seleccion de checkpoint y que, en una comprobacion separada de 64 casos, el cargador empaquetado de W4W8 altero tres salidas sin cambiar los juicios de correccion.
+Rendimiento de inferencia en NVIDIA L4 (checkpoint INT8):
 
-Rendimiento en NVIDIA L4:
-
-| Batch x tokens de entrada | Memoria residente (MiB) | Pico (MiB) | Primer token (ms) | Decodificacion (tokens/s) |
+| Batch × tokens de entrada | Memoria residente (MiB) | Pico (MiB) | Primer token (ms) | Decodificacion (tokens/s) |
 |---|---:|---:|---:|---:|
-| 1 x 128 | 970,27 | 1.007,71 | 201,28 | 6,49 |
-| 8 x 512 | 970,30 | 1.628,51 | 550,96 | 49,33 |
+| 1 × 128 | 970,27 | 1.007,71 | 201,28 | 6,49 |
+| 8 × 512 | 970,30 | 1.628,51 | 550,96 | 49,33 |
 
-La decodificacion es el total del batch. El autor indica que BF16 alcanzaba 22,62 tokens/s en la misma L4, frente a los 6,49 tokens/s de INT8.
+BFCL y los tests de uso mixto cubren 250 ejemplos por idioma. Los pares turcos evaluan 200 prohibiciones. El throughput de decodificacion es el total del batch.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 970 MiB residentes y 1.008 MiB de pico con batch 1 y 128 tokens de entrada en INT8; 1.629 MiB de pico con batch 8 y 512 tokens de entrada.
-- GPU recomendadas: el autor valida en NVIDIA L4; cualquier GPU CUDA con soporte BF16 puede ejecutar el modelo segun el ejemplo de inferencia.
-- Cabe en GPU de consumo: si, por su tamano (752,8 M de parametros), aunque no se han publicado mediciones en tarjetas de consumo.
-- Opciones de despliegue: Transformers 5.21.0 con Accelerate y bitsandbytes 0.51.0 en CUDA; no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: primer token de 201,28 ms (batch 1 x 128) y 550,96 ms (batch 8 x 512); decodificacion de 6,49 tokens/s con batch 1 y 49,33 tokens/s con batch 8 en L4.
+- VRAM estimada: alrededor de 970 MiB residentes y 1.007 MiB de pico con batch 1 × 128 en L4; 1.628 MiB de pico con batch 8 × 512. Cabe holgadamente en GPUs consumer con 8 GB (RTX 3060, RTX 4060, RTX 4070) y en cualquier tarjeta de centro de datos.
+- GPU recomendadas: el autor valida en NVIDIA L4; para servir con mayor concurrencia se puede usar A10, A100 o H100, aunque el cuello de botella segun las cifras del autor es la velocidad de decodificacion (6,49 tokens/s con batch 1).
+- Despliegue: la model card proporciona un ejemplo con Transformers 5.21.0, Accelerate y bitsandbytes 0.51.0 sobre CUDA con BF16. No se mencionan integraciones con vLLM, TGI, llama.cpp u Ollama; bitsandbytes en INT8 hace que las rutas habituales de llama.cpp/GGUF no sean directamente aplicables a este checkpoint sin reconvertir.
+- Latencia: 201,28 ms hasta el primer token con batch 1 × 128 en L4; 550,96 ms con batch 8 × 512.
+- Throughput: 6,49 tokens/s en decodificacion con batch 1 y 49,33 tokens/s totales con batch 8; el autor señala que BF16 alcanzaba 22,62 tokens/s en el mismo hardware, por lo que INT8 reduce ~71 % la velocidad de decodificacion pese a ahorrar un tercio de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling turco (BFCL TR) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-0.8B-ToolCalling-TR-EN-INT8 | 752,8 M | no disponible | 66,80 % | no disponible en el Hub (base Apache-2.0) | Hugging Face, 62 descargas |
-| Qwen3.5-0.8B-ToolCalling-TR-EN (BF16) | 752,8 M | no disponible | 66,80 % | no disponible en el Hub (base Apache-2.0) | Hugging Face, misma coleccion |
-| Qwen3.5-0.8B-ToolCalling-TR-EN (W4W8) | 752,8 M | no disponible | 60,40 % | no disponible en el Hub (base Apache-2.0) | Hugging Face, misma coleccion |
-| Qwen/Qwen3.5-0.8B (original) | 752,8 M | no disponible | 25,60 % | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Tool calling | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ismaildlml/Qwen3.5-0.8B-ToolCalling-TR-EN-INT8 | 752.792.960 | no disponible | Si (BFCL TR 66,80 %, EN 83,20 %) | tr, en | no disponible (base Apache-2.0) | Hugging Face, 74 descargas |
+| ismaildlml/Qwen3.5-0.8B-ToolCalling-TR-EN (BF16, mismo autor) | ~752 M | no disponible | Si (BFCL TR 66,80 %, EN 82,80 %) | tr, en | no disponible | Coleccion del autor en Hugging Face |
+| ismaildlml/Qwen3.5-0.8B-ToolCalling-TR-EN (W4W8, mismo autor) | ~752 M | no disponible | Si (BFCL TR 60,40 %, EN 74,00 %) | tr, en | no disponible | Coleccion del autor en Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | ~752 M | no disponible | Parcial (BFCL TR 25,60 %, EN 64,40 %) | multilingue (no detallado) | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de comparativas con otros modelos de tool calling de 0,8B ajenos a esta familia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada en el Hub: el modelo base Qwen es Apache-2.0, pero el autor pide conservar los avisos upstream y revisar los terminos de los datos fuente y sinteticos antes de redistribuir.
-- La cuantizacion INT8 degrada tareas sensibles a la precision: los pares de comando turcos caen 6 puntos porcentuales frente a BF16 (53,00 % a 47,00 %) y el uso mixto de herramientas en turco baja de 80,00 % a 72,00 %.
-- Tasa de llamadas no deseadas del 49,00 % sobre 200 prohibiciones en turco: el modelo no es fiable por si solo para bloquear acciones; el autor recomienda confirmar la intencion y validar los argumentos antes de ejecutar cualquier llamada.
-- Rendimiento muy bajo en conocimiento turco (TurkishMMLU 23,22 %) y en comprension lectora turca (Belebele TR 37,44 %, XQuAD TR F1 34,47 %), lo que limita su uso fuera de tareas de tool calling.
-- Decodificacion lenta en INT8 en la L4 medida (6,49 tokens/s con batch 1), muy inferior a BF16 (22,62 tokens/s); el ahorro de memoria no compensa la latencia en escenarios interactivos.
-- Solo cubre turco e ingles; no hay datos de otros idiomas.
-- Longitud de contexto no documentada en la informacion disponible.
-- Checkpoint de investigacion con 62 descargas y 0 likes; algunas pruebas de benchmark informaron la seleccion del checkpoint, segun el propio autor.
-- El ejemplo de inferencia del autor solo imprime la respuesta; no incluye validacion de esquema ni ejecucion segura de la llamada.
+- La cuantizacion INT8 reduce el rendimiento en tareas turcas delicadas: en pares de comandos cae a 47,00 % frente a 53,00 % en BF16, y las llamadas no deseadas suben a 49,00 % frente a 43,50 %.
+- El modelo puede confundir ordenes afirmativas con prohibiciones en turco (`iptal et` frente a `iptal etme`); el autor recomienda validar intencion y argumentos antes de ejecutar cualquier llamada.
+- Riesgo de alucinacion en conocimiento factual: TurkishMMLU se queda en 23,22 %, un valor muy bajo; no conviene usarlo como fuente de datos.
+- Rendimiento bajo en tareas de razonamiento matematico (GSM8K 51,55 %) y comprension lectora en turco (Belebele TR 37,44 %, XQuAD TR F1 34,47 %).
+- Solo cubre turco e ingles; no hay datos de comportamiento en castellano ni en otras lenguas.
+- El checkpoint tiene 74 descargas y 0 likes; no hay validacion independiente de las cifras publicadas por el autor.
+- Sesgos de seleccion: el autor admite que algunas pruebas locales se usaron para elegir el checkpoint, por lo que las metricas no son una evaluacion ciega.
+- Licencia no declarada en el repo del checkpoint: aunque los pesos base son Apache-2.0, hay que conservar los avisos upstream y revisar los terminos de los datasets fuente (CC BY 4.0, MIT, Apache-2.0) antes de redistribuir.
+- Requiere Transformers 5.21.0, Accelerate y bitsandbytes 0.51.0; la cuantizacion tied a bitsandbytes limita las opciones de despliegue fuera de ese stack.
+- El ejemplo de la model card no implementa validacion de salida: es responsabilidad del integrador validar el JSON generado antes de invocar funciones reales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ismaildlml/Qwen3.5-0.8B-ToolCalling-TR-EN-INT8
-- Coleccion con los tres checkpoints (BF16, INT8, W4W8): https://huggingface.co/collections/ismaildlml/qwen35-08b-toolcalling-tr-en-6b23fea220354b8287381e81
+- Hugging Face del checkpoint: https://huggingface.co/ismaildlml/Qwen3.5-0.8B-ToolCalling-TR-EN-INT8
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Revision del modelo base usada en la comparativa: https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17
-- Articulo de investigacion del autor (en turco): https://ismail-konak.com/writing/kucuk-dil-modellerinde-davranis-muhendisligi/
+- Checkpoint base referenciado por el autor: https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17
+- Coleccion con los tres checkpoints: https://huggingface.co/collections/ismaildlml/qwen35-08b-toolcalling-tr-en-6b23fea220354b8287381e81
+- Pagina del proyecto (turco): https://ismail-konak.com/projects/qwen-tool-calling-tr-en/
+- Pagina del proyecto (ingles): https://ismail-konak.com/en/projects/qwen-tool-calling-tr-en/
 - Dataset bilalabic/turkish-tool-calling: https://huggingface.co/datasets/bilalabic/turkish-tool-calling/tree/bc5c18c7da15811c740682844cdf7a801c7a65f5
 - Dataset Dbmaxwell/turkish-function-calling: https://huggingface.co/datasets/Dbmaxwell/turkish-function-calling/tree/46428fa0727ca9b3cf8a64bbe46aba00f0491d78
 - Dataset NousResearch/hermes-function-calling-v1: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1/tree/dae3e1d28cfbcf4b915c04ea1e072030529b4bda

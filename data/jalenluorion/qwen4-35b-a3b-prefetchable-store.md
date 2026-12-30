@@ -2,84 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-prefetchable-store es un reempaquetado del modelo Qwen4-35B-A3B desarrollado por el usuario jalenluorion, no por el equipo oficial de Qwen. Se trata de una conversión del modelo base a un formato compatible con el motor denominado "prefetchable-store", presumiblemente orientado a la carga perezosa o precarga de pesos en inferencia. El repositorio se publicó el 4 de diciembre de 2026 y ocupa 51,2 GB.
+Qwen4-35B-A3B-prefetchable-store es un empaquetado del modelo base Qwen/Qwen4-35B-A3B (Apache-2.0) realizado por el usuario jalenluorion, orientado a un motor de inferencia C++/Metal/Swift respaldado por SSD llamado prefetchable-store. El modelo conserva la arquitectura MoE del original (35B parametros totales, 3B activos) pero redistribuye los 10.240 expertos enrutados y una memoria n-gram de 160 millones de filas a almacenamiento SSD, manteniendo en memoria solo atencion, expertos compartidos, normas y gates del router. El objetivo es ejecutar un MoE de gran tamano en Apple Silicon con 16 GB de RAM o incluso en iPhone (12 GB y 6 GB), algo inviable si los pesos completos residieran en memoria.
 
-El modelo base, Qwen4-35B-A3B, es un modelo de arquitectura MoE (mezcla de expertos) de la familia Qwen, con 35.000 millones de parámetros totales y 3.000 millones de parámetros activos por token, según se deduce de la nomenclatura A3B. Está publicado bajo licencia Apache 2.0 por el equipo de Qwen. La relevancia de este reempaquetado radica en la posibilidad de desplegar el modelo con un motor de carga optimizado, aunque el propio autor advierte de que es un trabajo en curso.
+La relevancia de este empaquetado radica en su estrategia de streaming asincrono: los expertos se leen bajo demanda desde ficheros binarios en SSD hacia una cache de memoria bloqueada y acotada, con dos modos de ejecucion (`exact`, sin perdida, y `fast`, con enrutado consciente de cache). El repositorio ocupa 137,2 GB e incluye perfiles diferenciados para Mac, iPhone 17 Pro e iPhone 15 Plus. Es un proyecto experimental de un autor individual, con 92 descargas y 0 likes en el momento de la consulta, y no dispone de model card convencional ni de datos de evaluacion estandar.
 
-Es importante señalar que la model card indica explícitamente que los routers y la documentación completa aún no se han publicado. El repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que sugiere que es un artefacto experimental sin validación comunitaria. Cualquier uso en producción debería considerar esta falta de madurez y la ausencia de información técnica detallada.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) transformer, según nomenclatura del modelo base |
-| Parámetros totales | 35 000 millones (35B) |
-| Parámetros activos | 3000 millones (3B) por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 51,2 GB, compatible con motor prefetchable-store) |
+| Arquitectura | Transformer MoE hibrida: 40 capas (30 Gated DeltaNet + 10 sparse QSA, patron LLLQ), 4x hyper-connections, hidden 2048 |
+| Parametros totales | 35B (segun nombre del modelo base) |
+| Parametros activos | 3B (segun nombre del modelo base; top_k = 8 expertos de 256 por capa) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Expertos enrutados en 4-bit affine (`aff4_g64`, grupo 64, escala y sesgo f16); pesos residentes en 8-bit affine (`resident_q8`) o 4-bit affine calibrado (`resident_q4`); memoria n-gram en int8 con escala f16 por fila (`int8_row_ngram`) |
+| Idiomas soportados | No disponible (la model card indica "Text only") |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `safetensors` (embeddings), ficheros binarios propios (`store/layer_00..39.bin`, `ngram/part_00..15.bin`, `derived/resident_q8...bin`, `derived/resident_q4...bin`), manifiesto `moved-store.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base Qwen4-35B-A3B corresponde a un transformer con mezcla de expertos, con 35 000 millones de parámetros totales y 3000 millones activos por token. Esta configuración permite un coste computacional por token comparable a un modelo denso de 3B, manteniendo la capacidad representacional de un modelo mucho mayor. Sin embargo, la información proporcionada no incluye detalles sobre el número de expertos, la estrategia de enrutamiento, la composición del dataset de entrenamiento ni si se aplicaron técnicas de RLHF o DPO.
+El modelo parte de Qwen4-35B-A3B y no modifica el backbone: segun la model card, los pesos del backbone permanecen congelados. La arquitectura combina 40 capas con un patron LLLQ que alterna 30 capas Gated DeltaNet y 10 capas sparse QSA, con 4x hyper-connections y dimension oculta 2048. El componente MoE consta de 256 expertos enrutados por capa (10.240 en total) con top_k = 8 activos por token. Ademas, el empaquetado anade una memoria n-gram de 160.003.584 filas de dimension 128 (16 filas por token) almacenada en SSD.
 
-El reempaquetado realizado por jalenluorion consiste en una conversión de los pesos al formato del motor "prefetchable-store", que presumiblemente permite precargar selectivamente los expertos necesarios durante la inferencia. No se dispone de información sobre el proceso de conversión, la pérdida de precisión asociada ni las innovaciones técnicas del motor. El autor indica que los routers no están publicados, lo que impide conocer cómo se seleccionan los expertos en este formato.
+La innovacion principal no esta en el entrenamiento sino en el despliegue: los expertos enrutados y la memoria n-gram residen en SSD y se transmiten de forma asincrona a una cache de memoria bloqueada y acotada, mientras atencion, expertos compartidos, normas y gates del router permanecen residentes en RAM. El motor ofrece dos modos: `exact` (ejecucion 100% sin perdida respecto a los pesos almacenados, con 0 diferencias en `--verify-check 32`) y `fast` (politica de enrutado consciente de cache con reutilizacion sticky ponderada por profundidad, beta=0.15, numero dinamico de expertos con dynk=0.80 y descarte de expertos ausentes con w=0.15). En modo `fast` se reporta una KL de enrutado de 0.08729, un delta NLL de -0.00223 y un 89,79% de top-1.
+
+Se mencionan palancas experimentales opt-in: gates cache-sticky (DMG2-SW + DMENG_STICKY_PF=1, con KL de modelo completo de 0.074149 y mejora de 23,45 a 29,25 tok/s en Base M4 con cache de 6,6 GB, reduciendo lecturas SSD de 41,09 a 26,89 MB/tok), un drafter de difusion por bloques DFlash v5 (5 capas, block=8, 398,5 MB, final_tau=4,016/8) y un compensador residual DMC1 (rank=128, 125,8 MB, que mejora la KL en bucle cerrado de 0,360072 a 0,321775). No se proporcionan datos sobre el dataset de entrenamiento del modelo base, numero de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredadas del modelo base Qwen4-35B-A3B.
-- Capacidad de mezcla de expertos con 3000 millones de parámetros activos, lo que reduce el coste de inferencia frente a un modelo denso de 35B.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- El formato prefetchable-store está diseñado para precarga de pesos, lo que podría reducir la latencia de arranque en despliegues con memoria limitada, aunque no se han publicado métricas.
+- Generacion de texto en modo conversacional (`--chat`) y mediante API local compatible con OpenAI y Anthropic (integracion con OpenCode).
+- Razonamiento y generacion de codigo, con decodificacion especulativa medida sobre tareas de codigo (33,80 a 37,89 tok/s en modo `fast`).
+- Ejecucion MoE con streaming de expertos desde SSD, con dos modos de calidad (`exact` y `fast`).
+- Memoria n-gram de 160 millones de filas como componente auxiliar de prediccion.
+- Decodificacion especulativa mediante drafter DFlash v5 (opt-in).
+- Soporte de perfiles de despliegue para Mac (16 GB+), iPhone 17 Pro (12 GB) e iPhone 15 Plus (6 GB) mediante la app PhoneStore.
+- Solo texto: la model card indica explicitamente "Text only"; no se mencionan capacidades de vision ni audio.
+- No se documenta soporte de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue en entornos con memoria limitada: el formato prefetchable-store permitiría cargar selectivamente los expertos necesarios, reduciendo la huella de memoria en comparación con la carga completa de los 35B de parámetros. Adecuado para servidores con VRAM ajustada.
-- Inferencia de bajo coste por token: al activar solo 3000 millones de parámetros por token, el coste computacional se aproxima al de un modelo denso de 3B, lo que lo hace adecuado para servicios de generación de texto con alto volumen de peticiones.
-- Experimentación con motores de carga personalizados: investigadores que trabajen en técnicas de precarga y gestión de memoria pueden usar este repositorio como banco de pruebas para el motor prefetchable-store.
-- Prototipado de aplicaciones de razonamiento: el modelo base Qwen4-35B-A3B está orientado a tareas de razonamiento y generación de texto; este reempaquetado permitiría evaluar su comportamiento en pipelines experimentales.
-- Evaluación comparativa de formatos de pesos: útil para medir el impacto del reempaquetado en latencia y throughput frente al formato original, aunque no se han publicado resultados.
-- Investigación en enrutamiento de expertos: dado que los routers no están publicados, el repositorio puede servir para estudiar cómo el motor prefetchable-store gestiona la selección de expertos en ausencia de información oficial.
+- Inferencia local de un MoE de 35B en Mac con 16 GB de RAM: el perfil `mac` con pesos residentes `resident_q8` y cache de expertos de 6,6 GB permite ejecutar el modelo en Base M4 a 20,14 tok/s en modo `exact` y hasta 33,65 tok/s en modo `fast`, algo imposible cargando los 35B completos en memoria.
+- Ejecucion en iPhone de gama alta: el perfil `phone` (iPhone 17 Pro, 12 GB) y `phone-small` (iPhone 15 Plus, 6 GB) con pesos residentes `resident_q4` habilitan chat de texto en dispositivo mediante la app PhoneStore.
+- Servidor local compatible con OpenAI y Anthropic: `dmserve.py` expone una API en el puerto 8090 con streaming (TTFT de 3,32 s en frio y 0,68 s en caliente) para integrarse con clientes como OpenCode.
+- Generacion de codigo asistida en estacion de trabajo Apple Silicon: el modo `fast` con decodificacion especulativa alcanza 37,89 tok/s en tareas de codigo sobre Base M4, adecuado para autocompletado y generacion de fragmentos.
+- Experimentacion con politicas de enrutado MoE: los modos `exact` y `fast`, junto con las palancas DMG2-SW, DFlash v5 y DMC1, permiten medir el compromiso entre calidad (KL, delta NLL, top-1) y rendimiento (tok/s, MB/tok leidos de SSD).
+- Investigacion sobre inferencia respaldada por SSD: el proyecto sirve como banco de pruebas para tecnicas de prefetch, cache sticky y cuantizacion affine de expertos en arquitecturas MoE de gran escala.
+- Despliegue en entornos con memoria limitada y almacenamiento rapido: al mantener solo atencion, normas y gates en RAM, el consumo de memoria residente se reduce a los ficheros `resident_q8` o `resident_q4`, lo que facilita ejecutar el modelo en equipos con 6-16 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son mediciones del motor en Base M4 16 GB (perfil `mac`, cache de expertos de 6,6 GB, medianas de 3 repeticiones):
+
+| Metrica | `exact` | `fast` (q4m / q4) |
+|---|---|---|
+| Decodificacion simple | 20,14 tok/s | 31,16 / 33,65 tok/s |
+| Decodificacion especulativa (codigo) | 23,76 tok/s | 33,80 / 37,89 tok/s (31,87 q4m chat) |
+| Verificacion Metal W=8 | — | 84,67 ms (q4m) / 83,11 ms (q4) |
+| Prefill Metal (2048 tokens) | 202,08 tok/s (10,13 s) | — |
+| TTFT en streaming (`dmserve`) | — | 3,32 s en frio / 0,68 s en caliente |
+
+Calidad del modo `fast`: KL de enrutado 0,08729, delta NLL -0,00223, top-1 89,79%. Con la palanca cache-sticky DMG2-SW: KL de modelo completo 0,074149, delta NLL +0,012973, top-1 86,76% y reduccion del 55,75% en fallos LRU simulados a 64. El drafter DFlash v5 alcanza final_tau=4,016/8 (acc0=0,5234, acc1=0,4961, acc2=0,4609) con 0/42 diferencias de paridad C++/Metal y 6,83 ms por pasada en Metal.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 51,2 GB, lo que sugiere pesos en precisión de 16 bits (35B × 2 bytes ≈ 70 GB, aunque el tamaño real es menor, posiblemente por cuantización parcial o compresión). No se especifica el formato exacto.
-- GPU recomendadas: no disponible. Para un modelo MoE de 35B con 3B activos, serían necesarias GPU con al menos 48-80 GB de VRAM para carga completa en FP16, pero el formato prefetchable-store podría reducir este requisito.
-- ¿Cabe en GPU de consumo? No disponible. Un modelo de 35B en FP16 no cabe en GPU de consumo (RTX 4090 con 24 GB), pero una cuantización a 4 bits podría reducirlo a ~20 GB, aunque no se confirma que exista dicha cuantización.
-- Opciones de despliegue: el motor prefetchable-store es el único formato documentado; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM/RAM residente: los perfiles `mac` y `phone` usan pesos residentes `resident_q8` (8-bit affine, grupos de 64) y el perfil `phone-small` usa `resident_q4` (4-bit affine calibrado); la descarga de cada perfil es de 42,45 GB (`mac` y `phone`) y 41,31 GB (`phone-small`), con 69 ficheros.
+- Cache de expertos: en Base M4 16 GB se midio con 6,6 GB de cache; el tamano es configurable y acotado.
+- GPU/SoC recomendados: Apple Silicon (Metal), con perfiles para Mac de 16 GB o mas, iPhone 17 Pro (clase 12 GB) e iPhone 15 Plus (clase 6 GB). No se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) ni CUDA.
+- Cabe en GPU consumer: si, en Apple Silicon de 16 GB (Base M4 medido); en iPhone de 12 GB y 6 GB mediante los perfiles `phone` y `phone-small`.
+- Opciones de despliegue: motor propio `dmeng` (C++/Metal) con CLI, servidor local `dmserve.py` compatible con OpenAI y Anthropic, y app iOS PhoneStore (`apps/ios/MovedStore.xcodeproj`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 20,14 tok/s (`exact`) y hasta 33,65 tok/s (`fast`) en decodificacion simple; 37,89 tok/s con especulacion en codigo; prefill de 2048 tokens a 202,08 tok/s; TTFT de 3,32 s en frio y 0,68 s en caliente en Base M4 16 GB.
+- Almacenamiento: el repo completo ocupa 137,2 GB; cada perfil requiere descargar 69 ficheros (41-42 GB) mas los ficheros de expertos y n-gram en SSD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-prefetchable-store | 35B | 3B | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache 2.0 | Hugging Face (oficial) |
-| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-prefetchable-store | 35B totales / 3B activos (MoE) | No disponible | 20,14-37,89 tok/s en Base M4 16 GB (motor propio) | Apache-2.0 | Hugging Face (92 descargas, 0 likes) |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos (MoE) | No disponible | No disponible en la informacion proporcionada | Apache-2.0 | Hugging Face |
+| Alternativas MoE de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
+La comparativa se limita al modelo base, ya que la informacion proporcionada no incluye datos de otros modelos comparables de la misma categoria. El empaquetado anade respecto al base la ejecucion respaldada por SSD, los modos `exact`/`fast`, los perfiles para Mac e iPhone y las palancas experimentales de enrutado y decodificacion especulativa.
 
 ## Limitaciones y advertencias
 
-- Trabajo en curso: el autor indica explícitamente que los routers y la model card no están publicados, lo que impide conocer el funcionamiento completo del reempaquetado.
-- Sin validación comunitaria: cero descargas y cero likes en el momento de la consulta, lo que sugiere que no ha sido probado por terceros.
-- Riesgo de alucinación: inherente al modelo base, pero no se han publicado evaluaciones específicas para este reempaquetado.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el reempaquetado podría introducir términos adicionales no documentados; se recomienda verificar con el autor.
-- Caveat para producción: la ausencia de routers publicados y de documentación técnica hace desaconsejable su uso en entornos productivos sin una validación exhaustiva previa.
-- Posible pérdida de precisión: la conversión a un formato de precarga podría afectar a la calidad de las respuestas, aunque no se han publicado comparativas.
+- Proyecto experimental de un autor individual (jalenluorion), con 92 descargas y 0 likes; no hay evidencia de validacion externa ni de soporte a largo plazo.
+- Solo texto: la model card indica "Text only"; no hay vision, audio ni multimodalidad.
+- Los idiomas soportados no estan documentados en la informacion disponible.
+- La longitud de contexto no esta documentada.
+- El modo `fast` introduce perdida de calidad medible: KL de enrutado 0,08729, top-1 89,79% y descarte de expertos ausentes (w=0.15); no es equivalente al modo `exact`.
+- Las palancas DMG2-SW, DFlash v5 y DMC1 son opt-in y experimentales; sus resultados provienen de mediciones del autor en Base M4, no de evaluaciones independientes.
+- Dependencia fuerte de Apple Silicon y Metal: no se documenta soporte para CUDA ni para GPU NVIDIA; el despliegue en otros entornos requeriria adaptar el motor.
+- Requiere almacenamiento SSD rapido y 41-42 GB de descarga por perfil; el rendimiento depende de la velocidad del SSD y del tamano de la cache de expertos.
+- Riesgo de alucinacion no evaluado: no se han publicado benchmarks de calidad estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene revisar el fichero LICENSE del repositorio.
+- Los pesos del backbone estan congelados; el empaquetado no incluye fine-tuning adicional del modelo base.
+- La fecha de creacion (2026-12-04) y actualizacion (2026-12-29) del repositorio son posteriores a la mayoria de referencias publicas; verificar la vigencia de los enlaces y del motor antes de usarlo en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/jalenluorion/Qwen4-35B-A3B-prefetchable-store
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Motor prefetchable-store: https://github.com/jalenluorion/prefetchable-store
+- Documentacion de modelos del motor: https://github.com/jalenluorion/prefetchable-store/blob/main/docs/MODELS.md

@@ -2,87 +2,97 @@
 
 ## Resumen
 
-Agent-Venus-35BA3B-MXFP8-Basalt es un repositorio de pesos alojado en Hugging Face por el usuario yyrgzn, publicado el 27 de diciembre de 2026 y distribuido bajo licencia Apache 2.0. Por el identificador se deduce que se trata de una variante cuantizada en formato MXFP8 (microscaling FP8, estandar de bloques de 32 elementos con escala compartida en formato E8M0) de un modelo denominado Agent-Venus-35BA3B, cuyo sufijo "A3B" sugiere una arquitectura de mezcla de expertos con aproximadamente 35 000 millones de parametros totales y unos 3000 millones de parametros activos por token. El sufijo "Basalt" apunta a un pipeline de cuantizacion o a un recipe concreto aplicado por el autor.
+Agent-Venus-35BA3B-MXFP8-Basalt es un paquete cuantizado del modelo inclusionAI/Agent-Venus-35BA3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones de parametros activos, desarrollado por el Venus Team de Ant Group sobre la arquitectura Qwen4-35B-A3B. Es un modelo multimodal de tipo image-text-to-text orientado a tareas de agente, razonamiento y atencion a contexto largo. El paquete lo publica el usuario yyrgzn y esta pensado para GPUs NVIDIA Ada Lovelace (RTX 40-series, `sm_89`).
 
-La ficha publica apenas contiene metadatos: no hay descripcion funcional, no se declaran idiomas soportados, no se indica el pipeline de inferencia y el repositorio registra 0 descargas y 0 valoraciones en el momento de la consulta. Esto es coherente con un artefacto recien subido o de uso interno, y condiciona de forma severa cualquier evaluacion tecnica: la mayor parte de los campos de especificaciones y rendimiento no estan disponibles.
+La ficha del autor indica que se trata de una conversion directa del checkpoint BF16 original sin cambios adicionales de pesos antes de la cuantizacion, empaquetada en un unico archivo `.basalt` de 75,38 GiB que incluye pesos, tokenizer, protocolo de chat, torre de vision, drafter MTP propio con vocabulario de draft y un drafter de bloque DFlash 2.
 
-Su relevancia potencial reside en el formato MXFP8, que reduce el espacio de pesos a aproximadamente un byte por parametro (unos 35 GB para el modelo completo) manteniendo granularidad de escala por bloque, lo que facilita el despliegue en GPUs con soporte nativo de microscaling FP8 como Blackwell o en GPUs Hopper mediante kernels compatibles. Sin embargo, al no existir model card ni resultados publicados, el modelo debe considerarse experimental hasta que el autor documente la arquitectura base, la procedencia de los pesos y las evaluaciones.
+Su relevancia radica en que ofrece un modelo MoE de 35B con ventana nativa de 1.048.576 tokens, vision y video, decodificacion especulativa y API compatible con OpenAI y Anthropic, todo en un formato de ejecucion optimizado para tarjetas RTX 40-series. No obstante, no se han publicado metricas de calidad (KLD o perplejidad) para este empaquetado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el sufijo A3B sugiere MoE con ~35B totales y ~3B activos, no confirmado) |
-| Parametros totales | no disponible (~35 000 millones segun el identificador del repositorio) |
-| Parametros activos | no disponible (~3000 millones segun el identificador, no confirmado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP8 (microscaling FP8, bloques de 32 elementos con escala E8M0); el resto de formatos no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (MXFP8 segun el identificador del repositorio) |
+| Arquitectura | MoE hibrida: 40 capas (30 Gated DeltaNet + 10 atencion dispersa), 256 expertos enrutados de anchura 512 con seleccion top-8 mas un experto compartido, hyper-connections de 4 flujos, tabla n-gram (PLE) con hash en una capa, bloque MTP y torre de vision |
+| Parametros totales | 35B (segun el nombre Agent-Venus-35BA3B) |
+| Parametros activos | 3B (A3B, segun el nombre y la arquitectura top-8) |
+| Longitud de contexto | 1.048.576 tokens nativos; `--max-context` por defecto 8.192, configurable hasta 1.048.576 |
+| Tipos de cuantizacion | MXFP8 en expertos enrutados (E4M3 con escala potencia de 2 cada 32 valores), Q8_0 en atencion/GDN/QSA/shared-expert/embedding, int8 con escalas FP16 en hyper-connections (`hc8`), BF16 en tabla PLE, int8 en head de salida (`head_i8`), Q2_0 en expertos del MTP, Q8_0/NVFP4 en proyecciones del drafter DFlash 2 |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 (heredada del checkpoint fuente) |
+| Formato de pesos | `.basalt` (formato version 2, 19 secciones); no GGUF ni safetensors en este repositorio |
+| Tamano del repositorio | 80,9 GB (archivo `.basalt` de 80.943.209.065 bytes / 75,38 GiB) |
+| Pipeline | image-text-to-text |
+| Libreria | basalt |
+| Modelo base | inclusionAI/Agent-Venus-35BA3B |
+| Descargas | 9.813 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card, que se limita a una linea de licencia en frontmatter. El identificador del repositorio permite inferir que el modelo base sigue probablemente un diseno de mezcla de expertos dispersa con alrededor de 35 000 millones de parametros totales y 3000 millones activos por token, y que la variante aqui publicada ha sido cuantizada a MXFP8 mediante un proceso denominado Basalt por el autor. No hay datos sobre la arquitectura exacta de atencion, el uso de atencion lineal o hibrida, ni sobre decodificacion especulativa.
+La arquitectura combina 30 capas de Gated DeltaNet con 10 capas de atencion dispersa, dentro de un total de 40 capas. En cada capa hay 256 expertos enrutados de anchura 512 con seleccion top-8 mas un experto compartido, lo que da lugar a un modelo MoE de 35B totales y 3B activos. Ademas incorpora hyper-connections de 4 flujos con rango 256, una tabla n-gram (PLE) con hash ubicada en una capa y un bloque MTP (multi-token prediction) propio, acompanado de un vocabulario de draft. Tambien incluye una torre de vision.
 
-Tampoco existen datos sobre el entrenamiento: numero de tokens, composicion del corpus, fases de preentrenamiento, ajuste supervisado, RLHF o DPO. No se puede confirmar si el modelo base es un entrenamiento propio de yyrgzn o una cuantizacion de pesos de terceros, lo que tiene implicaciones legales y tecnicas relevantes (por ejemplo, la licencia Apache 2.0 declarada en el repositorio cuantizado no anula necesariamente las condiciones de la licencia del modelo original, que no se cita). Cualquier uso en produccion deberia ir precedido de una verificacion directa junto al autor.
+El proceso de cuantizacion lo detalla la model card: se partio del checkpoint BF16 (141 shards) y se ejecuto `Basalt-Ada convert.py` con los parametros `--experts-mxfp8 0-39 --dense-q8-0 --ple-q bf16 --head-i8 --drafter incoai-Qwen4-35B-A3B-DFlash2 --workers 16`. Se ejecuto en CPU-only durante 262,4 segundos en un entorno con RTX 4090 de 48 GB, Windows 11, Python 3.12, torch 2.14.1+cu130 y transformers 5.27.1. La unica diferencia respecto al paquete de referencia `jesdga/Qwen4-35B-A3B-Basalt` es que la tabla n-gram se conserva en BF16 en lugar de Q8_0, lo que lleva el archivo de 61,9 GB a 75,38 GiB.
+
+No se han publicado datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en la informacion disponible. El paquete incluye el drafter DFlash 2 de cinco capas con capas objetivo 19/23/27/31/35, proyecciones Q8_0/NVFP4 y convoluciones y selector en BF16.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada documentalmente, pero implicita en un modelo de tipo LLM.
-- Razonamiento y codigo: no disponible.
-- Matematicas: no disponible.
-- Vision: no disponible.
-- Soporte de tool calling y function calling: no disponible. El nombre "Agent" sugiere orientacion a agentes, pero no existe ninguna confirmacion en la model card.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se ha declarado ningun idioma.
-- Modo de razonamiento explicito (etiquetas think) u otras capacidades especiales: no disponible.
+- Generacion de texto, razonamiento y resolucion de problemas matematicos complejos (la model card documenta una respuesta correcta a un problema de teoria de numeros tras un razonamiento largo).
+- Capacidad multimodal image-text-to-text mediante torre de vision, con soporte de imagenes de hasta 16.384 tokens fusionados y video de hasta 12.288 tokens por defecto.
+- Soporte de agentes y razonamiento multi-paso, segun la orientacion del modelo base "Agent-Venus".
+- Decodificacion especulativa mediante drafter MTP propio e drafter de bloque DFlash 2, con verificacion de tokens redactados: la salida greedy es identica con o sin drafting.
+- Contexto largo nativo de 1.048.576 tokens.
+- Idiomas: ingles y chino unicamente.
+- API compatible con OpenAI y Anthropic por defecto en `127.0.0.1:8090`.
+- Soporte de formato de chat y tokenizer empaquetados en el propio archivo.
 
 ## Casos de uso
 
-Dado que no existe documentacion funcional del modelo, los casos de uso siguientes son hipotesis derivadas de su categoria y formato, y deben validarse con evaluaciones propias antes de cualquier despliegue:
-
-- Servicio de inferencia en GPU Blackwell con KV cache de baja precision: el formato MXFP8 esta disenado para entregar matrices en bloques de 32 con escalas de 8 bits, lo que permite multiplicaciones tensor core nativas en hardware que soporta microscaling. Seria adecuado para throughput alto en tareas de chat general siempre que se confirme la calidad de la cuantizacion.
-- Pipelines de agentes con recuperacion: si el modelo base incorpora capacidades de tool calling (no confirmadas), su tamano activo de ~3B lo hace viable para orquestar llamadas a herramientas en flujos multi-paso con requisitos de latencia moderados.
-- Inferencia en servidores con H100 y vLLM: si existen kernels FP8 compatibles con el layout MXFP8 publicado, el modelo podria servirse con vLLM o TGI aprovechando las unidades de tensor en FP8, aunque no hay informacion sobre la integracion de kernels en el repositorio.
-- Evaluacion y replicacion de cuantizaciones: el repositorio es util como objeto de estudio para investigadores interesados en comparar recipes de cuantizacion MXFP8 tipo Basalt frente a variantes INT8 o FP8 per-tensor.
-- Despliegue en entornos con memoria depesos limitada: a un byte por parametro, el peso total rondaria los 35 GB, lo que permite cargar el modelo en una sola GPU de 80 GB con margen para el cache de contexto, siempre que la longitud de contexto sea razonable.
-- Prototipado interno de modelos MoE ligeros: equipos que quieran integrar un MoE de ~3B activos en tareas de clasificacion de intenciones, extraccion estructurada o enrutado de consultas pueden vender el artefacto como candidato experimental tras validar su calidad.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 1.048.576 tokens, lo que permite mantener historiales extensos y referencias a documentacion adjunta sin truncar.
+- Agentes de automatizacion sobre aplicaciones: la API compatible con OpenAI y Anthropic permite conectar el modelo a frameworks de agentes existentes sin adaptadores propios, y el soporte de razonamiento multi-paso facilita tareas encadenadas.
+- Analisis de documentos extensos: la ventana de 1M de tokens permite procesar manuales, expedientes o bases de codigo completos en una sola pasada, con `--kv int8` para reducir memoria de cache.
+- Procesamiento de imagenes y video con descripcion o preguntas: la torre de vision integrada admite imagenes de hasta 16.384 tokens fusionados y video de forma nativa, util para moderacion de contenido o generacion de subtitulos tecnicos.
+- Inferencia local en RTX 40-series: el empaquetado esta especificamente optimizado para `sm_89` y la model card documenta ejecucion completa en una RTX 4090 de 48 GB, lo que permite despliegues en equipos de desarrollo en lugar de en la nube.
+- Generacion y revision de codigo asistida: el modelo base Qwen4-35B-A3B y la cuantizacion MXFP8 de expertos reducen el coste de inferencia manteniendo precisiones cercanas a BF16 en tareas de generacion.
+- Servicios de chat con baja latencia: la decodificacion especulativa con `--spec 32` reduce el coste de generacion manteniendo salida greedy identica, adecuado para entornos de produccion con requisitos de latencia estrictos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se midieron KLD ni perplejidad para este paquete. Si se documenta que la receta de 8 bits (MXFP8 en expertos mas Q8_0 en proyecciones densas) esta mas cerca de BF16 que el paquete NVFP4 de referencia. Se verifico la integridad del archivo (19 secciones comprobadas por SHA-256), los metadatos (expertos MXFP8 en capas 0-39, filas PLE en BF16, DFlash 2 y MTP presentes) y una ejecucion end-to-end en RTX 4090 48 GB que respondio correctamente a un problema de teoria de numeros con razonamiento largo (log `ada-av4mx8-20261227T142337.txt`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al no indicarse los parametros totales exactos, la estimacion se basa en los ~35 000 millones inferidos del identificador. En MXFP8 (aproximadamente 1 byte por parametro) el peso ocuparia entorno a 35 GB, mas overhead de escalas y tensores auxiliares, y mas el cache KV (no estimable sin la longitud de contexto y la configuracion de cabezas).
-- GPU recomendadas: GPU con soporte nativo de microscaling FP8 como las de arquitectura Blackwell (B200, RTX 5090); en Hopper (H100, H200) el soporte depende de kernels de conversión o de emulacion, no documentados en el repositorio. A100 y GPUs Ampere no tienen tensor cores FP8, por lo que requeririan de cuantizacion o deconversion adicional.
-- Encaje en GPU consumer: si el peso ronda 35 GB, no cabe en tarjetas de 16 GB ni 24 GB; si cabria en una GeForce RTX 5090 de 32 GB solo con margen muy ajustado y sin contexto largo, o en configuraciones de 48 GB como las RTX Pro.
-- Opciones de despliegue: no documentadas. vLLM, SGLang y TGI son candidatos razonables solo si existen kernels MXFP8 en la version del runtime; llama.cpp y Ollama no soportan MXFP8 nativamente, por lo que se requeriria una reconversion a GGUF de un modelo base que no se ha publicado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el paquete completo ocupa 75,38 GiB en disco; la model card documenta ejecucion end-to-end en una RTX 4090 de 48 GB con `--kv int8`, `--max-context 524288` y `--kv-pool 1048576`. Los tamaños de seccion son: expertos 30,94 GiB, gguf (tabla n-gram mas embedding) 41,30 GiB, dense 0,75 GiB, vision 0,84 GiB, dflash2 0,39 GiB, hc8 0,35 GiB, head_i8 0,47 GiB, mtp 0,28 GiB.
+- La opcion `--ple-io ram` exige aproximadamente 38,1 GiB adicionales de RAM para mantener la tabla n-gram BF16; sin ella la tabla se lee desde SSD.
+- GPU recomendadas: NVIDIA Ada Lovelace (`sm_89`), es decir, RTX 40-series. El motor esta compilado para esa arquitectura. No hay datos disponibles sobre ejecucion en A100, H100 u otras generaciones.
+- Caben en GPU consumer: si, en RTX 4090 de 48 GB segun la documentacion; no hay datos sobre modelos con menos VRAM.
+- Opciones de despliegue: `basalt.exe serve` del proyecto Basalt-Ada (o build compatible), con API compatible OpenAI y Anthropic. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Latencia y throughput: no disponibles. La decodificacion especulativa con `--drafter dflash2 --spec 32` reduce coste de generacion y se puede desactivar con `--spec 0`, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables sobre el modelo base ni sobre los pesos originales, por lo que no es posible elaborar una comparativa con cifras. A modo orientativo por categoria y tamano, podrian considerarse alternativas de MoE dispersas de la misma escala (~30-40B totales, ~3B activos), pero no se han obtenido datos de estos modelos en la informacion proporcionada:
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Agent-Venus-35BA3B-MXFP8-Basalt | no disponible (~35B) | no disponible (~3B) | no disponible | Apache 2.0 | Hugging Face (yyrgzn) |
-| Alternativas MoE de escala similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Agent-Venus-35BA3B-MXFP8-Basalt (este) | 35B totales / 3B activos | 1.048.576 tokens | `.basalt` (MXFP8 + Q8_0 + BF16 PLE) | Apache-2.0 | 75,38 GiB; optimizado para RTX 40-series; sin KLD/public benchmarks |
+| inclusionAI/Agent-Venus-35BA3B | 35B totales / 3B activos | no disponible (nativo segun arquitectura 1.048.576) | safetensors BF16 (141 shards) | Apache-2.0 | Checkpoint fuente sin cuantizar; mayor huella de memoria |
+| jesdga/Qwen4-35B-A3B-Basalt (referencia de receta) | 35B totales / 3B activos | no disponible | `.basalt` (tabla n-gram Q8_0) | Apache-2.0 | 61,9 GB; diferencia principal: PLE en Q8_0 en lugar de BF16 |
+| incoai/Qwen4-35B-A3B-DFlash2 | no disponible | no disponible | no disponible | Apache-2.0 | Drafter DFlash 2 de 5 capas usado en este paquete |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia; no hay descripcion de arquitectura, idiomas, contexto ni evaluacion.
-- Procedencia no aclarada: se desconoce si los pesos derivan de otro modelo con licencia distinta; la licencia Apache 2.0 del repositorio no garantiza los derechos sobre el modelo base.
-- Riesgo de alucinacion: no cuantificado, pero inherente a un LLM sin evaluacion publicada.
-- Sesgos: no disponibles; ningun analisis de sesgo ni de dataset de entrenamiento ha sido publicado.
-- Soporte de idiomas: no declarado; no se puede asumir castellano ni ningun otro idioma.
-- Cuantizacion MXFP8: las reducciones de precision pueden degradar tareas sensibles a la aritmetica fina (matematicas, codigo) y no se ha publicado ninguna comparativa frente al modelo en precision original.
-- Compatibilidad de runtime: puede requerir versiones especificas de kernels CUDA o de motores de inferencia con soporte MXFP8; no se documenta cual.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que aumenta el riesgo de artefacto no validado, con posibles errores en la conversion o en los metadatos.
-- Uso en produccion: desaconsejado sin evaluacion propia previa, sin verificacion de la licencia del modelo base y sin confirmacion del autor sobre la integridad de los pesos.
+- No se han publicado metricas de calidad (KLD o perplejidad) para este empaquetado; el autor solo confirma integridad de archivo y una prueba cualitativa.
+- Solo se soportan ingles y chino; no hay datos sobre otros idiomas.
+- El paquete esta compilado para NVIDIA Ada Lovelace (`sm_89`); no hay datos de ejecucion en otras arquitecturas y podria no ser portable.
+- La opcion de memoria `--ple-io ram` requiere unos 38,1 GiB de RAM adicionales; sin ella, la tabla n-gram se lee desde SSD, lo que puede afectar a la latencia.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la model card advierte de que no es una release oficial de Qwen; el modelo base es Agent-Venus-35BA3B de Venus Team / Ant Group, basado en Qwen4-35B-A3B del equipo Qwen. El motor Basalt es MIT y el drafter DFlash 2 es Apache-2.0.
+- Dependencia de un motor no estandar (Basalt-Ada) y de un formato propietario `.basalt` version 2; no hay soporte documentado en servidores de inferencia habituales.
+- Riesgo de alucinacion no cuantificado; no se dispone de evaluaciones de fidelidad ni de seguridad.
+- El archivo se distribuye como un unico bloque de 75,38 GiB, lo que complica el despliegue en entornos con almacenamiento limitado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/yyrgzn/Agent-Venus-35BA3B-MXFP8-Basalt
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/yyrgzn/Agent-Venus-35BA3B-MXFP8-Basalt
+- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Repositorio del motor Basalt-Ada: https://github.com/KurrynDev13/Basalt-Ada
+- Documentacion de la receta de 8 bits de Qwen4-35B-A3B: https://github.com/KurrynDev13/Basalt-Ada/blob/main/docs/model-file/qwen4-35b-a3b.md#the-8-bit-pack
+- Paquete de referencia: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Drafter DFlash 2: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2

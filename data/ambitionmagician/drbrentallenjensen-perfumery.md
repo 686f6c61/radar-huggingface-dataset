@@ -2,98 +2,89 @@
 
 ## Resumen
 
-drbrentallenjensen-perfumery es un ajuste fino tipo LoRA de SmolLM2-1.7B (HuggingFaceTB, Apache 2.0) especializado en perfumeria clasica del siglo XIX, publicado por Dr. Brent Allen Jensen (Radical Blueprinting Research). El modelo se ha fusionado y cuantizado a GGUF Q4_K_M en un unico archivo de 1,055,608,896 bytes (aproximadamente 1 GB), pensado para ejecutarse en hardware modesto con llama.cpp o Ollama.
+`drbrentallenjensen-perfumery` es un modelo especializado en perfumeria clasica desarrollado por Dr. Brent Allen Jensen (Radical Blueprinting Research) como un fine-tune LoRA de SmolLM2-1.7B. El modelo resuelve un problema muy acotado: responder preguntas sobre perfumeria del siglo XIX basandose en dos tratados historicos de dominio publico (Piesse, 1857; Askinson, 1892), superando de forma medible al modelo base en ese dominio concreto.
 
-El problema que aborda es acotado: responder preguntas sobre ingredientes, metodos y formulaciones de perfumeria historica extrayendo conocimiento de dos tratados de dominio publico (Piesse, 1857; Askinson, 1892). Segun la model card, el ajuste se realizo con 300 pasos sobre 328 pares pregunta-respuesta verificados manualmente (279 de entrenamiento, 49 de validacion) en una NVIDIA Jetson Orin Nano, con una marca de calidad medida en un examen sellado de 50 preguntas: F1 global de 0.3171 frente a 0.2488 del modelo base, una mejora de +0.0684.
+Se distribuye como un unico archivo GGUF cuantizado en Q4_K_M de aproximadamente 1 GB (1.055.608.896 bytes), lo que permite ejecutarlo en hardware modesto, incluso en un Jetson Orin Nano, con respuestas en segundos. El modelo anuncia una mejora de +0.0684 puntos de F1 sobre el base en un examen sellado de 50 preguntas, con mejora en ambos libros fuente, lo que lo convierte en un caso representativo de especializacion vertical extrema sobre un modelo pequeno.
 
-Su relevancia es metodologica mas que de capacidad bruta: demuestra un flujo completo de especializacion de un modelo pequeno (1.700 millones de parametros) con un dataset muy reducido, auditoria de fuga de datos contra un examen sellado y publicacion de resultados por checkpoint, todo reproducible en hardware de borde.
+Es relevante ahora por su enfoque metodologico poco habitual: entrenamiento minuciosamente acotado (328 pares pregunta-respuesta verificados a mano, 300 pasos), auditoria de fuga de datos contra el examen y publicacion de limites explicitos. Sirve como referencia practica para quien quiera evaluar si un especialista pequeno de ~1 GB puede sustituir a un modelo generalista en un nicho concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SmolLM2-1.7B) con adaptador LoRA (r=8, alpha=16, proyecciones q+v) fusionado y cuantizado a GGUF |
-| Parametros totales | Aproximadamente 1.700 millones (heredados de SmolLM2-1.7B; el recuento del repo figura como no verificado) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (depende de la configuracion de SmolLM2-1.7B) |
-| Tipos de cuantizacion | GGUF Q4_K_M (unico archivo publicado: 1.055.608.896 bytes, sha256 7319b45d44951e416d7727dfbdc05e5fca26707e19e358b7301c5800c84fdc82) |
+| Arquitectura | Transformer decoder-only (base: SmolLM2-1.7B), fine-tune LoRA r8, alpha 16 en proyecciones q+v |
+| Parametros totales | No disponible (el recuento no esta verificado; no se debe inferir del tamano del repo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unico archivo publicado) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien hay derivados LoRA del base en el espacio de trabajo del autor, no publicados como pesos independientes en este repo) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM2-1.7B, un transformer decoder-only de 1.700 millones de parametros. Sobre el se aplica un adaptador LoRA de rango 8 y alpha 16 limitado a las proyecciones de query y value, que posteriormente se fusiona con los pesos base y se cuantiza a Q4_K_M en formato GGUF. No hay cambios de arquitectura adicionales documentados (sin atencion lineal, sin decodificacion especulativa, sin capas SSM).
+El modelo parte de `HuggingFaceTB/SmolLM2-1.7B` (Apache 2.0). Sobre el se aplico un fine-tune LoRA con rango 8 y alpha 16 sobre las proyecciones q y v, que posteriormente se fusiono con los pesos base y se cuantizo a GGUF Q4_K_M. El entrenamiento consistio en 300 pasos ejecutados en una NVIDIA Jetson Orin Nano.
 
-El entrenamiento consiste en 300 pasos ejecutados en una NVIDIA Jetson Orin Nano sobre 328 pares pregunta-respuesta revisados manualmente, extraidos de dos obras de dominio publico: *The Art of Perfumery* de G. W. Septimus Piesse (1857) y *Perfumes and Their Preparation* de George William Askinson (1892). El reparto es de 279 pares de entrenamiento (149 de Askinson, 130 de Piesse) y 49 de validacion (29 de Askinson, 20 de Piesse). Se realizo una auditoria de fuga contra el examen sellado con cero solapamiento en identificadores, preguntas exactas y preguntas normalizadas. No se documenta uso de RLHF, DPO ni datos adicionales. El checkpoint publicado (ckpt-00275) se selecciono por su puntuacion en el examen sellado; el checkpoint final (paso 300) obtenia 0.3125 y no se publico.
+Los datos de entrenamiento son 328 pares pregunta-respuesta revisados manualmente, extraidos de dos obras de dominio publico: *The Art of Perfumery* (G. W. Septimus Piesse, 1857) y *Perfumes and Their Preparation* (George William Askinson, 1892). El reparto fue de 279 ejemplos de entrenamiento (149 de Askinson y 130 de Piesse) y 49 de validacion (29 y 20 respectivamente). El autor declara una auditoria de fuga contra el examen sellado con solapamiento nulo en identificadores, preguntas exactas y preguntas normalizadas. El checkpoint publicado (ckpt-00275) se eligio por el resultado en el examen sellado; un segundo checkpoint del paso 300 obtuvo 0.3125 y no se publico. No se mencionan RLHF, DPO ni tecnicas adicionales de instruccion.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a preguntas y respuestas sobre perfumeria clasica del siglo XIX.
-- Conocimiento de ingredientes, metodos y formulaciones historicas extraido de Piesse (1857) y Askinson (1892).
-- Respuestas concisas aptas para ejecucion local de baja latencia gracias a la cuantizacion Q4_K_M.
-- Hereda del base la generacion de texto general basica, aunque el ajuste estrecha deliberadamente el dominio.
-- No se documenta soporte de tool calling, function calling, agentes o razonamiento multi-paso.
-- No se documenta thinking mode, vision ni audio.
-- Capacidad multilingue: solo ingles; no hay evaluacion en otros idiomas.
+- Generacion de texto en ingles, especializada en perfumeria clasica del siglo XIX: ingredientes, metodos y formulas de epoca.
+- Respuesta a preguntas factuales sobre el contenido de las dos obras fuente de Piesse y Askinson.
+- Capacidad de seguir el estilo y el vocabulario de los tratados historicos empleados como corpus.
+- Herencia de las capacidades genericas del base SmolLM2-1.7B (fuera del dominio de perfumeria), aunque el fine-tune reduce deliberadamente la amplitud.
+- Modelo single-turn, sin soporte documentado de tool calling, function calling, agentes ni razonamiento multi-paso.
+- Sin capacidades de vision, audio, ni modo de pensamiento explicito.
+- Multilingue: solo ingles.
 
 ## Casos de uso
 
-- Consultas de historia de la perfumeria: preguntar por ingredientes, proporciones o metodos descritos en los tratados de Piesse y Askinson y obtener respuestas ancladas en esas fuentes, con la ventaja de una ventana de contexto y un modelo pequeno que cabe en un portatil.
-- Motor de FAQ tematico: montar un asistente simple de preguntas frecuentes sobre perfumeria historica en una tienda, museo o blog, desplegado con Ollama o llama.cpp en una CPU moderna.
-- Apoyo a estudio e investigacion: usar el modelo como tutor de consulta rapida para estudiantes o aficionados que leen los tratados originales y quieren contrastar terminologia o procedimientos de epoca.
-- Prototipado de especializacion de modelos: servir como ejemplo reproducible de pipeline LoRA + fusion + GGUF para equipos que quieren replicar el metodo con sus propios datasets pequenos y auditorias de fuga.
-- Demostracion de inferencia en el borde: ejecutarlo en dispositivos tipo Jetson o Raspberry Pi para validar casos de despliegue con menos de 1 GB de pesos y sin GPU dedicada.
-- Generacion de contenido editorial historico: redactar fichas o resumenes de ingredientes y formulaciones de epoca para publicaciones divulgativas, siempre con revision humana y etiquetado claro de su caracter historico.
-- Base para nuevos ajustes de nicho: reutilizar el LoRA o el GGUF como punto de partida para dominios adyacentes (historia de la cosmetica, botanica aplicada) con datasets igualmente reducidos.
+- Consulta historica sobre perfumeria: responder preguntas concretas sobre ingredientes, proporciones y tecnicas descritas por Piesse y Askinson; adecuado por su especializacion y por el bajo coste de despliegue (~1 GB).
+- Digitalizacion y enriquecimiento de archivos historicos: uso como asistente para resolver dudas sobre terminologia de los tratados de 1857 y 1892 durante la transcripcion o catalogacion.
+- Reconstruccion de vocabulario tecnico: obtener el nombre historico de resinas, flores, destilados y procesos cuando se consulta un termino moderno, gracias al corpus period-specific.
+- Educacion y divulgacion: explicar practicas de perfumeria del siglo XIX a estudiantes o curiosos en un entorno controlado, dejando claro el caracter historico de las respuestas.
+- Prototipado de especialistas: servir como ejemplo reproducible (LoRA r8, 300 pasos, examen sellado) para quien quiera replicar un flujo de especializacion sobre SmolLM2 en otros nichos.
+- Despliegue en hardware de borde: ejecucion en Jetson Orin Nano o equipos consumer con 1 GB de GGUF y llama.cpp u Ollama, para escenarios sin conectividad o con requisitos de baja latencia.
+- Base para kits de investigacion: utilizado junto a la biblioteca de sujeto y embeddings que el autor ofrece fuera de Hugging Face.
 
 ## Benchmarks y rendimiento
 
-Examen sellado de 50 preguntas (25 por libro), generadas a partir de pasajes de reserva no usados en entrenamiento, evaluadas con F1 sobre conjuntos de tokens (estandar del autor). La barra de publicacion era base + 0.05 y que ningun libro quedase por debajo de su puntuacion base.
+Unico dato publicado: examen sellado de 50 preguntas (25 por libro) generadas a partir de pasajes reservados no vistos en entrenamiento, puntuadas con token-set F1.
 
 | Modelo | F1 global | Askinson | Piesse |
 |---|---|---|---|
 | Base (SmolLM2-1.7B) | 0.2488 | 0.2081 | 0.2894 |
 | Este modelo (ckpt-00275) | 0.3171 | 0.2509 | 0.3834 |
-| Diferencia | +0.0684 | +0.0428 | +0.0940 |
+| Mejora | +0.0684 | +0.0428 | +0.0940 |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1-1,5 GB con Q4_K_M, en funcion del contexto configurado y del runner (los pesos ocupan 1.055.608.896 bytes).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tarjetas de consumo como GTX 1050 Ti, RTX 3050, RTX 4060 o integradas con memoria compartida son suficientes. GPU de datacenter como A100 o H100 no aportan ventaja practica a este tamano.
-- Cabe en GPU de consumo actuales; tambien se ejecuta en CPU y en placas como NVIDIA Jetson Orin Nano, hardware usado por el autor para el entrenamiento.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-perfumery`), cualquier runner compatible con llama.cpp (llama-cli, llama-server, LM Studio, koboldcpp), y entornos con backend GGUF de vLLM o TGI si se necesita servidor HTTP.
-- Latencia y throughput: no se han publicado cifras concretas; la model card afirma respuestas en segundos en hardware ordinario con Q4_K_M.
+- VRAM estimada: ~1 GB para pesos Q4_K_M, mas overhead de contexto y de runtime (no cuantificado en la informacion).
+- GPU recomendadas: no disponible. El autor entrena en Jetson Orin Nano y apunta a hardware "ordinario".
+- Cabe en GPU consumer: si, por tamano de archivo (~1 GB). Modelos concretos recomendados: no disponibles.
+- Opciones de despliegue: llama.cpp y cualquier runner compatible con GGUF; tambien Ollama (`ollama run ambitionmagician/drbrentallenjensen-perfumery`). No se declara soporte para vLLM ni TGI.
+- Latencia y throughput: no disponibles en cifras. El autor indica respuestas "en segundos" en hardware ordinario.
+- El recuento de parametros sin verificar no debe usarse para estimar VRAM; la referencia fiable es el tamano del archivo Q4_K_M (1.055.608.896 bytes).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| drbrentallenjensen-perfumery | ~1.700 M (GGUF Q4_K_M) | No disponible | Especialista en perfumeria historica (LoRA sobre SmolLM2) | Apache 2.0 | Hugging Face, Ollama, llama.cpp |
-| SmolLM2-1.7B (base) | 1.700 M | No disponible | Modelo general pequeno | Apache 2.0 | Hugging Face, amplia tooling |
-| SmolLM2-1.7B-Instruct | 1.700 M | No disponible | Instrucciones generales | Apache 2.0 | Hugging Face, Ollama |
-| Qwen2.5-1.5B | 1.540 M | Configuracion de referencia no verificada aqui | Modelo general multilingue | Apache 2.0 | Hugging Face, Ollama, vLLM |
-
-No hay otros modelos especializados en perfumeria identificables en la informacion proporcionada; la comparacion debe entenderse como referencia frente a modelos generales del mismo orden de tamano, no frente a competidores de nicho.
+No disponible. No se han aportado modelos comparables de la misma categoria (especialistas de perfumeria clasica). Como referencia de base, el propio modelo se compara con SmolLM2-1.7B en el examen sellado (ver tabla de benchmarks): +0.0684 F1 global.
 
 ## Limitaciones y advertencias
 
-- Conocimiento estrictamente historico: el modelo se entrena solo con textos de 1857 y 1892 y sus respuestas reflejan practicas, ingredientes y suposiciones de epoca.
-- Las formulaciones historicas pueden no cumplir normativa cosmética o de seguridad actual. No debe usarse como asesoramiento de produccion cosmética; el propio autor lo advierte de forma explicita.
-- Fuera del dominio de perfumeria clasica, el rendimiento sera el del base y previsiblemente peor, porque el ajuste estrecha el modelo.
-- Dataset de entrenamiento muy pequeno (328 pares) y solo 300 pasos; el espacio de conocimiento cubierto es reducido y puede no generalizar a otras fuentes de perfumeria.
-- Riesgo de alucinacion heredado de un modelo de 1.700 M de parametros, no mitigado con RLHF ni con datos adicionales.
-- Idioma unico: ingles. No hay evaluacion ni soporte declarado para castellano.
-- Longitud de contexto no documentada en la informacion disponible; verificar en la configuracion base antes de usarlo con prompts largos.
-- Metricas reportadas solo con F1 por conjuntos de tokens por el propio autor, sin benchmarks estandar ni evaluacion independiente.
-- Licencia Apache 2.0 permite uso comercial y modificacion, pero el contenido generado sobre formulas de epoca sigue siendo responsabilidad del usuario.
+- Conocimiento estrictamente historico: el entrenamiento procede de dos textos del siglo XIX; las formulaciones de epoca pueden no cumplir los estandares de seguridad o cosmetica actuales.
+- No es asesoramiento cosmetico ni de produccion: las respuestas deben tratarse como ventana a la practica historica, no como instrucciones para preparar o aplicar sustancias.
+- Fuera del dominio de perfumeria clasica hereda los limites del base SmolLM2-1.7B y ademas pierde amplitud por el propio diseno del fine-tune.
+- Riesgo de alucinacion no cuantificado; el F1 global de 0.3171 indica que las respuestas distan mucho de ser exactas.
+- Contexto: longitud no disponible; no asumir ventanas largas.
+- Solo ingles.
+- Licencia Apache-2.0: permisiva para uso comercial, con las obligaciones habituales de atribucion y aviso de licencia.
+- Tamanos de evaluacion muy pequenos (50 preguntas selladas, 279 de entrenamiento): los resultados pueden no generalizar fuera del corpus.
+- Sin evaluacion independiente ni benchmarks estandar publicados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-perfumery
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
-- Ollama: `ollama run ambitionmagician/drbrentallenjensen-perfumery`
-- Fuentes de entrenamiento (dominio publico): *The Art of Perfumery* (G. W. Septimus Piesse, 1857) y *Perfumes and Their Preparation* (George William Askinson, 1892)
-- Repositorio del autor (Radical Blueprinting Research): no disponible en la informacion proporcionada
+- Tienda del autor (kits Pro y biblioteca de sujeto): https://drbrentallenjensen.gumroad.com

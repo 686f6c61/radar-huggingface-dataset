@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "MrBubbaJ/Bubba-Memory",
+  "slug": "mrbubbaj-bubba-memory",
+  "author": "MrBubbaJ",
+  "url": "https://huggingface.co/MrBubbaJ/Bubba-Memory",
+  "created_at": "2026-12-30T05:22:40.000Z",
+  "updated_at": "2026-12-30T05:44:03.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 595776512,
+  "parameters_human": "595.8M",
+  "storage_bytes": 1278303776,
+  "storage_human": "1.3 GB",
+  "context_length": 32768,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

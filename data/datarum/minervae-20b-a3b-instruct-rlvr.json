@@ -5,7 +5,7 @@
   "author": "datarum",
   "url": "https://huggingface.co/datarum/MinervaE-20B-A3B-Instruct-RLVR",
   "created_at": "2026-12-28T21:10:26.000Z",
-  "updated_at": "2026-12-28T21:11:11.000Z",
+  "updated_at": "2026-12-29T10:59:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
   ],
   "tags": [
     "safetensors",
+    "gguf",
     "gpt_oss",
     "maths",
     "reasoning",
@@ -26,7 +27,7 @@
     "it",
     "en",
     "base_model:sapienzanlp/MinervaE-20B-A3B-Instruct",
-    "base_model:finetune:sapienzanlp/MinervaE-20B-A3B-Instruct",
+    "base_model:quantized:sapienzanlp/MinervaE-20B-A3B-Instruct",
     "license:apache-2.0",
     "region:us"
   ],
@@ -35,11 +36,12 @@
   "trending_score": 0,
   "parameters": 20494138944,
   "parameters_human": "20.49B",
-  "storage_bytes": 40988324840,
+  "storage_bytes": 41004263848,
   "storage_human": "41.0 GB",
   "context_length": null,
   "base_model": "sapienzanlp/MinervaE-20B-A3B-Instruct",
   "formats": [
+    "gguf",
     "safetensors"
   ],
   "is_conversational": false,

@@ -5,7 +5,7 @@
   "author": "aquaduck",
   "url": "https://huggingface.co/aquaduck/Qwen3.8-27B-GGUF",
   "created_at": "2026-08-18T05:24:36.000Z",
-  "updated_at": "2026-12-23T05:07:35.000Z",
+  "updated_at": "2026-12-29T11:41:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "imatrix"
   ],
   "likes": 5,
-  "downloads_30d": 1624,
+  "downloads_30d": 1614,
   "trending_score": 0,
   "parameters": 13447996672,
   "parameters_human": "13.45B",

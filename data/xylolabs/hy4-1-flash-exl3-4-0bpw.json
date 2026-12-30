@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-4.0bpw",
   "created_at": "2026-12-24T11:50:49.000Z",
-  "updated_at": "2026-12-28T09:30:58.000Z",
+  "updated_at": "2026-12-29T08:54:26.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 315,
+  "downloads_30d": 373,
   "trending_score": 0,
   "parameters": 40844172365,
   "parameters_human": "40.84B",

@@ -2,115 +2,118 @@
 
 ## Resumen
 
-ThoxPICO es un prototipo de investigación de THOX.ai LLC (Run 4) para la extracción estructurada de registros PICO (población, intervención, comparador y desenlace primario) a partir de extractos de estudios clínicos, orientado al perfil ThoxMD. Se presenta como un adaptador LoRA sobre el modelo base `google/medgemma-2-E4B-it` y se distribuye en formato LiteRT-LM cuantizado, aunque tanto el adaptador como el bundle permanecen privados: la página pública solo comparte resultados agregados y una demostración no puntuada.
+ThoxPICO es un adaptador LoRA sobre el modelo base google/medgemma-2-E4B-it, publicado por Thox-ai como vista previa de investigacion. Su tarea es concreta: a partir de un fragmento de estudio, extrae un registro PICO (poblacion, intervencion, comparador y resultado), donde cada campo debe ser una frase literal del texto fuente o quedar vacio. No es un modelo de proposito general, sino un extractor estructurado orientado a sintesis de evidencia.
 
-Su relevancia radica en la transparencia del proceso de evaluación: un conjunto de test congelado y etiquetado de forma independiente (160 registros sintéticos) se evaluó una sola vez con seis puertas de calidad predeclaradas. El modelo superó cinco de las seis (conversión, comparación con la referencia, falsos rellenos, omisiones y mejora frente al build anterior), pero falló la puerta C1 de validez con 154/160 (96,25%) frente al mínimo exigido del 98%, lo que bloquea cualquier uso clínico o distribución del modelo.
+La relevancia practica esta en la regla de frase: el runner aplica una restriccion durante la generacion que obliga a copiar solo fragmentos presentes en la fuente, lo que reduce las invenciones. Segun la model card, la build run 5 (29 de diciembre de 2026) supero las seis puertas fijadas antes de escribir el conjunto de evaluacion, con 160/160 registros validos y 120/160 exactos sobre 160 extractos sinteticos.
 
-Es relevante ahora, en diciembre de 2026, como caso de estudio sobre evaluación rigurosa de adaptadores de extracción de información en dominio sanitario y como recordatorio de que un modelo con un 77,5% de exactitud en los cuatro campos (124/160) no es suficiente para automatizar sinsupervisión humana en revisiones sistemáticas.
+Los pesos se distribuyen como archivo LiteRT-LM de 6,84 GB en el repo hermano Thox-ai/ThoxPICO-LiteRT-LM, con descarga condicionada a la aceptacion de los terminos Health AI Developer Foundations. Existe ademas una version GGUF de 8 bits para Ollama.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre `google/medgemma-2-E4B-it` (transformer multimodal base) |
-| Parámetros totales | No disponible (corresponde a los del modelo base MedGemma 2 E4B; no se detalla el número exacto en la ficha) |
-| Parámetros activos | No disponible (no se especifica si el base es MoE) |
+| Arquitectura | Adaptador LoRA sobre google/medgemma-2-E4B-it (transformer); inferencia con LiteRT-LM |
+| Parametros totales | No disponible (hereda los del modelo base) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | Bundle LiteRT-LM de precisión mixta; adaptador en BF16; build previo en 8 bits (Run 3) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Health AI Developer Foundations (HAI-DEF), uso bajo términos de Google |
-| Formato de pesos | Adaptador LoRA + bundle LiteRT-LM (pesos privados; el repositorio público pesa 0 GB) |
+| Tipos de cuantizacion | No disponible en el repo; version Ollama en GGUF de 8 bits; archivo LiteRT-LM de 6,84 GB |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Health AI Developer Foundations (health-ai-developer-foundations) |
+| Formato de pesos | LiteRT-LM (.litertlm) y GGUF (version 8 bits para Ollama) |
 
 ## Arquitectura y entrenamiento
 
-ThoxPICO es un adaptador LoRA (se cita el paper arXiv:2106.09685) ajustado sobre `google/medgemma-2-E4B-it`, un modelo base de la familia MedGemma orientado a dominio médico. El artefacto desplegable es un bundle LiteRT-LM de precisión mixta pensado para inferencia en CPU x86, mientras que el adaptador se conserva por separado en BF16 como referencia de conversión. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el conjunto de evaluación citado es sintético, doblemente etiquetado y congelado (160 registros).
+ThoxPICO es un adaptador LoRA (Low-Rank Adaptation, arxiv:2106.09685) montado sobre google/medgemma-2-E4B-it, un modelo de la familia MedGemma 2 de Google orientado a dominios medicos. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La unica indicacion sobre el proceso es que la diferencia entre la run 3 y la run 5 del producto reside en la regla de frase aplicada en tiempo de generacion: el modelo solo puede escribir frases que aparezcan en el texto fuente, nunca tokens libres fuera del extracto.
 
-La innovación no es arquitectónica sino metodológica: la evaluación se define por puertas (gates) predeclaradas. C1 exige validez ≥ 98%; C2 limita a tres puntos porcentuales la caída respecto a BF16 en exactitud; C3 exige superar a una referencia pública estricta; C4 limita a ≤ 5% los falsos rellenos; C5 limita a ≤ 3% las omisiones; C6 exige igualar o mejorar el build Run 3. C2–C6 pasaron, pero el fallo en C1 (154/160, 96,25%) detiene toda puntuación adicional del conjunto congelado.
+La evaluacion se realizo sobre 160 extractos sinteticos nuevos, doblemente etiquetados por un equipo que no habia visto resultados previos y congelados antes de puntuar. La comparativa entre builds muestra el efecto combinado del adaptador y la regla de frase: el modelo base publico obtiene 0/160 registros validos (envuelve la respuesta en un bloque Markdown que rompe la comprobacion estricta), el adaptador sin regla obtiene 116/160 exactos y la build run 5 con regla llega a 120/160. Las seis puertas de calidad fueron definidas antes de escribir el conjunto de prueba.
 
 ## Capacidades
 
-- Extracción de información estructurada en formato PICO: población, intervención, comparador y desenlace primario.
-- Generación de texto en inglés (`text-generation`), orientada a resúmenes breves y campos de registro.
-- Formato de salida JSON con campos definidos (`id`, `population`, `intervention`, `comparator`, `outcome`).
-- Manejo de valores nulos: capacidad medida de evitar rellenos falsos (3,97% sobre 126 nulos esperados).
-- Operación en CPU x86 mediante LiteRT-LM, sin requisito de GPU documentado.
-- No se documentan capacidades de tool calling, uso de agentes, razonamiento multietapa, visión, audio ni modo de pensamiento; tampoco se mencionan etiquetas think.
+- Extraccion estructurada de campos PICO (poblacion, intervencion, comparador, resultado) desde textos de estudios.
+- Salida en formato de registro validable con comprobaciones de formato (valid records).
+- Restriccion de frase activa: cada campo es una frase literal del extracto o queda vacio.
+- Manejo de campos vacios, dejando en blanco los que no aparecen en la fuente en lugar de rellenarlos.
+- Generacion de texto con el modelo base subyacente, heredando las capacidades de MedGemma 2 E4B.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- Soporte multilingue: solo ingles.
 
 ## Casos de uso
 
-- Borrador de registros PICO en revisiones sistemáticas: el modelo propone los cuatro campos a partir de un extracto y un revisor humano coteja cada campo con la fuente. Es adecuado como asistente de primer borrador, no como automatización final.
-- Sistemas de gestión documental clinica (ThoxMD/ThoxOS): integración del JSON exportado en un diálogo de revisión estructurado que resalta la coincidencia textual con el artículo original.
-- Evaluación de pipelines de extracción de información: los resultados agregados por puertas (validez, exactitud, falsos rellenos, omisiones) sirven como plantilla de benchmarking para otros modelos o adaptadores en el mismo dominio.
-- Investigación académica sobre adaptadores LoRA en medgemma-2-E4B: el repositorio documenta el procedimiento de conversión a LiteRT-LM de precisión mixta y la validación frente al adaptador BF16.
-- Análisis de tolerancia a la cuantización: la comparación Run 4 Affinity BF16 (125/160) frente a LiteRT-LM CPU (124/160) permite medir la pérdida de precisión en el despliegue cuantizado.
-- Filtrado y triaje previo de extractos: señalar qué campos están presentes o ausentes en un fragmento de estudio para priorizar la lectura humana.
+- Sistematizacion de revisiones sistematicas: dado un extracto de articulo, producir un borrador de registro PICO para que un revisor lo verifique antes de incorporarlo a una tabla de evidencia. La regla de frase reduce el riesgo de que el modelo invente la intervencion o la poblacion.
+- Triaje para cribado de literatura: procesar extractos de resumenes de estudios candidatos y extraer PICO como paso previo a la seleccion por criterios de inclusion.
+- Alimentacion de bases de datos de evidencia: generar registros con estructura uniforme que luego entran en un pipeline de control de calidad, aprovechando la tasa de 160/160 registros validos.
+- Validacion cruzada con revisores humanos: la marca de discrepancia en campos inventados o vacios guia la cola de revision, ya que la card documenta una tasa de 3,8% de invenciones y 1,6% de campos olvidados.
+- Educacion y formacion en lectura critica: un alumno ve un borrador PICO generado y discute por que un campo quedo vacio o mal asignado.
+- Protoitos de investigacion en dispositivos THOX: la model card indica que la intencion es ejecutar en las placas ThoxMD (16 GB) y ThoxPhD (32 GB), aunque no se han medido todavia latencias ni memoria en ellas.
+- Ejercicio sin descarga: la web thox.ai/thoxmd#evidence-review permite practicar la revision humana con un estudio ficticio y una clave de respuestas fija.
 
 ## Benchmarks y rendimiento
 
-Resultados agregados de la evaluación independiente Run 4 (conjunto congelado de 160 registros sintéticos):
+Evaluacion independiente del archivo LiteRT-LM sobre 160 extractos sinteticos, puntuada una sola vez:
 
-| Build | Registros válidos | Exactos (4 campos) | Campos poblados exactos | Campos totales exactos |
-|---|---:|---:|---:|---:|
-| Run 4 LiteRT-LM CPU | 154/160 | 124/160 | 461/514 | 580/640 |
-| Run 4 BF16 adapter | 154/160 | 125/160 | 462/514 | 580/640 |
-| Referencia pública, estricta | 0/160 | 0/160 | 0/514 | 0/640 |
-| Run 3 bundle 8 bits | 153/160 | 72/160 | 402/514 | 513/640 |
-
-Puertas de calidad:
-
-| Puerta | Requisito | Resultado |
+| Metrica | Run 3 | ThoxPICO run 5 |
 |---|---|---|
-| C1 Validez | ≥ 98% válidos | **FALLO** · 154/160 (96,25%) |
-| C2 Conversión | ≤ 3 puntos porcentuales por debajo de BF16 | PASÓ · 124/160 vs 125/160 y 461/514 vs 462/514 |
-| C3 Referencia | Superar la referencia tras quitar un bloque Markdown | PASÓ · 124/160 vs 27/160 y 461/514 vs 369/514 |
-| C4 Falsos rellenos | ≤ 5% de nulos esperados | PASÓ · 5/126 (3,97%) |
-| C5 Omisiones | ≤ 3% de campos poblados | PASÓ · 6/514 (1,17%) |
-| C6 Build previo | Igualar o superar Run 3 en ambas medidas | PASÓ · 124/160 vs 72/160 y 461/514 vs 402/514 |
+| Registros validos | 95,6% | 100,0% |
+| Registros exactos (cuatro campos correctos) | 34,4% | 75,0% |
+| Campos rellenos exactos | 71,2% | 91,7% |
+| Campos inventados sobre los que debian estar vacios | 12,8% | 3,8% |
+| Campos olvidados sobre los que debian estar rellenos | 3,0% | 1,6% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Build | Valid records | Exact records | Exact filled fields | Invented | Missed |
+|---|---:|---:|---:|---:|---:|
+| ThoxPICO run 5 | 160/160 | 120/160 | 465/507 | 5/133 | 8/507 |
+| Mismo archivo sin regla de frase | 153/160 | 119/160 | 447/507 | 5/133 | 8/507 |
+| Adaptador sin convertir, sin regla | 151/160 | 116/160 | 440/507 | 6/133 | 8/507 |
+| Build run 3 | 153/160 | 55/160 | 361/507 | 17/133 | 15/507 |
+| Modelo base publico | 0/160 | 20/160 (con un bloque Markdown eliminado) | 345/507 (con un bloque eliminado) | no comparable | no comparable |
+
+Puertas fijadas antes del conjunto de prueba: validos al menos 98% (PASS, 160/160), al menos al nivel del adaptador sin convertir (PASS, 120 vs 116), por encima del base publico (PASS, 120 vs 20), inventados como maximo 5% (PASS, 5/133 = 3,8%, un punto por debajo del limite), olvidados como maximo 3% (PASS, 8/507 = 1,6%), al menos al nivel de la run 3 (PASS, 120 vs 55).
+
+No hay datos de MMLU, HumanEval, GSM8K ni benchmarks generales en la informacion disponible. Los resultados de la tabla corresponden al archivo LiteRT-LM, no a la version Ollama.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el build candidato está diseñado para CPU x86 mediante LiteRT-LM.
-- GPU recomendadas: no disponibles; solo se documenta ejecución en CPU.
-- ¿Cabe en GPU de consumo?: no documentado (no se publica el tamaño efectivo del bundle, el repositorio ocupa 0 GB).
-- Opciones de despliegue: LiteRT-LM (CPU x86) para el bundle; adaptador LoRA en BF16 sobre `google/medgemma-2-E4B-it`; el import en Ollama está preparado (OLLAMA-PREVIEW.md) pero no verificado.
-- Latencia y throughput: no disponibles; la ejecución del build Run 4 en CPU se describe como una sola pasada, sin cifras.
+- VRAM estimada: no disponible directamente. El archivo LiteRT-LM ocupa 6,84 GB. La version GGUF de 8 bits para Ollama se desprende del tamano del modelo base.
+- GPU recomendadas: no disponibles en la model card. El runtime LiteRT-LM esta disenado para CPU.
+- Encaje en GPU de consumo: no confirmado. El repo no publica requisitos de memoria ni pruebas en GPU.
+- Dispositivos objetivo: ThoxMD (16 GB) y ThoxPhD (32 GB), aunque la card indica explicitamente que no se ha medido nada en esas placas.
+- Opciones de despliegue: LiteRT-LM via litert-lm-api==0.20.1 y script thoxpico.py; Ollama con "ollama pull Thox-ai/thoxpico" y el script thoxpico_ollama.py.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tamaño | Contexto | Licencia | Estado de pesos | Observación |
-|---|---|---|---|---|---|---|
-| ThoxPICO (Run 4) | medgemma-2-E4B-it | No disponible | No disponible | HAI-DEF | Privados | 124/160 exactos en PICO sintético |
-| ThoxPICO (Run 3, 8 bits) | medgemma-2-E4B-it | No disponible | No disponible | HAI-DEF | Privados | 72/160 exactos; superado por Run 4 |
-| `google/medgemma-2-E4B-it` | Google | No disponible en la ficha | No disponible | Términos Google | Públicos | Modelo base sobre el que se inserta el adaptador |
+La model card solo compara builds internas de ThoxPICO y el modelo base publico, no modelos alternativos de terceros. Los datos disponibles son los del modelo base google/medgemma-2-E4B-it, que sobre los mismos 160 extractos obtiene 0/160 registros validos y 20/160 exactos.
 
-No se dispone de datos para construir una comparativa con modelos externos de extracción PICO o modelos médicos similares; el resto de la tabla de comparación queda como "no disponible".
+| Build | Parametros | Registros exactos (160) | Contexto | Licencia |
+|---|---:|---:|---|---|
+| ThoxPICO run 5 | No disponible (base E4B) | 120/160 | No disponible | HAI-DEF |
+| Adaptador sin convertir, sin regla | No disponible | 116/160 | No disponible | HAI-DEF |
+| MedGemma 2 E4B base publico | 4B efectivos (Etiqueta E4B) | 20/160 | No disponible | HAI-DEF |
+
+No hay otras alternativas de extraccion PICO evaluadas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- **Fallo de la puerta C1**: el 96,25% de validez queda por debajo del mínimo exigido del 98%; por ello no se autoriza ninguna evaluación adicional del conjunto congelado ni la distribución del modelo.
-- **No apto para uso clínico**: la ficha declara explícitamente que no se aprueba uso clínico ni distribución.
-- **Pesos privados**: el repositorio público pesa 0 GB; no hay adaptador LoRA ni bundle descargables, solo resultados agregados y una demostración no puntuada.
-- **Exactitud limitada**: solo 124 de 160 registros aciertan los cuatro campos (77,5%); un 22,5% de registros contienen al menos un campo incorrecto.
-- **Riesgo de pérdida de contexto**: la demostración muestra que un desenlace puede omitir matices como el intervalo de tiempo (15,9 meses medianos) aunque la coincidencia textual sea correcta.
-- **Falsos rellenos y omisiones**: aunque dentro de umbral (3,97% y 1,17%), existen 5 rellenos falsos y 6 omisiones en el conjunto de evaluación.
-- **Evaluación sintética**: el conjunto de test es sintético y doblemente etiquetado, no validado en estudios clínicos reales a gran escala.
-- **Idioma**: solo inglés.
-- **Licencia**: HAI-DEF impone los términos de uso de Google; consultar restricciones antes de cualquier aplicación.
-- **Ollama y hardware objetivo**: import en Ollama y rendimiento en hardware objetivo no verificado.
-- **Sin datos de sesgo**: no se documentan análisis de sesgos en la información proporcionada.
+- Uno de cada cuatro registros (40 de 160) contiene al menos un error; los errores se concentran en intervencion (19), comparador (15) y poblacion (12), con solo 1 en resultado.
+- La puerta de campos inventados se supero por un solo punto (5/133 frente al limite de 26). El intervalo de confianza al 95% va de 1,6% a 8,5%, por lo que la tasa real puede estar por encima del 5%.
+- La regla de frase garantiza la forma, no el juicio: una frase puede ser literal del texto y estar colocada en el campo equivocado.
+- El adaptador sin convertir se puntuo sin la regla de frase, lo que hace que esa puerta sea mas facil de lo que aparenta.
+- Todo el texto de prueba es sintetico; ningun clinico ni estadistico ha revisado los datos, las reglas ni los limites.
+- No hay mediciones de velocidad, memoria ni temperatura en las placas ThoxMD ni ThoxPhD.
+- Uso restringido: los terminos HAI-DEF condicionan la descarga y el uso. Revisar las condiciones antes de integrar en produccion.
+- Uso con datos de pacientes no permitido: la card indica usar solo texto publicado o sintetico, nunca datos de pacientes.
+- El modelo solo trabaja en ingles.
+- El modelo base publico envuelve las respuestas en bloques Markdown, lo que invalida el registro bajo la comprobacion estricta; esta es una diferencia de formato, no de calidad de extraccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxPICO
-- Anuncio de la versión (RELEASE.md): https://huggingface.co/Thox-ai/ThoxPICO/blob/main/RELEASE.md
-- Resultados agregados (CSV): https://huggingface.co/Thox-ai/ThoxPICO/blob/main/assets/aggregate-results.csv
-- Notas de importación en Ollama: https://huggingface.co/Thox-ai/ThoxPICO/blob/main/OLLAMA-PREVIEW.md
-- Reproducción de escritorio (27 s): https://huggingface.co/Thox-ai/ThoxPICO/resolve/main/assets/ThoxOS-Desktop.mp4
-- Reproducción móvil (33 s): https://huggingface.co/Thox-ai/ThoxPICO/resolve/main/assets/ThoxOS-Mobile.mp4
-- Paquete de fuentes ThoxMD: https://www.thox.ai/images/thoxmd/ThoxMD-source-pack.json
-- Ejercicio de navegador (estudio sintético): https://www.thox.ai/thoxmd#evidence-review
-- Referencia citada (Husain et al., 2019, PIONEER 6): https://pubmed.ncbi.nlm.nih.gov/31185157/
-- Términos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
-- Paper de LoRA (arXiv:2106.09685): https://arxiv.org/abs/2106.09685
+- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxPICO
+- Repositorio del archivo LiteRT-LM y runner: https://huggingface.co/Thox-ai/ThoxPICO-LiteRT-LM
+- Version Ollama: https://huggingface.co/Thox-ai/thoxpico (pull "Thox-ai/thoxpico")
+- Script para Ollama: https://huggingface.co/Thox-ai/ThoxPICO/resolve/main/thoxpico_ollama.py
+- Ejercicio en navegador: https://www.thox.ai/thoxmd#evidence-review
+- Papel de LoRA: https://arxiv.org/abs/2106.09685
+- Terminos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
+- Resultados agregados (CSV): https://huggingface.co/Thox-ai/ThoxPICO/resolve/main/assets/aggregate-results.csv
+- Version Ollama y resultados: https://huggingface.co/Thox-ai/ThoxPICO/resolve/main/OLLAMA-PREVIEW.md

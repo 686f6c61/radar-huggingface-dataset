@@ -5,7 +5,7 @@
   "author": "getwavery",
   "url": "https://huggingface.co/getwavery/ivrit-whisper",
   "created_at": "2026-12-13T13:00:00.000Z",
-  "updated_at": "2026-12-13T13:00:29.000Z",
+  "updated_at": "2026-12-30T00:56:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 797,
+  "downloads_30d": 801,
   "trending_score": 0,
   "parameters": 1543516688,
   "parameters_human": "1.54B",
@@ -40,11 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Fine Tune Whisper the Right Way",
-      "url": "http://go/v1/ARXkl9S494diax6XhAGEKyxjUYCZJiGLawO3X5NwgcGh-s8i0stZoJMPBoecC-g6YR7TINShnbsx8jTqXrvT6DpnI99kLR4AmHy6ug_xU7Q1iy468inxq3SGkPaA7E3k0d6c78XZbdwtNWiRqIRTPJj2_15x-tmwveSrqcljjjikz7FGLPR-8MfcPaKyTcrzQpmbZfY9HBnCS2bOjl2iqeV21vPOdgY",
-      "snippet": "Prior to working on the Turbo version of the Whisper model, the ivrit.ai project had experience training the Whisper Large V2 model using approximately 200 hours of…"
-    }
-  ]
+  "sources": []
 }

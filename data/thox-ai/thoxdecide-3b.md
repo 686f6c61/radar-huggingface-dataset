@@ -2,106 +2,121 @@
 
 ## Resumen
 
-ThoxDecide-3B es un ajuste fino de THOX sobre el modelo base LiquidAI/d1-3B (3,12B parámetros) orientado a dos tareas simultáneas: conversación en lenguaje natural y toma de decisiones estructuradas (routing/clasificación). Resuelve el problema de tener que desplegar por separado un modelo de chat y otro de enrutado: un único fichero de pesos responde preguntas tipadas sobre un estado (texto o JSON) en un solo paso de inferencia, devolviendo una probabilidad por opción junto con confianza y entropía, sin generar tokens en las rutas de decisión.
+ThoxDecide-3B es un ajuste fino (LoRA r32, tercera iteracion) desarrollado por Thox-ai sobre el modelo base LiquidAI/d1-3B, orientado a la capa de decisiones y enrutamiento ThoxMind. Su proposito es combinar en un unico fichero de pesos dos funciones: mantener conversacion ordinaria y responder decisiones tipadas sobre un estado (texto o JSON) en un solo paso de inferencia, devolviendo una probabilidad por opcion con confianza y entropia, sin generar tokens en las rutas de decision.
 
-Es relevante ahora porque está diseñado explícitamente para dispositivos de borde con recursos muy limitados: la variante Q8_0 ocupa 2,87 GB y se ha medido en placas Allwinner A733 con 4 GB o 12 GB de RAM (dispositivos ThoxAir, ThoxMini, ThoxClip, ThoxKey), con ventanas de contexto de 8.192 a 32.768 tokens y picos de RAM medidos entre 3.128 MB y 3.521 MB. Se distribuye en GGUF para llama.cpp y Ollama, lo que permite ejecutarlo en hardware consumer y embebido.
+El modelo esta disenado para despliegue en dispositivo (on-device) en hardware modesto: la propia model card lo valida con Q8_0 (2,87 GB) y contexto de 32.768 tokens sobre placas Allwinner A733 con 12 GB de RAM (ThoxMini, ThoxClip) y sobre un PC anfitrion con 8 GB (ThoxKey). Resulta relevante ahora porque propone un patron de automatizacion basado en la confianza del propio modelo: las respuestas por encima de umbral se ejecutan automaticamente y las de baja confianza o alta entropia se escalan al orquestador en lugar de adivinar.
 
-La arquitectura es híbrida (etiqueta `hybrid` y herencia de la familia LFM 2.5), con soporte de visión mediante fichero `mmproj`. La licencia es la LFM Open License v1.0 del modelo base, con restricciones que deben revisarse antes de uso comercial. En la evaluación estándar de THOX obtiene 70,0% en GSM8K, 54,7% en MATH niveles 1–4, 85,3% en ARC-Challenge y un 91,8% de llamadas nativas a herramientas correctas sobre 146 prompts retenidos.
+Las etiquetas del repositorio indican 3,12B parametros, arquitectura hibrida heredada de la familia LFM/d1 y soporte multimodal declarado via fichero mmproj, si bien la model card no detalla el componente de vision ni sus evaluaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida (etiqueta `hybrid`, familia LFM 2.5; base LiquidAI/d1-3B) |
-| Parametros totales | 3,12B |
-| Parametros activos | no disponible |
-| Longitud de contexto | 8.192 tokens (ThoxAir) / 32.768 tokens (ThoxMini, ThoxClip, ThoxKey) |
-| Tipos de cuantizacion | Q8_0 (GGUF, 2,87 GB) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | LFM Open License v1.0 (`lfm-open-license-1.0`, en el campo `license` figura como `other`) |
-| Formato de pesos | safetensors y GGUF (llama.cpp, Ollama); `mmproj` para visión |
+| Arquitectura | Hibrida (tag `hybrid`, familia LFM2.5 / base LiquidAI/d1-3B; no se detalla la composicion exacta de capas) |
+| Parametros totales | 3,12B (segun la model card; el recuento de parametros de la plataforma figura como sin verificar) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | Q8_0 (unico tamano publicado y probado en Ollama) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | LFM Open License v1.0 (`other`) |
+| Formato de pesos | safetensors y GGUF (distribuido para llama.cpp y Ollama) |
+| Modelo base | LiquidAI/d1-3B |
+| Tamano del artefacto principal | 2.874.779.040 bytes (2,87 GB, Q8_0) |
+| Pico de RAM medido | 3.521 MB |
+| Pipeline | text-generation |
+| Descargas | 5.790 |
+| Fecha de creacion | 2026-11-01 |
+| Ultima actualizacion | 2026-12-30 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/d1-3B, un transformer híbrido de 3,12B parámetros de la familia LFM 2.5. Sobre esa base, THOX realizó tres intentos de entrenamiento; el tercero (`d1-3b-lora-r32-v3`, fechado el 2026-11-02) es la versión de referencia. Corresponde a un ajuste LoRA con rango 32, según la nomenclatura del identificador del intento. El modelo se entrena para doble uso: chat convencional y decisión estructurada bajo un contrato propio (`POST /v1/thoxmind`, especificación v1.1) que define tres tipos de pregunta: sí/no (`noul`), elección entre opciones nombradas (`choice`) y puntuación (`score`).
+ThoxDecide-3B deriva de LiquidAI/d1-3B mediante un ajuste fino del tipo LoRA con rango 32, identificado como `d1-3b-lora-r32-v3` y fechado el 2026-11-02. Se ejecutaron tres intentos de entrenamiento contra criterios pre-registrados: el intento 3 es la version de registro porque supera a la base sin entrenar y al intento 1 (0,797 frente a 0,746 en evaluacion held-out) y aprueba los umbrales de eleccion, puntuacion con tolerancia de uno, tokens generados, escalado y chat; el intento 2 regresiono y se conserva solo documentalmente. El ajuste mejora la calibracion, pero los autores lo publican como linea base documentada y no como modelo promocionado, ya que no alcanza los criterios de `noul`, puntuacion exacta, ECE, brecha de entropia, "smallest-sufficient" y bateria dorada.
 
-Las decisiones se resuelven en un único forward pass y devuelven una probabilidad por opción, junto con confianza y entropía; en las rutas de decisión no se generan tokens. Esta señal de confianza y entropía es la que decide la automatización del enrutado, escalando las respuestas de baja confianza o alta entropía. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. El modelo soporta visión a través de un fichero `mmproj` adicional.
+La innovacion tecnica central es el contrato ThoxMind (`POST /v1/thoxmind`, especificacion v1.1): el modelo responde preguntas nombradas y tipadas sobre un estado, en tres modalidades: si/no (`noul`), eleccion de una opcion entre varias denominadas (`choice`) y valoracion (`score`). En las rutas de decision no se generan tokens; se devuelve una distribucion de probabilidad por opcion junto con confianza y entropia, lo que permite que un umbral decida si la respuesta se automatiza o se escala. Las mismas pesas atienden chat ordinario. La model card indica soporte de vision mediante `mmproj`, aunque no documenta datos de entrenamiento multimodal ni evaluaciones de vision. No se indica el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con modo de razonamiento activado (etiquetas think en la plantilla).
-- Decisión estructurada en un solo paso: preguntas booleanas (`noul`), selección entre opciones (`choice`) y valoración (`score`), con probabilidad por opción, confianza y entropía.
-- Enrutado y clasificación de peticiones para capas de orquestación (capa ThoxMind).
-- Llamada a funciones (tool calling) en formato nativo: 91,8% de llamadas nativas realizadas y 55,5% de coincidencia exacta sobre 146 prompts retenidos.
-- Capacidad de abstención: 100,0% de no-llamada en 100 preguntas donde ninguna herramienta ofrecida aplica.
-- Razonamiento y matemáticas: 70,0% en GSM8K y 54,7% en MATH niveles 1–4.
-- Conocimiento general y razonamiento: 85,3% en ARC-Challenge.
-- Respuestas muy cortas en modos de decisión: mediana de 2 tokens en ARC, 44 en MATH y 48 en GSM8K.
-- Visión mediante `mmproj` (la model card no detalla tareas concretas de visión).
-- Multilingüe: no disponible; la única lengua declarada es el inglés.
+- Generacion de texto conversacional con plantilla de chat compatible con Ollama.
+- Decision tipada en un solo paso de inferencia: si/no, eleccion entre opciones nombradas y valoracion, con probabilidad por opcion, confianza y entropia.
+- Enrutamiento con cero tokens generados en rutas de decision, lo que reduce latencia y consumo en hardware de borde.
+- Escalado basado en confianza y entropia: las respuestas inciertas se derivan al orquestador en lugar de forzar una contestacion.
+- Razonamiento y matematicas evaluados con GSM8K y MATH niveles 1-4, con respuestas deliberadamente breves (mediana de 48 y 44 tokens respectivamente).
+- Soporte de llamadas a herramientas (function calling): 146 prompts retenidos, 91,8% de llamadas nativas realizadas y 55,5% de coincidencia exacta; 100,0% de abstenccion cuando ninguna herramienta ofrecida aplica.
+- Modo de razonamiento activado durante la evaluacion (etiquetas think), aunque la model card no describe su comportamiento en detalle.
+- Vision declarada via `mmproj`, sin datos de evaluacion disponibles.
+- Multilingue: solo ingles.
 
 ## Casos de uso
 
-- Enrutado de peticiones en asistentes: el modelo clasifica cada entrada del usuario antes de delegar en un especialista. Gracias a su salida de confianza y entropía, el sistema puede automatizar las decisiones seguras y escalar las dudosas, sin gastar tokens generativos en la fase de enrutado.
-- Despliegue en hardware de borde con 4 GB de RAM: la variante Q8_0 (2,87 GB, pico medido de 3.128 MB en ThoxAir) cabe en placas Allwinner A733 con 4 GB de RAM, lo que permite ejecutar chat y enrutado en el dispositivo sin depender de la nube.
-- Automatización de agentes con herramientas: con un 91,8% de llamadas nativas correctas y un 100% de abstención cuando no hay herramienta aplicable, resulta adecuado como primer filtro en pipelines de agentes donde emitir una llamada errónea tiene coste.
-- Decisión sobre estados JSON en backend: bajo el contrato `POST /v1/thoxmind` v1.1, responder preguntas tipadas sobre un estado en un solo forward pass sirve para validaciones deterministas (¿procede escalar?, ¿qué opción elegir?) con salida probabilística auditable.
-- Atención al cliente en inglés con contexto medio: la ventana de 32.768 tokens de la variante Q8_0 en ThoxMini/ThoxClip/ThoxKey permite conversaciones multi-turno con historial largo e integración de llamadas a herramientas en el mismo modelo.
-- Análisis de documentos con imagen: mediante el fichero `mmproj` el modelo puede combinar visión con decisión estructurada, por ejemplo para extraer una elección entre categorías a partir de una captura o documento escaneado, sobre un dispositivo de 12 GB de RAM.
-- Control de automoción o domótica local: el bajo coste de generación en rutas de decisión (mediana de 2 tokens en tareas de clasificación) permite clasificar eventos en tiempo real en dispositivos sin GPU dedicada.
+- Enrutamiento de peticiones en asistentes de voz o chat en dispositivos de borde: el modelo recibe el estado del dispositivo en JSON y elige entre opciones nombradas (por ejemplo, reproducir, pausar, aclarar) en un solo paso y sin generar texto, con lo que el coste en tokens es nulo en esa ruta.
+- Escalado automatico de conversaciones a un modelo mayor: al devolver confianza y entropia, un umbral en el orquestador decide que consultas se resuelven localmente y cuales se envian al Mesh, reduciendo trafico y coste en un 100% en las decisiones con abstenccion medida.
+- Filtrado previo de acciones en automatizaciones: antes de ejecutar un comando sobre una API, el modelo emite `choice` con probabilidad por opcion; solo los casos con confianza por encima del umbral se ejecutan.
+- Agente con herramientas en flujo multi-paso: el modelo decide que funcion invocar y, cuando ninguna herramienta encaja, no emite llamada (comportamiento medido al 100%), evitando invocaciones espurias.
+- Clasificacion de intencion y triaje de incidencias: se pasa el texto de la incidencia como estado y se pide un `choice` entre categorias predefinidas, con la ventaja de que la puntuacion se obtiene sin generar tokens de salida.
+- Chat local en dispositivos con 12 GB de RAM: el binario Q8_0 (2,87 GB) con pico medido de 3.521 MB y contexto de 32.768 tokens cabe en placas Allwinner A733 (ThoxMini, ThoxClip) ejecutando Ollama, algo que un modelo de 7B en Q8 no permitiria.
+- Asistencia a operadores con puntuacion de confianza: el modelo valora una respuesta candidata (`score`) sobre un estado, y el panel usa esa puntuacion para mostrar u ocultar la sugerencia automaticamente.
+- Automatizacion de preguntas de si/no en formularios o pipelines de validacion: con `noul` se resuelven decenas de comprobaciones sin generar texto, y las de baja confianza vuelven al revisor humano.
 
 ## Benchmarks y rendimiento
 
-Evaluación estándar de THOX, ejecutada el 2026-12-03 sobre el modelo publicado en Ollama (ollama 0.40.17), 150 ítems por conjunto, modo de razonamiento activado, semilla por ítem y prompt de sistema neutro (se reemplaza el prompt de personalidad de la página).
+Evaluacion estandar THOX del 2026-12-03: 150 elementos por conjunto, Ollama 0.40.17, modo de razonamiento activado, semilla por elemento y prompt de sistema plano. La columna del modelo base no contiene mediciones: su GGUF publicado en Ollama se carga como modelo de decision y devolvio error en las 150 preguntas. Los margenes indicados por los autores son de +-4 puntos a 150 elementos.
 
-| Prueba | Base (LiquidAI/d1-3B) | ThoxDecide-3B |
+| Prueba | ThoxDecide-3B (Q8_0) | Base (LiquidAI/d1-3B) |
 |---|---|---|
-| Exactitud GSM8K | no medida | 70,0% |
-| Exactitud MATH L1–4 | no medida | 54,7% |
-| Exactitud ARC-Challenge | no medida | 85,3% |
-| Llamadas a herramienta: llamada nativa realizada | no medida | 91,8% |
-| Llamadas a herramienta: coincidencia exacta | no medida | 55,5% |
-| Sin llamada cuando ninguna herramienta aplica | no medida | 100,0% |
-| Mediana de tokens de respuesta en GSM8K | no medida | 48 |
-| Mediana de tokens de respuesta en MATH | no medida | 44 |
-| Mediana de tokens de respuesta en ARC | no medida | 2 |
+| GSM8K (exactitud) | 70,0% | No medido |
+| MATH niveles 1-4 (exactitud) | 54,7% | No medido |
+| ARC-Challenge (exactitud) | 85,3% | No medido |
+| Llamadas a herramienta: llamada nativa emitida | 91,8% | No medido |
+| Llamadas a herramienta: coincidencia exacta | 55,5% | No medido |
+| Ausencia de llamada cuando ninguna herramienta encaja | 100,0% | No medido |
+| Mediana de tokens de respuesta en GSM8K | 48 | No medido |
+| Mediana de tokens de respuesta en MATH | 44 | No medido |
+| Mediana de tokens de respuesta en ARC | 2 | No medido |
 
-Notas de validez publicadas por el autor: los conjuntos son pequeños (±4 puntos a 150 ítems, ±7 a 50 ítems) y se midieron en un solo PC, por lo que las diferencias cercanas deben tratarse como empates. El GGUF publicado de LiquidAI/d1-3B se carga en Ollama como modelo de decisión, no de chat, y devolvió error en las 150 preguntas estándar, por lo que no existe columna base. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval u otros) en la información disponible.
+Evaluacion interna anterior (intentos de entrenamiento, conjunto held-out): intento 3 con 0,797 frente a intento 1 con 0,746. El intento 2 regresiono y no se publica su puntuacion en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: Q8_0 ocupa 2,87 GB de fichero; pico de RAM medido de 3.128 MB con contexto de 8.192 en ThoxAir y de 3.521 MB con contexto de 32.768 en ThoxMini, ThoxClip y ThoxKey.
-- GPU recomendadas: no disponibles; el modelo está orientado a CPU y aceleradores integrados en placas Allwinner A733, no a GPU de centro de datos.
-- Cabe en hardware consumer y embebido: sí, en 4 GB de RAM (ThoxAir) y en 12 GB (ThoxMini, ThoxClip); ThoxKey asume un PC anfitrión con 8 GB (la propia llave es un RV1103 con 64 MB).
-- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxdecide-3b`; probado en Ollama 0.40.17) y llama.cpp mediante GGUF; la model card también menciona despliegue compatible con endpoints.
-- Latencia y throughput: no disponibles como cifras publicadas; solo se reporta la mediana de tokens de respuesta por conjunto (2 en ARC, 44 en MATH, 48 en GSM8K) y el hecho de que las rutas de decisión no generan tokens.
+- VRAM/RAM para inferencia: pico medido de 3.521 MB con Q8_0 (2,87 GB de pesos) y contexto de 32.768 tokens.
+- GPU recomendadas: la model card no aporta mediciones en GPU; el desarrollo y la validacion se hicieron sobre CPU de placas Allwinner A733 con 12 GB de RAM.
+- En GPU consumer: por tamano de pesos (2,87 GB en Q8_0) cabe en tarjetas de 6-8 GB de VRAM, pero no se han publicado pruebas especificas en RTX 4090, RTX 4060 ni similares.
+- Despliegue: Ollama (`ollama run Thox-ai/thoxdecide-3b`, probado en Ollama 0.40.17), llama.cpp y GGUF; tambien hay pesos safetensors en el repositorio. Compatible con endpoints (`endpoints_compatible`).
+- Latencia y rendimiento: no disponibles. Solo consta la mediana de tokens generados por tarea (48 en GSM8K, 44 en MATH, 2 en ARC) y el ahorro de tokens en rutas de decision, que no generan ninguno.
+- Tamano del repositorio: 89,7 GB, muy superior al artefacto Q8_0, lo que sugiere que contiene multiples formatos y ficheros no detallados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ThoxDecide-3B | 3,12B | 8.192 / 32.768 | GSM8K 70,0%, MATH L1–4 54,7%, ARC-C 85,3%, tool calls exactas 55,5% | LFM Open License v1.0 | GGUF y safetensors en Hugging Face; Ollama |
-| LiquidAI/d1-3B (base) | 3,12B | no disponible | No medida en la evaluación THOX (su GGUF devolvió error en las 150 preguntas) | LFM Open License v1.0 | Hugging Face |
-| Alternativas de 3B orientadas a borde y clasificación | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de modelos comparables adicionales en la información proporcionada. La comparación directa con la base solo es posible en términos de arquitectura y licencia, ya que el autor no reportó métricas del modelo base.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue | Notas |
+|---|---|---|---|---|---|---|
+| ThoxDecide-3B | 3,12B | 32.768 | Ingles | LFM Open License v1.0 | GGUF, Ollama, llama.cpp, safetensors | Especializado en decision tipada y enrutamiento sin tokens generados; GSM8K 70,0%, ARC-C 85,3% |
+| LiquidAI/d1-3B | No disponible | No disponible | No disponible | LFM Open License v1.0 | GGUF y safetensors | Modelo base; su GGUF devolvio error en las 150 preguntas del conjunto estandar THOX |
+| Alternativas de tamano similar (p. ej. modelos de 3B de la familia LFM o Qwen) | No disponible | No disponible | No disponible | No disponible | No disponible | No se han publicado comparativas en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma: solo inglés; no hay soporte multilingüe declarado, por lo que su uso en castellano no está cubierto por la documentación.
-- Evaluación con conjuntos pequeños: 150 ítems por prueba implican ±4 puntos de error aproximado; diferencias inferiores a ese margen no son significativas.
-- Estado del entrenamiento: la model card describe el modelo como una línea base documentada, no promocionada. El tercer intento supera al base y al intento 1 (0,797 frente a 0,746 en retenido) pero incumple los umbrales de `noul`, coincidencia exacta de `score`, ECE, brecha de entropía, "smallest-sufficient" y batería golden.
-- Regresión del intento 2: el intento 2 regresó y se conserva solo como registro.
-- Llamadas a herramienta: aunque el 91,8% de las llamadas nativas se ejecutan, solo el 55,5% coinciden exactamente, lo que supone un riesgo elevado de argumentos o funciones incorrectos en producción.
-- Licencia: LFM Open License v1.0 (campo `license: other`), con términos de uso adicionales enlazados; deben revisarse antes de uso comercial. Existen restricciones adicionales derivadas de su uso interno previo (gobernanza INTERNAL-ONLY en la fase anterior a la publicación pública).
-- Riesgo de alucinación: no se han publicado tasas de alucinación; en tareas de matemáticas y clasificación la mediana de tokens es baja, lo que reduce el margen de verificación implícita en la propia respuesta.
-- Nota de visibilidad: la propia model card advierte de que el texto que describe el repositorio como privado o interno corresponde al estado en el momento de redacción; el repositorio es público, pero los términos de uso y licencia siguen aplicando.
-- Requisitos de dispositivo: el contexto de 32.768 solo está medido en configuración Q8_0 y con picos de 3.521 MB; en dispositivos de 4 GB debe usarse el contexto de 8.192.
+- Idioma: solo ingles; cualquier uso en castellano carece de soporte declarado y de evaluacion.
+- Tamano de las evaluaciones: 150 elementos por conjunto, con +-4 puntos de margen; los autores advierten que los resultados proximos deben tratarse como empates.
+- El modelo se publica como linea base documentada y no como modelo promocionado: no supera los criterios de `noul`, puntuacion exacta, ECE, brecha de entropia, "smallest-sufficient" y bateria dorada.
+- La exactitud de llamadas a herramientas en coincidencia exacta es del 55,5%, insuficiente para ejecucion autonoma sin validacion de esquema y reintentos.
+- La comparativa contra la base no existe: no hay medicion de LiquidAI/d1-3B en el banco, por lo que la mejora frente al base queda reflejada solo en la evaluacion interna held-out (0,797 frente a 0,746 del intento 1).
+- Licencia LFM Open License v1.0: es una licencia abierta con condiciones propietarias; conviene revisar el texto enlazado antes de uso comercial en producto.
+- La model card contiene notas contradictorias de visibilidad: el texto antiguo indica "privado, solo interno" mientras la nota superior aclara que el repositorio es publico desde el 2026-12-23. Los terminos de uso y las condiciones de licencia siguen aplicando.
+- Vision: se menciona soporte via `mmproj`, pero no hay modelo de vision evaluado ni documentacion de su calidad; no usarlo en produccion sin verificacion propia.
+- Riesgo de alucinacion: en rutas de chat ordinario es el estandar de un modelo de 3,1B; la model card no documenta mitigaciones especificas adicionales al umbral de confianza.
+- El repositorio ocupa 89,7 GB; verifica que descargas solo el artefacto que necesitas.
+- Sesgos conocidos: no documentados en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Thox-ai/ThoxDecide-3B
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxDecide-3B
 - Modelo base: https://huggingface.co/LiquidAI/d1-3B
-- Licencia (LFM Open License v1.0): https://huggingface.co/LiquidAI/d1-3B/blob/main/LICENSE
-- Ejecución en Ollama: `ollama run Thox-ai/thoxdecide-3b`
-- Recursos gráficos de la model card: https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/thoxdecide-3b-badges.png, https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/thoxdecide-3b-stack.png, https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/devices.png, https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/thoxdecide-3b-accuracy.png, https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/thoxdecide-3b-tools.png, https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/thoxdecide-3b-tokens.png
+- Licencia (LFM Open License 1.0): https://huggingface.co/LiquidAI/d1-3B/blob/main/LICENSE
+- Recursos embebidos de la model card:
+  - https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/thoxdecide-3b-badges.svg
+  - https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/thoxdecide-3b-stack.svg
+  - https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/devices.svg
+  - https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/thoxdecide-3b-accuracy.png
+  - https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/thoxdecide-3b-tools.png
+  - https://huggingface.co/Thox-ai/ThoxDecide-3B/resolve/main/assets/thoxdecide-3b-tokens.png
+- Ejecucion en Ollama: `ollama run Thox-ai/thoxdecide-3b` (modelo `Thox-ai/thoxdecide-3b:latest`, SHA256 `a2f1ba725f17f6b2d761abb7cb0fe9d40fe1db28cf25b8b0faa38161b1f7ff23`)
+- Papers, blogs o repositorios adicionales: no disponibles en la informacion proporcionada.

@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Kuih TTS Yiklung Cantonese 1MB Fast 0.1 es un modelo de síntesis de voz (text-to-speech) en formato ONNX desarrollado por Suarify, especializado exclusivamente en cantonés (código de idioma `yue`). Se trata de una versión optimizada del modelo Yiklung Cantonese 1 MB v0.1 (paso de decodificador 1.200), que a su vez deriva del modelo fuente de 9 MB de la misma familia. El grafo "Fast" conserva los pesos del hablante pero sustituye el banco armónico explícito por una suma en forma cerrada, precalcula la normalización de solapamiento y simplifica la interpolación del limitador.
+Yiklung · Cantonese · Kuih TTS 1MB Fast 0.1 es un modelo de síntesis de voz (text-to-speech) en formato ONNX de 987.449 bytes, desarrollado por Suarify, especializado exclusivamente en cantonés (yue) con entrada en chino tradicional o simplificado. Su nombre refleja el objetivo: un generador de voz compacto de aproximadamente 1 MB que produce audio mono a 24 kHz, pensado para entornos donde el tamaño del modelo es crítico.
 
-El archivo ONNX ocupa 987.449 bytes (aproximadamente 1 MB) y genera audio mono a 24 kHz. El modelo acepta entrada en chino tradicional o simplificado y está pensado para despliegues ligeros donde el tamaño del artefacto y la portabilidad del runtime son prioritarios. Su relevancia radica en ser un TTS de cantonés extremadamente compacto con licencia Apache-2.0, lo que permite uso comercial sin restricciones adicionales sobre los pesos y el código del runtime (salvo las licencias de fuentes declaradas).
+El modelo deriva de la base "Yiklung Cantonese 1 MB v0.1" (paso de decodificador 1.200), adaptada a su vez del modelo fuente de 9 MB del mismo autor. La variante Fast 0.1 mantiene los pesos del hablante y sustituye el banco armónico explícito por una suma de forma cerrada, además de precalcular la normalización de solapamiento y simplificar la interpolación del limitador. Es relevante porque demuestra que es posible generar voz neural en cantonés con menos de 1 MB de pesos, lo que abre la puerta a despliegues en dispositivos con memoria muy limitada.
 
-La validación publicada por el autor comprende 60 comprobaciones de síntesis que verifican salida finita, no silenciosa y por debajo de escala completa, pero no establecen precisión de pronunciación ni equivalencia perceptiva con el modelo fuente.
+El repositorio no incluye el runtime ni los recursos de pronunciación, que requieren almacenamiento adicional. El modelo está liberado bajo licencia Apache-2.0 y es de acceso público sin necesidad de token ni login.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (grafo ONNX de TTS con banco armónico sustituido por suma en forma cerrada) |
-| Parametros totales | No disponible (artefacto ONNX de 987.449 bytes; el modelo base declara "1 MB") |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo TTS; sin ventana de contexto textual declarada) |
-| Tipos de cuantizacion | No disponible (distribucion unicamente en ONNX) |
-| Idiomas soportados | Cantonés (`yue`), con entrada en chino tradicional o simplificado |
-| Licencia | Apache-2.0 (con licencias upstream declaradas: CC-BY-4.0 para el corpus de entrenamiento) |
-| Formato de pesos | ONNX (`kuih-tts-yiklung-cantonese-1mb-fast-0.1.onnx`) |
+| Arquitectura | No disponible (grafo ONNX de TTS neuronal; el autor indica que sustituye un banco armonico explicito por una suma de forma cerrada) |
+| Parametros totales | No disponible (peso del archivo ONNX: 987.449 bytes; no se declara el numero de parametros) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (es un modelo TTS, no de contexto en tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Cantonés (yue), con entrada en chino tradicional o simplificado |
+| Licencia | Apache-2.0 (con excepciones de licencias upstream: CC BY 4.0 para fuentes cantonés, CC BY-SA 4.0 para Wiktionary o lexicos hokkien) |
+| Formato de pesos | ONNX (un unico archivo `kuih-tts-yiklung-cantonese-1mb-fast-0.1.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un TTS en formato ONNX derivado de Yiklung Cantonese 1 MB v0.1 (paso de decodificador 1.200), adaptado del modelo fuente de 9 MB (`Suarify/kuih-tts-yiklung-cantonese-9mb-v0.1`). La variante Fast introduce tres cambios respecto al grafo compacto original: reemplaza el banco armónico explícito por una suma en forma cerrada, precalcula la normalización de solapamiento y simplifica la interpolación del limitador. El número de versión Fast es independiente de la versión de entrenamiento del modelo base. La arquitectura interna concreta (tipo de red, número de capas, dimensión de embeddings) no se detalla en la información disponible.
+El modelo se presenta como un grafo ONNX de síntesis de voz derivado del modelo compacto Yiklung Cantonese 1 MB v0.1 (paso de decodificador 1.200), que a su vez procede del modelo de 9 MB del mismo autor. La innovación principal de la versión Fast 0.1 reside en la optimización del grafo: conserva los pesos del hablante, reemplaza el banco armónico explícito por una suma de forma cerrada, precalcula la normalización de solapamiento y simplifica la interpolación del limitador. El número de versión de la variante Fast es independiente de la versión de entrenamiento. El modelo sintetiza audio mono a 24 kHz.
 
-El entrenamiento empleó audio del profesor OmniVoice (`k2-fsa/OmniVoice`), con `SenseVoiceSmall` de FunAudioLLM como comprobador, y texto procedente del corpus Multi-purpose Cantonese life-scenarios (`leeduckgo/cantonese-life-scenarios-corpus`, licencia CC-BY-4.0). El procesamiento fonético se realizó con ToJyutping y la conversión de escritura con OpenCC. No se indica si hubo fases de RLHF o DPO.
+En cuanto a los datos de entrenamiento, el audio del modelo profesor proviene de `k2-fsa` y se utilizó SenseVoiceSmall (FunAudioLLM) como modelo de comprobación. El texto de entrenamiento proviene del corpus Multi-purpose Cantonese life-scenarios (`leeduckgo/cantonese-life-scenarios-corpus`, CC-BY-4.0) y se emplearon herramientas de fonemas en jyutping (Cantonese phoneme tools) junto con herramientas de conversión entre tradiciones de escritura. No se especifica el número de tokens, la composición detallada del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en cantonés a 24 kHz, mono, con entrada en chino tradicional o simplificado.
-- Control de prosodia mediante parámetros de tono (`--pitch`, en semitonos), rango de movimiento tonal (`--range`) y velocidad (`--speed`).
-- Exportación en formato ONNX, lo que permite ejecución en runtimes compatibles con ONNX sin dependencias de frameworks de entrenamiento.
-- Reproducción local mediante el script `synth.py` incluido en el repositorio.
-- Demo en navegador con gestión de streaming independiente (según indica la model card).
-- No se declaran capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso.
+- Generación de voz en cantonés (yue) a partir de texto en chino tradicional o simplificado.
+- Salida de audio mono a 24 kHz en formato de archivo WAV.
+- Control de prosodia mediante parámetros expuestos en la CLI: `--pitch` en semitonos, `--range` para escalar el movimiento tonal y `--speed` para variar la velocidad de lectura.
+- Ejecución local mediante un script de Python (`synth.py`) con dependencias en `requirements.txt`.
+- Incluye muestras de audio de validación: `samples/preview.wav` y `samples/comparison.wav` (cuatro pares de comparación entre el modelo compacto y la variante Fast), con transcripciones y hashes en `validation.json`.
+- No se declaran capacidades adicionales: no hay tool calling, agentes, multilingüismo más allá del cantonés, ni modos de razonamiento o think.
 
 ## Casos de uso
 
-- Síntesis de voz para aplicaciones en cantonés en dispositivos con recursos limitados: el artefacto ONNX de menos de 1 MB permite integrar el TTS en móviles, navegadores o sistemas embebidos sin ocupar espacio significativo de almacenamiento.
-- Generación de avisos y locuciones cortas en chino tradicional o simplificado: el modelo acepta ambos sistemas de escritura, lo que cubre audiencias de Hong Kong, Macao y comunidades cantonoparlantes de China continental.
-- Pruebas de concepto de asistentes de voz en cantonés: el runtime `synth.py` y los parámetros de tono, rango y velocidad permiten ajustar la locución sin reentrenar el modelo.
-- Integración en el pipeline `kuih-tts` de Suarify: el repositorio GitHub incluye las dependencias y el código de ejecución necesarios para desplegar el modelo junto con el resto de voces de la familia.
-- Prototipado de interfaces de accesibilidad para personas con discapacidad visual en entornos cantoneses, donde un TTS ligero reduce la huella de la aplicación.
-- Evaluación comparativa frente al modelo fuente de 9 MB: los archivos `samples/preview.wav` y `samples/comparison.wav` (con pares que reproducen primero el compacto y luego el Fast) y `validation.json` permiten verificar longitud y hashes antes de adoptarlo en producción.
-- Fines de investigación en TTS de bajo consumo: la variante Fast documenta una optimización concreta (suma en forma cerrada del banco armónico, normalización precalculada, limitador simplificado) que puede servir como referencia para reducir el coste computacional de decodificadores armónicos.
+- Aplicaciones móviles o embebidas con restricciones de disco y memoria: con 987.449 bytes, el modelo entra en dispositivos donde un TTS convencional de decenas o cientos de MB no cabe; se invocaría vía runtime ONNX embebido en la app.
+- Asistentes de voz para usuarios de cantonés: conversión de frases en chino tradicional o simplificado a audio en tres variantes locales (粤语), útil en escenarios de lectura de texto o interacción hablada.
+- Lectura de menús, documentos o notificaciones en cantonés: el soporte de pitch, range y speed permite ajustar la locución a la longitud y urgencia del mensaje.
+- Sistemas de anuncios automáticos en transporte, comercio o servicios públicos en regiones de habla cantonesa, generando avisos a partir de plantillas de texto.
+- Preprocesado o aumento de datos para proyectos de ASR en cantonés: al generar audio sintético controlado (con variaciones de pitch y velocidad), se puede complementar corpus de entrenamiento escasos en este idioma.
+- Prototipado y demos educativas de síntesis de voz neuroral en entornos sin GPU ni acceso a modelos pesados, aprovechando que el repo es descargable sin login y ejecutable desde Python.
+- Validación de pipelines de audio en CI: las comprobaciones de 60 síntesis descritas en la model card (salida finita, no silenciosa y por debajo de la escala máxima) sirven como base para tests de regresión de un runtime ONNX en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
-La model card indica que las 60 comprobaciones de síntesis produjeron salida finita, no silenciosa y por debajo de escala completa, y que las longitudes de demo coincidían con el modelo compacto fuente. El autor advierte explícitamente de que estas comprobaciones no establecen precisión de pronunciación, equivalencia perceptiva ni velocidad específica por dispositivo.
+La única validación reportada por el autor consiste en 60 comprobaciones de síntesis que produjeron salida finita, no silenciosa y por debajo del nivel máximo, con longitudes de demostración coincidentes con el modelo fuente compacto. El propio autor advierte que estas comprobaciones no establecen precisión de pronunciación, equivalencia perceptiva ni velocidad específica por dispositivo.
 
 ## Requisitos de hardware
 
-- El artefacto ONNX ocupa 987.449 bytes; los requisitos exactos de VRAM/RAM para inferencia no se especifican en la información disponible.
-- Al ser un modelo de aproximadamente 1 MB, es previsible que quepa en GPU de consumo (la VRAM real depende del runtime ONNX y de la carga del grafo, no solo del tamaño del archivo). No se indican GPUs concretas recomendadas.
-- Opciones de despliegue: ONNX Runtime (implícito por el formato de pesos) y el script `synth.py` del repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI (son entornos para LLM, no para TTS).
-- El runtime y los recursos de pronunciación requieren almacenamiento adicional más allá del archivo ONNX.
-- Latencia y throughput: no disponibles. La model card advierte de que la validación no establece velocidad específica por dispositivo.
+- El archivo de pesos ONNX ocupa 987.449 bytes; el runtime y los recursos de pronunciación requieren almacenamiento adicional no cuantificado en la model card.
+- Al ser un modelo de alrededor de 1 MB, cabe sin dificultad en cualquier GPU de consumo y también en despliegue exclusivamente en CPU.
+- No se especifican GPUs recomendadas (A100, H100, RTX 4090, etc.) ni se declara el framework de ejecución exacto (se indica ONNX e `onnxruntime` dentro de `requirements.txt`).
+- Opciones de despliegue: ejecución local con `python synth.py` desde la raíz del repositorio, tras instalar `requirements.txt`; también se menciona una demo de navegador que gestiona el streaming por separado.
+- Latencia y throughput: no disponibles; el autor indica explícitamente que no se ha establecido la velocidad específica por dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Idioma | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kuih TTS Yiklung Cantonese 1MB Fast 0.1 (este) | No disponible (~1 MB ONNX) | No aplica (TTS) | ONNX | Apache-2.0 | Público en Hugging Face |
-| Kuih TTS Yiklung Cantonese 1 MB v0.1 | No disponible | No aplica (TTS) | No disponible | No disponible | No disponible |
-| Kuih TTS Yiklung Cantonese 9 MB v0.1 (`Suarify/kuih-tts-yiklung-cantonese-9mb-v0.1`) | No disponible (9 MB) | No aplica (TTS) | No disponible | No disponible en la información | Público en Hugging Face (referenciado) |
+| Kuih TTS Yiklung Cantonese 1MB Fast 0.1 | 987.449 bytes de pesos ONNX | Cantonés (yue) | ONNX | Apache-2.0 (con condiciones upstream) | Público en Hugging Face |
+| Kuih TTS Yiklung Cantonese 9 MB v0.1 (fuente) | 9 MB (segun el autor) | Cantonés (yue) | No disponible | Apache-2.0 (segun el card) | Público en Hugging Face |
+| Kuih TTS Yiklung Cantonese 1 MB v0.1 (base) | Aproximadamente 1 MB (derivado del de 9 MB) | Cantonés (yue) | No disponible | Apache-2.0 (segun el card) | Publicado por el mismo autor |
 
-No se dispone en la información proporcionada de resultados comparativos de rendimiento, calidad de pronunciación ni latencia entre estos modelos.
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa con estos modelos. Tampoco se han identificado en la información proporcionada otros modelos comparables de TTS en cantonés.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. El modelo está entrenado sobre un corpus específico de escenarios vitales en cantonés (CC-BY-4.0), por lo que su cobertura puede sesgarse hacia ese dominio.
-- Riesgo de alucinación: no aplica al ser un modelo TTS, pero la precisión de pronunciación no está verificada: la validación de 60 pruebas no cubre la corrección fonética.
-- Limitaciones de idioma: únicamente cantonés (`yue`), con entrada en chino tradicional o simplificado. No se declara soporte para mandarín ni otros dialectos.
-- Restricciones de licencia: los pesos y el código del runtime se publican bajo Apache-2.0 (uso comercial y no comercial permitido), pero la model card advierte de que existen licencias upstream declaradas, como CC BY-SA 4.0 (Wiktionary o léxicos de hokkien) o CC BY 4.0 (fuentes en cantonés). Los términos completos están en `LICENSE` y `NOTICE` del repositorio `suarify/kuih-tts`.
-- Caveats para producción: el tamaño del archivo ONNX no incluye el runtime ni los recursos de pronunciación; la equivalencia perceptiva con el modelo fuente no está establecida; la velocidad depende del dispositivo y no está medida. El repositorio reporta 0 descargas y 0 likes en la información proporcionada, y es de creación reciente (24 de diciembre de 2026).
-- El número de versión Fast (0.1) es independiente de la versión de entrenamiento del modelo base; conviene no confundirlos al gestionar dependencias.
+- Solo admite cantonés (yue). No soporta otros idiomas.
+- La validación publicada no acredita precisión de pronunciación ni equivalencia perceptiva con el modelo fuente; es un caveat relevante antes de usar el modelo en producción.
+- El runtime y los recursos de pronunciación no están incluidos y requieren almacenamiento adicional; sin ellos el modelo no funciona por sí solo.
+- La demo de navegador gestiona el streaming de forma independiente; el comportamiento del grafo ONNX en streaming no está garantizado por las pruebas locales.
+- La puntuación de pitch y velocidad se expresa en semitonos y escalas relativas; no se documentan rangos seguros ni límites numéricos.
+- Licencia Apache-2.0 para pesos y código, pero con excepciones: las fuentes upstream pueden imponer CC BY 4.0 (corpus cantonés) o CC BY-SA 4.0 (lexicones hokkien, Wiktionary). Es necesario revisar `LICENSE` y `NOTICE` en el repositorio de GitHub `suarify/kuih-tts` antes de un uso comercial.
+- El autor declara explícitamente que el modelo y sus salidas se proporcionan "AS IS", sin garantía de ningún tipo ni cobertura de responsabilidad.
+- No se han publicado benchmarks objetivos (MOS, WER, tiempos de inferencia), por lo que no hay evidencia pública de calidad perceptual frente a alternativas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- El simulador de calidad de voz puede presentar sesgos o artefactos no documentados; el autor no describe análisis de sesgos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Suarify/kuih-tts-yiklung-cantonese-1mb-fast-0.1
 - Modelo fuente de 9 MB: https://huggingface.co/Suarify/kuih-tts-yiklung-cantonese-9mb-v0.1
-- Repositorio GitHub `suarify/kuih-tts`: https://github.com/suarify/kuih-tts
-- Audio del profesor OmniVoice: https://huggingface.co/k2-fsa/OmniVoice
-- Corpus de entrenamiento: https://huggingface.co/datasets/leeduckgo/cantonese-life-scenarios-corpus
-- Proyecto SenseVoiceSmall (FunAudioLLM): no se proporciona URL directa en la información disponible.
-- Archivo de pesos ONNX: `kuih-tts-yiklung-cantonese-1mb-fast-0.1.onnx` (en el repositorio del modelo)
-- Muestras de audio: `samples/preview.wav` y `samples/comparison.wav` (en el repositorio del modelo)
-- Validación: `validation.json` (en el repositorio del modelo)
+- Repositorio de runtime en GitHub: https://github.com/suarify/kuih-tts
+- Corpus de texto de entrenamiento: https://huggingface.co/datasets/leeduckgo/cantonese-life-scenarios-corpus
+- Modelo de comprobación: SenseVoiceSmall (FunAudioLLM), en https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+- Archivo de validación: `validation.json` (dentro del repositorio del modelo)
+- Muestras de audio: `samples/preview.wav` y `samples/comparison.wav` (dentro del repositorio del modelo)
+- Modelo profesor: `k2-fsa` (sin URL concreta en la información proporcionada)

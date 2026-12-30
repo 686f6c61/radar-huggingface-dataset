@@ -71,5 +71,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Translate pages and change Chrome languages - Google Help",
+      "url": "https://support.google.com/chrome/answer/173424?hl=en&co=GENIE.Platform%3DDesktop",
+      "snippet": "You can use Chrome to translate pages. You can also change your preferred language in Chrome. Translate pages in Chrome You …"
+    }
+  ]
 }

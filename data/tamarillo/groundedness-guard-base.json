@@ -71,7 +71,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 238,
+  "downloads_30d": 245,
   "trending_score": 0,
   "parameters": 307531778,
   "parameters_human": "307.5M",
@@ -93,97 +93,47 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "RAG & Agent Groundedness Verification (Strictly OOD)",
-      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-Suite Strictly OOD Mean)",
-      "metric": "3-Suite Strictly OOD Mean ROC-AUC",
-      "value": 0.8422
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "Strictly 0-Shot 3-OOD Mean ROC-AUC (SummEval, FRANK, WikiBio)",
+      "value": 0.8381
     },
     {
-      "task": "RAG & Agent Groundedness Verification (Strictly OOD)",
-      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-Suite Strictly OOD Mean)",
-      "metric": "SummEval ROC-AUC (OOD)",
-      "value": 0.8076
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "OOD SummEval ROC-AUC (n=1,600)",
+      "value": 0.7814
     },
     {
-      "task": "RAG & Agent Groundedness Verification (Strictly OOD)",
-      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-Suite Strictly OOD Mean)",
-      "metric": "FRANK ROC-AUC (OOD)",
-      "value": 0.9292
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "OOD FRANK ROC-AUC (n=1,575)",
+      "value": 0.9407
     },
     {
-      "task": "RAG & Agent Groundedness Verification (Strictly OOD)",
-      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-Suite Strictly OOD Mean)",
-      "metric": "WikiBio-GPT3 ROC-AUC (OOD)",
-      "value": 0.7897
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "OOD WikiBio-GPT3 ROC-AUC (n=1,907)",
+      "value": 0.7922
     },
     {
-      "task": "RAGTruth Hallucination Verification (ID)",
-      "dataset": "flowaicom/RAGTruth_test (ID)",
-      "metric": "ROC-AUC (ID)",
-      "value": 0.9014
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "8-Lang RAG-2026 Phi-4-mini Gen-OOD ROC-AUC (n=558, Hal F1=0.8748)",
+      "value": 0.9424
     },
     {
-      "task": "RAGTruth Hallucination Verification (ID)",
-      "dataset": "flowaicom/RAGTruth_test (ID)",
-      "metric": "Hallucination F1 (@0.50, ID)",
-      "value": 0.767
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "RAGTruth Test ROC-AUC (n=1,500, Hal F1=0.7533)",
+      "value": 0.8974
     },
     {
-      "task": "14-Language Hallucination Span Localization (ID)",
-      "dataset": "s-nlp/PsiloQA Test (14 Languages, ID)",
-      "metric": "EN Char-Span F1 (@0.50, ID)",
-      "value": 0.6623
-    },
-    {
-      "task": "14-Language Hallucination Span Localization (ID)",
-      "dataset": "s-nlp/PsiloQA Test (14 Languages, ID)",
-      "metric": "13-Lang Non-EN Char-Span F1 (@0.50, ID)",
-      "value": 0.4536
-    },
-    {
-      "task": "14-Language Hallucination Span Localization (ID)",
-      "dataset": "s-nlp/PsiloQA Test (14 Languages, ID)",
-      "metric": "14-Lang Overall Char-Span F1 (@0.50, ID)",
-      "value": 0.5122
-    },
-    {
-      "task": "Multilingual RAG Hallucination Detection (Strictly OOD)",
-      "dataset": "Tamarillo/rag-hallucination-spans-2026 (Phi-4-mini OOD Test, 8 Languages)",
-      "metric": "ROC-AUC",
-      "value": 0.931
-    },
-    {
-      "task": "Multilingual RAG Hallucination Detection (Strictly OOD)",
-      "dataset": "Tamarillo/rag-hallucination-spans-2026 (Phi-4-mini OOD Test, 8 Languages)",
-      "metric": "Hallucination F1 (@0.50)",
-      "value": 0.8561
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "PsiloQA 14-Lang Doc ROC-AUC (n=1,795, EN Span F1=0.6599)",
+      "value": 0.8686
     }
   ],
-  "sources": [
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
-    },
-    {
-      "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
-    },
-    {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
-    },
-    {
-      "title": "Tamarillo : origine, bienfaits et utilisation de ce fruit exotique",
-      "url": "https://www.doctissimo.fr/nutrition/fruits-et-legumes/tamarillo-un-fruit-exotique-aux-multiples-bienfaits-sante-398511.htm",
-      "snippet": "Jun 16, 2026 · Le tamarillo, aussi connu sous le nom de tomate en arbre, est un fruit tropical originaire d'Amérique du Sud, …Read more"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
-    }
-  ]
+  "sources": []
 }

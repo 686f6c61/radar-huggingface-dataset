@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Jelly-Core es un repositorio de codigo fuente en Python publicado por el usuario myaRyonosiku en Hugging Face, orientado a la investigacion de inferencia, verificacion y entrenamiento de un sistema denominado Jelly. No se trata de un modelo con pesos publicados: el autor distribuye unicamente el codigo fuente, sin modelos entrenados, datasets ni interfaz de usuario. El tamano del repositorio es de 0,0 GB, lo que confirma que no contiene artefactos de pesos.
+Jelly-Core es un repositorio publicado en Hugging Face por el usuario myaRyonosiku que, pese a su nombre y a su empaquetado como modelo, no contiene pesos de un modelo de lenguaje. Segun su model card, se trata de un kit de herramientas de investigacion en Python para razonamiento logico, verificacion de demostraciones y entrenamiento de modelos, distribuido como un archivo ZIP (Jelly-Core.zip) junto a un config.json con el nombre del archivo y su digest SHA-256 para verificacion de integridad.
 
-El nucleo tecnico del proyecto es un probador de teoremas de logica de primer orden (`folio/b_prover.py`) que analiza formulas, las traduce a Lean 4 y realiza verificacion de pruebas, con una logica de tres estados en la que la afirmacion y su negacion se intentan demostrar y, si ninguna es demostrable, la decision queda en suspenso. El resto del codigo cubre seleccion y exploracion de rutas de razonamiento (`d_controller.py`, `turn_rl.py`, `common_reasoning.py`), integracion de conversacion con demostracion (`conversation_flow.py`, `daily_proof.py`) y utilidades de entrenamiento y evaluacion (`joint16_train.py`, `joint16_protocol.py`, `public_benchmark16.py`).
+El repositorio incluye codigo para parsear logica de primer orden, traducirla a Lean 4 y comprobar demostraciones (folio/b_prover.py), seleccionar rutas de razonamiento y explorar alternativas (folio/d_controller.py, turn_rl.py, common_reasoning.py), conectar dialogo con el motor de pruebas (conversation_flow.py, daily_proof.py) y ejecutar entrenamiento y evaluacion (joint16_train.py, public_benchmark16.py). La release es solo de codigo fuente: excluye interfaz de usuario, datasets, ajustes personales, registros de experimentos y modelos entrenados.
 
-La relevancia es limitada y experimental: puede interesar a grupos que investiguen la integracion de LLM con verificacion formal mediante Lean 4, pero no existe evidencia publicada de rendimiento, no hay pesos descargables, no consta licencia y el repositorio no registra descargas ni interacciones. Cualquier evaluacion practica requiere obtener por cuenta propia datos, modelos base y entorno GPU.
+Su relevancia es limitada y de caracter experimental: el repo ocupa 0.0 GB, no declara licencia, idiomas ni pipeline, y cuenta con 17 descargas y 0 likes en el momento de la consulta. No debe tratarse como un modelo listo para inferencia, sino como un conjunto de scripts de investigacion que requiere aportar datos, modelos, configuracion y entorno GPU propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene codigo de control de razonamiento y verificacion; la card menciona PyTorch, Transformers, PEFT y bitsandbytes para el entrenamiento) |
+| Arquitectura | no disponible (el repositorio no contiene pesos de modelo; es un toolkit en Python con verificacion via Lean 4) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio no publica pesos; solo codigo fuente Python, distribuido como Jelly-Core.zip) |
+| Formato de pesos | no disponible (distribucion como ZIP con codigo fuente; sin safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe una arquitectura de red neuronal concreta. Lo que documenta la card es un conjunto de modulos para razonamiento y verificacion: `folio/b_prover.py` realiza el analisis de logica de primer orden, la conversion a Lean 4 y la comprobacion de pruebas con semantica de tres valores (demostrable, refutable o indeterminado); `folio/d_controller.py`, `turn_rl.py` y `common_reasoning.py` gestionan la seleccion y exploracion de caminos de razonamiento; y `conversation_flow.py` y `daily_proof.py` conectan el flujo conversacional con el motor de demostracion.
+No hay arquitectura de red neuronal descrita en la informacion disponible. El contenido del repositorio es un conjunto de modulos Python: un demostrador (b_prover.py) que parsea logica de primer orden, la traduce a Lean 4 y comprueba pruebas, dejando abierta la cuestion si no se puede demostrar ni la afirmacion ni su negacion; un controlador de razonamiento (d_controller.py) junto con turn_rl.py y common_reasoning.py para seleccionar y explorar rutas de razonamiento; y modulos de integracion de dialogo con el motor de pruebas (conversation_flow.py, daily_proof.py, folio_local_api.py).
 
-En cuanto a entrenamiento, el repositorio incluye `joint16_train.py`, `joint16_protocol.py` y `public_benchmark16.py`, que implementan el entrenamiento, el protocolo de pruebas y la evaluacion. La card indica que para reproducir experimentos es necesario aportar datos de entrada, modelo base, configuracion y entorno GPU, y que ciertos scripts dependen de rutas y hashes del entorno de desarrollo original. No se indican el numero de tokens de entrenamiento, la composicion del dataset, ni el uso de RLHF o DPO. Los componentes implicados en el apilado GPU (PyTorch, Transformers, PEFT, bitsandbytes) sugieren ajuste fino con PEFT y cuantizacion en 8 o 4 bits, aunque no se detalla la configuracion.
+En cuanto a entrenamiento, joint16_train.py gestiona el entrenamiento, joint16_protocol.py define el formato de prueba y public_benchmark16.py ejecuta evaluaciones de benchmark. El model card indica que la release incluye codigo para generar problemas sinteticos, pero excluye datasets, modelos entrenados y registros de experimentos; para reproducir experimentos hay que aportar datos, modelos, configuracion y entorno GPU propios. Algunos scripts referencian rutas y hashes del entorno de desarrollo original. No se especifican numero de tokens, composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion y verificacion de teoremas de logica de primer orden traducidos a Lean 4 a partir de premissas y conclusiones en lenguaje natural formalizado.
-- Comprobacion de pruebas con actitud prudente: si ni la afirmacion ni su negacion pueden demostrarse, la decision se marca como indefinida.
-- Gestion de rutas de razonamiento y exploracion de multiples caminos (`d_controller.py`, `turn_rl.py`, `common_reasoning.py`).
-- Integracion de conversacion multi-turno con un sistema de demostracion (`conversation_flow.py`, `daily_proof.py`).
-- Exposicion de funciones de backend mediante `folio_local_api.py`.
-- Generacion de problemas sinteticos a partir de logica de resolucion incluida en el codigo.
-- Entrenamiento y evaluacion propios (`joint16_train.py`, `public_benchmark16.py`).
-- No consta soporte de tool calling, function calling, capacidades multimodales (vision, audio), ni modo de pensamiento explicito.
+- Generacion de problemas sinteticos de logica de primer orden mediante los scripts incluidos.
+- Parseo de formulas de logica de primer orden y traduccion a Lean 4.
+- Verificacion de demostraciones con Lean 4 (y Mathlib para pruebas matematicas).
+- Comprobacion simultanea de una afirmacion y su negacion con las mismas premisas, dejando el resultado abierto si ninguna es demostrable.
+- Seleccion y exploracion de rutas de razonamiento (controlador y estrategias compartidas).
+- Integracion de conversacion multi-turno con el motor de pruebas mediante funciones de backend.
+- Entrenamiento de modelos y evaluacion en benchmarks a traves de los scripts joint16_train.py y public_benchmark16.py.
+- No se documentan capacidades de generacion de texto libre, codigo, vision, audio, tool calling ni agentes propiamente dichas.
 
 ## Casos de uso
 
-- Verificacion formal en flujos pedagogicos: el modulo `b_prover.py` permite comprobar formalizaciones de argumentos logicos sencillos en Lean 4, por ejemplo axiomas del tipo `∀x (Cat(x) → Animal(x))` junto con hechos como `Cat(mia)`, para comprobar si `Animal(mia)` es demostrable.
-- Investigacion en neurosimbolico: equipos que integren un LLM con un verificador Lean 4 pueden usar el codigo como punto de partida para medir cuanto de la salida del LLM pasa la comprobacion formal y cuanto queda en estado indeterminado.
-- Ajuste fino basado en PEFT: los scripts de entrenamiento (`joint16_train.py`) y las dependencias declaradas (Transformers, PEFT, bitsandbytes) sirven para reproducir experimentos de ajuste con cuantizacion en modelos base de tamano moderado, siempre que se aporten los datos y el modelo.
-- Exploracion de rutas de razonamiento: `d_controller.py` y `turn_rl.py` pueden emplearse como banco de pruebas para comparar politicas de exploracion en tareas de demostracion, registrando cuantas rutas conducen a una prueba verificada.
-- Generacion de problemas sinteticos para evaluacion: la logica de generacion incluida permite crear conjuntos de formulas de logica de primer orden para pruebas controladas de solidez y completitud del prover.
-- Integracion conversacional con verificacion: `conversation_flow.py` y `daily_proof.py` permiten construir asistentes que presenten una conclusion solo despues de haberla pasado por el prover, reduciendo el riesgo de afirmaciones no comprobadas en dominios formales.
+- Prototipado de un demostrador logico: usar folio/b_prover.py para traducir formulas de primer orden a Lean 4 y comprobar si una conclusion se sigue de las premisas, aprovechando que el sistema deja abierta la cuestion cuando no hay prueba ni refutacion.
+- Investigacion en razonamiento neurosimbolico: emplear d_controller.py y common_reasoning.py para experimentar con seleccion de rutas de razonamiento y comparar estrategias sobre problemas generados sinteticamente.
+- Generacion de datasets sinteticos de logica: los scripts incluidos permiten crear problemas etiquetados para entrenar o evaluar otros modelos, aunque el usuario debe aportar su propio almacenamiento y configuracion.
+- Asistentes conversacionales con verificacion formal: conectar conversation_flow.py y daily_proof.py para que un dialogo derive en una obligacion de prueba verificada por Lean 4, usando folio_local_api.py como backend.
+- Evaluacion reproducible de pipelines de prueba: usar public_benchmark16.py y joint16_protocol.py para estandarizar el formato de pruebas y medir el rendimiento de un modelo propio entrenado con joint16_train.py.
+- Formacion y docencia en verificacion formal: el ejemplo de quick start (dos teoremas Lean sobre "Mia es un animal" y su negacion) sirve como ejercicio introductorio de logica de primer orden y Lean 4.
+- Integracion en entornos de investigacion con GPU: los flujos de entrenamiento usan PyTorch, Transformers, PEFT y bitsandbytes, por lo que pueden ejecutarse en infraestructura propia una vez aportados datos y modelos.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +54,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. El repositorio no publica pesos, por lo que no hay base para estimar memoria de inferencia.
-- GPU recomendadas: no disponible. La card menciona entorno GPU como requisito para entrenamiento, sin especificar modelos.
-- Ejecucion en GPU de consumo: los scripts de entrenamiento usan PyTorch, Transformers, PEFT y bitsandbytes, combinacion compatible con GPU de consumo con cuantizacion, pero no se indican minimos concretos.
-- Despliegue: no disponible. No se documentan opciones de servido como vLLM, llama.cpp, Ollama o TGI; la ejecucion minima documentada es un comando de Python 3.11 o superior que carga `folio/b_prover.py` en el directorio de trabajo.
-- Dependencias software: Python 3.11 o superior, Lean 4 y, para verificacion matematica, Mathlib.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (el repositorio no incluye pesos de modelo que puedan ejecutarse).
+- GPU recomendadas: no disponible; el model card solo indica que las cargas de trabajo GPU usan PyTorch, Transformers, PEFT y bitsandbytes, sin especificar modelos de GPU.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no aplica como modelo; el codigo se ejecuta con Python 3.11 o superior, requiere Lean 4 y, para pruebas matematicas, una version compatible de Mathlib.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Jelly-Core (myaRyonosiku) | no disponible | no disponible | no disponible | no disponible | Solo codigo fuente, sin pesos |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes para comparar Jelly-Core con otros sistemas, puesto que no hay especificaciones de tamanos ni publicacion de resultados. La categoria mas cercana seria la de proyectos de demostracion asistida con LLM y verificador formal externo, sin referencias concretas que aportar en esta ficha.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables, dado que el repositorio no contiene un modelo de lenguaje sino un toolkit de investigacion en Python.
 
 ## Limitaciones y advertencias
 
-- No hay pesos publicados: el repositorio contiene unicamente codigo fuente; cualquier uso como modelo requiere un modelo base externo y datos propios.
-- Licencia no declarada: sin licencia explicita no se confirman derechos de uso comercial, redistribucion ni modificacion.
-- Idiomas e idioma de la documentacion: la card esta en japones y no se declaran idiomas soportados por el sistema.
-- Reproducibilidad: la card advierte de que ciertos scripts referencian rutas y hashes del entorno de desarrollo, lo que puede impedir la ejecucion directa y exige adaptaciones.
-- Dependencia de terceros: la verificacion requiere Lean 4 y, para matematica, Mathlib; el entrenamiento requiere PyTorch, Transformers, PEFT y bitsandbytes.
-- Alcance formal limitado: el prover trabaja sobre logica de primer orden y puede devolver resultados indeterminados cuando no se logra demostrar ni la afirmacion ni su negacion.
-- Sin evidencia empirica: no hay descargas, ascensos ni benchmarks publicados que respalden el rendimiento en tareas reales.
-- Riesgo de alucinacion: inherente a cualquier componente LLM que se acople al prover; el autor no documenta controles adicionales para la parte generativa.
+- El repositorio no contiene pesos de modelo: no es posible la inferencia directa ni el uso como LLM.
+- La release es solo de codigo fuente y excluye interfaz de usuario, datasets, ajustes personales, registros de experimentos y modelos entrenados.
+- Para entrenar o reproducir experimentos es necesario aportar datos, modelos, configuracion y entorno GPU propios.
+- Algunos scripts referencian rutas y hashes del entorno de desarrollo original, por lo que pueden fallar sin adaptacion.
+- La licencia no esta declarada, lo que impide conocer las condiciones de uso comercial o redistribucion.
+- El procedimiento de descarga propuesto en el model card ejecuta codigo remoto (descarga de config.json y de un ZIP) y debe revisarse antes de ejecutarlo en entornos de produccion.
+- El propio model card advierte de que las estadisticas de descargas de Hugging Face pueden incluir peticiones que no completan la descarga, por lo que el contador de 17 descargas no debe interpretarse como uso real del codigo.
+- No hay informacion sobre sesgos, alucinacion, idiomas soportados ni evaluaciones de calidad; el proyecto esta en fase experimental y sin validacion publicada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/myaRyonosiku/Jelly-Core
-- Repositorio GitHub: no disponible
-- Paper: no disponible
-- Blog o demo: no disponible
+- Repositorio en Hugging Face: https://huggingface.co/myaRyonosiku/Jelly-Core
+- Configuracion de la release: https://huggingface.co/myaRyonosiku/Jelly-Core/resolve/main/config.json
+- Archivo de la release: https://huggingface.co/myaRyonosiku/Jelly-Core/resolve/main/Jelly-Core.zip

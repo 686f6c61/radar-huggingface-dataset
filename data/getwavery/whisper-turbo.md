@@ -2,52 +2,49 @@
 
 ## Resumen
 
-whisper-turbo es una conversión a formato GGUF del modelo de reconocimiento automático del habla (ASR) `openai/whisper-large-v3-turbo`, publicada por el usuario getwavery. Se trata de un espejo byte a byte del fichero generado por el proyecto transcribe.cpp (handy-computer) en el commit `18ada752005f`, con cuantización Q6_K, pensado para que Wavery Studio descargue los pesos desde un repositorio bajo su control. El repositorio contiene un único fichero de 692.536.896 bytes (aproximadamente 0,7 GB) con SHA-256 `b8b4d57e1a6fc49bcd7843faadf224c27cb27707e13db7e6dbfbfffe39878103`.
+Whisper Turbo es una conversión a formato GGUF del modelo de reconocimiento automático de voz Whisper Large v3 Turbo de OpenAI, publicada por el usuario getwavery. El objetivo del repositorio es ofrecer los pesos cuantizados en 6 bits (Q6_K) listos para su uso con transcribe.cpp, un runtime de inferencia en C++ mantenido por handy-computer. Los pesos originales proceden de openai/whisper-large-v3-turbo y han sido convertidos y cuantizados por el proyecto transcribe.cpp sin reentrenamiento posterior.
 
-El modelo base, Whisper large-v3-turbo, es una variante destilada de Whisper large-v3 en la que el decodificador se reduce de 32 a 4 capas, lo que disminuye de forma notable la latencia de inferencia manteniendo una precisión cercana a la del modelo original. Los metadatos del Hub indican 808.904.208 parámetros de pesos completos. Su relevancia práctica radica en que permite ejecutar transcripción de voz de alta calidad en entornos locales y con requisitos de memoria moderados, sin depender de una API externa.
+El modelo resuelve la transcripción de audio a texto con un tamaño reducido (808.904.208 parámetros según los metadatos del Hub) y una huella en disco de aproximadamente 0,7 GB, lo que facilita su despliegue en entornos con recursos limitados. La licencia MIT del modelo original se mantiene, lo que permite uso comercial sin restricciones adicionales.
 
-La ficha se basa únicamente en los metadatos del Hub y en la model card proporcionada; el autor no publica detalles adicionales sobre entrenamiento, idiomas o rendimiento medido.
+Su relevancia radica en la combinación de un modelo de reconocimiento de voz de gran calidad (la variante "turbo" de Whisper Large v3) con un formato de cuantización ligero y un runtime específico orientado a inferencia local.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo, decodificador de 4 capas) |
-| Parámetros totales | 808.904.208 (metadatos del Hub) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q6_K (único fichero publicado) |
-| Idiomas soportados | No disponible en la información proporcionada |
+| Arquitectura | Transformer encoder-decoder (Whisper, según modelo base) |
+| Parámetros totales | 808.904.208 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Q6_K (6 bits) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | GGUF |
-| Tamaño del fichero | 692.536.896 bytes (~0,7 GB) |
-| SHA-256 | `b8b4d57e1a6fc49bcd7843faadf224c27cb27707e13db7e6dbfbfffe39878103` |
-| Modelo base | openai/whisper-large-v3-turbo |
-| Librería | gguf |
-| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Whisper large-v3-turbo, una arquitectura encoder-decoder de tipo transformer para reconocimiento automático del habla. La innovación principal de la variante turbo es la reducción del decodificador a 4 capas (frente a las 32 de large-v3), lo que acelera la generación de tokens de texto sin degradar significativamente la calidad de transcripción. El repositorio no documenta el proceso de entrenamiento, el número de tokens utilizados, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO.
+El modelo es una conversión del checkpoint openai/whisper-large-v3-turbo, que emplea la arquitectura encoder-decoder de tipo Transformer característica de la familia Whisper para tareas de reconocimiento automático de voz. No se dispone de información sobre el proceso de entrenamiento original dentro de la documentación proporcionada: el repositorio indica únicamente que los pesos fueron convertidos a GGUF y cuantizados a 6 bits por handy-computer, sin reentrenamiento.
 
-La contribución de este repositorio concreto es exclusivamente de conversión y cuantización: el proyecto transcribe.cpp (MIT) transforma los pesos originales de OpenAI a GGUF y los cuantiza a Q6_K. No se introduce ningún cambio en la arquitectura ni en los pesos más allá de la cuantización. Cada fichero se publica como versión inmutable, identificada por el nombre, y no se sobrescribe.
+La cuantización Q6_K reduce el tamaño de los pesos respecto al modelo original, y la model card advierte explícitamente de que el modelo cuantizado puede transcribir de forma distinta al original. No se mencionan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) en la información disponible.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto).
-- Inferencia local mediante el formato GGUF y el runtime transcribe.cpp 0.6.0.
-- Cuantización Q6_K que reduce el tamaño de los pesos a ~0,7 GB.
-- Capacidades multilingües: no confirmadas en la información disponible para este repositorio (el modelo base Whisper large-v3-turbo es multilingüe, pero la model card no lo detalla).
-- Soporte de tool calling, agentes, visión o audio adicional: no disponible (el modelo es exclusivamente ASR).
+- Reconocimiento automático de voz (pipeline automatic-speech-recognition).
+- Transcripción de audio a texto en formato GGUF para ejecución con transcribe.cpp.
+- Compatible con el ecosistema de runtimes GGUF.
+- Capacidades de generación de texto, razonamiento, código, visión o tool calling: no disponible, al tratarse de un modelo específico de ASR.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Transcripción local de reuniones y notas de voz: el modelo puede ejecutarse en un equipo de escritorio sin conexión a internet, convirtiendo grabaciones en texto con un fichero de ~0,7 GB que cabe en memoria RAM convencional.
-- Subtitulado automático de vídeo: integrado en un pipeline de postproducción mediante transcribe.cpp, permite generar subtítulos en local con baja latencia gracias al decodificador reducido de la variante turbo.
-- Aplicaciones de accesibilidad: transcripción en tiempo real de audio para personas con discapacidad auditiva, desplegable en dispositivos con recursos limitados al no requerir GPU de gran memoria.
-- Procesamiento por lotes de archivos de audio: al ser un fichero GGUF inmutable y versionado, encaja en pipelines reproducibles donde se necesita fijar la versión exacta del modelo mediante su SHA-256.
-- Integración en herramientas de escritorio: el repositorio está pensado para que Wavery Studio descargue los pesos desde un repositorio controlado, lo que facilita la distribución empaquetada de la funcionalidad de transcripción.
-- Evaluación y benchmarking de runtimes ASR: al ser un espejo byte a byte del fichero de handy-computer, sirve para comparar el rendimiento de transcribe.cpp frente a otras implementaciones (whisper.cpp, faster-whisper) con pesos idénticos.
+- Transcripción local de reuniones y llamadas: al ser un modelo cuantizado de 0,7 GB, puede ejecutarse en portátiles sin GPU dedicada para transcribir grabaciones de forma offline.
+- Subtitulado automático de vídeo: integración con transcribe.cpp para generar subtítulos a partir de pistas de audio en pipelines de postproducción.
+- Aplicaciones de accesibilidad: dictado por voz en herramientas de escritorio donde se prioriza el tamaño reducido y el funcionamiento sin conexión.
+- Procesamiento de audio en servidores con recursos limitados: la cuantización Q6_K permite servir transcripciones con footprints de memoria bajos en comparación con el modelo en precisión completa.
+- Investigación en ASR: uso como punto de partida para evaluar el impacto de la cuantización Q6_K en la calidad de transcripción frente a los pesos originales.
+- Integración en pipelines de análisis de contenido: conversión de archivos de audio a texto para indexación, búsqueda o moderación en entornos con restricciones de licencia permisivas (MIT).
+- Prototipado de aplicaciones de voz en C++: al estar empaquetado para transcribe.cpp, sirve para construir aplicaciones nativas de transcripción sin dependencias de Python.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +52,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 0,7 GB para los pesos en Q6_K, más el overhead del runtime y del buffer de audio; el consumo total dependerá de la implementación (transcribe.cpp) y no está documentado.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del fichero, el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como en CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2 GB de memoria libre, aunque no hay datos oficiales que lo confirmen.
-- Opciones de despliegue: transcribe.cpp 0.6.0 (runtime objetivo declarado). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio es de 0,7 GB, lo que sugiere un uso de memoria acorde al archivo Q6_K, pero no se detallan medidas oficiales.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible explícitamente; el tamaño reducido del archivo (0,7 GB) hace plausible su ejecución en GPUs de consumo, pero no hay confirmación en la documentación.
+- Opciones de despliegue: transcribe.cpp (runtime principal indicado); GGUF también puede ser consumido por otros runtimes compatibles, aunque no se mencionan.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| getwavery/whisper-turbo (Q6_K) | 808.904.208 | No disponible | GGUF | MIT | Hugging Face (0 descargas) |
-| openai/whisper-large-v3-turbo | No disponible en esta ficha | No disponible | Safetensors (modelo original) | MIT | Hugging Face |
-| handy-computer/whisper-large-v3-turbo-gguf | No disponible en esta ficha | No disponible | GGUF | MIT | Hugging Face (fuente del espejo) |
+| getwavery/whisper-turbo | 808.904.208 | no disponible | GGUF (Q6_K) | MIT | Hugging Face |
+| openai/whisper-large-v3-turbo | no disponible | no disponible | safetensors (original) | MIT | Hugging Face |
+| handy-computer/whisper-large-v3-turbo-gguf | no disponible | no disponible | GGUF | no disponible | Hugging Face |
 
-La diferencia entre este repositorio y su fuente (handy-computer) es únicamente el alojamiento: los ficheros son byte a byte idénticos. Frente al modelo original de OpenAI, la diferencia es el formato (GGUF cuantizado Q6_K frente a pesos sin cuantizar) y el runtime objetivo (transcribe.cpp frente a las librerías de OpenAI).
+No se dispone de datos de rendimiento (benchmarks) para realizar una comparación cuantitativa más detallada.
 
 ## Limitaciones y advertencias
 
-- Repositorio espejo: no aporta mejoras ni cambios respecto al fichero original de handy-computer; cualquier actualización del upstream requerirá un nuevo fichero con otro nombre.
-- Solo se publica una cuantización (Q6_K); no hay versiones Q4, Q5 u Q8 para ajustar el compromiso entre tamaño y precisión.
-- La model card no documenta idiomas soportados, longitud de contexto ni métricas de rendimiento; estos datos deben consultarse en la página del modelo base `openai/whisper-large-v3-turbo`.
-- Riesgo de alucinación típico de los modelos Whisper en segmentos de audio con silencio, ruido o habla muy degradada; conviene aplicar filtros de confianza en producción.
-- Sesgos: no documentados en la información disponible; heredados del modelo base de OpenAI.
-- Licencia MIT: permite uso comercial con atribución a OpenAI (pesos) y al proyecto transcribe.cpp (conversión y cuantización), según indica la propia model card.
-- Runtime específico: el fichero está pensado para transcribe.cpp 0.6.0; la compatibilidad con otras implementaciones GGUF (llama.cpp, whisper.cpp) no está garantizada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- La model card advierte de que los pesos cuantizados a 6 bits pueden producir transcripciones distintas a las del modelo original openai/whisper-large-v3-turbo.
+- No se especifican los idiomas soportados ni la composición del dataset de entrenamiento original.
+- Riesgo de alucinación en transcripciones de audio con ruido o silencios: no se documenta en la información proporcionada, pero es un comportamiento conocido de la familia Whisper que el autor no ha evaluado aquí.
+- Licencia MIT: permite uso comercial, pero el archivo es una copia sin modificar de la conversión de handy-computer, por lo que las garantías y responsabilidades recaen en el usuario.
+- No hay benchmarks publicados que validen la calidad tras la cuantización.
+- El repositorio no proporciona detalles sobre el proceso de conversión ni sobre posibles diferencias de precisión respecto a FP16/FP32.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/getwavery/whisper-turbo
+- Hugging Face: https://huggingface.co/getwavery/whisper-turbo
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Fuente del fichero GGUF: https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/tree/18ada752005f5fddef499256f9a458d0b37a203a
-- Runtime transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Proyecto transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Conversión origen: https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/tree/18ada752005f5fddef499256f9a458d0b37a203a
+- Licencia MIT: https://opensource.org/license/mit

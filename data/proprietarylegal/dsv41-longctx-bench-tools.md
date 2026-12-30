@@ -2,98 +2,94 @@
 
 ## Resumen
 
-`ProprietaryLegal/dsv41-longctx-bench-tools` no es un modelo de lenguaje: es un paquete de herramientas de benchmark publicadas por PLI Labs (el brazo de investigacion abierta de Proprietary Legal Intelligence) para medir el rendimiento de DeepSeek-V4.1-Flash en configuraciones de dos nodos DGX Spark (GB10) mas un host x86 con RTX 3090 usadas como offload. Incluye utilidades para medir tiempos de peticion (TTFT, primer token visible, tokens entregados, tasa por stream y tasa agregada), contadores de decodificacion especulativa, interferencia de enlace directo RDMA, pruebas de aguja (needle) y comprobaciones de identidad de prefijo orientadas a la cache de prefijos.
+`ProprietaryLegal/dsv41-longctx-bench-tools` no es un modelo de lenguajes, sino un paquete de herramientas de benchmark publicado en Hugging Face por PLI Labs (Proprietary Legal Intelligence) para evaluar despliegues de DeepSeek-V4.1-Flash en configuraciones de dos nodos DGX Spark (GB10) con un host x86 de offload equipado con RTX 3090. El repositorio contiene drivers de medida (TTFT, tokens entregados, contadores de decodificacion especulativa, tasa por stream y tasa agregada), comprobaciones de needle-in-a-haystack y verificaciones de identidad de prefijo para separar fallos de recuperacion, contaminacion entre peticiones y comportamiento de la cache de prefijos.
 
-El repositorio se publica como registro de metodo y esta marcado como retirado ("Retired"): forma parte de un build que ya no se ejecuta y se conserva como referencia metodologica. No incluye corpus ni registros de benchmark en bruto; el usuario debe aportar su propio corpus publico de CourtListener (opiniones y documentos RECAP) en formato JSONL para las pruebas de aguja y de prefijo. La relevancia actual es acotada: sirve para equipos que quieran reproducir o auditar la metodologia de evaluacion de contexto largo, decodificacion especulativa y cache de prefijos en despliegues multi-nodo con vLLM.
+El paquete es relevante porque aborda una brecha practica: el limite de contexto anunciado por un servidor no demuestra la capacidad real de contexto ocupado, y una tasa alta de tokens entregados puede ocultar cambios en la aceptacion del drafter, reutilizacion de cache o presupuestos de salida distintos. Las herramientas conservan la configuracion y la contabilidad necesarias para comparaciones emparejadas, e incluyen pruebas especificas de recuperacion y cache.
 
-La ficha se publica bajo licencia Apache 2.0, con los tags de DeepSeek-V4.1-Flash, DGX Spark, GB10, vLLM, RDMA y legal-ai. No requiere dependencias externas para las herramientas de peticion, needle, prefix y control de enlace: basta la biblioteca estandar de Python.
+El estado del proyecto es retirado: PLI Labs retiro DGX sPLIce para DeepSeek-V4.1-Flash-1017 el 5 de noviembre de 2026, y redirige a una entrada posterior para DeepSeek-V4.1-Flash-1214 en dos DGX Spark. El repositorio no incluye corpus ni registros crudos de benchmark: los haystacks se construyen con texto publico de CourtListener (opiniones) y RECAP (escritos) que el usuario debe aportar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Tipo de artefacto | Paquete de herramientas de benchmark (no es un modelo de pesos) |
-| Arquitectura | no disponible (herramientas en Python sobre API OpenAI-compatible) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del servidor DeepSeek-V4.1-Flash evaluado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No aplica: paquete de herramientas de benchmark en Python (no es un modelo) |
+| Parametros totales | No aplica |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (las pruebas de needle y prefijo evaluan el contexto del servidor objetivo) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (codigo fuente Python; sin pesos) |
+| Formato de pesos | No aplica: codigo fuente y scripts; no se distribuyen pesos |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ni distribuye un modelo. Su nucleo es `code/bench.py` y `code/bench/bench2.py`, que envian prompts emparejados a un servidor OpenAI-compatible y registran TTFT, primer token visible, desglose de razonamiento y respuesta, tokens entregados, contadores de decodificacion especulativa, tasa por stream, tasa agregada y tiempo de tarea. Ademas, mide los huecos entre eventos SSE que contienen contenido como temporizador de paso del lado del cliente, una correspondencia que depende de la implementacion del motor y requiere validacion independiente si el servidor empaqueta eventos.
+No hay arquitectura de red neuronal ni entrenamiento asociado: se trata de un conjunto de utilidades de medida escritas en Python (biblioteca estandar) que se comunican con un servidor compatible con OpenAI. El benchmark principal envia prompts emparejados a los endpoints `/v1/models`, `/v1/chat/completions`, `/tokenize` y `/metrics`, y registra TTFT, primera respuesta visible, contabilidad de razonamiento y respuesta, tokens entregados, contadores de decodificacion especulativa, tasa por stream, tasa agregada y tiempo de tarea.
 
-El diseno metodologico separa los modos de fallo: los grupos frios usan sales (salts) frescas con texto de carga identico; los grupos calientes reutilizan sales y marcan la primera ejecucion de cebado como fria; los grupos concurrentes arrancan a la vez; y un caso mixto inicia streams en decodificacion antes de introducir un prefill largo y rechaza declarar solapamiento si esos streams ya han terminado. Las comprobaciones de aguja construyen haystacks a partir de texto publico de CourtListener (`opinions_cl.jsonl` y `filings_recap.jsonl`, ambos leidos por la herramienta), y las comprobaciones de prefijo requieren uso de tokens de cache y logprobs de token significativas, con validacion de que los arrays de logprobs estan poblados antes de interpretar el veredicto. Las herramientas dependientes de topologia (drivers de shell y auxiliares de enlace/observacion) conservan rutas y topologias especificas de despliegue que deben configurarse antes de usarse.
+El diseno experimental incluye grupos frios (sales nuevas con texto de carga identico), grupos calientes (reutilizacion de sales, etiquetando la primera ejecucion como fria), grupos concurrentes que arrancan a la vez y un caso mixto que inicia streams de decodificacion antes de introducir un prefill largo y rechaza declarar solapamiento si esos streams ya han terminado. Ademas, mide los huecos entre eventos SSE con contenido como temporizador de paso en el cliente, una correspondencia especifica del motor de servicio que requiere validacion separada en streams con buffering. Desde el 28 de octubre de 2026, las instrucciones de carga y el vocabulario sintetico se externalizaron a un JSON con las claves `workloads`, `first`, `last`, `places`, `verbs`, `claims` y `paragraph`, referenciado por la variable `DSV41_BENCH_SPEC_FILE`.
 
 ## Capacidades
 
-- Medicion de tiempos de peticion: TTFT, primer token visible, desglose de tokens de razonamiento y de respuesta, tokens entregados y tiempo de tarea.
-- Seguimiento de decodificacion especulativa: contadores de aceptacion y rechazo de borradores.
-- Temporizacion de pasos del lado del cliente mediante huecos entre eventos SSE con contenido.
-- Benchmarks concurrentes de prompts largos y de interferencia en enlace directo RDMA.
-- Pruebas de aguja (needle) para distinguir fallos de recuperacion frente a contaminacion entre peticiones.
-- Comprobaciones de identidad de prefijo para medir comportamiento de la cache de prefijos.
-- Modos frio, caliente y mixto con control de sales (salts) y de solapamiento de prefill con decodificacion.
-- Integracion con endpoints `/v1/models`, `/v1/chat/completions`, `/tokenize` y `/metrics` de un servidor OpenAI-compatible.
-- Ejecucion solo con biblioteca estandar de Python para las herramientas de peticion, needle, prefix y control de enlace.
-- Sistema de especificacion de carga configurable por JSON via la variable `DSV41_BENCH_SPEC_FILE` (claves `workloads`, `first`, `last`, `places`, `verbs`, `claims` y `paragraph`).
+- Medicion de latencia y rendimiento: TTFT, primera respuesta visible, tokens entregados, tasa por stream, tasa agregada y tiempo de tarea.
+- Contabilidad de razonamiento frente a respuesta en servidores que separan ambos flujos.
+- Seguimiento de decodificacion especulativa mediante contadores expuestos por el servidor.
+- Pruebas de recuperacion tipo needle-in-a-haystack sobre corpus JSONL aportado por el usuario (campos `text` obligatorio; `title`, `court` y `date` opcionales).
+- Verificaciones de identidad de prefijo para detectar contaminacion entre peticiones y comportamiento de la cache de prefijos; requieren uso de tokens de cache y logprobs poblados.
+- Pruebas de concurrencia y de interferencia en enlace directo (RDMA) entre dos nodos DGX Spark.
+- Herramientas de informe que pueden leer resultados guardados sin servidor activo; las pruebas en vivo necesitan servidor, fichero de carga y corpus publico.
+- Controlador de enlace y utilidades de observacion, algunas con rutas y topologia especificas de despliegue que deben configurarse antes de su uso.
 
 ## Casos de uso
 
-- Validacion de capacidad real de contexto ocupado: la herramienta ejecuta prompts con haystacks densos y registra conteos reales de prompt ocupado, permitiendo verificar si el limite anunciado se sostiene frente a tamanos efectivos de contexto.
-- Auditoria de cache de prefijos en vLLM: con las comprobaciones de identidad de prefijo y el uso de tokens de cache, un equipo puede medir el efecto real de cambios en el layout de cache o en la planificacion del motor, comparando veredictos con logprobs pobladas.
-- Evaluacion de decodificacion especulativa con borradores offloaded: al registrar contadores especulativos junto a TTFT y tasa de entrega, se puede cuantificar si un drafter en x86/RTX 3090 mejora el throughput sin penalizar la tasa agregada.
-- Analisis de interferencia de enlace RDMA en topologias de dos nodos DGX Spark: el controlador de enlace dirige trafico de carga en una ventana aislada y separa el impacto sobre streams concurrentes del efecto de un prefill largo.
-- Diagnostico de fallos de recuperacion vs contaminacion cruzada: las pruebas de aguja sobre corpus publico de CourtListener permiten atribuir un fallo a extravio del pasaje o a mezcla entre peticiones concurrentes, algo que un score de aguja aislado no distingue.
-- Replicacion de experimentos publicados: con los hitos del 23 de octubre de 2026 en el archivo de fuentes, un equipo puede reproducir las condiciones de timing y carga de enlace documentadas en el informe de estado del proyecto.
-- Verificacion de streams en produccion simulada: en ejecuciones mixtas, la herramienta rechaza declarar solapamiento si los streams de decodificacion ya finalizaron, evitando conclusiones falsas sobre paralelismo real entre prefill y decodificacion.
+- Validacion de capacidad real de contexto en produccion: antes de fijar un limite de contexto para un servicio legal, ejecutar las pruebas de needle sobre opiniones y escritos publicos para medir cuanta ventana ocupada soporta realmente el servidor, en lugar de confiar en el maximo anunciado.
+- Comparacion emparejada de configuraciones de servicio: cambiar el layout de cache o la politica de planificacion y repetir el benchmark con el mismo modelo, carga, sales, muestreo y presupuesto de salida para aislar el efecto de cada cambio.
+- Auditoria de decodificacion especulativa: registrar los contadores del drafter junto a la tasa de tokens entregados para detectar si una mejora aparente proviene de mayor aceptacion del borrador o de un presupuesto de salida distinto.
+- Diagnostico de contaminacion entre peticiones: usar las comprobaciones de identidad de prefijo con logprobs poblados para distinguir fallos de recuperacion de fugas de contexto entre solicitudes concurrentes.
+- Planificacion de capacidad en clusters pequenos: medir interferencia en enlace directo entre dos DGX Spark con un host x86 de offload durante ventanas aisladas, para dimensionar el reparto de prefill y decodificacion.
+- Pruebas de conmutacion por fallo: ejecutar el simulacro de parada de worker dentro de una ventana de fallo planificada y verificar el comportamiento del servicio ante la perdida de un nodo.
+- Evaluacion de cargas mixtas: el caso mixto permite comprobar si un prefill largo interfiere con streams de decodificacion ya activos, util para servicios que atienden simultaneamente consultas cortas y documentos extensos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El artefacto es una herramienta de evaluacion; los resultados numericos citados en la model card (hitos del 23 de octubre de 2026) no se reproducen en el repositorio y no se aportan cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados de tiempos y carga de enlace del 23 de octubre de 2026 se obtuvieron con estas herramientas, pero no incluye cifras.
 
 ## Requisitos de hardware
 
-- No aplica para el paquete de herramientas: solo requiere Python 3 (biblioteca estandar) y conectividad a un servidor OpenAI-compatible con `/v1/models`, `/v1/chat/completions`, `/tokenize` y `/metrics`.
-- La configuracion de referencia objetivo descrita en la model card es de dos nodos DGX Spark (GB10) mas un host x86 con GPUs RTX 3090 para offload; el propio paquete no especifica VRAM, latencia ni throughput.
-- Para las pruebas de prefijo el servidor debe exponer uso de tokens de cache y logprobs de token significativas; si el motor no las emite, el veredicto no debe interpretarse.
-- Opciones de despliegue soportadas: cualquier servidor OpenAI-compatible, con vLLM citado explicitamente en los tags y en los scripts del archivo fuente del 27 de octubre.
-- VRAM, GPU recomendadas, latencia y throughput estimados: no disponible.
+- El paquete en si solo requiere Python con biblioteca estandar; no necesita GPU para ejecutarse.
+- El servidor objetivo debe exponer una API compatible con OpenAI (`/v1/models`, `/v1/chat/completions`, `/tokenize` y `/metrics`).
+- El escenario de referencia son dos nodos DGX Spark (GB10) con enlace directo y un host x86 de offload con RTX 3090; la VRAM necesaria depende del modelo servido (DeepSeek-V4.1-Flash) y de su cuantizacion, dato no disponible en la informacion proporcionada.
+- No se especifica si el modelo objetivo cabe en GPU de consumo; la configuracion documentada usa aceleradores GB10 y RTX 3090.
+- Opciones de despliegue mencionadas: vLLM y servidores compatibles con OpenAI; no se detallan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles como cifras; las herramientas miden TTFT, tasa por stream y tasa agregada.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Enfoque | Corpus incluido | Servidor objetivo | Licencia | Estado |
-|---|---|---|---|---|---|
-| `dsv41-longctx-bench-tools` | Timing, especulativa, RDMA, needle y cache de prefijos | No | OpenAI-compatible (vLLM) | Apache 2.0 | Retirado, conservado como metodo |
-| `dsv41-window-harness` | Arnés de medicion | No | OpenAI-compatible | no disponible | Repositorio enlazado |
-| `dsv41-sampled-drafting` | Carga de redaccion muestreada | No | OpenAI-compatible | no disponible | Repositorio enlazado |
-| `DGX 2X AmPLIfy` | Build vigente en dos DGX Spark con TP2 | no disponible | vLLM | no disponible | Vigente, reemplaza a este |
+No disponible. No se han identificado en la informacion proporcionada paquetes comparables de benchmark de contexto largo, prefijos y RDMA para despliegues multi-nodo.
 
 ## Limitaciones y advertencias
 
-- Artefacto retirado: la model card lo declara "Retired" y remite a `DGX 2X AmPLIfy` como build vigente; no conviene basar una produccion en estos scripts sin auditar su vigencia.
-- No es un modelo: no se debe usar para inferencia ni evaluar como si fuera un checkpoint de DeepSeek-V4.1-Flash.
-- No incluye corpus: las pruebas de aguja y de prefijo requieren que el usuario aporte `opinions_cl.jsonl` y `filings_recap.jsonl` publicos; no se deben copiar registros privados de asuntos en un paquete publico de benchmark.
-- Los hacer y no hacer son explicitos: no tratar un maximo anunciado, un dry-run, un test de fixture o una puntuacion de aguja como calidad general del modelo o capacidad de contexto largo.
-- El temporizador de pasos basado en eventos SSE depende de que el motor emita un evento por paso; los streams con buffering requieren validacion separada.
-- Las comprobaciones de prefijo requieren validar que los arrays de logprobs esten poblados antes de interpretar el resultado.
-- Riesgo de medicion contaminada: los benchmarks de enlace cargado alteran el trafico y exigen una ventana de medicion aislada; el drill de parada de worker no se debe ejecutar contra un servicio activo fuera de una prueba de fallo planificada.
-- Algunos drivers de shell y auxiliares de enlace conservan rutas y topologias especificas de despliegue y deben configurarse antes de su uso.
-- Sin datos de sesgo, alucinacion ni restricciones distintas de la licencia Apache 2.0, porque el artefacto es codigo y no un modelo.
+- El proyecto esta retirado: DGX sPLIce para DeepSeek-V4.1-Flash-1017 se retiro el 5 de noviembre de 2026; para la version 1214 se redirige a otra entrada.
+- No se incluye corpus ni registros crudos de benchmark; sin un corpus JSONL propio (por ejemplo, de CourtListener y RECAP) las pruebas de needle y prefijo no pueden ejecutarse en vivo.
+- No se deben copiar registros de asuntos privados en un paquete publico de benchmark.
+- No se debe interpretar un maximo anunciado, una compilacion en seco, una prueba de fixture correcta ni una puntuacion de needle como calidad general del modelo o capacidad de contexto largo.
+- El temporizador de paso en el cliente solo es valido si el motor emite un evento SSE por paso; los streams con buffering necesitan validacion separada.
+- Las comprobaciones de prefijo requieren uso de tokens de cache y logprobs poblados; hay que verificar que los arrays de logprobs no esten vacios antes de interpretar el veredicto.
+- Algunos drivers de shell y utilidades de enlace conservan rutas y topologia especificas de despliegue; es necesario configurarlas antes de su uso.
+- El simulacro de parada de worker no debe lanzarse contra un servicio activo fuera de una prueba de fallo planificada, y el benchmark de enlace cargado altera el trafico y exige una ventana de medida aislada.
+- Las pruebas en vivo necesitan un servidor, el fichero de carga y el corpus publico; solo las herramientas de informe funcionan con resultados guardados.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero no se ofrece ninguna garantia sobre las herramientas.
+- Riesgo de alucinacion, sesgos e idiomas: no aplica al ser un paquete de herramientas; no hay datos disponibles.
 
 ## Enlaces
 
-- [Hugging Face: ProprietaryLegal/dsv41-longctx-bench-tools](https://huggingface.co/ProprietaryLegal/dsv41-longctx-bench-tools)
-- [GitHub: source and docs](https://github.com/ProprietaryLegal/dsv41-longctx-bench-tools)
-- [Current build: DGX 2X AmPLIfy](https://huggingface.co/ProprietaryLegal/DGX-2X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2)
-- [GitHub: DGX sPLIce](https://github.com/ProprietaryLegal/DGX-sPLIce-DeepSeek-V4.1-Flash-2xDGX-Spark-2xRTX3090-drafter-x86-offload)
-- [Coleccion completa en Hugging Face](https://huggingface.co/collections/ProprietaryLegal/deepseek-v41-flash-on-2x-dgx-spark-x86-offload-6adab604a517b426ded3916e)
-- [PLI Labs](https://proprietarylegal.ai/labs.html)
-- [Proprietary Legal Intelligence](https://proprietarylegal.ai)
-- [Archivo de fuentes del 27 de octubre](https://github.com/ProprietaryLegal/dsv41-offload)
-- [Measurement harness](https://github.com/ProprietaryLegal/dsv41-window-harness)
-- [Sampled drafting](https://github.com/ProprietaryLegal/dsv41-sampled-drafting)
-- [Informe de estado del proyecto, 27 de octubre](https://github.com/ProprietaryLegal/pli-labs/blob/main/research/dgx-spark-offload/2026-10-27-status-and-code.md)
+- Hugging Face: https://huggingface.co/ProprietaryLegal/dsv41-longctx-bench-tools
+- Repositorio fuente y documentacion: https://github.com/ProprietaryLegal/dsv41-longctx-bench-tools
+- DGX sPLIce (DeepSeek-V4.1-Flash-1017, dos DGX Spark y dos RTX 3090): https://github.com/ProprietaryLegal/DGX-sPLIce-DeepSeek-V4.1-Flash-2xDGX-Spark-2xRTX3090-drafter-x86-offload
+- Coleccion en Hugging Face: https://huggingface.co/collections/ProprietaryLegal/deepseek-v41-flash-on-two-dgx-sparks
+- Pesos de DeepSeek-V4.1-Flash-1214 (EXL3, TP2): https://huggingface.co/ProprietaryLegal/DGX-MegaSpeed-Honeypot-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2
+- Repositorio DGX Megaspeed Honeypot: https://github.com/ProprietaryLegal/DGX-MegaSpeed-Honeypot-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2
+- Archivo fuente del 27 de octubre: https://github.com/ProprietaryLegal/dsv41-offload
+- Arnés de medida: https://github.com/ProprietaryLegal/dsv41-window-harness
+- Borrador por muestreo: https://github.com/ProprietaryLegal/dsv41-sampled-drafting
+- Informe de proyecto del 27 de octubre: https://github.com/ProprietaryLegal/pli-labs/blob/main/research/dgx-spark-offload/2026-10-27-status-and-code.md
+- PLI Labs: https://proprietarylegal.ai/labs.html
+- Proprietary Legal Intelligence: https://proprietarylegal.ai

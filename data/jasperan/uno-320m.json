@@ -5,7 +5,7 @@
   "author": "jasperan",
   "url": "https://huggingface.co/jasperan/uno-320m",
   "created_at": "2026-12-13T10:58:15.000Z",
-  "updated_at": "2026-12-13T11:00:24.000Z",
+  "updated_at": "2026-12-25T00:10:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -24,6 +24,9 @@
     "agent-decisions",
     "calibration",
     "probabilistic-classification",
+    "typed-decision",
+    "decision-model",
+    "noul",
     "text-classification",
     "en",
     "es",
@@ -31,16 +34,17 @@
     "base_model:jhu-clsp/mmBERT-base",
     "base_model:quantized:jhu-clsp/mmBERT-base",
     "license:apache-2.0",
+    "model-index",
     "eval-results",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 41,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 307533313,
   "parameters_human": "307.5M",
-  "storage_bytes": 2189074595,
-  "storage_human": "2.2 GB",
+  "storage_bytes": 2501103274,
+  "storage_human": "2.5 GB",
   "context_length": null,
   "base_model": "jhu-clsp/mmBERT-base",
   "formats": [
@@ -55,6 +59,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.7755
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.1252
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.063
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.0808
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "uno-decisions test",
+      "metric": null,
+      "value": 0.7467
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "uno-decisions test",
+      "metric": null,
+      "value": 0.0283
+    },
+    {
+      "task": "Policy decisions on unseen policies",
+      "dataset": "DecideBench v2 (zero-shot)",
+      "metric": null,
+      "value": 0.3933
+    },
+    {
+      "task": "Policy decisions on unseen policies",
+      "dataset": "DecideBench v2 (zero-shot)",
+      "metric": null,
+      "value": 0.1067
+    }
+  ],
   "sources": []
 }

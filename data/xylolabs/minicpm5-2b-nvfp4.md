@@ -1,100 +1,101 @@
 # Xylolabs/MiniCPM5-2B-NVFP4
 
 ## Resumen
+MiniCPM5-2B-NVFP4 es una cuantizacion de pesos en formato NVFP4 (W4A16) del modelo openbmb/MiniCPM5-2B (revision 42433e90dad9), publicada por Xylolabs. Se trata de una variante de 4 bits en grupos de 16 pesos obtenida mediante OBS/GPTQ con ModelOpt, pensada para servir el modelo con vLLM usando cuantizacion `modelopt_fp4` en GPUs NVIDIA recientes. El repositorio ocupa 2,2 GB y las proyecciones fusionadas por vLLM comparten sus escalas FP4 globales.
 
-MiniCPM5-2B-NVFP4 es una version cuantizada en NVFP4 (W4A16) del modelo openbmb/MiniCPM5-2B, publicada por Xylolabs. Se trata de pesos generados con ModelOpt mediante cuantizacion OBS/GPTQ en grupos de 16 pesos, pensados para servir el modelo en vLLM con el backend `modelopt_fp4`. El resultado es un repositorio de 2,2 GB (2,18 GB segun la model card) frente al modelo base en BF16.
+La relevancia de esta ficha es de caracter practico: permite desplegar un modelo de 2B parametros de la familia MiniCPM con ventana de contexto de 32 768 tokens en un entorno de unos 8 GB de VRAM, con una perdida de precision medida frente a BF16 (KL media de 0,04967 y 89,89 % de coincidencia top-1 sobre bloques de 512 tokens). Frente a BF16, la perplejidad en WikiText-2 pasa de 21,2 a 21,6 y en held-out de 23,9 a 24,5, tanto en NVIDIA H200 como en NVIDIA DGX Spark.
 
-El modelo conserva la arquitectura y el comportamiento del MiniCPM5-2B original, pero reduce el espacio de almacenamiento y los requisitos de memoria hasta el punto de poder ejecutarse en un unico NVIDIA DGX Spark o en GPUs con memoria propietaria. La model card ofrece metricas de fidelidad frente a BF16 (divergencia KL y acuerdo top-1) sobre WikiText-2, bloques de chat y bloques held-out, lo que permite valorar la perdida de precision de forma cuantitativa antes de adoptarlo.
-
-Es relevante ahora porque la cuantizacion NVFP4 es el formato nativo de las nuevas GPU Blackwell y DGX Spark, y este repositorio proporciona una receta concreta y reproducible (`vllm serve ... --quantization modelopt_fp4`) para desplegar un modelo de 2B con contexto configurable de hasta 32.768 tokens en hardware de baja memoria.
+La informacion disponible sobre idiomas, parametros activos, arquitectura y datos de entrenamiento del modelo base no aparece en la model card del repositorio cuantizado; solo se enlaza la model card original de openbmb/MiniCPM5-2B. Por tanto, esos campos se marcan como no disponibles en esta ficha.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (segun tag `llama`); detalles finos no disponibles |
-| Parametros totales | No disponibles (el recuento de parametros del repo figura como no verificado) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 32.768 tokens (`--max-model-len 32768` en el ejemplo de despliegue) |
-| Tipos de cuantizacion | NVFP4 W4A16 (pesos FP4, activaciones FP16) con ModelOpt; grupos de 16 pesos; tag adicional `8-bit`; cuantizacion W4A4 tambien mencionada en la model card |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer de la familia `llama` (etiqueta `architectures` del repo); detalles internos del modelo base no disponibles |
+| Parametros totales | 2B (segun nombre del modelo base; recuento de parametros del repo no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32 768 tokens (valor usado en el comando de servicio con `--max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 W4A16, cuantizacion en grupos de 16 pesos, generada con ModelOpt + OBS/GPTQ; pesos de 4 bits, activaciones de 16 bits |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (biblioteca `transformers`, compatible con vLLM `modelopt_fp4`) |
+| Formato de pesos | safetensors (repo de 2,2 GB) |
 
 ## Arquitectura y entrenamiento
+El repositorio no contiene un modelo entrenado desde cero, sino una cuantizacion post-entrenamiento de openbmb/MiniCPM5-2B en una revision concreta (42433e90dad95123ab87729fd7011e7110629556). El metodo es OBS/GPTQ aplicado en grupos de 16 pesos con el formato NVFP4 de ModelOpt (4 bits para los pesos, 16 bits para activaciones, W4A16). Las proyecciones que vLLM fusiona en tiempo de carga comparten escalas FP4 globales, de modo que el particionado de la cuantizacion esta disenado para la ruta de ejecucion de vLLM.
 
-El modelo es una cuantizacion del checkpoint openbmb/MiniCPM5-2B en la revision `42433e90dad9`. La arquitectura subyacente es la del MiniCPM5-2B original, etiquetada como `llama` en el repositorio, con pesos cuantizados a NVFP4 mediante OBS/GPTQ en grupos de 16 pesos. Las proyecciones que vLLM fusiona comparten escalas globales FP4, un detalle importante para que el particionado y la fusion de capas en el motor de inferencia no introduzcan errores de escala.
-
-Los pesos se han generado con las utilidades de cuantizacion de ModelOpt integradas en vLLM. La model card distingue entre servir los pesos solo (el archivo tal cual, W4A16) y servir con activaciones de 4 bits (W4A4): esta ultima opcion empeora la perplejidad en DGX Spark de 21,6 a 23,4 en WikiText-2 y de 24,5 a 27,4 en held-out. No se documenta el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
+No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, tecnicas de alineamiento como RLHF o DPO) ni innovaciones de arquitectura especificas. Se conoce el resultado de la cuantizacion: frente a BF16, la divergencia KL media es de 0,04967 y la coincidencia top-1 del 89,89 %, medidos sobre 80 bloques de WikiText-2, 40 de chat y 40 held-out, de 512 tokens y evaluando las posiciones 256 a 510 de cada bloque.
 
 ## Capacidades
-
-- Generacion de texto conversacional (tag `conversational`, pipeline `text-generation`).
-- Razonamiento y respuesta a instrucciones heredados del modelo base MiniCPM5-2B.
-- Uso en modo servidor TGI y endpoints compatibles (`text-generation-inference`, `endpoints_compatible`).
-- Cuantizacion NVFP4 compatible con vLLM mediante `--quantization modelopt_fp4`.
-- Contexto ampliado hasta 32.768 tokens en el ejemplo de despliegue propuesto.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking en la informacion disponible.
+- Generacion de texto conversacional (etiqueta `conversational` y `pipeline_tag: text-generation`).
+- Inferencia compatible con Text Generation Inference (`text-generation-inference`, `endpoints_compatible`).
+- Ejecucion optimizada en vLLM con `--quantization modelopt_fp4`.
+- Contexto de hasta 32 768 tokens en la configuracion de referencia.
+- Razonamiento, codigo, matematicas, tool calling o modo de razonamiento explicito: no disponibles en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles; el pipeline declarado es solo `text-generation`.
+- Multilingue: no disponible (el campo `languages` no esta informado).
 
 ## Casos de uso
-
-- Servicio de chat de baja memoria: desplegar el modelo con `vllm serve` en un DGX Spark o en una GPU consumer con 8 GB o mas, usando la cuantizacion NVFP4 para reducir el footprint a aproximadamente 2,2 GB de pesos.
-- Inferencia en el borde y dispositivos con memoria compartida CPU-GPU: la model card indica que en DGX Spark la GPU comparte memoria con la CPU, y el flag `--gpu-memory-utilization 0.8` reserva espacio para el resto del sistema; este patron encaja en entornos tipo estacion de trabajo.
-- Prototipos de agentes conversacionales: el modelo expone la interfaz estandar de `transformers` y TGI, por lo que puede conectarse a frameworks que consumen API compatible con OpenAI.
-- Evaluacion de tecnicas de cuantizacion: el repositorio incluye `BENCHMARKS.md`, `accuracy-by-size.csv` y graficas de KL por tamano de archivo, utiles como referencia para comparar recetas NVFP4 frente a BF16.
-- Inferencia con contexto medio (hasta 32.768 tokens): adecuado para resumen de documentos o conversaciones multi-turno moderadas sin salir de una ventana de memoria pequena.
-- Despliegue en pipelines de CI/CD que validen calidad de cuantizacion: la reproducibilidad de la receta vLLM + ModelOpt permite integrar comprobaciones de KL y top-1 agreement frente a BF16 como test de regresion.
+- Servicio de chat en produccion con vLLM: el modelo se puede levantar con `vllm serve Xylolabs/MiniCPM5-2B-NVFP4 --quantization modelopt_fp4 --max-model-len 32768`, lo que da una API compatible con OpenAI sobre pesos de 2,2 GB y un cache de 1,4 GB para 32K de contexto.
+- Despliegue en estaciones de trabajo con GPU de 8 GB: al ocupar los pesos 2,2 GB y el cache de contexto 1,4 GB, cabe en GPUs consumer de gama alta con margen para los buffers de vLLM y otras cargas.
+- Prototipado de asistentes conversacionales sobre texto en entornos con memoria limitada: el modelo base esta etiquetado como conversacional, por lo que es adecuado para flujos de dialogo multi-turno mientras el contexto quepa en 32 768 tokens.
+- Evaluacion de pipelines de inferencia cuantizada: el repositorio publica KL y perplejidad frente a BF16, lo que permite usar el modelo como caso de prueba para validar la precision de un despliegue NVFP4 antes de pasar a modelos mayores.
+- Integracion en plataformas gestionadas compatibles con TGI: las etiquetas `text-generation-inference` y `endpoints_compatible` indican que el artefacto esta preparado para endpoints gestionados, no solo para ejecucion local.
+- Banco de pruebas de cuantizacion para desarrolladores de infraestructura: al ser una cuantizacion de terceros sobre un modelo publico, sirve para reproducir la metodologia OBS/GPTQ con grupos de 16 pesos y escalas FP4 compartidas en proyecciones fusionadas.
+- Ejecucion en dispositivos con memoria unificada como DGX Spark: la card reporta resultados equivalentes en H200 y DGX Spark (perplejidad de 21,6 en WikiText-2 y 24,5 en held-out), y recomienda `--gpu-memory-utilization 0.8` cuando la CPU comparte memoria con la GPU.
 
 ## Benchmarks y rendimiento
+La model card no publica benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Publica metricas de fidelidad de la cuantizacion frente a BF16 y perplejidad:
 
-La model card reporta metricas de fidelidad frente a BF16 (divergencia KL y acuerdo top-1) sobre 80 bloques de WikiText-2, 40 bloques de chat y 40 bloques held-out de 512 tokens, evaluando posiciones 256 a 510 de cada bloque.
+| Metrica | Valor |
+|---|---|
+| Tamano de los pesos | 2,18 GB |
+| WikiText-2 KL (frente a BF16) | 0,03607 |
+| Chat KL | 0,05870 |
+| Held-out KL | 0,05425 |
+| Mean KL | 0,04967 |
+| Top-1 agreement | 89,89 % |
 
-| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 2,18 GB | 0,03607 | 0,05870 | 0,05425 | 0,04967 | 89,89 % |
-
-| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+| Configuracion en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
 |---|---|---:|---:|
 | Xylolabs NVFP4, NVIDIA H200 | solo pesos | 21,6 | 24,5 |
 | BF16, NVIDIA H200 | - | 21,2 | 23,9 |
 | Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 21,6 | 24,5 |
 | BF16, NVIDIA DGX Spark | - | 21,2 | 23,9 |
 
-Con activaciones de 4 bits en DGX Spark, la perplejidad sube a 23,4 y 27,4 respectivamente. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Nota de la card: con activaciones tambien en 4 bits, la perplejidad en DGX Spark fue de 23,4 y 27,4 en lugar de 21,6 y 24,5. Las metricas se midieron sobre 80 bloques de WikiText-2, 40 de chat y 40 held-out de 512 tokens, evaluando las posiciones 256 a 510.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: los pesos ocupan 2,18 GB en NVFP4 W4A16; con overhead de KV cache y activaciones para 32.768 tokens, se recomienda reservar entre 4 y 8 GB segun longitud de contexto y batch.
-- GPU recomendadas: NVIDIA H200 y NVIDIA DGX Spark estan validadas en la model card; tambien deberia funcionar en GPUs Blackwell con soporte NVFP4.
-- GPU consumer: cabe en GPUs con 8 GB o mas si el backend soporta `modelopt_fp4`; en GPUs sin soporte nativo de NVFP4 el formato de pesos puede no ser interpretable sin de-cuantizacion.
-- Opciones de despliegue: vLLM (receta oficial: `vllm serve Xylolabs/MiniCPM5-2B-NVFP4 --quantization modelopt_fp4 --max-model-len 32768 --gpu-memory-utilization 0.8`), TGI y `transformers`. El comando se ha validado en vLLM `0.35.0rc1.dev499`.
-- En DGX Spark se recomienda `--gpu-memory-utilization 0.8` porque la GPU comparte memoria con la CPU; en GPU con memoria dedicada puede omitirse.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: 2,2 GB de pesos mas 1,4 GB de cache para un contexto de 32 768 tokens. Con los buffers de vLLM, la card recomienda planificar una GPU de 8 GB.
+- GPUs recomendadas: NVIDIA H200 y NVIDIA DGX Spark (configuraciones verificadas). El formato NVFP4 depende de soporte de CUDA y de la ruta `modelopt_fp4` de vLLM.
+- GPU consumer: si cabe en GPUs con al menos 8 GB de VRAM dedicada; no se especifican modelos concretos en la informacion disponible.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (comando de referencia probado en vLLM 0.35.0rc1.dev499) y endpoints compatibles con TGI, segun las etiquetas del repo. Otros motores (llama.cpp, Ollama) no estan indicados.
+- Memoria unificada: en DGX Spark la card sugiere `--gpu-memory-utilization 0.8` para dejar memoria a la CPU, que comparte memoria con la GPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision/cuantizacion | Licencia | Rendimiento publicado |
 |---|---|---|---|---|---|
-| MiniCPM5-2B-NVFP4 (Xylolabs) | no disponible (base: MiniCPM5-2B) | hasta 32.768 tokens | NVFP4 W4A16 (2,18 GB) | Apache 2.0 | Hugging Face + vLLM |
-| openbmb/MiniCPM5-2B (BF16) | no disponible | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones de MiniCPM5-2B | no disponibles | no disponibles | no disponibles | Apache 2.0 | no disponibles |
+| Xylolabs/MiniCPM5-2B-NVFP4 | 2B (segun nombre) | 32 768 | NVFP4 W4A16, 2,18 GB | Apache 2.0 | Perplejidad 21,6 (WikiText-2), 24,5 (held-out); Mean KL 0,04967 |
+| openbmb/MiniCPM5-2B (BF16) | 2B (segun nombre) | no disponible en esta ficha | BF16 | Apache 2.0 (aparentemente, no verificado) | Perplejidad 21,2 (WikiText-2), 23,9 (held-out) |
+| Otros modelos de 2B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparativa con datos en la informacion disponible es frente al modelo base en BF16: la cuantizacion anade 0,4 puntos de perplejidad en WikiText-2 y 0,6 en held-out, con una coincidencia top-1 del 89,89 %. No hay datos para comparar con otras familias de 2B.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion intoduce perdida de fidelidad medida: KL medio de 0,04967 y acuerdo top-1 del 89,89 % frente a BF16 sobre los bloques evaluados; no es equivalente bit a bit al modelo original.
-- El uso con activaciones de 4 bits (W4A4) degrada la perplejidad de 21,6 a 23,4 en WikiText-2 y de 24,5 a 27,4 en held-out; la model card recomienda el modo solo-pesos para mantener calidad.
-- El recuento de parametros del repositorio no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de esa cifra. El tamano fiable es 2,18 GB de archivo.
-- Requiere un runtime que soporte `modelopt_fp4` (vLLM con la version indicada o superior); backends sin soporte NVFP4 no podran cargar los pesos directamente.
-- Riesgo de alucinacion y sesgos no documentados en la informacion disponible; el modelo base MiniCPM5-2B hereda sus limitaciones y no se publican analisis especificos.
-- Idiomas soportados no disponibles; no debe asumirse cobertura multilingue sin verificar el modelo base.
-- No se documentan capacidades de tool calling, agentes ni vision, por lo que no deben planificarse integraciones que dependan de ellas.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar el archivo `NOTICE` y la model card original de openbmb/MiniCPM5-2B en el commit `42433e90dad9`.
+- Solo pesos cuantizados: requiere una ruta de ejecucion con soporte NVFP4, en la practica vLLM con `--quantization modelopt_fp4`; no es un checkpoint generico que se pueda cargar en cualquier motor.
+- Perdida de calidad medible: 89,89 % de coincidencia top-1 y KL media de 0,04967 frente a BF16. Con activaciones de 4 bits adicionales la degradacion crece (perplejidad 23,4 y 27,4 en DGX Spark).
+- La cuantizacion asume la fusion de proyecciones de vLLM: usar otro motor o cambiar el grafo de fusion puede romper la comparticion de escalas FP4 globales.
+- Contexto: la longitud de 32 768 tokens corresponde a la configuracion usada en el comando de ejemplo; no se documenta la longitud nativa del modelo base.
+- Idiomas, sesgos y riesgo de alucinacion: no hay informacion en la model card; al tratarse de un modelo de 2B, deben validarse en el dominio concreto antes de produccion.
+- Datos de entrenamiento y alineamiento del modelo base no documentados en esta ficha; consultar la model card de openbmb/MiniCPM5-2B.
+- Licencia Apache 2.0 declarada por el autor y heredada del proyecto upstream; revisar `NOTICE` y la licencia del modelo base antes de uso comercial.
+- El recuento de parametros del repositorio no esta verificado; el tamano de 2B procede del nombre del modelo base.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-2B-NVFP4
-- Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B (revision `42433e90dad9`)
-- Guia de despliegue: https://modelzoo.xylolabs.com/m/minicpm5-2b-nvfp4/
-- Motor de inferencia: https://github.com/vllm-project/vllm
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks y graficas: `BENCHMARKS.md`, `accuracy-by-size.csv`, `accuracy-mean-kl-dark.png` y `accuracy-top1-dark.png` en el propio repositorio de Hugging Face
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-2B-NVFP4
+- Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B/tree/42433e90dad95123ab87729fd7011e7110629556
+- Model card del modelo base: https://huggingface.co/openbmb/MiniCPM5-2B/blob/42433e90dad95123ab87729fd7011e7110629556/README.md
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/minicpm5-2b-nvfp4/
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Resultados brutos: https://huggingface.co/Xylolabs/MiniCPM5-2B-NVFP4/blob/main/BENCHMARKS.md y https://huggingface.co/Xylolabs/MiniCPM5-2B-NVFP4/blob/main/accuracy-by-size.csv
+- Licencia: https://huggingface.co/Xylolabs/MiniCPM5-2B-NVFP4/blob/main/LICENSE y avisos: https://huggingface.co/Xylolabs/MiniCPM5-2B-NVFP4/blob/main/NOTICE

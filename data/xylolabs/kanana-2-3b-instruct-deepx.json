@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/kanana-2-3b-instruct-DEEPX",
   "created_at": "2026-12-20T19:31:01.000Z",
-  "updated_at": "2026-12-29T01:27:27.000Z",
+  "updated_at": "2026-12-29T10:11:48.000Z",
   "license": "kanana-open-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

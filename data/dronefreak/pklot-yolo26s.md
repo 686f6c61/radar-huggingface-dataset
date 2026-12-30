@@ -2,73 +2,69 @@
 
 ## Resumen
 
-pklot-yolo26s es un detector de objetos YOLO26s afinado por el usuario dronefreak sobre el conjunto de datos PKLot para clasificar la ocupación de plazas de aparcamiento. Cada plaza marcada se trata como una caja que el modelo etiqueta como `vacant` u `occupied`, de modo que la salida es directamente un mapa de ocupación por plaza. El modelo deriva de Ultralytics/YOLO26 y se ha entrenado con el framework DetectionBench, con una receta y una evaluación comunes al resto de modelos del zoo publicado por el autor.
+pklot-yolo26s es un modelo de detección de objetos especializado en la ocupación de plazas de aparcamiento, desarrollado por el usuario dronefreak como adaptación del detector Ultralytics YOLO26s. Se ha ajustado (fine-tuning) sobre el conjunto de datos PKLot para detectar y clasificar cada plaza marcada como `vacant` u `occupied` en imágenes de cámaras fijas de aparcamiento. Resuelve el problema de monitorización automatizada de plazas libres en infraestructuras de estacionamiento, un caso habitual en proyectos de ciudad inteligente y vigilancia.
 
-El modelo pesa aproximadamente 10,0 M de parámetros (9.987.396 según los metadatos del Hub) y se distribuye en formato safetensors junto con pesos `best.pt` para la librería Ultralytics. Sobre el split de test a 960 px declara un mAP@50 del 99,31 %, un mAP@50-95 del 94,32 %, una precisión del 99,52 % y un recall del 92,31 %, con una latencia de red de 1,73 ms (unos 580 FPS) en TensorRT bf16 sobre una RTX 4070 SUPER.
+El modelo parte de YOLO26s, un detector en tiempo real con aproximadamente 10 millones de parámetros, y lo adapta a una tarea de detección densa (unas 56 cajas por imagen de media, con hasta 100 en la parcela PUCPR). Reporta 99,31 de mAP@50 y 94,32 de mAP@50-95 en el split de test, con una latencia de 1,73 ms (580 FPS) en TensorRT bf16 sobre una RTX 4070 SUPER. Es relevante porque demuestra un flujo reproducible (la receta DetectionBench) para tareas de clasificación por plaza a partir de un detector genérico.
 
-Su relevancia práctica está en la vigilancia de aparcamientos con cámaras fijas: resuelve la detección densa (unas 56 cajas por imagen de media, hasta 100) a velocidad de tiempo real y con licencia AGPL-3.0. Conviene tener presente que las métricas reflejan una tarea más sencilla que la detección genérica de vehículos, porque las plazas ocupan posiciones de píxel casi idénticas en las tres cámaras del conjunto.
+El modelo se publica con licencia AGPL-3.0, con pesos en safetensors/`best.pt` para la librería Ultralytics y un uso claramente acotado: las puntuaciones reflejan detección y clasificación de plazas en cámaras conocidas, no detección general de vehículos ni generalización a nuevas ubicaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26 (Ultralytics), detector de objetos de una etapa; familia y versión exacta del backbone no detalladas en la información disponible |
-| Parametros totales | 9.987.396 (≈10,0 M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada de imagen a 960 px en la evaluación declarada) |
-| Tipos de cuantizacion | No disponible en la información proporcionada; el autor reporta latencia con TensorRT en bf16 |
-| Idiomas soportados | No disponible (tarea de visión, sin idioma de texto asociado) |
+| Arquitectura | Detector de objetos de la familia YOLO (Ultralytics YOLO26s), basado en Ultralytics/YOLO26 |
+| Parametros totales | 9.987.396 (≈ 10,0 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión); resolución de entrenamiento 960 px |
+| Tipos de cuantizacion | No disponible como cuantizaciones precompiladas; se menciona un engine TensorRT bf16 para la medición de latencia |
+| Idiomas soportados | No disponible (modelo de visión, sin capacidades de texto) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (tag del Hub) y `best.pt` para Ultralytics; el repositorio ocupa 0.0 GB según el Hub |
+| Formato de pesos | safetensors y `best.pt` (Ultralytics), con configuración PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de Ultralytics/YOLO26, un detector de objetos de una etapa de la familia YOLO. La model card cita el artículo «Ultralytics YOLO26: Unified Real-Time End-to-End Vision Models» (arXiv:2606.03748) y menciona que la inferencia en TensorRT no requiere NMS, lo que apunta a un diseño end-to-end sin post-procesado de supresión de no máximos; el detalle interno de capas y bloques no se describe en la información disponible.
+pklot-yolo26s es un ajuste fino del detector Ultralytics YOLO26s, una arquitectura de detección de objetos de una sola etapa orientada a inferencia en tiempo real. El modelo base se ha adaptado a la tarea de PKLot, que consiste en detectar cada plaza marcada como una caja y clasificarla en una de dos clases: `vacant` u `occupied`. La model card indica 51,3 B FLOPs a 960 px de resolución.
 
-El ajuste se realizó con DetectionBench sobre el conjunto PKLot (12.417 fotogramas de tres cámaras fijas: PUCPR, UFPR04 y UFPR05). La configuración declarada es de 60 épocas con parada temprana en la época 35, paciencia 15, batch automático, resolución de 960 px, optimizador AdamW con tasa de aprendizaje 0,001 y semilla 0. Los splits están agrupados por (aparcamiento, día de captura), de modo que validación y test miden la generalización a días no vistos en cámaras ya vistas. No se menciona uso de RLHF ni DPO (no aplica a un detector), ni se detalla la composición del dataset de entrenamiento más allá de las clases `vacant` y `occupied`.
+El entrenamiento se realizó con la receta DetectionBench: 60 épocas con parada temprana a la 35 (paciencia 15), batch automático, resolución de 960 px, optimizador AdamW con learning rate 0,001 y semilla 0. El conjunto PKLot consta de 12.417 fotogramas provenientes de tres cámaras estacionarias (PUCPR, UFPR04 y UFPR05), con los splits agrupados por (lot, día de captura). No hay información disponible sobre técnicas de alineamiento como RLHF, DPO o ajuste por preferencias, dado que es un modelo de visión sin componente de lenguaje.
 
 ## Capacidades
 
-- Detección de objetos densa con clasificación binaria por plaza: `vacant` (libre) y `occupied` (ocupada).
-- Localización y clasificación simultánea de cada plaza marcada como una caja, con unas 56 cajas por imagen de media (mediana 40, máximo 100).
-- Inferencia de tiempo real: 1,73 ms de red por imagen a 960 px en TensorRT bf16 sobre RTX 4070 SUPER (≈580 FPS).
-- Ejecución sin NMS en el motor TensorRT reportado por el autor, lo que simplifica el pipeline de despliegue.
-- Integración nativa con la librería Ultralytics (`YOLO(...).predict(...)`), incluyendo carga directa desde el Hub con `hf_hub_download`.
-- Capacidades multilingües, de texto, razonamiento, código, matemáticas, visión general, tool calling y agentes: no aplican o no están disponibles; el modelo es exclusivamente de detección de objetos.
-- No se declaran capacidades de segmentación, seguimiento temporal ni estimación de profundidad en la información disponible.
+- Detección de objetos y clasificación binaria por plaza: detecta cada plaza marcada y la etiqueta como `vacant` u `occupied`.
+- Detección densa: resuelve escenas con muchas cajas simultáneas (media de 56 por imagen, mediana 40, máximo 100).
+- Inferencia en tiempo real: 580 FPS (1,73 ms por red en TensorRT bf16 a batch 1 sobre RTX 4070 SUPER).
+- Procesamiento de imágenes de aparcamiento captadas por cámaras fijas (no se declara soporte para vídeo o secuencias).
+- Integración en la librería Ultralytics mediante `YOLO(...).predict(...)`, con umbral de confianza ajustable.
+- No se reportan capacidades de tool calling, agentes, razonamiento multi-paso, texto, visión en sentido general, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Gestión de ocupación en aparcamientos con cámaras fijas: el modelo clasifica cada plaza como libre u ocupada en una sola pasada, lo que permite generar un mapa de ocupación por planta y alimentar paneles de disponibilidad en tiempo real.
-- Aplicaciones móviles de búsqueda de plaza: con una inferencia de 1,73 ms en GPU de gama media-alta, un servidor puede procesar decenas de cámaras por segundo y devolver al usuario las plazas libres más cercanas.
-- Control de aforo y analítica de rotación: el registro de transiciones libre/ocupada permite calcular tiempos de estancia medios, picos de ocupación y tasa de rotación por franja horaria.
-- Automatización de marquesinas y señalización dinámica: la salida por plaza se traduce en indicadores de plazas libres por zona, con actualización continua a partir del flujo de vídeo.
-- Integración en pipelines de visión con Ultralytics: al cargarse con `YOLO`, el modelo se puede encadenar con utilidades de tracking o exportación a TensorRT/ONNX sin reescribir el código de inferencia.
-- Validación y auditoría de sistemas de aparcamiento: sirve como referencia de precisión (99,52 % de precisión declarada) para comparar contra reglas heurísticas o modelos propietarios en el mismo conjunto de cámaras.
-- Investigación en detección densa: el zoo del autor incluye YOLOv8, YOLO11, YOLO26 y RF-DETR evaluados con la misma receta, lo que facilita estudios comparativos reproducibles.
+- Monitorización de ocupación en tiempo real en aparcamientos existentes: el modelo detecta en una imagen cada plaza y su estado, lo que permite construir un panel que actualiza plazas libres y ocupadas a 580 FPS por cámara en GPUs medias como la RTX 4070 SUPER.
+- Gestión de rotación en aparcamientos comerciales o de aeropuerto: integrado en un pipeline de vídeo (muestreando fotogramas a 960 px), permite medir tiempos de estancia por plaza y estimar la rotación y la ocupación media diaria.
+- Control de acceso y guiado de vehículos: la salida de cajas `vacant`/`occupied` puede alimentar un sistema de señalización que indique las zonas con plazas disponibles dentro de la parcela.
+- Automatización de inventarios de plazas en auditorías: con cajas detectadas sobre una imagen conocida de la parcela, se puede verificar el número y la disposición de plazas marcadas y compararlas con la planimetría.
+- Vigilancia y detección de usos indebidos: al clasificar cada plaza como `occupied`, se pueden detectar ocupaciones persistentes en zonas reservadas (solo si se dispone de una cámara fija con esa demarcación).
+- Análisis offline de ocupación histórica: procesando lotes de imágenes de las tres cámaras PKLot, sirve para reproducir estudios de ocupación y generar datos etiquetados para nuevos modelos.
+- Validación de pipelines de visión: por su latencia baja y su receta reproducible (DetectionBench), resulta útil como modelo de referencia para comparar variantes en tareas de detección densa en cámaras fijas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test de PKLot a 960 px, con `val` de Ultralytics (conf 0,001, IoU 0,7); precisión y recall al mejor F1. La precisión se midió en PyTorch, no sobre el motor bf16.
+Resultados declarados por el autor (model-index, sin verificar, PyTorch sobre el split de test a 960 px con la validación de Ultralytics: conf 0,001, IoU 0,7):
 
-| Metrica | Valor |
-|---|---:|
-| mAP@50 (%) | 99,31 |
-| mAP@50-95 (%) | 94,32 |
-| Precision (%) | 99,52 |
-| Recall (%) | 92,31 |
-| Parametros | 10,0 M |
-| FLOPs | 51,3 B @ 960 px |
-| Latencia | 1,73 ms (580 FPS), TensorRT bf16, batch 1, RTX 4070 SUPER, solo red |
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| mAP@50 | 99,31 | test split |
+| mAP@50-95 | 94,32 | test split |
+| Precision | 99,52 | test split (confianza de mejor F1) |
+| Recall | 92,31 | test split (confianza de mejor F1) |
 
-Resultados por clase:
+Resultados por clase (mAP@50 / mAP@50-95):
 
-| Clase | mAP@50 (%) | mAP@50-95 (%) |
-|---|---:|---:|
+| Clase | mAP@50 | mAP@50-95 |
+|---|---|---|
 | vacant | 99,44 | 96,76 |
 | occupied | 99,17 | 91,87 |
 
-Comparativa del zoo del autor (misma receta DetectionBench, mismo split de test):
+Comparativa dentro del zoo PKLot del autor (misma receta DetectionBench, latencia en TensorRT bf16 a batch 1 en RTX 4070 SUPER, red solamente; YOLO a 960 px, RF-DETR a 512 px):
 
 | Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
 |---|---:|---:|---:|---:|---:|
@@ -77,51 +73,50 @@ Comparativa del zoo del autor (misma receta DetectionBench, mismo split de test)
 | YOLOv8n | 99,42 | 94,85 | 99,49 | 98,68 | 0,77 |
 | YOLO26m | 99,41 | 94,92 | 99,60 | 99,64 | 3,71 |
 | YOLOv8s | 99,33 | 95,33 | 99,50 | 96,18 | 1,62 |
-| YOLO26s | 99,31 | 94,32 | 99,52 | 92,31 | 1,73 |
+| **YOLO26s** | **99,31** | **94,32** | **99,52** | **92,31** | **1,73** |
 | RF-DETR Nano | 98,93 | 91,63 | 99,66 | 99,81 | 1,58 |
 | YOLOv8m | 98,41 | 95,40 | 99,55 | 97,67 | 3,86 |
 
-Latencia medida en TensorRT bf16, batch 1, RTX 4070 SUPER, solo red; YOLO a 960 px y RF-DETR a 512 px, sin incluir NMS en YOLOv8 y YOLO11.
+Se reportan 51,3 B FLOPs del modelo a 960 px y 10,0 M de parámetros.
 
 ## Requisitos de hardware
 
-- Modelo de 9.987.396 parámetros y 51,3 GFLOPs a 960 px: la huella de pesos en FP32 ronda los 40 MB y en FP16/bf16 unos 20 MB, por lo que cabe con holgura en cualquier GPU de consumo.
-- Cabe en GPU de consumo: la referencia del autor es una RTX 4070 SUPER con TensorRT bf16 a 1,73 ms por imagen. Con este tamaño también es razonable esperar ejecución en GPUs de gama media (RTX 3060/4060) y en GPUs integradas o CPU con menor throughput, aunque no hay datos medidos para esos casos en la información disponible.
-- Para despliegue en servidor con muchas cámaras simultáneas se pueden emplear A100, H100 o L40S, pero no se proporcionan cifras de throughput para esas GPUs.
-- Opciones de despliegue: Ultralytics (PyTorch), exportación a TensorRT (formato en el que se midió la latencia), y en principio los formatos soportados por Ultralytics (ONNX, OpenVINO, CoreML, TFLite); llama.cpp, vLLM, Ollama o TGI no son aplicables a un detector YOLO y no se mencionan en la documentación disponible.
-- Latencia declarada: 1,73 ms por imagen a 960 px, batch 1, TensorRT bf16 sobre RTX 4070 SUPER, solo red y sin NMS en el caso de YOLO26.
-- No se han publicado datos de consumo de VRAM pico, ni de latencia en CPU, ni de throughput agregado multi-stream.
+- VRAM estimada: no disponible de forma explícita; con aproximadamente 10 M de parámetros, el coste en memoria de pesos es bajo (decenas de MB en fp32) y el consumo dominante proviene de las activaciones a 960 px y del número de cajas (hasta 100 por imagen).
+- GPU recomendadas: la medición de latencia se realizó en una RTX 4070 SUPER; se puede ejecutar en GPUs NVIDIA con soporte TensorRT para bf16 (A100, H100, RTX 4090, RTX 4070 y similares).
+- Cabe en GPU de consumo: sí, con los datos disponibles cabe en una GPU de consumo como la RTX 4070 SUPER empleada por el autor (1,73 ms por red, 580 FPS, sin NMS).
+- Opciones de despliegue: librería Ultralytics (PyTorch), exportación a TensorRT bf16 (usada en las mediciones). No se mencionan explícitamente vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de visión.
+- Latencia y throughput: 1,73 ms (580 FPS) en TensorRT bf16, batch 1, RTX 4070 SUPER, únicamente la red y sin NMS. La precisión se midió en PyTorch, no en el engine bf16.
 
 ## Comparativa con modelos similares
 
-| Modelo | mAP@50 | mAP@50-95 | Recall | Latencia (ms) | Tamaño | Licencia |
-|---|---:|---:|---:|---:|---|---|
-| YOLO26s (este modelo) | 99,31 | 94,32 | 92,31 | 1,73 | 10,0 M | AGPL-3.0 |
-| YOLO11n | 99,42 | 94,99 | 99,92 | 0,84 | No disponible | No disponible en la información proporcionada |
-| YOLO26n | 99,42 | 94,60 | 99,37 | 0,91 | No disponible | No disponible en la información proporcionada |
-| YOLOv8s | 99,33 | 95,33 | 96,18 | 1,62 | No disponible | No disponible en la información proporcionada |
-| RF-DETR Nano | 98,93 | 91,63 | 99,81 | 1,58 | No disponible | No disponible en la información proporcionada |
+Comparativa con modelos del mismo zoo PKLot (misma receta y evaluación; latencia TensorRT bf16 en RTX 4070 SUPER):
 
-Todos los modelos de la tabla proceden del zoo del mismo autor con la misma receta DetectionBench sobre PKLot, por lo que la comparación es homogénea en datos y evaluación. YOLO26s queda por debajo de YOLO11n y YOLO26n en mAP@50 y mAP@50-95 y también en recall, y por debajo de YOLOv8s en mAP@50-95, a cambio de una latencia intermedia. En la información disponible no constan los tamaños ni las licencias de los modelos comparados, ni comparaciones contra detectores afinados por terceros.
+| Modelo | mAP@50 | mAP@50-95 | Latencia (ms) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| YOLO26s (este modelo) | 99,31 | 94,32 | 1,73 | AGPL-3.0 | Hugging Face (dronefreak/pklot-yolo26s) |
+| YOLO26n | 99,42 | 94,60 | 0,91 | AGPL-3.0 (Ultralytics) | Zoo PKLot del autor |
+| YOLOv8s | 99,33 | 95,33 | 1,62 | AGPL-3.0 (Ultralytics) | Zoo PKLot del autor |
+| RF-DETR Nano | 98,93 | 91,63 | 1,58 | No disponible | Zoo PKLot del autor |
+
+En mAP@50-95, YOLOv8s (95,33) y YOLO26n (94,60) superan a este YOLO26s (94,32), mientras que RF-DETR Nano queda por debajo (91,63). En latencia, YOLO26n y YOLOv8n son más rápidos. En precisión y recall, este modelo presenta un recall notablemente menor (92,31) que YOLO26n (99,37) o YOLOv8s (96,18).
 
 ## Limitaciones y advertencias
 
-- No es detección genérica de vehículos: la tarea de PKLot es clasificación por plaza en posiciones fijas por cámara. El adaptador trata cada plaza marcada como una caja a clasificar como `vacant` u `occupied`, por lo que las métricas no son comparables con la literatura de detección general de coches.
-- Memorización de cámara fija: los 12.417 fotogramas provienen de 3 cámaras estáticas (PUCPR, UFPR04, UFPR05) y cada plaza aparece en posiciones de píxel casi idénticas. Los splits agrupan por (aparcamiento, día de captura), así que el test mide generalización a días nuevos en cámaras vistas, no a aparcamientos o encuadres nuevos. Se espera un mAP@50 muy alto y saturado; el autor recomienda usar mAP@50-95 para discriminar entre modelos.
-- Densidad extrema: unas 56 cajas por imagen de media (mediana 40, máximo 100). En el aparcamiento PUCPR hay más de 100 plazas marcadas, de modo que cerca de un tercio de las imágenes alcanza ese techo.
-- Cajas más holgadas en un subconjunto: 7.671 plazas etiquetadas (1,1 %, todas en UFPR04) no tienen polígono de contorno en la publicación, solo un rectángulo rotado, por lo que su caja alineada a ejes es menos precisa (IoU medio de ~0,85 frente a las derivadas de contorno donde coexisten).
-- Condiciones meteorológicas escasas: dominan días soleados y nublados; los fotogramas de lluvia son comparativamente raros, por lo que el rendimiento con lluvia se evalúa sobre menos ejemplos.
-- Licencia AGPL-3.0: implica obligaciones de copyleft para uso en red; si se integra en un servicio ofrecido a terceros, hay que evaluar la obligación de liberar el código fuente del servicio o negociar una licencia comercial con Ultralytics.
-- Riesgo de alucinación en el sentido clásico de LLM no aplica, pero sí existe riesgo de falsos positivos y negativos en plazas con oclusión parcial, sombras o vehículos en movimiento, no cuantificado por separado en la información disponible.
-- No se declaran sesgos demográficos ni multilingües por ser un detector de visión sin texto.
-- Ausencia de validación independiente: las métricas están marcadas como no verificadas (`verified: false`) en el model-index y proceden del propio autor.
+- Tarea específica: no es detección libre de coches; PKLot clasifica plazas en ubicaciones fijas por cámara. Este adaptador trata cada plaza marcada como una caja a detectar y clasificar, de modo que las métricas reflejan esa tarea más sencilla y consciente de la ubicación, no detección general de vehículos ni los resultados de la literatura de clasificación.
+- Memorización de cámara fija: todos los fotogramas proceden de tres cámaras estacionarias (PUCPR, UFPR04, UFPR05), con cada plaza en una posición de píxel casi idéntica en los 12.417 fotogramas; un detector puede memorizar la disposición por cámara. Los splits se agrupan por (lot, día de captura), así que validación y test miden generalización a días no vistos en cámaras vistas, no a nuevas parcelas ni a nuevas colocaciones de cámara.
+- mAP@50 saturado: se espera un mAP@50 muy alto y de saturación rápida; mAP@50-95 es la métrica que discrimina entre modelos.
+- Densidad elevada: aproximadamente 56 cajas por imagen de media (mediana 40, hasta 100), con cerca de un tercio de las imágenes alcanzando el techo de 100 en la parcela PUCPR.
+- Cajas más holgadas en un subconjunto: 7.671 plazas etiquetadas (1,1 %, todas en UFPR04) carecen de polígono de contorno en la publicación y solo tienen rectángulo rotado, por lo que su caja alineada con los ejes es más holgada (IoU medio de ~0,85 frente a las derivadas de contorno donde existen ambas).
+- Condiciones meteorológicas raras: dominan los días soleados y nublados; los fotogramas con lluvia son comparativamente escasos, por lo que el rendimiento bajo lluvia se mide con menos ejemplos.
+- Licencia AGPL-3.0: impone obligaciones de copyleft en servicios en red; conviene revisar el uso comercial y la distribución del código derivado.
+- Confianza y umbrales: precisión y recall se reportan a la confianza de mejor F1 en el test split; el despliegue real requiere recalibrar el umbral según la aplicación.
+- Precisión medida en PyTorch: la precisión se midió en PyTorch, no en el engine TensorRT bf16 con el que se midió la latencia, por lo que puede haber pequeñas diferencias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dronefreak/pklot-yolo26s
-- Dataset PKLot en el Hub: https://huggingface.co/datasets/dronefreak/PKLot
+- Dataset PKLot (Hugging Face): https://huggingface.co/datasets/dronefreak/PKLot
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
-- Artículo de YOLO26: arXiv:2606.03748 (Ultralytics YOLO26: Unified Real-Time End-to-End Vision Models)
-- Artículo original del dataset PKLot: de Almeida et al., «PKLot – A robust dataset for parking lot classification», Expert Systems with Applications 42(11), 2015, doi:10.1016/j.eswa.2015.02.009
-- Imagen de demostración (en el repositorio del Hub): pklot_yolo26s_showcase.jpg
-- Matriz de confusión (en el repositorio del Hub): confusion_matrix_normalized.png
+- Paper de YOLO26: https://arxiv.org/abs/2606.03748 (arXiv:2606.03748)
+- Paper de PKLot: de Almeida et al., "PKLot -- A robust dataset for parking lot classification", Expert Systems with Applications, 42(11), 4937-4949, 2015, doi:10.1016/j.eswa.2015.02.009
+- Modelo base: Ultralytics/YOLO26 (Hugging Face)

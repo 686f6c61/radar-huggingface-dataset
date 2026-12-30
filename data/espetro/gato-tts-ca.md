@@ -2,91 +2,95 @@
 
 ## Resumen
 
-gato-tts-ca es un modelo de síntesis de voz (text-to-speech) para catalán con acento central, desarrollado por el usuario espetro mediante fine-tuning de KittenML/kitten-tts-2-pico, un modelo base originalmente entrenado en español. Se distribuye en formato ONNX con un tamaño de repositorio de 5,1 MB y está diseñado para funcionar en CPU, lo que lo orienta a despliegue en dispositivo (on-device). El autor lo describe explícitamente como un checkpoint temprano de referencia para mejorar, no como un producto terminado.
+gato-tts-ca es un modelo de síntesis de voz (text-to-speech) para catalán con acento central, desarrollado por el usuario espetro mediante ajuste fino del modelo Kitten TTS 2 Pico, que originalmente está orientado al español. El modelo está pensado para ejecutarse en dispositivo (on-device) y en CPU, con un tamaño de repositorio de apenas 5,1 MB en formato ONNX, lo que lo convierte en una alternativa muy ligera frente a voces como Piper.
 
-El modelo genera audio a 24 kHz con dos voces disponibles, `female` y `male`, cada una construida como promedio de varios voluntarios. El repositorio incluye un módulo `g2p/` basado en reglas escritas a mano, sin dependencias externas, que convierte texto en fonemas; `model.onnx` consume números de fonema, no texto directamente.
+Es un checkpoint temprano y experimental: el propio autor lo describe como una referencia sobre la que mejorar, no como un producto terminado. Ofrece dos voces (`female` y `male`) a 24 kHz, sin dependencias para el preprocesado de grafemas a fonemas (g2p) y con un pipeline de inferencia sencillo basado en onnxruntime y numpy. Su relevancia radica en demostrar que es posible obtener voces catalanas funcionales con un coste de almacenamiento mínimo y ejecución en CPU, aunque con limitaciones conocidas en la normalización de texto y en la naturalidad percibida.
 
-Su relevancia radica en ofrecer una alternativa Apache-2.0 muy ligera para TTS en catalán, un idioma con menos recursos en el ecosistema open source, con un rendimiento medido relativamente cercano al de alternativas mucho más grandes como Piper `ca_ES-upc_ona-medium` (63 MB) en términos de tasa de error de palabras.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle (modelo TTS basado en el checkpoint KittenML/kitten-tts-2-pico; componente generador de sonido almacenado en 8 bits y resto empaquetado a menor precisión) |
-| Parametros totales | No disponible (el repositorio ocupa 5,1 MB) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No aplica (modelo text-to-speech) |
-| Tipos de cuantizacion | Componente de generación de sonido en 8 bits; resto de componentes empaquetados en precisión reducida |
-| Idiomas soportados | Catalán (ca), únicamente acento central |
+| Arquitectura | no disponible (modelo base: KittenML/kitten-tts-2-pico; inferencia en ONNX) |
+| Parámetros totales | no disponible (el checkpoint ocupa 5,1 MB en 8 bits y almacenamiento compactado) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo TTS; procesa por frases o secuencias de fonemas) |
+| Tipos de cuantización | 8 bits, con el resto de los pesos empaquetados de forma compacta |
+| Idiomas soportados | catalán (ca), acento central |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.onnx`); módulo `g2p/` basado en reglas |
+| Formato de pesos | ONNX (`model.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se obtiene por fine-tuning de KittenML/kitten-tts-2-pico, un modelo TTS cuyo autor original no especifica sus datos de entrenamiento, por lo que esa parte del pipeline no está documentada. El fine-tuning se realizó durante 9.000 pasos sobre 23,6 horas de Common Voice 16.1 en catalán (19.524 clips, 18 hablantes, licencia CC0), mezcladas con datos sintéticos en español procedentes del modelo base.
+No se proporciona detalle de la arquitectura interna del modelo base KittenML/kitten-tts-2-pico en la información disponible. El modelo es un ajuste fino del mismo durante 9.000 pasos sobre 23,6 horas de Common Voice 16.1 en catalán (19.524 clips, 18 hablantes, licencia CC0), mezcladas con voz sintética en español procedente del modelo base.
 
-El pipeline de inferencia separa dos etapas: un módulo `g2p/` con reglas escritas a mano convierte texto en fonemas sin dependencias, y `model.onnx` recibe los números de fonema para producir muestras de audio a 24 kHz. El componente que genera el sonido se almacena en 8 bits y el resto se empaqueta en menor precisión. No se documenta el uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal.
+El texto se convierte en fonemas mediante reglas escritas a mano por el autor, sin dependencias externas; `model.onnx` recibe directamente números de fonemas, no texto. Durante el entrenamiento se produjo un desenfoque en las partes responsables de generar el sonido, por lo que el autor promedió los pesos con el modelo original en una proporción del 60% Kitten y 40% propios. Las dos voces se obtienen promediando dos voces en español de Kitten, y su ritmo y melodía reflejan la media de los voluntarios catalanes del dataset. El almacenamiento utiliza pesos en 8 bits con el resto compactado.
 
 ## Capacidades
 
-- Generación de audio a 24 kHz a partir de texto en catalán con acento central.
-- Dos voces seleccionables, `female` y `male`, cada una promedio de varios voluntarios.
-- Ejecución en CPU mediante ONNX Runtime, sin GPU.
-- Conversión text-to-phoneme incluida mediante reglas sin dependencias (`g2p/`).
-- Uso vía CLI (`tts.py`) o mediante API de Python (`TTS().speak(...)`), devolviendo muestras NumPy a 24 kHz.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso.
+- Generación de voz en catalán con acento central, en dos voces (`female` y `male`) a 24 kHz.
+- Ejecución en CPU y en dispositivo mediante onnxruntime.
+- Conversión de texto a fonemas mediante reglas propias de grafemas a fonemas, sin dependencias.
+- No dispone de soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- No se documentan capacidades multimodales adicionales como visión o audio de entrada.
 
 ## Casos de uso
 
-- Síntesis de voz en aplicaciones móviles o embebidas sin conexión: el modelo cabe en 5,1 MB y corre en CPU, lo que permite integrar TTS en catalán en apps sin servidor externo.
-- Lectura de avisos y notificaciones en aplicaciones de accesibilidad: una voz TTS ligera y con licencia Apache-2.0 puede leer mensajes cortos en catalán en tiempo real en dispositivos con pocos recursos.
-- Generación de locuciones para prototipos y demos internas: útil para producir audio de prueba en catalán sin depender de servicios en la nube.
-- Educación y aprendizaje de idiomas: el modelo puede generar frases de práctica en catalán central con dos voces distintas para ejercicios de escucha.
-- Investigación en TTS de bajos recursos: el checkpoint sirve como punto de partida documentado y con licencia permisiva para experimentar con mejoras en catalán.
-- Atención telefónica o IVR ligera en entornos locales: puede sintetizar mensajes predefinidos y convertirlos en audio sin hardware especializado.
+- Lectura de notificaciones y mensajes en aplicaciones móviles o escritorio en catalán: la inferencia se ejecuta en CPU y el modelo ocupa 5,1 MB, por lo que puede empaquetarse dentro de la propia aplicación offline.
+- Síntesis de voz para sistemas de accesibilidad (lectura de pantalla): el pequeño tamaño de disco y el soporte de dos voces permiten integrarlo en lectores de pantalla o asistentes sin requisitos de GPU.
+- Generación de avisos para paradas de transporte o megafonía local: el modelo puede sintetizar frases fijas en tiempo casi real en CPU, aunque los números deberían escribirse con palabras.
+- Prototipos de asistentes conversacionales en catalán: al ser un checkpoint ligero, permite iterar rápidamente en pipelines de voz y evaluar la calidad antes de migrar a un modelo mayor.
+- Pruebas de datos y validación de corpus: puede usarse para generar o leer frases de prueba en catalán en entornos de evaluación de sistemas de reconocimiento de voz.
+- Dispositivos embebidos y microcontroladores con recursos limitados: al requerir solo onnxruntime y numpy y correr en CPU, encaja en entornos con pocos recursos donde no hay GPU.
 
 ## Benchmarks y rendimiento
 
-La model card reporta tasas de error de palabras (WER) medidas transcribiendo el audio generado con Whisper large-v3-turbo sobre 100 frases del conjunto de test de Common Voice en catalán excluidas del entrenamiento:
+El autor evalúa la inteligibilidad con un reconocedor de voz (Whisper large-v3-turbo) sobre 100 frases catalanas del conjunto de test de Common Voice, midiendo la tasa de error de palabras (WER). Menor es mejor.
 
-| Modelo / condición | WER (100 frases) |
+| 100 frases en catalán | WER |
 |---|---|
 | Grabaciones humanas | 17,3% |
-| gato-tts-ca (`female`) | 18,2% |
-| gato-tts-ca (`male`) | 20,0% |
+| Este modelo, `female` | 20,8% |
+| Este modelo, `male` | 20,3% |
 | Piper `ca_ES-upc_ona-medium` (63 MB) | 18,6% |
 
-En el subconjunto de 41 frases que no comparten cuatro palabras consecutivas con el entrenamiento, los errores son: 11,1% para grabaciones humanas, 10,1% para la voz `female`, 10,5% para `male` y 9,2% para Piper. Estas métricas miden inteligibilidad, no naturalidad; el autor indica que ningún oyente ha valorado todavía la calidad percibida.
+En las 41 frases sin coincidencias de cuatro palabras seguidas con el entrenamiento: humanos 11,1%, `female` 12,8%, `male` 10,9% y Piper 9,2%. El autor indica que no hay valoraciones subjetivas de naturalidad y que la evaluación mide inteligibilidad, no la calidad percibida. No se han publicado otros benchmarks (MMLU, HumanEval, etc.), que no aplican a un modelo TTS.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo está diseñado para ejecutarse en CPU mediante ONNX Runtime, con un tamaño de repositorio de 5,1 MB.
-- No se especifican requisitos de VRAM ni se reportan datos de latencia o throughput.
-- Despliegue: ONNX Runtime (con `onnxruntime` y `numpy` en Python 3.13) mediante el script `tts.py` o la clase `TTS`.
-- Al ser un modelo de 5,1 MB, cabe con margen en cualquier GPU consumer, aunque no se proporcionan cifras concretas de rendimiento por hardware.
+- Inferencia en CPU únicamente, sin requisitos de GPU documentados.
+- VRAM estimada: no aplica; el checkpoint en 8 bits y compactado ocupa 5,1 MB.
+- GPU recomendadas: ninguna requerida; no se documenta soporte acelerado.
+- Cabe en cualquier hardware: desde microcontroladores o Raspberry Pi hasta portátiles, al ejecutarse con onnxruntime y numpy.
+- Opciones de despliegue: onnxruntime (Python 3.13, con `numpy` y `onnxruntime`); no se documentan adaptaciones a vLLM, llama.cpp ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Idioma | WER (100 frases) | Licencia | Disponibilidad |
+| Modelo | Tamaño | Contexto | WER (frases similares) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gato-tts-ca | 5,1 MB (repo) | Catalán (central) | 18,2% (`female`) / 20,0% (`male`) | Apache-2.0 | Hugging Face, ONNX |
-| Piper `ca_ES-upc_ona-medium` | 63 MB | Catalán | 18,6% | No disponible en la información | No disponible en la información |
-| KittenML/kitten-tts-2-pico | No disponible | Español (base) | No disponible | No disponible en la información | Hugging Face, base del modelo |
+| gato-tts-ca `female` | 5,1 MB | no disponible | 20,8% | Apache-2.0 | ONNX, Hugging Face |
+| gato-tts-ca `male` | 5,1 MB | no disponible | 20,3% | Apache-2.0 | ONNX, Hugging Face |
+| Piper `ca_ES-upc_ona-medium` | 63 MB | no disponible | 18,6% | no disponible | disponible para Piper |
+
+No se dispone de más datos comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los dígitos se omiten: es necesario escribir los números en palabras; las abreviaturas como `Sr.` o `c/` no se expanden.
-- Los nombres y palabras extranjeras se pronuncian como si fueran catalanas.
-- Los artículos personales se unen al nombre siguiente (`na Gina` puede sonar como una sola palabra).
-- Solo se entrenó el acento central del catalán.
-- Las grabaciones de entrenamiento provienen de micrófonos de voluntarios, por lo que puede arrastrar ruido de sala.
-- El autor desconoce los datos de entrenamiento del modelo base (KittenML/kitten-tts-2-pico), por lo que no puede avalar esa parte.
-- La métrica reportada mide inteligibilidad mediante ASR, no naturalidad percibida; no hay evaluación humana de calidad.
-- El modelo se presenta como checkpoint temprano, no como producto final.
-- Licencia Apache-2.0: se recomienda revisar el archivo `NOTICE` del repositorio para conocer las fuentes.
+- Los dígitos se omiten en la síntesis: es necesario escribir los números con palabras.
+- No se expanden abreviaturas como `Sr.` o `c/`.
+- Los nombres y palabras extranjeras se pronuncian como si fueran catalanas, lo que puede degradar la inteligibilidad.
+- Los artículos personales se unen al nombre siguiente (por ejemplo, `na Gina` puede sonar como una sola palabra).
+- Solo se entrenó el acento central del catalán; no cubre otras variantes.
+- Es un checkpoint temprano: la primera versión sonaba más robótica pero ligeramente más clara (18,2% de WER en la voz `female`).
+- Las grabaciones de entrenamiento provienen de micrófonos domésticos de voluntarios, por lo que puede arrastrar ruido de sala.
+- Los autores del modelo base no especifican los datos con los que se entrenó, por lo que esa parte no puede verificarse.
+- Licencia Apache-2.0; se recomienda revisar `NOTICE` para las fuentes.
+- No hay valoración subjetiva de naturalidad y no se recomienda usarlo en producción sin evaluación adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/espetro/gato-tts-ca
 - Modelo base: https://huggingface.co/KittenML/kitten-tts-2-pico
 - Dataset: https://huggingface.co/datasets/xaviviro/common_voice_16_1_ca_up_5
+- Muestras de audio: https://huggingface.co/espetro/gato-tts-ca/resolve/main/samples/female-1.wav y https://huggingface.co/espetro/gato-tts-ca/resolve/main/samples/male-1.wav (también `female-2.wav`, `male-2.wav`, `female-3.wav` y `male-3.wav`)
+- No se proporcionan papers ni blogs adicionales en la información disponible.

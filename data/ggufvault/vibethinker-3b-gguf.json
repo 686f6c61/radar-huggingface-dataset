@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/VibeThinker-3B-GGUF",
   "created_at": "2026-12-15T14:00:42.000Z",
-  "updated_at": "2026-12-28T07:54:18.000Z",
+  "updated_at": "2026-12-29T21:04:36.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3288,
+  "downloads_30d": 3319,
   "trending_score": 0,
   "parameters": 3085938688,
   "parameters_human": "3.09B",

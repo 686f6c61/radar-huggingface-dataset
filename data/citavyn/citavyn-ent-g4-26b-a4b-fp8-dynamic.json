@@ -5,10 +5,10 @@
   "author": "citavyn",
   "url": "https://huggingface.co/citavyn/Citavyn-Ent-G4-26B-A4B-FP8-dynamic",
   "created_at": "2026-12-10T11:39:03.000Z",
-  "updated_at": "2026-12-10T12:55:55.000Z",
+  "updated_at": "2026-12-24T04:19:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "text-generation",
+  "pipeline_tag": "image-text-to-text",
   "library": null,
   "languages": [
     "en"
@@ -21,7 +21,7 @@
     "moe",
     "rag",
     "enterprise-governance",
-    "text-generation",
+    "image-text-to-text",
     "conversational",
     "en",
     "base_model:google/gemma-4-26B-A4B-it",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 14,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": 25805936206,
   "parameters_human": "25.81B",

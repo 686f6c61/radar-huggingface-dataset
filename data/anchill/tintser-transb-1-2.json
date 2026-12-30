@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "AnChill/Tintser-TransB-1.2",
+  "slug": "anchill-tintser-transb-1-2",
+  "author": "AnChill",
+  "url": "https://huggingface.co/AnChill/Tintser-TransB-1.2",
+  "created_at": "2026-12-30T05:33:20.000Z",
+  "updated_at": "2026-12-30T05:49:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "vi",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "translation",
+    "encoder-decoder",
+    "pytorch",
+    "tintser",
+    "Seq2Seq",
+    "vi",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 100829184,
+  "parameters_human": "100.8M",
+  "storage_bytes": 403501363,
+  "storage_human": "404 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "qimmm/legal-assistant-sft",
+  "slug": "qimmm-legal-assistant-sft",
+  "author": "qimmm",
+  "url": "https://huggingface.co/qimmm/legal-assistant-sft",
+  "created_at": "2026-12-30T12:38:08.000Z",
+  "updated_at": "2026-12-30T12:41:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "id",
+    "dataset:Ichsan2895/alpaca-gpt4-indonesian",
+    "base_model:Qwen/Qwen2.5-0.5B",
+    "base_model:finetune:Qwen/Qwen2.5-0.5B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 494032768,
+  "parameters_human": "494.0M",
+  "storage_bytes": 999519432,
+  "storage_human": "1000 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "\"Monsieur Lang, je l'ai vu de nombreuses fois, ils étaient proches ...",
+      "url": "https://www.franceinfo.fr/monde/usa/affaire-jeffrey-epstein/temoignage-monsieur-lang-je-l-ai-vu-de-nombreuses-fois-ils-etaient-proches-les-confidences-d-une-ex-assistante-de-jeffrey-epstein-sur-les-liens-du-criminel-avec-jack-lang_7831883.html",
+      "snippet": "Feb 27, 2026 · Monsieur Lang, je l'ai vu de nombreuses fois, ils étaient proches. Il est venu à l'appartement quand Epstein était là. …"
+    }
+  ]
+}

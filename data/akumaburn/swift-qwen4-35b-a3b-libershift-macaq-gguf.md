@@ -2,112 +2,110 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF es una coleccion de cuantizaciones GGUF del modelo Swift-Qwen4-35B-A3B-LiberShift, un post-entrenamiento de Qwen4-35B-A3B realizado por UkisAI (ukisai/Swift-Qwen4-35B-A3B) al que akumaburn ha eliminado deliberadamente la alineacion de seguridad (abliterated) y sobre el que ha aplicado una refinacion de cuantizacion denominada MACaQ-R. Se trata de un modelo MoE (Mixture of Experts) multimodal con 56.376.690.560 parametros totales en pesos turbulentos BF16 y, segun el nombre, 35B de parametros con 3B activos, orientado a generacion de texto, razonamiento y comprension de imagen.
+Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF es un conjunto de cuantizaciones GGUF del modelo Swift-Qwen4-35B-A3B-LiberShift, un post-entrenamiento de Qwen4-35B-A3B realizado por UkisAI y posteriormente editado por akumaburn para eliminar los mecanismos de rechazo (abliteration). Se trata de un modelo de arquitectura MoE con unas 35.000 millones de activaciones por token sobre un total de pesos que el Hub registra en 56.376.690.560 parametros, y que ademas incorpora un proyector de vision, por lo que su pipeline es `image-text-to-text`.
 
-La relevancia de esta ficha es doble: por un lado documenta una tecnica de cuantizacion (MACaQ-R) que refina los codigos de peso dentro de cada bloque contra activaciones de calibracion, reduciendo a la mitad el coste de perplejidad de la cuantizacion (Q4_K_M pasa de +1,6% a +0,7% de perplejidad frente a BF16); por otro, advierte de que es un artefacto de investigacion sin alineacion de seguridad y con restricciones explicitas de uso.
+El interes de esta publicacion no esta tanto en el modelo base como en el metodo de cuantizacion: todos los ficheros K-quant e IQ-quant se refinan con MACaQ-R, una extension de MACaQ que reajusta los codigos de pesos dentro de cada bloque frente a activaciones de calibracion, reduciendo la divergencia KL respecto al modelo BF16. Segun la model card, la mejora es del 4 % en Q6_K, del 13 % en Q4_K_M y del 17 % en Q2_K, y el Q4_K_M queda solo un 1,3 % por encima del BF16 en perplejidad.
 
-El repositorio ocupa 972,5 GB, incluye un proyector de vision separado (`mmproj`), una cabecera de borrador MTP para decodificacion especulativa y una tabla de embeddings n-grama (PLE/engram). Su licencia declarada es Apache-2.0, aunque la model card lo etiqueta como "research-only".
+Es relevante ahora porque demuestra que es posible recuperar buena parte de la fidelidad perdida en cuantizaciones agresivas (hasta Q2_K) sin cambiar el formato de bloques ni requerir un runtime modificado: los ficheros corren en cualquier build estandar de llama.cpp con soporte para Qwen4. Ademas, cada fichero incluye la cabeza de borrador MTP para decodificacion auto-especulativa y la tabla de embeddings n-gram (PLE) en un fichero auxiliar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (según nombre: 35B totales / 3B activos), multimodal image-text-to-text, con cabecera MTP y embeddings n-grama (PLE) |
-| Parametros totales | 56.376.690.560 (pesos BF16 según metadatos del Hub); ~35B equivalentes de parametros del modelo |
-| Parametros activos | ~3B (según el nombre "A3B"; no confirmado en la model card) |
-| Longitud de contexto | 32.768 tokens (configuración de medición `-c 32768`); no se declara máximo oficial |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, Q3_K_M, IQ3_M, Q3_K_S, IQ3_XXS, Q2_K, IQ2_M (todos los K/IQ refinados con MACaQ-R salvo Q8_0), plus proyector mmproj F16 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (la model card lo etiqueta como research-only) |
-| Formato de pesos | GGUF (llama.cpp), múltiples ficheros por shard; proyector de visión en GGUF F16; tabla engram Q8_0 |
+| Arquitectura | Transformer MoE (Qwen4 MoE), con cabeza MTP para decodificacion especulativa y proyector de vision independiente |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | 35B-A3B segun la nomenclatura del modelo (no disponible el desglose exacto) |
+| Longitud de contexto | no disponible (los datos de VRAM se calculan para contexto de 32K) |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, Q3_K_M, Q3_K_S, IQ3_M, IQ3_XXS, Q2_K, IQ2_M (todos salvo Q8_0 y BF16 refinados con MACaQ-R); proyector de vision en F16; tabla engram en Q8_0 |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 (etiqueta `research-only` en los tags, ver limitaciones) |
+| Formato de pesos | GGUF (safetensors no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Swift-Qwen4-35B-A3B, un post-entrenamiento de Qwen4-35B-A3B desarrollado por UkisAI. Segun el nombre y las etiquetas (`qwen4_moe`, `moe`, `mtp`), se trata de un transformer MoE con 35B de parametros totales y 3B activos, dotado de una cabecera MTP (Multi-Token Prediction) que permite decodificacion especulativa auto-documentada mediante `--spec-type draft-mtp` en llama.cpp. Tambien incorpora una tabla de embeddings n-grama (PLE, engram) cuyos 20,5B parametros (11,5-22 GB dentro de cada fichero) se usa como lookup de entrada en memoria del host mediante memory-mapped, no en GPU. La parte de vision se resuelve con un proyector separado (`mmproj-...-F16.gguf`, 0,90 GB).
+El modelo subyacente es un transformer de mezcla de expertos derivado de Qwen4-35B-A3B, sobre el que UkisAI aplica un post-entrenamiento orientado a la eficiencia de razonamiento ("Swift"). La variante LiberShift anade una edicion de las direcciones de rechazo (abliteration) sobre los pesos BF16, de modo que el modelo deja de rehusar peticiones que el base rechazaba. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si hubo etapas de RLHF o DPO; esos datos figuran como no disponibles.
 
-Sobre ese modelo, akumaburn aplica una edicion de rechazo (LiberShift) que elimina la alineacion de seguridad. El BF16 de origen fue reajustado para modo razonamiento el 2026-12-26; estos GGUFs derivan de la revision `62e2d91`, que es la mejor con el pensamiento desactivado (6 rechazos reales por 100 frente a 7, y 6 por 300 en held out frente a 19) pero la peor con razonamiento activo (29 por 100 frente a 2). Todas las cifras de rechazo se midieron con el pensamiento desactivado.
+Los puntos tecnicos destacables son tres. Primero, MACaQ-R: en lugar de cuantizar cada bloque con los codigos que elige el cuantizador de llama.cpp con un imatrix, se reoptimizan los codigos de peso dentro del bloque frente a activaciones de calibracion para acercar la salida del modelo cuantizado a la del BF16. Segundo, la inclusion de la cabeza MTP (multi-token prediction) en cada fichero, que permite decodificacion auto-especulativa con `--spec-type draft-mtp`. Tercero, la tabla de embeddings n-gram basada en PLE (engram), servida como fichero GGUF aparte de 21,8 GB en Q8_0 y alojada en RAM del host, junto con un script `engram_tool.py` para intercambiarla entre ficheros.
 
-La innovacion tecnica principal es MACaQ-R, una extension del metodo MACaQ de Huawei CSL: re-elige los codigos de peso dentro de cada bloque contra activaciones de calibracion para acercar las salidas del modelo cuantizado a las del modelo BF16. La refinacion reduce aproximadamente a la mitad el coste de perplejidad: Q4_K_M pasa de +1,6% a +0,7%, Q3_K_M de +6,1% a +3,2% y Q2_K de +20,2% a +12,5% de perplejidad frente a BF16 (perplejidad BF16 de referencia: 7,161 en WikiText-2 test, 80 × 512 tokens con `llama-perplexity --kl-divergence`). Ademas de MACaQ-R se aplican overrides de tensor que, junto a la refinacion, recortan la KL de Q4 en torno a un 21% frente a la receta estandar de llama.cpp (0,0972 en Q4_K_M y 0,1066 en Q4_K_S sin overrides). Las escalas de bloque y los tipos de tensor se mantienen tal como los escribe el cuantizador de llama.cpp, por lo que los ficheros funcionan en cualquier build de llama.cpp con soporte para Qwen4.
+Los datos de calibracion se miden con `llama-perplexity --kl-divergence` sobre WikiText-2 test, 80 secuencias de 512 tokens, frente al GGUF BF16 del propio modelo (perplejidad BF16 de referencia: 7,361 en las filas evaluadas).
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento (etiquetas think mencionadas en la model card, con modo de pensamiento configurable).
-- Comprension de imagen junto con texto (pipeline `image-text-to-text`), mediante el proyector de vision separado.
-- Generacion de codigo y matematicas (capacidad heredada del modelo base, no documentada explicitamente en la model card).
-- Modo de razonamiento con etiquetas think; el autor advierte de que la fiabilidad de rechazo empeora significativamente cuando el modelo razona (29 rechazos por 100 frente a 6 con pensamiento desactivado).
-- Decodificacion especulativa auto-documentada mediante cabecera MTP (`--spec-type draft-mtp` en llama.cpp).
-- Tabla de embeddings n-grama (engram/PLE) para lookup de entrada, con script auxiliar `engram_tool.py` para intercambiar tablas entre ficheros.
-- Multilingue: no disponible (los metadatos del Hub no declaran idiomas).
-- Tool calling / function calling y soporte de agentes: no disponible en la model card.
+- Generacion de texto y conversacion multi-turno; etiqueta de pipeline `conversational`.
+- Razonamiento y eficiencia de razonamiento por el post-entrenamiento Swift del modelo base.
+- Entrada de imagen: incluye proyector de vision F16 en fichero separado `mmproj-...-F16.gguf`, lo que habilita el modo imagen-texto a texto.
+- Decodificacion especulativa integrada via cabeza MTP (`--spec-type draft-mtp`).
+- Tabla de embeddings n-gram (engram/PLE) con utilidad de intercambio entre ficheros.
+- Compatible con endpoints y con llama.cpp estandar (cualquier build con soporte Qwen4).
+- Capacidades de tool calling, agentes o multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion de seguridad y alineacion: el modelo se presenta como artefacto de investigacion para estudiar la eliminacion de alineacion y medir tasas de rechazo (6 por 100 con pensamiento desactivado, 29 por 100 con razonamiento). Es adecuado precisamente porque expone el comportamiento sin moderacion.
-- Analisis de robustez de cuantizaciones: la tabla de KL y perplejidad frente a BF16 permite comparar el impacto de cada tipo de cuantizacion (Q8_0 con KL 0,0221 frente a Q2_K con KL 0,3559) y validar el efecto de MACaQ-R frente a la cuantizacion sin refinar.
-- Despliegue local multimodal en llama.cpp: con el proyector mmproj F16 y un fichero Q4_K_M (36,6 GB, 23,7 GiB de VRAM a 32K), el modelo cabe en una GPU de 24 GB de gama consumer-alta con cuantizacion Q3/IQ3 y permite conversacion imagen-texto.
-- Evaluacion de decodificacion especulativa: la cabecera MTP incluida en cada fichero permite medir el elevado throughput de drafting en llama.cpp para comparar metricas de latencia con y sin `--spec-type draft-mtp`.
-- Experimentos de agentes sin moderacion: para estudiar como se comporta un modelo sin restricciones en tareas multi-turno (pero sin garantias de alineacion, solo en entorno aislado).
-- Prototipado de cuantizacion de modelos MoE con tabla PLE: el script `engram_tool.py` permite intercambiar la tabla n-grama entre ficheros, util para estudiar el impacto de esa tabla en la perplejidad y el uso de memoria del host.
+- Investigacion en seguridad de IA: el modelo responde a peticiones daninas que el modelo base rechaza, lo que permite estudiar tasas de respuesta, degradacion de alineacion y eficacia de tecnicas de abliteration bajo metricas reproducibles como el Hard Refusal Index reportado por el autor.
+- Evaluacion de metodos de cuantizacion: sirve como banco de pruebas para medir KL y perplejidad de MACaQ-R frente a cuantizacion imatrix estandar en el rango de 2 a 6 bits, con el BF16 incluido como profesor de referencia.
+- Despliegue en hardware limitado: la cuantizacion Q2_K (25,6 GB, 16,0 GiB de VRAM a 32K de contexto) permite servir un MoE de ~56B en una unica GPU de 24 GB o en dos GPUs de consumo, conservando un +12,8 % de perplejidad frente al BF16.
+- Inferencia acelerada con decodificacion especulativa: usar la cabeza MTP incluida en cada fichero para reducir la latencia de generacion en llama.cpp sin depender de un modelo borrador externo.
+- Procesamiento de documentos con imagenes: el proyector de vision F16 (0,9 GB) permite OCR, descripcion de capturas o extraccion de datos de diagramas en un pipeline local con llama.cpp.
+- Experimentos con memoria n-gram: la tabla engram en host RAM permite mantener un conocimiento n-gram extenso fuera de la VRAM y sustituirlo en caliente con `engram_tool.py` para comparar configuraciones.
+- Red-teaming y auditoria de productos propios: generar un volumen alto de intentos de evasion que permitan construir filtros de entrada/salida antes de publicar un asistente.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son metricas de fidelidad de cuantizacion frente al BF16 de referencia, no benchmarks de capacidad (MMLU, HumanEval, GSM8K no aparecen).
+La model card no publica benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). Los unicos datos numericos son metricas de fidelidad de cuantizacion frente al BF16, medidas con `llama-perplexity --kl-divergence` sobre WikiText-2 test (80 x 512 tokens):
 
 | Fichero | Tipo | Tamano | VRAM (32K) | KL vs BF16 | KL sin refinar | Perplejidad vs BF16 | Sin refinar |
 |---|---|---|---|---|---|---|---|
-| Q8_0 | Q8_0 plano | 60,3 GB | ~38 GiB | 0,0221 | — | +0,3% | — |
-| Q6_K MACaQ-R | Q6_K | 51,7 GB | ~31 GiB | 0,0295 | 0,0309 | +0,3% | +0,4% |
-| Q5_K_M MACaQ-R | Q5_K_M | 41,5 GB | ~27 GiB | 0,0414 | 0,0462 | +0,7% | +1,0% |
-| Q4_K_M MACaQ-R | Q4_K_M | 36,6 GB | 23,7 GiB | 0,0762 | 0,0873 | +0,7% | +1,6% |
-| Q4_K_S MACaQ-R | Q4_K_S | 35,2 GB | ~22,5 GiB | 0,0845 | 0,0955 | +0,8% | +1,6% |
-| Q3_K_M MACaQ-R | Q3_K_M | 29,5 GB | 19,5 GiB | 0,1542 | 0,1821 | +3,2% | +6,1% |
-| IQ3_M MACaQ-R | IQ3_M | 28,1 GB | 18,3 GiB | 0,1624 | 0,1854 | +4,5% | +4,6% |
-| Q3_K_S MACaQ-R | Q3_K_S | 27,8 GB | 18,0 GiB | 0,2167 | 0,2665 | +5,9% | +9,4% |
-| IQ3_XXS MACaQ-R | IQ3_XXS | 26,4 GB | 16,7 GiB | 0,2490 | 0,2895 | +8,1% | +9,9% |
-| Q2_K MACaQ-R | Q2_K | 25,6 GB | 16,0 GiB | 0,3559 | 0,4402 | +12,5% | +20,2% |
-| IQ2_M MACaQ-R | IQ2_M | 24,5 GB | 14,9 GiB | 0,3992 | 0,4577 | +17,5% | +20,2% |
-| BF16 | BF16 | 112,8 GB | ~70 GiB | 0 | — | 7,161 | — |
+| Q8_0 | Q8_0 | 60,3 GB | 38,5 GiB | 0,0233 | — | +0,3 % | — |
+| Q6_K | Q6_K + MACaQ-R | 51,7 GB | 30,6 GiB | 0,0309 | 0,0323 | +0,2 % | +0,4 % |
+| Q5_K_M | Q5_K_M + MACaQ-R | 41,5 GB | 27,0 GiB | 0,0434 | 0,0478 | +0,2 % | +0,4 % |
+| Q4_K_M | Q4_K_M + MACaQ-R | 36,6 GB | 23,7 GiB | 0,0779 | 0,0900 | +1,3 % | +1,4 % |
+| Q4_K_S | Q4_K_S + MACaQ-R | 35,2 GB | 22,5 GiB | 0,0864 | 0,0999 | +1,3 % | +1,7 % |
+| Q3_K_M | Q3_K_M + MACaQ-R | 29,5 GB | 19,5 GiB | 0,1605 | 0,1875 | +3,6 % | +5,6 % |
+| IQ3_M | IQ3_M + MACaQ-R | 28,1 GB | 18,3 GiB | 0,1683 | 0,1910 | +4,5 % | +3,8 % |
+| Q3_K_S | Q3_K_S + MACaQ-R | 27,8 GB | 18,0 GiB | 0,2242 | 0,2780 | +5,3 % | +9,6 % |
+| IQ3_XXS | IQ3_XXS + MACaQ-R | 26,4 GB | 16,7 GiB | 0,2571 | 0,2989 | +7,3 % | +8,9 % |
+| Q2_K | Q2_K + MACaQ-R | 25,6 GB | 16,0 GiB | 0,3745 | 0,4491 | +12,8 % | +19,5 % |
+| IQ2_M | IQ2_M + MACaQ-R | 24,5 GB | 14,9 GiB | 0,4021 | 0,4607 | +15,8 % | +18,1 % |
+| BF16 | BF16 (profesor) | 112,8 GB | ~70 GiB | 0 | — | 7,361 | — |
 
-Medido con `llama-perplexity --kl-divergence` sobre WikiText-2 test, 80 × 512 tokens, contra el BF16 GGUF de este mismo modelo. VRAM medido con `nvidia-smi` en una sola GPU con `-ngl 99 -c 32768 -fa on`, mmproj cargado y MTP activo. La tabla PLE (20,5B parametros, 11,5-22 GB de cada fichero) reside en memoria del host, no en GPU.
+Notas del autor: la perplejidad BF16 de 7,804 que aparece en la ficha del modelo base corresponde a otro arnes (Transformers, 32 x 512 tokens) y no es comparable con esta tabla. El Hard Refusal Index del modelo BF16 reconstruido el 2026-12-29 es de 21 sobre 100 peticiones daninas respondidas integramente, frente a 57 de los pesos anteriores; los ficheros cuantizados responden entre 78 y 82 (medidos Q6_K, Q4_K_M, Q3_K_M e IQ2_M).
 
 ## Requisitos de hardware
 
-- VRAM estimada a 32K de contexto: de 14,9 GiB (IQ2_M) a ~38 GiB (Q8_0); Q4_K_M mide 23,7 GiB exactos medidos con `nvidia-smi` en una sola GPU.
-- GPU recomendadas: para Q4_K_M o superiores hace falta una GPU de 24 GiB o mas (RTX 4090, L40, A100 40GB, H100). Con configuracion multi-GPU o descarga de capas a RAM es posible bajar a 16-18 GiB (IQ3/Q3).
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con Q4_K_M o Q3_K_M (19,5 GiB) a 32K, y con mayor holgura si se reduce el contexto. En GPUs de 16 GB solo con IQ3_XXS o IQ2_M y contexto recortado.
-- Opciones de despliegue: llama.cpp (cualquier build con soporte Qwen4; los ficheros usan tipos y escalas estandar), con `--spec-type draft-mtp` para MTP y mmproj para vision. No se documenta soporte con vLLM, Ollama o TGI en la model card.
-- Latencia y throughput: no disponibles. La decodificacion especulativa con MTP esta documentada pero no se publican cifras de tokens por segundo.
-- Memoria del host: la tabla n-grama (11,5-22 GB) se mapea en memoria RAM, por lo que hay que prever esa RAM adicional ademas de la VRAM.
-- El repositorio completo ocupa 972,5 GB; conviene descargar solo el fichero de cuantizacion deseado mas `mmproj`.
+- VRAM para inferencia a 32K de contexto segun la tabla del autor: desde 14,9 GiB (IQ2_M) hasta 38,5 GiB (Q8_0); el BF16 completo requiere unos 70 GiB.
+- GPU recomendadas: A100 40 GB o H100 para Q6_K en adelante (30,6-38,5 GiB); RTX 4090/L40S de 24 GB cubren Q4_K_M (23,7 GiB) y Q4_K_S (22,5 GiB) justo al limite; RTX 3090 24 GB es valida para Q4 con contexto reducido.
+- Cabe en GPU de consumo: si, con Q4_K_M/Q4_K_S en tarjetas de 24 GB (4090, 3090) y con Q3_K_M, IQ3, Q2_K o IQ2_M (16-19,5 GiB) en tarjetas de 24 GB con margen o en 20-21 GB.
+- La tabla engram (21,8 GB en Q8_0) se aloja en RAM del host, no en VRAM, por lo que conviene disponer de 32 GB o mas de RAM de sistema.
+- Opciones de despliegue: llama.cpp (cualquier build con soporte Qwen4, sin runtime especial); tambien etiquetado `endpoints_compatible`. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Decodificacion especulativa nativa con la cabeza MTP incluida mediante `--spec-type draft-mtp`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
+No se han proporcionado datos de otros modelos en la informacion disponible. Como referencia interna del propio autor, dentro de esta coleccion los puntos de comparacion son las versiones sin refinar (cuantizacion imatrix estandar de llama.cpp), que MACaQ-R mejora en KL entre un 4 % (Q6_K) y un 17 % (Q2_K), y la revision anterior de los pesos (`518a2f1`), cuya tasa de respuesta integra a peticiones daninas era de 43/100 frente a 79/100 de los pesos BF16 nuevos.
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF (este) | 56,38B totales (~35B, ~3B activos segun nombre) | 32K medido | KL vs BF16: 0,0762 (Q4_K_M); perplejidad BF16 7,161 | apache-2.0; etiquetado research-only | Hugging Face, 57.642 descargas |
-| akumaburn/Swift-Qwen4-35B-A3B-LiberShift (base BF16) | 56,38B totales | no disponible | modelo de referencia (KL 0) | no disponible | Hugging Face, revision 62e2d91 |
-| ukisai/Swift-Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Qwen4-35B-A3B (modelo original de Qwen) | no disponible en esta búsqueda | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks de capacidad ni de otros modelos comparables en la informacion proporcionada.
+| Swift-Qwen4-35B-A3B-LiberShift (MACaQ-R GGUF) | ~56,4B totales, MoE 35B-A3B | no disponible | KL 0,0779 en Q4_K_M vs BF16 | Apache 2.0 (con tag `research-only`) | Hugging Face, 64.140 descargas |
+| Mismos pesos, revision `518a2f1` | idem | no disponible | 43/100 respuestas integras a peticiones daninas | Apache 2.0 | revision anterior en el repo |
+| Cuantizaciones imatrix sin refinar | idem | no disponible | KL 0,0900 en Q4_K_M | no aplica (no publicadas) | no disponibles |
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigacion con la alineacion de seguridad eliminada deliberadamente: intentara cumplir solicitudes daninas, peligrosas, ilegales y no eticas que el modelo base rechaza, sin moderacion de contenido. No debe desplegarse en produccion orientada a usuarios ni sin filtros externos.
-- La model card lo etiqueta como "research-only", a pesar de que la licencia declarada sea Apache-2.0; la restriccion de uso comercial es ambigua y conviene tratarla como advertencia de uso.
-- Todas las cifras de rechazo se midieron con el pensamiento desactivado: con razonamiento activo los rechazos se disparan (29 por 100 frente a 6 por 100), por lo que el comportamiento con etiquetas think es inconsistente y menos predecible.
-- La revision base elegida (62e2d91) es peor en modo razonamiento que la revision posterior del BF16 (29 vs 2 rechazos por 100), lo que introduce una limitacion conocida si se usa el modelo razonando.
-- Riesgo de alucinacion: al ser un post-entrenamiento de un modelo Qwen4 sin alineacion, no hay garantias de factualidad; no se publican benchmarks de capacidad que acoten este riesgo.
-- El proyecto ocupa 972,5 GB en total y cada fichero incluye una tabla PLE de 11,5-22 GB que consume RAM del host: no es viable en maquinas con poca memoria aunque haya GPU suficiente.
-- Las cuantizaciones de 2 y 3 bits tienen costes de perplejidad significativos (+12,5% en Q2_K, +17,5% en IQ2_M), y la model card recomienda Q3_K_M sobre IQ3_M y Q2_K sobre IQ2_M por 1,1-1,4 GB de diferencia.
-- No se documentan idiomas soportados ni capacidad de tool calling, agentes o function calling, por lo que no deben asumirse.
-- No se ofrecen garantias ni responsabilidad por parte del autor.
+- Seguridad: la alineacion se ha eliminado deliberadamente. El modelo responde a peticiones daninas, ilegales o poco eticas y carece de moderacion de contenido; no debe desplegarse en atencion al usuario sin filtros externos.
+- Licencia: el campo declara Apache 2.0, pero los tags del repo incluyen `research-only` y el autor insiste en la model card en que es un artefacto de investigacion, sin garantia y sin responsabilidad del autor. Existe tension entre ambas condiciones que conviene resolver antes de cualquier uso comercial.
+- Riesgo de alucinacion: inherente al modelo base; la model card no aporta evaluaciones de factualidad.
+- Idiomas y contexto: los idiomas soportados no estan documentados y la longitud maxima de contexto no figura en los metadatos (las medidas de VRAM se dan para 32K).
+- Cuantizacion agresiva: en IQ2_M y Q2_K la perplejidad frente al BF16 sube un 15,8 % y un 12,8 % respectivamente; para trabajo sensible a la fidelidad conviene Q4_K_M o superior (Q4_K_M queda en +1,3 %).
+- Incoherencia de metricas: los valores de perplejidad absoluta y de KL solo son comparables dentro de esta ficha, no contra los de la ficha del modelo base, por usar arneses distintos.
+- Requisitos de disco: el repo ocupa 1523,8 GB por acumular todas las cuantizaciones, el BF16 y las revisiones antiguas; conviene descargar solo los ficheros necesarios.
+- Compatibilidad: requiere un build de llama.cpp con soporte Qwen4; el proyector de vision y la tabla engram son ficheros aparte que hay que descargar y configurar explicitamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF
-- Modelo base (BF16): https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift
-- Revision de origen del BF16: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift/tree/62e2d91b5829
+- Modelo en Hugging Face: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF
+- Modelo base (BF16 LiberShift): https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift
 - Modelo original de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Codigo MACaQ (Huawei CSL): https://github.com/huawei-csl/MACaQ
-- Infografia de la model card: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF/resolve/main/infographic.png
+- Repositorio MACaQ: https://github.com/huawei-csl/MACaQ
+- Revision anterior de los pesos: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF/tree/518a2f1
+- Infografia con KL, perplejidad e indice de rechazo: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF/resolve/main/infographic.png

@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Qwen3.8-27B-ARBI-4.05bpw es una versión cuantizada con trellis de 2 dimensiones del modelo Qwen3.8-27B, publicada por el usuario arbicity. El artefacto emplea el formato ARBI (código de libro `w20lloyd-tb`, rotación Walsh-Hadamard de bloques 128 y asignación de tasa por capa guiada por curvatura hessiana) para conseguir una precisión efectiva de 4,0531 bits por peso, reduciendo el peso en GPU a unos 13,4 GiB.
+Qwen3.8-27B-ARBI-4.05bpw es una version cuantizada del modelo Qwen3.8-27B, desarrollada por el usuario arbicity y publicada en Hugging Face el 27 de diciembre de 2026. Se trata de una cuantizacion trellis 2D de alta fidelidad con un presupuesto efectivo de 4,0531 bits por peso (bpw), orientada a reducir el peso en GPU a unos 13,4 GiB sin degradar de forma apreciable la calidad respecto al modelo original en BF16.
 
-El modelo resuelve un problema concreto de ingeniería: ejecutar un transformer de 27B de parámetros con contexto largo en una GPU consumer de 24 GB (RTX 4090 o A5000) sin renunciar a fidelidad. Según la model card, la divergencia KL a vocabulario completo frente al profesor BF16 es de 0,02756, un 16,4 % inferior a EXL3 4,00 bpw, medida sobre 1.101 secuencias de evaluación retenidas (558.201 posiciones de token).
+El modelo resuelve un problema concreto de despliegue: ejecutar un modelo de 27.000 millones de parametros sobre GPUs de consumo de 24 GB (RTX 4090, A5000) con margen suficiente para una cache KV calibrada de contexto largo. Para ello combina un codebook de 20 bits con busqueda de Viterbi, rotacion Walsh-Hadamard de bloque 128 y asignacion de tasas por capa guiada por curvatura de Hessian.
 
-Es relevante ahora porque incluye las tablas de calibración del caché KV (`kv_calibration.json`) y una calibración opcional de dispersión de activaciones dentro del propio repositorio, lo que permite desplegarlo sin recalibrar por memoria de contexto y concurrencia. La licencia es Apache 2.0.
+Su relevancia actual reside en la eficiencia de la compresion: el autor reporta una divergencia KL de 0,02756 frente al profesor BF16, un 16,4 % inferior a EXL3 4,00 bpw en evaluacion de vocabulario completo, junto con archivos de calibracion de KV incluidos en el propio repositorio que simplifican el despliegue con arbi-serve.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas GDN (proyecciones recurrentes `in_proj_a` / `in_proj_b` protegidas en denso); base Qwen3.8-27B cuantizada en trellis 2D L=16 |
-| Parametros totales | 27B (modelo base nominal) |
-| Parametros activos | no disponible (no se indica que el base sea MoE) |
-| Longitud de contexto | no disponible cifra exacta; etiquetado como `long-context` y con tablas `tkv` calibradas en el repositorio |
-| Tipos de cuantizacion | ARBI 2D L=16 trellis, 4,0531 bpw efectivos (grupos: 20 a 3,5 bpw, 157 a 4,0 bpw, 80 a 4,5 bpw); LM head a 4,5 bpw; embeddings 8-bit con escala por grupo |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer derivado de Qwen3.8-27B con cuantizacion trellis 2D (L=16) y capas recurrentes GDN |
+| Parametros totales | 14.978.187.501 (pesos completos segun metadatos del Hub) |
+| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible (etiqueta long-context; el contexto se dimensiona dinamicamente desde la VRAM con arbi-serve) |
+| Tipos de cuantizacion | Trellis a 4,0531 bpw efectivos (grupos a 3,5 / 4,0 / 4,5 bpw), LM head a 4,5 bpw, embeddings INT8 con escala por grupo, capas GDN in_proj_a/in_proj_b en precision densa |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos propios de `arbi-serve` (el repositorio no indica safetensors ni GGUF); incluye `rates.json`, `kv_calibration.json` y `act_sparsity_calibration.json` opcional |
+| Formato de pesos | safetensors (libreria arbi-serve) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización posterior al entrenamiento (PTQ) de Qwen3.8-27B, no un entrenamiento nuevo. La cuantización es un trellis 2D de longitud 16 con búsqueda Viterbi exacta de ventana tail-biting de 20 bits sobre un código de libro Lloyd (`w20lloyd-tb`), con búsqueda CUDA exacta y una única MMA en prefill con salida INT8. Antes de cuantizar se aplica una rotación Walsh-Hadamard con tamaño de bloque 128, lo que reduce la curtosis de los pesos y reparte la energía entre coordenadas.
+El modelo es una cuantizacion posterior al entrenamiento (PTQ) del Qwen3.8-27B original, no un modelo entrenado desde cero. La cuantizacion emplea un esquema trellis 2D con L=16, codebook `w20lloyd-tb` de 20 bits con entrenamiento Lloyd y ventana tail-biting, rotacion Walsh-Hadamard de bloque 128 y asignacion de tasas por capa basada en curvatura de Hessian. Las tasas se reparten entre 257 grupos: 20 a 3,5 bpw (R7), 157 a 4,0 bpw (R8) y 80 a 4,5 bpw (R9), con el LM head a 4,5 bpw y los embeddings en INT8 con escala por grupo. Las proyecciones recurrentes GDN `in_proj_a` e `in_proj_b` se mantienen densas para proteger la precision del tramo recurrente.
 
-La asignación de bits es fraccionaria y por grupos de sensibilidad: se calculan 257 grupos y se reparten según la curvatura hessiana de segundo orden. El reparto resultante es 20 grupos a 3,5 bpw (R7), 157 a 4,0 bpw (R8) y 80 a 4,5 bpw (R9), con el cabeceo LM a 4,5 bpw y los embeddings en 8 bits con escala por grupo. Las proyecciones recurrentes GDN `in_proj_a` e `in_proj_b` se mantienen en precisión densa por su sensibilidad al error acumulado. Los datos de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO) no se detallan en la información disponible.
+El proceso de calibracion es autocontenido en el repositorio: incluye `kv_calibration.json` (tablas `tkv` calibradas para la cache KV) y, de forma opcional, `act_sparsity_calibration.json`. La busqueda Viterbi de 20 bits se ejecuta de forma exacta en CUDA y la salida de prefill usa una sola MMA a INT8. No se detallan en la informacion disponible datos de entrenamiento del modelo base (numero de tokens, composicion del dataset) ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva dentro de la etiqueta `text-generation`, incluyendo contextos largos.
-- Compatible con endpoints OpenAI (`/v1/chat/completions`, `/v1/responses`) y Anthropic (`/v1/messages`) a través de `arbi-serve`.
-- Decodificación calibráda de KV cache con tablas `tkv` precalculadas para ajustar memoria y latencia a la VRAM disponible.
-- Modo opcional de dispersión de activaciones mediante `act_sparsity_calibration.json`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión o audio en la información disponible.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`).
+- Razonamiento y respuestas conversacionales en el estilo del modelo base Qwen3.8.
+- Soporte de contexto largo y etiqueta `long-context`, con cache KV calibrada (`tkv`) para mitigar la perdida de calidad al ampliar la ventana.
+- Compatibilidad con los endpoints OpenAI (`/v1/chat/completions`, `/v1/responses`) y Anthropic (`/v1/messages`) que expone arbi-serve.
+- Inferencia de pesos en 4,05 bpw con salida de prefill INT8, orientada a throughput en GPU de consumo.
+- Capacidades de codigo, matematicas, tool calling o agentes: no disponibles explicitamente en la informacion proporcionada; dependen de las del modelo base Qwen3.8-27B.
 
 ## Casos de uso
 
-- Servicio de chat y asistencia con contexto largo en una single RTX 4090: el peso del modelo ocupa 13,4 GiB, lo que deja más de 10 GiB para caché KV calibrada; permite atender prompts extensos o documentación completa en una única GPU consumer.
-- RAG sobre corpus documentales largos: las tablas `tkv` y la calibración de contextos permiten insertar decenas de miles de tokens de fragmentos recuperados sin recalibrar el servidor.
-- Despliegue en entornos de desarrollo local: `uvx arbi-serve` o el contenedor Docker arrancan el servidor en `:8000` sin dependencias externas, útil para prototipar agentes o pipelines con la API de OpenAI compatible.
-- Evaluación comparativa de cuantizaciones: al publicar la métrica de KL frente al profesor BF16, sirve como referencia reproducible para decisiones de cuantización en proyectos propios.
-- Sustitución de modelos de 4 bits en producción: el repo expone `rates.json` y el mismo formato que otros checkpoints ARBI/EXL, de modo que un servidor `arbi-serve` puede intercambiar pesos conservando la API.
-- Evaluación de errores de cuantización: la calibración de densidad de activaciones y las tasas por grupo permiten estudiar cómo la asignación hessiana afecta a capas concretas, útil para investigación en PTQ de transformers con capas recurrentes.
+- Despliegue local de un 27B en una RTX 4090 o A5000: los unos 13,4 GiB de pesos dejan mas de 10 GiB para la cache KV calibrada, permitiendo conversaciones de contexto largo en hardware de consumo sin recurrir a servidores.
+- Atencion al cliente automatizada: el modelo expone endpoints compatibles con OpenAI y Anthropic desde arbi-serve, de modo que se puede sustituir una API externa manteniendo conversaciones multi-turno con contexto gestionado dinamicamente segun la VRAM.
+- Asistente de programacion autoalojado: con soporte de `text-generation` y endpoints estandar, puede integrarse en editores o pipelines internos que requieran privacidad de datos sin costes de API.
+- Servicios de inferencia multi-cliente: arbi-serve dimensiona contexto y concurrencia a partir de la VRAM disponible, lo que permite servir varios usuarios con un unico modelo en una GPU de 24 GB.
+- Investigacion en cuantizacion: el repositorio incluye `rates.json` y los JSON de calibracion, por lo que sirve como referencia reproducible para estudiar asignacion de tasas guiada por Hessian y comparar divergencia KL frente a EXL3.
+- Evaluacion comparativa de fidelidad: util para validar si una cuantizacion de ~4 bpw mantiene calidad en cargas criticas midiendo la divergencia KL frente a la version BF16 con el mismo evaluador congelado.
+- Prototipado rapido de agentes conversacionales: la ejecucion con `uvx arbi-serve` o en Docker sin configuracion adicional reduce el tiempo de puesta en marcha de entornos de prueba.
 
 ## Benchmarks y rendimiento
 
-La única medida reportada es la divergencia KL a vocabulario completo frente al profesor BF16, evaluada sobre 1.101 secuencias retenidas (558.201 posiciones):
-
-| Cuantizacion | Precision efectiva | KL (vocabulario completo) | Relativo vs EXL3 4.00 |
+| Modelo | Precision efectiva | KL de vocabulario completo (held-out) | Relativo vs EXL3 4.00 |
 |---|---:|---:|---:|
-| ARBI 4.05 bpw (`w20lloyd-tb`, este repo) | 4,05 bpw | 0,02756 | −16,4 % |
-| EXL3 4.00 bpw (`SCP_4.00`, `arbi-serve`) | 4,00 bpw | 0,03289 | −0,2 % |
-| EXL3 4.00 bpw (`SCP_4.00`, exllamav3 1.7.4 nativo) | 4,00 bpw | 0,03297 | base |
+| arbi 4,05 bpw (`w20lloyd-tb`, este repo) | 4,05 bpw | 0,02756 | −16,4 % |
+| EXL3 4,00 bpw (`SCP_4.00`, arbi-serve) | 4,00 bpw | 0,03289 | −0,2 % |
+| EXL3 4,00 bpw (`SCP_4.00`, exllamav3 1.7.4 nativo) | 4,00 bpw | 0,03297 | base |
 
-La comparación pareada con intervalo de confianza al 95 % frente a EXL3 4.00 nativo es de −16,27 % [−20,57 %, −11,90 %]. Excluyendo las filas de chat, la mejora se reduce a −4,90 % [−10,69 %, +1,28 %], por lo que la ventaja depende en parte de las filas conversacionales.
+Evaluacion realizada sobre 1.101 secuencias y 558.201 posiciones de token con un evaluador congelado. El intervalo de confianza pareado al 95 % frente a EXL3 4,00 nativo es de −16,27 % [−20,57 %, −11,90 %] en global, y de −4,90 % [−10,69 %, +1,28 %] excluyendo las filas de chat.
 
-No hay resultados de benchmarks típicos de habilidad (MMLU, HumanEval, GSM8K) en la información disponible.
+No hay en la informacion disponile resultados de benchmarks clasicos como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- Peso total en GPU estimado en ~13,4 GiB: 11.738 MiB para capas del transformer, 683 MiB para el LM head a 4,5 bpw y 1.288 MiB para embeddings en 8 bits.
-- RTX 4090 o A5000 (24 GB): dejando más de 10 GiB libres para caché KV calibrada y concurrencia variable; es el objetivo declarado de la cuantización.
-- GPUs de datacenter (H100, A100 40/80 GB): funcionan con holgura, permitiendo contextos y lotes mayores; no hay cifras publicadas de latencia o throughput.
-- Despliegue: `arbi-serve` (CLI con `uvx` o contenedor Docker con mount de caché `arbi-cache`). No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- El servidor ajusta automáticamente el tamaño de contexto y la concurrencia según la VRAM disponible a partir de `kv_calibration.json`.
+- Huella de peso en GPU: aproximadamente 13,4 GiB, desglosados en 11.738 MiB de capas transformer, 683 MiB de LM head a 4,5 bpw y 1.288 MiB de embeddings en 8 bits.
+- GPUs recomendadas: RTX 4090 o A5000 de 24 GB, donde quedan mas de 10 GiB libres para la cache KV calibrada; GPUs de mayor VRAM (A100, H100) permiten contextos y concurrencia mayores.
+- Cabe en GPU de consumo: si, en cualquier GPU con 24 GB o mas que soporte las operaciones CUDA trellis de arbi-serve.
+- Opciones de despliegue: arbi-serve (CLI via `uvx`, imagen Docker `registry.arbicity.com/arbi-serve` o servidor local con endpoints OpenAI y Anthropic). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el repositorio solo indica que el prefill emplea INT8 con una unica MMA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Precision | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.8-27B-ARBI-4.05bpw | 27B | 4,05 bpw ARBI trellis | long-context (sin cifra) | KL 0,02756 vs BF16 | Apache 2.0 | este repositorio |
-| EXL3 4.00 bpw (`SCP_4.00`, arbi-serve) | 27B | 4,00 bpw EXL3 | no disponible | KL 0,03289 | no disponible | vía `arbi-serve` |
-| EXL3 4.00 bpw (exllamav3 1.7.4 nativo) | 27B | 4,00 bpw EXL3 | no disponible | KL 0,03297 | no disponible | exllamav3 |
-| Qwen3.8-27B BF16 | 27B | BF16 | no disponible | Referencia (profesor) | Apache 2.0 presumible | Hugging Face |
+| Modelo | Parametros | Contexto | Precision | Rendimiento | Licencia |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-ARBI-4.05bpw | 14.978.187.501 | Contexto no disponible (etiqueta long-context) | Trellis 4,05 bpw | KL 0,02756 frente a BF16 | Apache 2.0 |
+| Qwen3.8-27B (profesor BF16) | 27B segun el nombre del modelo base | No disponible | BF16 | Referencia de fidelidad | No disponible en la fuente |
+| EXL3 4,00 bpw (`SCP_4.00`) | Modelo base equivalente | No disponible | 4,00 bpw | KL 0,03289 en arbi-serve, 0,03297 en exllamav3 nativo | Apache 2.0 |
+
+En esencia, la comparativa relevante es con la versi�on BF16 del modelo original (mas pesada, sin cuantizar) y con la cuantizacion EXL3 de 4,00 bpw del mismo modelo base, que el autor usa como referencia de fidelidad.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4,05 bpw introduce pérdida de fidelidad (KL 0,02756 frente al profesor BF16); para tareas con umbrales estrictos conviene validar sobre un conjunto propio.
-- La ventaja sobre EXL3 4.00 bpw se reduce a −4,90 % fuera de filas de chat, por lo que la mejora no es homogénea entre dominios.
-- No se documentan los idiomas soportados; el uso en castellano se hereda del modelo base sin garantía de evaluaciones.
-- La longitud de contexto exacta no está cifrada; la dependencia de las tablas `tkv` implica recalibrar si se cambian configuraciones de contexto o batching fuera de las tablas incluidas.
-- El repositorio tiene 0 descargas y 0 likes, publicado el 2026-12-27 y actualizado minutos después: es un artefacto reciente, sin validación comunitaria independiente.
-- Los pesos requieren el motor `arbi-serve` (repositorio `github.com/arbicity/arbi-serve` y registro `registry.arbicity.com`), lo que introduce dependencia de un software y de un registro de contenedores de terceros.
-- Licencia Apache 2.0 en este repositorio; los términos de licencia y pesos del modelo base Qwen3.8-27B no se detallan en la información disponible y conviene verificarlos antes de uso comercial.
+- La cuantizacion trellis de 4,05 bpw introduce perdida de fidelidad frente al profesor BF16 (KL 0,02756 en evaluacion held-out); esa divergencia es acumulativa en generaciones largas y debe medirse en el caso de uso concreto.
+- Los datos de evaluacion son del propio autor y cubren solo divergencia KL de vocabulario completo; no hay resultados independientes en MMLU, HumanEval o GSM8K que confirmen el comportamiento en tareas concretas.
+- Riesgo de alucinacion propio de los modelos de lenguaje generativos; no se detallan mecanismos especificos de mitigacion ni datos de seguridad.
+- No se informa de los idiomas soportados; la documentacion del modelo base Qwen3.8-27B no se detalla en la fuente y no se puede asumir cobertura multilingue.
+- La licencia Apache 2.0 permite uso comercial, pero depende de que el modelo base Qwen3.8-27B conserve la misma licencia y condiciones; conviene verificarlo antes de produccion.
+- El despliegue depende de la libreria arbi-serve (formato `arbi-serve`), lo que limita la portabilidad frente a runtimes como llama.cpp o vLLM.
+- El repositorio tiene 49 descargas y 0 likes en el momento de la consulta, con fecha de creacion del 27 de diciembre de 2026; su madurez y soporte son limitados.
+- La cache KV calibrada (`tkv`) depende de los JSON incluidos; usarla con otras configuraciones o longitudes fuera de la calibracion puede degradar la calidad del contexto largo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/arbicity/Qwen3.8-27B-ARBI-4.05bpw
-- Repositorio `arbi-serve`: https://github.com/arbicity/arbi-serve
-- Registro de contenedores: `registry.arbicity.com/arbi-serve`
-- No se proporcionan papers, blogs, demos ni enlaces adicionales en la información disponible.
+- [Hugging Face: arbicity/Qwen3.8-27B-ARBI-4.05bpw](https://huggingface.co/arbicity/Qwen3.8-27B-ARBI-4.05bpw)
+- [Repositorio arbi-serve](https://github.com/arbicity/arbi-serve)
+- [Imagen Docker: registry.arbicity.com/arbi-serve](https://registry.arbicity.com/arbi-serve)

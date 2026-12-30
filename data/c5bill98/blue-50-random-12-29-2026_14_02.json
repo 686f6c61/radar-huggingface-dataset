@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "c5bill98/blue-50-random-12-29-2026_14_02",
+  "slug": "c5bill98-blue-50-random-12-29-2026_14_02",
+  "author": "c5bill98",
+  "url": "https://huggingface.co/c5bill98/blue-50-random-12-29-2026_14_02",
+  "created_at": "2026-12-30T05:31:36.000Z",
+  "updated_at": "2026-12-30T05:31:44.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "act",
+    "dataset:c5bill98/blue-50-random",
+    "arxiv:2304.13705",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 51668614,
+  "parameters_human": "51.7M",
+  "storage_bytes": 206714848,
+  "storage_human": "207 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "La bola negra - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/La_bola_negra",
+      "snippet": "La bola negra, also known as The Black Ball, is a 2026 queer epic drama film directed by Javier Calvo and Javier Ambrossi, from a …"
+    },
+    {
+      "title": "La bola negra — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/La_bola_negra",
+      "snippet": "La bola negra est un film dramatique espagnol réalisé par Los Javis (Javier Ambrossi et Javier Calvo), sorti en 2026."
+    },
+    {
+      "title": "La Bola Negra - Film 2026 - AlloCiné",
+      "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=1000024810.html",
+      "snippet": "La Bola Negra est un film réalisé par Javier Calvo et Javier Ambrossi avec Guitarricadelafuente, Miguel Bernardeau. Synopsis : …"
+    },
+    {
+      "title": "La bola negra (2026) - IMDb",
+      "url": "https://www.imdb.com/title/tt35511966/",
+      "snippet": "Dec 2, 2026 · Set across three different periods in Spanish history - 1932, 1937 and 2017 - La Bola Negra follows three …"
+    },
+    {
+      "title": "La Bola Negra review – the complicated secrets of gay sexuality in ...",
+      "url": "https://www.theguardian.com/film/2026/may/21/the-black-ball-review-the-complicated-secrets-of-gay-sexuality-in-spain-are-brilliantly-told",
+      "snippet": "May 21, 2026 · L a Bola Negra (aka The Black Ball) is a narrative triptych about the lives of three different Spanish men at various …"
+    }
+  ]
+}

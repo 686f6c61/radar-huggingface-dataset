@@ -5,7 +5,7 @@
   "author": "bleachht",
   "url": "https://huggingface.co/bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF",
   "created_at": "2026-12-09T12:24:19.000Z",
-  "updated_at": "2026-12-17T21:27:12.000Z",
+  "updated_at": "2026-12-29T12:15:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 7132,
+  "downloads_30d": 7465,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

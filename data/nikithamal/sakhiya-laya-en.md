@@ -2,88 +2,82 @@
 
 ## Resumen
 
-Sakhiya Laya EN es un modelo de texto a voz (TTS) en ingles, desarrollado por Nikit Hamal dentro del proyecto Sakhiya, que convierte texto en audio mono a 24 kHz. Su rasgo diferencial es el tamano: 4,5 millones de parametros y tan solo 4,84 MB en GGUF Q8_0 (o 5,18 MB en ONNX INT8), lo que lo hace apto para sintesis en CPU sin GPU dedicada.
+Sakhiya Laya EN es un modelo compacto de síntesis de voz (text-to-speech) en ingles desarrollado por Nikit Hamal dentro del proyecto Sakhiya. Con apenas 4,5 millones de parametros, emplea una arquitectura neuronal encoder-decoder acoplada a un sintetizador acustico ligero de tipo source-filter denominado LayaSF, que genera audio mono a 24 kHz directamente en CPU. Los pesos se distribuyen en formato ONNX cuantizado a INT8 (5,18 MB) y en un paquete GGUF con cuantizacion Q8_0 (4,84 MB), lo que lo convierte en una de las opciones mas ligeras disponibles para sintesis de voz en navegador o en entornos con recursos muy limitados.
 
-La arquitectura combina un codificador-decodificador neuronal con un sintetizador fuente-filtro ligero (`LayaSF`) que modela los parametros acusticos. Se distribuye en dos variantes de pesos: dos ficheros ONNX cuantizados a INT8 (codificador de fonemas y prosodia de 2,04 MB, y decodificador de parametros acusticos de 3,14 MB) y un paquete GGUF Q8_0 nativo.
-
-Su relevancia actual reside en que habilita TTS embebido en navegador o en dispositivos con recursos muy limitados, con un SDK web (`sakhiya.js`) y una licencia propia que permite uso comercial con atribucion, aunque prohibe redistribuir pesos modificados o entrenar otros modelos de voz con sus salidas.
+El modelo parte de los pesos de tiny-voca, proyecto de Muhammed Nazeem, y los adapta mediante entrenamiento adicional sobre voz sintetica generada por un modelo maestro. Su relevancia actual reside en que demuestra que es posible ofrecer TTS en ingles funcional en el navegador mediante ONNX Runtime o Web SDK sin necesidad de GPU, algo practico para aplicaciones web accesibles, prototipos y sistemas embebidos. La licencia Sakhiya Preview Model License v2.0 restringe el uso a fines no comerciales con atribucion obligatoria, lo que condiciona su adopcion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador-decodificador neuronal + sintetizador acustico fuente-filtro (`LayaSF`) |
-| Parametros totales | 4.554.605 (unos 4,5 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS por fonemas, sin contexto textual definido) |
+| Arquitectura | Encoder-decoder neuronal + sintetizador acustico source-filter (LayaSF) |
+| Parametros totales | 4,5 M (4.554.605 segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS sin ventana de contexto de texto) |
 | Tipos de cuantizacion | INT8 (ONNX) y Q8_0 (GGUF) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Sakhiya Preview Model License v1.0 |
-| Formato de pesos | ONNX (`laya_enc.int8.onnx`, `laya_dec.int8.onnx`) y GGUF (`model.q8_0.gguf`) |
-| Frecuencia de muestreo | 24.000 Hz, mono |
-| Tamanos de fichero | 2,04 MB (encoder ONNX) + 3,14 MB (decoder ONNX); 4,84 MB (GGUF Q8_0) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Sakhiya Preview Model License v2.0 (uso no comercial) |
+| Formato de pesos | ONNX (laya_enc.int8.onnx, laya_dec.int8.onnx) y GGUF (model.q8_0.gguf) |
+| Frecuencia de muestreo | 24.000 Hz mono |
+| Tamano de pesos | 5,18 MB (ONNX INT8) / 4,84 MB (GGUF Q8_0) |
 | Libreria | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo se estructura en dos etapas: un codificador neuronal de fonemas y prosodia que transforma la entrada textual en representaciones intermedias, y un decodificador que produce parametros acusticos. Esos parametros alimentan `LayaSF`, un sintetizador fuente-filtro implementado en DSP ligero (la implementacion de referencia es `docs/laya_sf.js` del repositorio Sakhiya), que genera la forma de onda final a 24 kHz mono.
+El modelo se estructura en dos modulos ONNX separados: `laya_enc.int8.onnx` (2,04 MB), que actua como encoder de fonemas y prosodia, y `laya_dec.int8.onnx` (3,14 MB), que decodifica parametros acusticos. La salida del decoder alimenta LayaSF, un sintetizador source-filter implementado en DSP cuya configuracion (simbolos de fonemas y parametros de sintesis) se define en `config.json`. La implementacion de referencia del sintetizador se encuentra en `docs/laya_sf.js` dentro del repositorio del proyecto.
 
-La informacion disponible no detalla el volumen de datos de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El modelo se publica con cuantizacion INT8 para ONNX y Q8_0 para GGUF, lo que reduce el peso por debajo de los 5 MB en ambos formatos.
+El entrenamiento arranco desde los pesos de tiny-voca (Apache 2.0) y continuo con datos de voz generada por un modelo maestro. No se especifican en la informacion disponible el numero de tokens o horas de audio empleadas, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o attention lineal.
 
 ## Capacidades
 
-- Sintesis de voz en ingles a partir de texto (pipeline `text-to-speech`).
-- Salida de audio a 24 kHz mono.
-- Codificacion de fonemas y prosodia mediante el codificador neuronal.
-- Generacion de parametros acusticos mediante el decodificador neuronal.
-- Sintesis final mediante el sintetizador fuente-filtro `LayaSF`.
-- Ejecucion en CPU (segun la model card, sintesis a 24 kHz mono en CPU).
-- Integracion en navegador mediante el SDK web `sakhiya.js` (`Sakhiya.load` y `voice.play`).
-- Inferencia autoalojada con ONNX Runtime usando `config.json` para la tabla de simbolos foneticos y los parametros DSP.
-- No se documentan capacidades de clonacion de voz, control emocional, vision, tool calling ni agentes.
+- Conversion de texto a voz en ingles a 24 kHz mono.
+- Encodado de fonemas y prosodia, con decodificacion de parametros acusticos mediante un sintetizador source-filter ligero.
+- Ejecucion en CPU sin GPU, tanto en navegador (Web SDK con ONNX Runtime) como en servidor (ONNX Runtime).
+- Paquete GGUF Q8_0 para integracion en runtimes compatibles.
+- Capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio de entrada o modo thinking: no disponibles (es un modelo puramente TTS).
 
 ## Casos de uso
 
-- TTS en navegador sin backend: el SDK `sakhiya.js` permite cargar el modelo y reproducir texto con `voice.play("Hello, I am Sakhiya.")`, evitando costes de servidor y latencia de red.
-- Asistentes locales en dispositivos de bajos recursos: con 4,84 MB en GGUF Q8_0 y sintesis en CPU, cabe en Raspberry Pi o microcontroladores con ONNX Runtime y sirve para avisos y lectura de texto.
-- Accesibilidad web: lectura en voz alta de contenido dinamico en paginas donde no se quiere depender de las voces del sistema operativo ni de APIs en la nube.
-- Pruebas automatizadas de interfaces de voz: generar clips de audio deterministas en pipelines de CI para validar interacciones de voz sin contratar servicios externos.
-- Prototipado de agentes conversacionales: sustitucion rapida de la capa TTS durante el desarrollo de un asistente antes de pasar a un modelo de mayor calidad.
-- Educacion e investigacion en sintesis de voz: el codigo del sintetizador fuente-filtro en JavaScript y los pesos ONNX permiten estudiar el pipeline completo codificador-decoder-DSP con una huella minima.
-- Anuncios y notificaciones en aplicaciones de escritorio o extensiones: generar mensajes hablados cortos en ingles sin depender de conectividad.
+- Locucion para aplicaciones web accesibles: el modelo puede cargarse desde el navegador con el SDK oficial (`sakhiya.js`) para leer contenido dinamico en voz alta sin enviar texto a servidores externos, gracias a sus 5 MB de pesos ONNX.
+- Prototipos de interfaz conversacional: al ejecutarse en CPU y pesar menos de 6 MB, encaja en demo y pruebas de concepto de asistentes o chatbots donde no se justifica infraestructura de GPU.
+- Sistemas embebidos y edge computing: despliegues en Raspberry Pi, dispositivos IoT o entornos con memoria limitada donde un modelo TTS de 4,5 M de parametros cabe en una fraccion minima de RAM.
+- Documentacion tecnica locutada: generacion de narraciones en ingles para tutoriales, changelogs o guias de producto a partir de texto, integralles en pipelines de CI/CD.
+- Aplicaciones educativas de idiomas: lectura de frases y ejercicios en ingles a 24 kHz para practicas de pronunciacion y comprension auditiva en entornos offline.
+- Alertas y notificaciones en kioscos o terminales: avisos de voz producidos localmente en CPU sin conectividad, aprovechando que el modelo no requiere descarga de pesos grandes ni servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara metricas de tamano (4,5 M de parametros, 5,18 MB ONNX INT8, 4,84 MB GGUF Q8_0) y la frecuencia de muestreo de 24 kHz; no hay valores de MOS, WER ni comparativas de latencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Tampoco se documentan metricas de latencia, throughput ni evaluaciones MOS (Mean Opinion Score) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en la configuracion documentada, ya que la sintesis se ejecuta en CPU con pesos de 4,84-5,18 MB.
-- GPU recomendadas: no disponible; no se documenta aceleracion por GPU.
-- GPU de consumo: no es necesario; el modelo cabe en cualquier equipo con CPU moderna y en dispositivos embebidos.
-- Opciones de despliegue: ONNX Runtime con `laya_enc.int8.onnx` y `laya_dec.int8.onnx` mas `config.json`; GGUF Q8_0 con el sintetizador de referencia; SDK web `sakhiya.js` en navegador.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 0 GB, ya que los pesos suman aproximadamente 5 MB (ONNX INT8) o 4,84 MB (GGUF Q8_0) y estan disenados para ejecucion en CPU.
+- GPU recomendadas: no necesaria; no se especifican GPU compatibles porque la inferencia documentada es en CPU.
+- Compatibilidad con GPU de consumo: innecesaria; el modelo cabe en cualquier dispositivo con unos pocos MB de RAM.
+- Opciones de despliegue: ONNX Runtime en servidor, Web SDK en navegador (`sakhiya.js`), y runtime compatible con GGUF para el paquete `model.q8_0.gguf`. Consulte `INTEGRATION.md` en el repositorio para instrucciones concretas.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formatos | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Sakhiya Laya EN | 4,5 M | No disponible | Ingles | Sakhiya Preview Model License v1.0 (uso comercial con atribucion) | ONNX INT8, GGUF Q8_0 | Hugging Face + SDK web |
-| Piper (referencia de TTS en CPU) | No disponible en la informacion | No disponible | Multiples | No disponible en la informacion | ONNX | No disponible en la informacion |
-| Coqui TTS / XTTS (referencia de TTS) | No disponible en la informacion | No disponible | Multiples | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sakhiya Laya EN | 4,5 M | Ingles | ONNX INT8, GGUF Q8_0 | Sakhiya Preview Model License v2.0 (no comercial) | Hugging Face y SDK web |
+| tiny-voca | no disponible | Ingles | no disponible | Apache 2.0 | GitHub (n4ze3m/tiny-voca) |
 
-No se dispone de datos verificados en la informacion proporcionada para comparar parametros, contexto o rendimiento con alternativas concretas; la tabla anterior solo senala categorias de referencia y marca los campos no disponibles.
+No se dispone de datos de otros modelos TTS comparables de tamano equivalente en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (`en`); no hay evidencia de soporte multilingue.
-- Al ser un modelo de 4,5 M de parametros, la calidad de prosodia y naturalidad sera inferior a la de modelos TTS de mayor tamano; no hay datos de MOS que lo confirmen.
-- Riesgo de alucinacion en TTS: no se documenta control de errores en la conversion de texto a fonemas ni en la prosodia.
-- Licencia restrictiva: permite uso comercial con atribucion obligatoria (`Voice by Sakhiya` + enlace al repositorio), pero prohibe redistribuir pesos modificados, entrenar otros modelos de voz con sus salidas o pesos, y suplantar identidades.
-- La model card no documenta sesgos por acento, genero o estilo de voz.
-- Sin benchmarks publicados: no hay forma de validar objetivamente la calidad frente a alternativas.
-- Dependencia de una implementacion externa del sintetizador fuente-filtro (`docs/laya_sf.js`) para reproducir el pipeline completo fuera del SDK web.
-- Repositorio con tamano reportado de 0,0 GB en el Hub y 0 likes; comunidad muy reducida (221 descargas), lo que implica poca validacion externa.
+- Licencia restrictiva: la Sakhiya Preview Model License v2.0 permite solo uso no comercial (personal, educativo e investigacion) con atribucion obligatoria ("Voice by Sakhiya" + enlace al repositorio). Prohibida la redistribucion de pesos modificados, el entrenamiento de otros modelos de voz con sus salidas o pesos, y la suplantacion de identidad.
+- Idioma unico: solo soporta ingles, sin capacidades multilingues.
+- Modelo muy pequeno (4,5 M de parametros): cabe esperar una naturalidad, expresividad y cobertura prosodica inferior a la de modelos TTS de mayor tamano; no se publican evaluaciones objetivas que lo cuantifiquen.
+- Riesgo de alucinacion o artefactos acusticos: al tratarse de un sintetizador source-filter entrenado con voz generada por un maestro, no se documenta su comportamiento ante entradas fuera de dominio, caracteres especiales o texto muy largo.
+- Sin datos de entrenamiento publicados: se desconoce la composicion del dataset (voces, acentos, dominios), lo que impide evaluar sesgos de acento o estilo.
+- Integracion acoplada al sintetizador: la salida del decoder requiere el sintetizador LayaSF y la tabla de fonemas de `config.json`; no es un TTS autonomo en el sentido de generar audio directo.
+- Sin benchmarks publicados: no existe evidencia cuantitativa publicada de calidad subjetiva (MOS), latencia o robustez.
+- Uso comercial no permitido: cualquier producto comercial requeriria negociar una licencia alternativa con el autor.
 
 ## Enlaces
 
@@ -92,3 +86,4 @@ No se dispone de datos verificados en la informacion proporcionada para comparar
 - Demo en vivo: https://nikithamal.github.io/Sakhiya/
 - Licencia de pesos: https://github.com/NikitHamal/Sakhiya/blob/main/LICENSE-MODELS.md
 - Guia de integracion: https://github.com/NikitHamal/Sakhiya/blob/main/INTEGRATION.md
+- Proyecto base tiny-voca: https://github.com/n4ze3m/tiny-voca

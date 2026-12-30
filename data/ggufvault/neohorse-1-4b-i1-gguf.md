@@ -2,94 +2,96 @@
 
 ## Resumen
 
-NeoHorse-1-4B-i1-GGUF es la distribucion cuantizada en formato GGUF del modelo TokenRhythm/NeoHorse-1-4B, publicada por el usuario ggufvault. Se trata de un modelo de lenguaje de 4,21 mil millones de parametros con arquitectura Qwen3_5ForCausalLM (familia qwen3_5_text), heredera de la linea Qwen/Qwen3.5-4B, orientada a generacion de texto, razonamiento, programacion, instrucciones y uso de herramientas (tool calling) en entornos agente.
+NeoHorse-1-4B-i1-GGUF es la version cuantizada en formato GGUF del modelo NeoHorse-1-4B, desarrollado por TokenRhythm y derivado a su vez de Qwen/Qwen3.5-4B. La cuantizacion la firma ggufvault bajo su perfil "i1-GGUF" con tecnicas de cuantizacion no lineal iMatrix. El modelo cuenta con 4.205.751.296 parametros (aproximadamente 4,21B) y una arquitectura Qwen3_5ForCausalLM (qwen3_5_text), con una ventana de contexto maxima de 262.144 tokens.
 
-El interes de esta publicacion reside en que ofrece pesos cuantizados con el metodo IQ4_NL e iMatrix (calibracion con matriz de importancia) para su ejecucion local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, manteniendo una ventana de contexto declarada de 262.144 tokens y una licencia Apache 2.0. El modelo incorpora la plantilla de chat ChatML de Qwen embebida en el propio GGUF, con soporte de bloques de herramientas y de etiquetas think para modos de razonamiento.
+El modelo esta orientado a generacion de texto con capacidades destacadas de razonamiento, uso de herramientas (tool calling), programacion e instrucciones conversacionales. Se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en pipelines de produccion. La relevancia actual del lanzamiento radica en que combina un contexto muy extenso (256K tokens) con un tamano compacto de 4B, permitiendo despliegues locales en hardware de consumo mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-La ficha se centra en los datos publicados por el autor de la cuantizacion y en los metadatos del Hub; el repositorio no incluye resultados de benchmarks propios ni informacion sobre datos de entrenamiento del modelo base.
+La cuantizacion se realizo con un corpus de calibracion hibrido de GGUFVault v6 que mezcla chat multi-turno, llamadas a funciones, cadenas de razonamiento matematicas y codigo, lo que busca conservar el rendimiento del modelo base en tareas agenticas tras la compresion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForCausalLM (qwen3_5_text), transformer decoder-only |
+| Arquitectura | Qwen3_5ForCausalLM (qwen3_5_text) |
 | Parametros totales | 4.205.751.296 (4,21B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | IQ4_NL con proteccion de tensores de salida/embedding en Q8_0; calibracion iMatrix (edicion i1-GGUF) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (con proteccion de tensores de salida/embedding en Q8_0) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 2,9 GB) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
+
+Otros datos relevantes: la plantilla de chat es ChatML (Qwen / Thinking-Ready), lista para `--jinja`, con tokens EOS `<|im_start|>` e `<|im_end|>`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a Qwen3_5ForCausalLM, un transformer decoder-only de la familia qwen3_5_text con 4.205.751.296 parametros. La plantilla Jinja2 embebida en el GGUF incluye referencias a tokens de vision (vision_start, image_pad, video_pad), lo que sugiere que la plantilla procede de un tronco multimodal de la familia Qwen3.5; no obstante, esta distribucion GGUF se publica como modelo de generacion de texto y no se documenta soporte efectivo de imagen o video.
+El modelo emplea la arquitectura Qwen3_5ForCausalLM, un transformer causal de la familia Qwen3.5, con 4,21B de parametros densos y una ventana de contexto de 262.144 tokens. La plantilla de chat esta preparada para "thinking" (etiquetas think) y para el formato de tool calling de Qwen con bloques `<tools>` y `<tool_call>`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las tecnicas de alineacion (RLHF, DPO u otras) empleadas en el modelo base TokenRhythm/NeoHorse-1-4B. La unica innovacion tecnica documentada en esta publicacion es la propia cuantizacion: cuantizacion no lineal compacta de tipo IQ* con iMatrix y proteccion en Q8_0 de los tensores de embedding y de salida, junto con la plantilla de chat ChatML con soporte de bloques `<tool_call>` y de etiquetas think.
+Los datos de entrenamiento del modelo base no estan disponibles en la informacion proporcionada. La cuantizacion, en cambio, si esta documentada: se genero con llama.cpp usando el perfil `sota_protect` (corpus de referencia `bartowski_v6`) y un corpus de calibracion hibrido que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El objetivo de esta mezcla estratificada es preservar el rendimiento en chat multi-turno, function/tool calling, razonamiento matematico (CoT) y fragmentos de codigo despues de la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato ChatML (Qwen).
-- Razonamiento e instruction-following, segun las etiquetas del autor (`reasoning`, `instruction-following`).
-- Generacion de codigo, segun la etiqueta `coding`.
-- Uso de herramientas y function calling: la plantilla de chat soporta la seccion `# Tools` con JSON y la emision de bloques `<tool_call>`.
-- Flujos agente y razonamiento multi-paso, segun las etiquetas `agentic` y `tool-use`.
-- Modo de razonamiento mediante etiquetas think, con plantilla "Thinking-Ready".
-- Ventana de contexto de hasta 262.144 tokens para conversaciones y documentos largos.
-- Capacidades multilingues: no disponibles en la informacion suministrada.
-- Vision, audio u otras modalidades: no disponibles para esta distribucion GGUF (la plantilla menciona tokens de imagen y video, pero no se documenta su uso).
+- Generacion de texto en modo conversacional con ChatML y soporte de "thinking" (etiquetas think).
+- Razonamiento multi-paso (chain of thought).
+- Generacion y asistencia de codigo.
+- Tool calling / function calling mediante el formato nativo de Qwen (`<tool_call>` con nombre y argumentos JSON).
+- Comportamiento agentico e instrucciones conversacionales.
+- Capacidad multimodal a nivel de plantilla (la plantilla Jinja incluye manejo de imagenes y videos), aunque las capacidades efectivas de vision del modelo base no estan confirmadas en la informacion disponible.
+- Ventana de contexto de 262.144 tokens, adecuada para documentos largos y conversaciones extensas.
+- Idiomas: no disponible.
+- No se documentan capacidades de audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 262.144 tokens de contexto, lo que permite mantener historial extenso y documentacion de producto en la misma ventana sin truncar.
-- Asistente de programacion local: con la etiqueta `coding` y el formato `<tool_call>`, puede integrarse en editores y asistentes tipo Open WebUI o Jan para generar, revisar y sugerir cambios de codigo sin salir de la maquina del desarrollador.
-- Agentes con herramientas en entornos locales: la plantilla ChatML permite declarar funciones en JSON y recibir llamadas estructuradas, adecuado para prototipos de agentes que consultan APIs o ejecutan scripts en local.
-- Procesamiento de documentos largos: la ventana de 256K tokens permite resumir, extraer entidades o responder preguntas sobre manuales, informes o codigos extensos en una sola pasada.
-- Despliegue en estaciones de trabajo sin GPU dedicada: al estar cuantizado en IQ4_NL con iMatrix (repo de 2,9 GB aproximadamente), puede ejecutarse en CPU con llama.cpp u Ollama, util para entornos de desarrollo con hardware modesto.
-- Automatizacion de tareas de razonamiento en pipelines: con soporte de etiquetas think y multi-paso, es aplicable a clasificacion, extraccion estructurada y generacion de informes dentro de flujos internos.
-- Chatbot educativo o de prototipado rapido: la licencia Apache 2.0 facilita su incorporacion en demos y productos internos sin restricciones adicionales de uso comercial.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto largo gracias a sus 262.144 tokens, ideal para hilos de soporte extensos o historicos de cliente completos.
+- Agentes con uso de herramientas: integrable en sistemas agenticos mediante tool calling nativo, con la plantilla preparada para `--jinja` en llama.cpp.
+- Asistencia de programacion local: genera y explica codigo y puede ejecutarse en Ollama o LM Studio sin depender de la nube, apropiado para entornos con requisitos de privacidad.
+- Analisis de documentos largos: el contexto de 256K permite resumir o hacer preguntas sobre contratos, informes o bases de codigo completas.
+- Prototipado de asistentes en local: con cuantizaciones IQ4_NL/IQ4_XS/IQ3_M puede correr en GPUs de consumo, util para demos y pruebas de concepto.
+- Automatizacion de tareas con razonamiento: tareas que requieren cadena de pensamiento (calculos, planificacion), beneficiadas por el corpus de calibracion con gsm8k.
+- Despliegue en entornos sin conexion: modelos GGUF compatibles con llama.cpp, Ollama, Jan y Open WebUI permiten uso offline en equipos de trabajo.
 
 ## Benchmarks y rendimiento
 
-La model card remite a una figura de evaluacion del modelo base (4B_head_fig.jpg) alojada en la pagina de TokenRhythm/NeoHorse-1-4B, pero no se proporcionan valores numericos de MMLU, HumanEval, GSM8K ni de otros benchmarks en la informacion disponible.
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks cuantificados en la informacion disponible. La model card incluye una figura de evaluacion del modelo base (`4B_head_fig.jpg`) pero los valores numericos no se detallan en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio de pesos GGUF ocupa 2,9 GB, de modo que la inferencia con IQ4_NL requiere aproximadamente entre 3 y 4 GB de memoria (pesos mas cache KV).
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para contexto moderado; para contexto de 256K completo, la cache KV puede requerir decenas de GB y no se documentan cifras concretas.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas de 6-8 GB o superiores (por ejemplo, RTX 3060, RTX 4070, RTX 4090), aunque el tamaño exacto de cache KV no esta disponible.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun el autor; el repo tambien indica `endpoints_compatible` y libreria `transformers`.
-- Latencia y throughput: no disponibles.
-- Entornos sin GPU: es posible la ejecucion en CPU mediante llama.cpp u Ollama gracias a la cuantizacion IQ4_NL; no se publican cifras de velocidad.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; para un modelo de 4,21B en cuantizacion de 3-4 bits se situaria tipicamente en un rango bajo (del orden de 2-4 GB), pero no se confirma en los datos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: los formatos GGUF (IQ4_NL, IQ4_XS, IQ3_M) y los runtimes soportados (llama.cpp, Ollama, LM Studio) indican que es desplegable en hardware de consumo, pero no se especifican modelos concretos.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (segun la model card); tambien etiquetado con `transformers` y `endpoints_compatible`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| NeoHorse-1-4B-i1-GGUF (esta ficha) | 4,21B | 262.144 tokens | Benchmarks no disponibles | Apache 2.0 | GGUF; llama.cpp, Ollama, LM Studio, Jan |
-| TokenRhythm/NeoHorse-1-4B (base) | 4,21B | no disponible en esta ficha | Figura de evaluacion en su model card, sin cifras | Apache 2.0 | Pesos originales en el Hub |
-| Qwen/Qwen3.5-4B (linea upstream) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hub de Qwen |
+| NeoHorse-1-4B-i1-GGUF | 4,21B | 262.144 | Apache 2.0 | GGUF | Cuantizado por ggufvault, derivado de Qwen3.5-4B |
+| TokenRhythm/NeoHorse-1-4B | 4,21B | 262.144 | Apache 2.0 | safetensors (base) | Modelo sin cuantizar original |
+| Qwen/Qwen3.5-4B | no disponible | no disponible | no disponible | no disponible | Linea ascendente original |
 
-No se documentan otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se publica informacion sobre sesgos del modelo base ni de la cuantizacion.
-- Riesgo de alucinacion: no se cuantifica; como modelo de 4,21B orientado a razonamiento y uso de herramientas, debe validarse la salida en tareas criticas.
-- Limitaciones de contexto o idioma: no se proporciona lista de idiomas soportados; el contexto maximo declarado es de 262.144 tokens, pero el rendimiento efectivo a esa longitud no esta documentado.
-- La cuantizacion IQ4_NL introduce perdida de precision frente a los pesos originales; conviene evaluar la degradacion en tareas sensibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial; deben respetarse los terminos de la licencia del modelo base TokenRhythm/NeoHorse-1-4B y de su linea upstream Qwen/Qwen3.5-4B.
-- La model card cita la linea Qwen/Qwen3.5-4B como origen upstream; conviene verificar la cadena de licencias antes de su redistribucion.
-- El repo registra 0 descargas y 0 likes en el momento de la consulta: es una publicacion reciente sin validacion comunitaria documentada.
-- La plantilla de chat menciona tokens de vision (imagen y video); si se utiliza en entornos con plantillas estandar, conviene comprobar que no se habilitan rutas multimodales no soportadas por esta distribucion de texto.
+- La cuantizacion introduce perdida de precision frente al modelo base; conviene validar la calidad en la tarea concreta antes de produccion.
+- Riesgo de alucinacion inherente a modelos de 4B, especialmente en contextos muy largos.
+- Idiomas soportados no documentados: no se garantiza cobertura multilingue, particularmente en castellano.
+- Aunque la plantilla Jinja contempla imagenes y videos, las capacidades multimodales efectivas no estan confirmadas; podria tratarse solo de compatibilidad de formato.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribucion y verificar si el modelo base impone terminos adicionales.
+- Etiquetas de razonamiento (etiquetas think): revisar como se comporta el modelo en modo sin "thinking" y si requiere configuracion especifica en llama.cpp/Ollama.
+- La cuantizacion IQ3_M reduce aun mas la precision: usar IQ4_XS o IQ4_NL cuando la calidad importe.
 
 ## Enlaces
 
-- Repo Hugging Face: https://huggingface.co/ggufvault/NeoHorse-1-4B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/NeoHorse-1-4B-i1-GGUF
+- Autor de la cuantizacion: https://huggingface.co/ggufvault
+- Calibration corpus: https://huggingface.co/datasets/ggufvault/brand-assets
 - Modelo base: https://huggingface.co/TokenRhythm/NeoHorse-1-4B
-- Linea upstream citada: https://huggingface.co/Qwen/Qwen3.5-4B
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Linea ascendente: https://huggingface.co/Qwen/Qwen3.5-4B
+
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Figura de evaluacion del base: https://huggingface.co/TokenRhythm/NeoHorse-1-4B/resolve/main/4B_head_fig.jpg
+- Dataset OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Dataset Python Code Instructions: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

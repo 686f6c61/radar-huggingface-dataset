@@ -34,8 +34,8 @@
     "conversational",
     "pl",
     "en",
-    "base_model:SlayerLab/Wrobel-Cwir-2.5B-v0.5",
-    "base_model:finetune:SlayerLab/Wrobel-Cwir-2.5B-v0.5",
+    "base_model:FabrykaAI/Wrobel-Cwir-2.5B-v0.5",
+    "base_model:finetune:FabrykaAI/Wrobel-Cwir-2.5B-v0.5",
     "license:other",
     "endpoints_compatible",
     "region:us"
@@ -58,8 +58,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Wrobel-Cwir-2.5B-v0.5b",
+  "renamed_at": "2026-12-30T06:30:12.803Z",
   "benchmarks": [],
   "sources": []
 }

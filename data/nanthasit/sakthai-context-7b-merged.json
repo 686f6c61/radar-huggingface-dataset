@@ -5,7 +5,7 @@
   "author": "Nanthasit",
   "url": "https://huggingface.co/Nanthasit/sakthai-context-7b-merged",
   "created_at": "2026-07-06T09:37:05.000Z",
-  "updated_at": "2026-12-29T04:53:22.000Z",
+  "updated_at": "2026-12-29T16:43:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5713,
+  "downloads_30d": 5755,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",

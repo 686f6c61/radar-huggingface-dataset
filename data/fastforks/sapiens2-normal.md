@@ -2,111 +2,102 @@
 
 ## Resumen
 
-Sapiens2-normal es un modelo de estimación de normales de superficie para personas, desarrollado por Meta (el repositorio `fastforks/sapiens2-normal` es un contenedor de terceros que no aloja pesos, sino que descarga los pesos originales de Meta y los verifica por SHA-256). El modelo toma una imagen RGB de una persona y devuelve un mapa de normales de superficie en el marco de cámara (x derecha, y abajo, z hacia delante), es decir, la orientación tridimensional de cada punto de la superficie visible. Es la variante "normals" de la familia Sapiens2, que también incluye modelos de profundidad, segmentación y otras tareas de análisis del cuerpo humano.
+Sapiens2 normals es un modelo de estimacion de normales de superficie para personas, desarrollado por Meta (2026) y empaquetado para su uso en el ecosistema `fastforks` por el autor `fastforks`. Se trata de un ViT (Vision Transformer) con RoPE, grouped-query attention y SwiGLU, preentrenado sobre 1.000 millones de imagenes humanas y ajustado con una cabeza de upsampling PixelShuffle sobre personas renderizadas. El modelo toma una imagen RGB y devuelve un mapa de normales de superficie en el encuadre de camara.
 
-La arquitectura es un Vision Transformer (ViT) con RoPE (rotary position embeddings), atención de consultas agrupadas (grouped-query attention) y activación SwiGLU, preentrenado sobre 1.000 millones de imágenes de personas (dataset interno Humans-1B) y afinado con una cabeza de upsampling PixelShuffle sobre personas renderizadas. Se ofrece en dos tamaños: 0,4B y 1B de parámetros. La entrada recomendada es de 1024x768 (manteniendo relación de aspecto con padding), y la salida de normales se genera a la resolución de la imagen de entrada.
+La relevancia practica del modelo reside en su especializacion: no es un estimador de profundidad generico, sino un modelo entrenado especificamente sobre cuerpos humanos para producir normales de superficie coherentes con la anatomia, lo que resulta util en pipelines de reconstruccion 3D, avatares, vision por computador y analisis de postura. Se distribuye en dos variantes de distinto tamano (0.4b y 1b parametros) y admite resoluciones de entrada y salida flexibles.
 
-El modelo resulta relevante para pipelines de reconstrucción 3D de personas, captura de movimiento, avatares digitales y análisis de forma corporal, donde la estimación de normales complementa a la profundidad. Su licencia es personalizada (Sapiens2 License de Meta), con restricciones de uso y uso comercial calificado como "poco claro" por el propio contenedor de fastforks, que recomienda tratarlo como no comercial.
+Este repositorio de `fastforks` no contiene pesos: es una model card que descarga los pesos originales de Meta y los verifica mediante SHA-256. El modelo base es `facebook/sapiens2-normal-0.4b`, con una variante de 1b disponible en el mismo ecosistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) con RoPE, grouped-query attention y SwiGLU; cabeza de upsampling PixelShuffle |
-| Parametros totales | 0,4B y 1B (dos variantes) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, sin contexto textual) |
-| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); no se documentan otras |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
-| Licencia | Sapiens2 License (custom, Meta); uso comercial restringido, redistribución con licencia |
-| Formato de pesos | safetensors (pesos originales de Meta, no alojados en el repo) |
-| Entrada | imagen RGB, cualquier H x W >= 1, redimensionada o con padding internamente; probado hasta 3000x4000 |
-| Salida | normales de superficie `[B, H, W, 3]` (vectores unitarios, marco de cámara) |
-| Tarea | depth / normals (pipeline: depth-estimation) |
-| Backends | `portable`, `kernels` (kernels CUDA propios) |
-| Modelo base | facebook/sapiens2-normal-0.4b, facebook/sapiens2-normal-1b |
+| Arquitectura | ViT (Vision Transformer) con RoPE, grouped-query attention y SwiGLU, cabeza de upsampling PixelShuffle |
+| Parametros totales | 0.4b (variante `sapiens2-normal-0.4b`) y 1b (variante `sapiens2-normal-1b`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; admite entradas H x W >= 1, redimensionadas o con padding interno) |
+| Tipos de cuantizacion | no disponible; los benchmarks se reportan en fp16 y fp32 |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | other: Sapiens2 License (custom de Meta); uso comercial permitido con restricciones |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ViT con RoPE para codificar la posición espacial, atención de consultas agrupadas (que reduce el coste de memoria de las cabezas de atención) y SwiGLU como función de activación en el bloque feed-forward. Sobre el tronco del ViT se añade una cabeza de upsampling basada en PixelShuffle que reconstruye el mapa de normales a la resolución de la imagen de entrada. El preentrenamiento se realizó sobre Humans-1B, un dataset interno de Meta con 1.000 millones de imágenes de personas que no se ha publicado. El afinamiento para la tarea de normales se hizo sobre personas renderizadas, usando los escaneos de MetaSim y RenderPeople (tampoco publicados).
+El modelo es un Vision Transformer con mejoras arquitectonicas propias de los transformers modernos: positional encoding rotacional (RoPE), grouped-query attention y activaciones SwiGLU. La cabeza de salida emplea upsampling mediante PixelShuffle para producir mapas de normales a la resolucion de la imagen de entrada (con relacion de aspecto mantenida y padding interno). La entrada se procesa a 1024 x 768 y la salida se genera al tamano de la imagen.
 
-No se documentan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo etapas de RLHF o DPO (poco habituales en modelos de visión de este tipo). La innovación técnica destacable es la combinación de RoPE con atención de consultas agrupadas en un ViT de escala 0,4B-1B, junto con la cabeza PixelShuffle para salida densa a resolución completa, y la disponibilidad de kernels CUDA optimizados (`kernels`) que aceleran la inferencia frente al backend `portable`.
+El preentrenamiento se realizo sobre Humans-1B, un dataset interno de Meta con 1.000 millones de imagenes de personas que no ha sido publicado. El ajuste fino para la tarea de normales se llevo a cabo sobre personas renderizadas, empleando MetaSim y escaneos de RenderPeople (tambien no publicados). No se documenta en la informacion disponible el uso de RLHF, DPO u otras tecnicas de alineacion, ni el numero exacto de tokens o imagenes empleadas en el ajuste fino. La salida son normales de superficie en formato `[B, H, W, 3]` como vectores unitarios en el encuadre de camara (x derecha, y abajo, z hacia delante).
 
 ## Capacidades
 
-- Estimación de normales de superficie de personas a partir de una única imagen RGB.
-- Salida de vectores unitarios en el marco de cámara (x derecha, y abajo, z hacia delante), aptos para integración en pipelines de reconstrucción 3D.
-- Procesamiento de imágenes de alta resolución (probado hasta 3000x4000) con gestión interna de redimensionado y padding.
-- Dos tamaños de modelo (0,4B y 1B) para equilibrar precisión y coste computacional.
-- Backends `portable` y `kernels` para despliegue en GPU CUDA.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo puramente visual).
-- No tiene capacidades multilingües ni de generación de texto.
-- No incluye modo "thinking", visión adicional más allá de la entrada RGB, ni audio.
+- Estimacion de normales de superficie de personas a partir de una imagen RGB.
+- Salida de normales como vectores unitarios en el encuadre de camara, con resolucion igual a la de la imagen de entrada.
+- Soporte de entradas de cualquier resolucion H x W >= 1, con redimensionado o padding interno que preserva la relacion de aspecto.
+- Dos backends de ejecucion: `portable` (PyTorch) y `kernels` (kernel optimizados de `fastforks`).
+- Aceleracion opcional mediante `torch.compile` y TensorRT.
+- No es un modelo de generacion de texto, razonamiento, codigo ni tool calling; no dispone de modo de pensamiento ni de capacidades multimodales mas alla de la imagen de entrada.
 
 ## Casos de uso
 
-- Reconstrucción 3D de personas: las normales de superficie alimentan algoritmos de integración de normales (por ejemplo, Poisson) para reconstruir la geometría de la persona a partir de una sola foto, útil en escaneo corporal sin hardware especializado.
-- Avatares digitales y telepresencia: generar la orientación superficial del cuerpo para animar avatares en tiempo real a partir de vídeo monocámara, aprovechando la salida densa a resolución de imagen.
-- Captura de movimiento sin marcadores: combinar las normales con la profundidad de la familia Sapiens2 para estimar la pose y la forma del cuerpo en aplicaciones de animación y VFX.
-- Análisis de forma corporal en investigación clínica o ergonómica: medir orientaciones superficiales para estudiar postura y morfología, con la cautela de que el uso comercial está restringido.
-- Preprocesado para modelos de prueba virtual de ropa: las normales permiten estimar cómo se asienta una prenda sobre el cuerpo en aplicaciones de comercio electrónico (sujeto a la licencia).
-- Aumento de datos sintéticos: generar normales de personas renderizadas para entrenar otros modelos de visión (segmentación, profundidad) en pipelines de investigación.
-- Integración en herramientas de edición 3D: exportar el mapa de normales como textura para su uso en Blender u otros entornos de modelado.
+- Reconstruccion 3D de cuerpos humanos: las normales de superficie son la entrada natural de pipelines de fotogrametria o generacion de mallas; el modelo proporciona normales coherentes con la anatomia de personas sin necesidad de escaneos dedicados.
+- Creacion de avatares digitales: a partir de una unica imagen de una persona, se obtiene el mapa de normales necesario para inferir deformaciones de superficie y vestuario en entornos de realidad virtual o produccion de contenido.
+- Analisis de postura y movimiento: las normales permiten estimar la orientacion local de la piel y las superficies, util en seguimiento de movimiento, rehabilitacion y deporte.
+- Vision por computador en produccion: el backend `kernels` reduce a una fraccion el tiempo de inferencia (78 ms en 0.4b a 2048x1536) y el consumo de memoria (1,3 GiB), lo que lo hace viable en servidores con GPU modestas para procesamiento por lotes.
+- Mejora de renderizado y efectos visuales: las normales generadas se pueden usar como mapas de opacidad y relieve en composicion de imagenes sobre personas, evitando iluminacion plana en postproduccion.
+- Datos sinteticos de entrenamiento: el modelo permite anotar automaticamente datasets de imagenes de personas con normales de superficie, acelerando el entrenamiento de otros modelos de vision.
+- Aplicaciones de moda y comercio: estimacion de la forma superficial del cuerpo a partir de imagenes de catalogo para probadores virtuales y analisis de ajuste de prendas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (tipo MMLU, HumanEval o métricas de normales como ángulo medio de error) en la información disponible. Sí se documentan métricas de velocidad y memoria en una RTX 5060 Ti de 16 GB:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que el modelo es de vision y no de lenguaje. La informacion proporcionada incluye mediciones de velocidad y memoria en la RTX 5060 Ti de 16 GB:
 
-| Modelo | Entrada | Tiempo (ms) kernels | Memoria pico (MiB, alloc/reserved) |
-|---|---|---|---|
-| sapiens2-normal-0.4b | 2048x1536 (sintético) | 137 | 1422 / 1560 |
-| sapiens2-normal-1b | 2048x1536 (sintético) | 327 | 3494 / 3626 |
-| sapiens2-normal-0.4b | 2048x1536 (COCO, portable) | 159 | 1432 / 1900 |
-| sapiens2-normal-1b | 2048x1536 (COCO, portable) | 374 | 3504 / 4156 |
+| Modelo | Entrada | Tiempo portable (ms) | Tiempo kernels (ms) | Memoria pico portable (MiB asignada / reservada) | Memoria pico kernels (MiB asignada / reservada) |
+|---|---|---|---|---|---|
+| `sapiens2-normal-0.4b` | 2048x1536 | 153 | 78,0 | 1518 / 1700 | 1297 / 1520 |
+| `sapiens2-normal-1b` | 2048x1536 | 371 | 191 | 3590 / 3784 | 3370 / 3586 |
+| `sapiens2-normal-0.4b` | 1024x768 | 152 | 77,2 | 1491 / 1620 | 1270 / 1460 |
+| `sapiens2-normal-1b` | 1024x768 | 370 | 189 | 3563 / 3704 | no disponible |
 
-| Modelo | Carga (s) portable | Primera llamada (s) portable |
-|---|---|---|
-| sapiens2-normal-0.4b | 0,65 | 0,31 |
-| sapiens2-normal-1b | 1,29 | 0,48 |
+Aceleracion de `kernels` frente a `portable`: 2,0x en 0.4b y 1,9x en 1b. `torch.compile` reduce a 127 ms (0.4b) y 318 ms (1b) en 1024x768. TensorRT en fp16 ofrece 280 ms (0.4b) y 394 ms (1b), con un coste de preparacion de 65,7 s y 120 s respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0,4B en fp16 ocupa aproximadamente 1,4-1,9 GiB de memoria pico a 2048x1536; 1B ocupa aproximadamente 3,5-4,2 GiB en las mismas condiciones.
-- Probado en una RTX 5060 Ti de 16 GB; cabe holgadamente en GPU de consumo con 8 GB o más para la variante 0,4B, y con 6-8 GB para la 1B a resoluciones moderadas.
-- GPU recomendadas: RTX 4090, RTX 3090, RTX 5060 Ti, A100 y H100 para lotes grandes o alta resolución; cualquier GPU CUDA con suficiente VRAM sirve para inferencia individual.
-- Despliegue: el paquete `fastforks` (con backends `portable` y `kernels`), PyTorch, y soporte de `torch.compile` y TensorRT documentado en la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
-- Latencia: entre 137 y 374 ms por imagen a 2048x1536 según variante y backend; la primera llamada ronda 0,2-0,5 s tras la carga.
-- Memoria en carga: 0,65-1,29 s con backend portable; el backend `kernels` para la variante 1B muestra una carga inicial de 40,73 s (compilación de kernels).
+- `sapiens2-normal-0.4b`: pico de 1,5 GiB asignados (1,9 GiB reservados) a 2048x1536 y fp16; cabe en cualquier GPU consumer con 4 GB o mas.
+- `sapiens2-normal-1b`: pico de 3,5 GiB asignados (4,0 GiB reservados) a 2048x1536 y fp16; cabe en GPU consumer de 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 5060 Ti).
+- GPU recomendadas: RTX 5060 Ti 16 GB (mediciones oficiales); se espera funcionamiento correcto en A100, H100 y RTX 4090 sin problemas de memoria.
+- Despliegue: PyTorch con backend `portable`, backend `kernels` de `fastforks`, `torch.compile` y TensorRT. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo autorregresivo.
+- Latencia y throughput: 78 ms (0.4b) y 191 ms (1b) por imagen a 2048x1536 con `kernels`; primera llamada de 0,16-0,26 s. La carga del modelo tarda entre 0,43 y 2,28 s segun backend y variante.
+- Memoria de inicio: hasta 3000x4000 la variante 0.4b alcanza 1,5 GiB asignados y 1,9 GiB reservados; la 1b, 3,5 GiB asignados y 4,0 GiB reservados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sapiens2-normal-0.4b / 1b | 0,4B / 1B | Normales de superficie de personas | Imagen hasta 3000x4000 | Sapiens2 License (restrictiva) | Pesos en HF (facebook) |
-| Sapiens2 depth (misma familia) | 0,4B / 1B | Profundidad | Imagen | Sapiens2 License | Pesos en HF |
-| Depth Pro (Apple) | no disponible | Profundidad monocular métrica | Imagen | no disponible | Pesos en HF |
-| Depth Anything V2 | no disponible | Profundidad monocular relativa | Imagen | no disponible | Pesos en HF |
+| Modelo | Parametros | Tarea | Resolucion de entrada | Licencia | Uso comercial | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `fastforks/sapiens2-normal` (este) | 0.4b / 1b | Normales de superficie de personas | H x W >= 1 (probado hasta 3000x4000) | Sapiens2 License (custom Meta) | Permitido con restricciones | Pesos en `facebook/sapiens2-normal-0.4b` y `-1b` |
+| `depth-anything` / `da3mono-large` | no disponible | Profundidad monoculo | no disponible | no disponible | no disponible | Referenciado como `depth` en la card de fastforks |
+| `depth-pro` | no disponible | Profundidad monoculo con estimacion de camara | no disponible | no disponible | no disponible | Referenciado como `depth` en la card de fastforks |
+| `MoGe` | no disponible | Profundidad y geometria monoculo | no disponible | no disponible | no disponible | Referenciado como `depth` en la card de fastforks |
 
-La comparación directa con modelos de normales de propósito general no está disponible en la información proporcionada. Frente a los modelos de profundidad, Sapiens2-normal se especializa en personas y devuelve orientación superficial en lugar de distancia, por lo que son complementarios más que sustitutos.
+La comparativa con modelos de profundidad no es directa: Sapiens2 normals produce normales de superficie especializadas en personas, mientras que los modelos de la tabla producen mapas de profundidad generica. No se dispone de otros modelos de normales de superficie de personas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado específicamente sobre personas: el rendimiento en escenas sin personas o con objetos no humanos no está documentado y probablemente sea deficiente.
-- Riesgo de alucinación geométrica en oclusiones, ropa holgada o iluminación extrema, habitual en modelos de normales monoculares.
-- Sesgos potenciales derivados del dataset Humans-1B (composición no publicada), que pueden afectar a la precisión según demografía, complexión o vestimenta.
-- Licencia Sapiens2 License de Meta: permite uso comercial con restricciones (prohibido vigilancia, identificación biométrica, deepfakes, inferencia de atributos sensibles y uso militar); la redistribución debe incluir la licencia. El contenedor de fastforks califica el uso comercial como "poco claro (tratar como no)".
-- Los pesos no se alojan en el repositorio de fastforks: se descargan de los repos de Meta y se verifican por SHA-256, lo que introduce dependencia de la disponibilidad de esos repos.
-- El modelo solo devuelve normales; para obtener profundidad métrica hay que usar las variantes de profundidad de la familia.
-- No dispone de contexto textual ni capacidades lingüísticas, por lo que no puede integrarse en flujos de razonamiento o agentes sin un modelo adicional.
-- La carga inicial del backend `kernels` en la variante 1B (40,73 s) puede ser problemática en entornos con arranque en frío frecuente.
+- Licencia Sapiens2 (custom de Meta): el uso comercial esta permitido pero sujeto a restricciones explicitas (prohibicion de vigilancia, identificacion biometrica, deepfakes, inferencia de atributos sensibles y uso militar). La redistribucion debe incluir la licencia.
+- La card de `fastforks` califica el uso comercial de los pesos como "unclear (treat as no)", en contradiccion parcial con la nota de licencia; conviene revisar la licencia original antes de cualquier uso comercial.
+- Los datos de entrenamiento (Humans-1B, MetaSim, RenderPeople) no son publicos, lo que impide auditar la composicion del dataset y sus posibles sesgos.
+- El modelo esta especializado en personas: su rendimiento fuera de ese dominio (paisajes, objetos, animales) no esta documentado y previsiblemente sera inferior al de modelos de profundidad genericos.
+- No se documentan sesgos demograficos, pero el preentrenamiento sobre 1.000 millones de imagenes humanas internas puede heredar sesgos de representacion no cuantificados.
+- El modelo genera normales, no profundidad metric: no proporciona escala absoluta en metros y no debe usarse como sustituto de un sensor de profundidad calibrado.
+- La variante experimental (`tier: experimental`) sugiere que la API y los pesos pueden cambiar sin garantia de estabilidad.
+- El repositorio de `fastforks` no aloja los pesos: la disponibilidad depende de los enlaces a los repositorios originales de Meta y de que los SHA-256 sigan coincidiendo.
+- No se documenta el comportamiento con imagenes que contengan varias personas, oclusiones severas o condiciones de iluminacion extremas.
 
 ## Enlaces
 
-- Repositorio del contenedor: https://huggingface.co/fastforks/sapiens2-normal
-- Pesos originales 0.4B: https://huggingface.co/facebook/sapiens2-normal-0.4b
-- Pesos originales 1B: https://huggingface.co/facebook/sapiens2-normal-1b
-- Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels: https://huggingface.co/fastforks/kernels
-- Código original de Meta: https://github.com/facebookresearch/sapiens2 (commit `7e5bae88456a`)
-- Licencia Sapiens2: https://github.com/facebookresearch/sapiens2/blob/main/LICENSE.md
-- Ficha de licencia del modelo base: https://huggingface.co/facebook/sapiens2-normal-0.4b/blob/52886591372f049acd4d59ae6d0a792ae1a61ac5/README.md
+- Hugging Face (este repositorio): https://huggingface.co/fastforks/sapiens2-normal
+- Pesos originales 0.4b: https://huggingface.co/facebook/sapiens2-normal-0.4b
+- Pesos originales 1b: https://huggingface.co/facebook/sapiens2-normal-1b
+- Codigo de fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Codigo original de Sapiens2: https://github.com/facebookresearch/sapiens2
+- Licencia de Sapiens2: https://github.com/facebookresearch/sapiens2/blob/main/LICENSE.md
+- Model card original (0.4b): https://huggingface.co/facebook/sapiens2-normal-0.4b/blob/52886591372f049acd4d59ae6d0a792ae1a61ac5/README.md

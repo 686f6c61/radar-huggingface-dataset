@@ -1,92 +1,80 @@
 # data-archetype/dflow_2b
 
 ## Resumen
+dflow_2b es un modelo indie de generacion de imagenes a partir de texto (text-to-image) desarrollado por data-archetype, entrenado desde cero en una unica GPU y con entrenamiento centrado mayoritariamente en fotografias y arte clasico. El modelo se distribuye como un paquete completo que incluye los pesos del denoiser (2.133.866.592 parametros), el codigo de inferencia en Python, nodos para ComfyUI y flujos de trabajo de ejemplo.
 
-dflow_2b es un modelo indie de generación de imágenes a partir de texto (text-to-image) desarrollado por data-archetype, entrenado desde cero en una única GPU y especializado principalmente en fotografías y arte clásico. Emplea una arquitectura de flow matching con un denoiser de aproximadamente 2.133 millones de parámetros, y utiliza como codificador de texto una porción de T5Gemma 2 270M de Google.
+A diferencia de los grandes modelos de difusion comerciales, dflow_2b emplea una formulacion de flow matching sobre un denoiser de 2B parametros, con un codificador de texto basado en google/t5gemma-2-270m-270m. Acepta tanto leyendas de texto ordinarias como leyendas con disposicion en JSON (formato cercano al de MOSS-Image), lo que permite controlar la composicion espacial de la imagen. Se publica bajo licencia Apache 2.0 y es relevante ahora por su enfoque de entrenamiento accesible (una sola GPU) y por su integracion directa en ComfyUI, lo que facilita su uso en flujos de trabajo de generacion de imagenes en produccion.
 
-El modelo acepta tanto leyendas convencionales como leyendas de disposición en formato JSON, con un formato cercano al de MOSS-Image (los layouts de MOSS-Image se convierten internamente). El paquete incluye los pesos, el código de inferencia `dflow`, nodos de ComfyUI, workflows de ejemplo y código de referencia para fine-tuning y LoRA.
+El autoencoder utilizado (dinac3_96) es propio del autor y se descarga automaticamente en el primer uso. Los pesos del codificador de texto se rigen por los Gemma Terms of Use, mientras que el resto del modelo se publica bajo Apache 2.0.
 
-Su relevancia radica en ser un modelo de difusión/flow matching de tamaño contenido (2B) con licencia Apache 2.0, ejecutable en GPUs de consumo (unos 9 GB de VRAM en bfloat16) y con soporte nativo para ComfyUI, lo que facilita su integración en flujos de trabajo de generación de imágenes en local.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Flow matching con denoiser de 2B (detalles en el informe técnico) |
-| Parámetros totales | 2.133.866.592 |
-| Parámetros activos | no disponible |
+| Arquitectura | Denoiser de flow matching (text-to-image) con codificador de texto T5Gemma 2 270M; autoencoder propio dinac3_96 |
+| Parametros totales | 2.133.866.592 (denoiser) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | int8 (pesos de los bloques de imagen en `model_int8.safetensors`); bfloat16 |
+| Tipos de cuantizacion | bfloat16 por defecto; int8 opcional para los bloques de imagen (model_int8.safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (el codificador de texto T5Gemma 2 270M se distribuye bajo Gemma Terms of Use) |
+| Licencia | Apache 2.0 (pesos del codificador de texto bajo Gemma Terms of Use) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+dflow_2b es un modelo de generacion de imagenes mediante flow matching, con un denoiser de 2,13 mil millones de parametros. El codificador de texto es la parte utilizada de google/t5gemma-2-270m-270m, un modelo de la familia T5Gemma de 270M parametros. El autoencoder (dinac3_96) es propiedad del autor del modelo y se descarga de forma automatica en el primer uso. Para el entrenamiento se dispone de codigo de referencia para ajuste fino y LoRAs incluido en el paquete `dflow/`.
 
-El modelo se basa en flow matching, con un denoiser de 2B parámetros entrenado desde cero en una única GPU. El codificador de texto es una parte de T5Gemma 2 270M de Google, incluida en el repositorio bajo los Gemma Terms of Use. El autoencoder, denominado dinac3_96, es propio del autor y se descarga automáticamente en el primer uso.
-
-El entrenamiento se realizó principalmente sobre fotografías y arte clásico. No se dispone de datos concretos sobre el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El informe técnico del repositorio cubre la arquitectura y el entrenamiento en detalle. La generación se compila con `torch.compile`, lo que añade entre 30 y 45 segundos a la primera imagen.
+El modelo se entreno desde cero en una unica GPU, principalmente con fotografias y arte clasico. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion exacta del dataset ni de si se aplico RLHF o DPO. El informe tecnico referenciado por el autor (TECHNICAL_REPORT.md) cubre la arquitectura y el entrenamiento, pero su contenido no esta disponible en los datos proporcionados. Una caracteristica tecnica destacable es la aceptacion de leyendas de disposicion en JSON (formato cercano a MOSS-Image, con conversion interna de layouts de MOSS-Image), lo que permite un control estructurado de la composicion. La generacion se compila con `torch.compile`, lo que anade entre 30 y 45 segundos a la primera imagen.
 
 ## Capacidades
-
-- Generación de imágenes a partir de texto (text-to-image) con leyendas convencionales.
-- Generación condicionada por leyendas de disposición en formato JSON, con un formato cercano al de MOSS-Image (conversión interna de layouts de MOSS-Image).
-- Especialización en fotografías y arte clásico.
-- Soporte de inferencia en int8 opcional para los bloques de imagen.
-- Integración con ComfyUI mediante nodos personalizados y workflows de ejemplo incluidos en el navegador de plantillas de ComfyUI.
-- Paquete Python de inferencia (`dflow`) con API `DFlowPipeline`.
-- Código de referencia para fine-tuning y LoRA.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni otros idiomas.
+- Generacion de imagenes a partir de texto en formato de leyenda ordinaria.
+- Generacion controlada por disposicion mediante leyendas JSON (formato tipo MOSS-Image), con conversion interna de layouts de MOSS-Image.
+- Estilo orientado a fotografia y arte clasico, segun el entrenamiento declarado.
+- Inferencia en precision bfloat16 e inferencia int8 opcional para los bloques de imagen.
+- Integracion con ComfyUI mediante nodos personalizados y flujos de trabajo de ejemplo incluidos en el repositorio.
+- Paquete de inferencia en Python (`dflow`) con opciones de generacion configurables (GenerationSettings).
+- Codigo de referencia para ajuste fino y entrenamiento de LoRAs.
+- Soporte de muestreadores estocasticos (con correccion del inyector de ruido en la version 1.12).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso, dado que es un modelo de generacion de imagenes.
 
 ## Casos de uso
-
-- Generación de fotografías sintéticas en local: el modelo está especializado en fotografía y puede ejecutarse en una GPU de consumo con unos 9 GB de VRAM, lo que permite generar retratos, paisajes o escenas de calle sin depender de servicios en la nube.
-- Diseño de carteles y composiciones con layout: gracias al soporte de leyendas JSON, se pueden especificar disposiciones de elementos (por ejemplo, un cartel de festival de jazz) y generar la imagen respetando esa estructura.
-- Creación de arte clásico y pintura: el entrenamiento sobre arte clásico permite generar paisajes al óleo u obras de estilo pictórico a partir de descripciones textuales.
-- Flujos de trabajo en ComfyUI: los nodos y workflows incluidos permiten integrar el modelo en pipelines visuales existentes, arrastrando imágenes de la galería para recuperar el workflow que las generó.
-- Fine-tuning y personalización con LoRA: el código de entrenamiento de referencia incluido facilita adaptar el modelo a estilos o dominios concretos con recursos limitados.
-- Prototipado rápido de conceptos visuales: con unos 13 segundos por imagen de 832×1216 en una RTX 4090 tras la compilación inicial, es adecuado para iterar sobre ideas visuales en sesiones de diseño.
-- Inferencia en Apple Silicon: en un Mac con Apple Silicon y 16 GB o más de memoria, el modelo puede ejecutarse (una imagen de 832×1216 tarda unos minutos en un M5), lo que permite usarlo sin GPU NVIDIA.
+- Generacion de imagenes fotorrealistas para prototipado rapido: con leyendas de texto ordinarias se pueden crear imagenes de prueba para maquetas o presentaciones, aprovechando que la inferencia en una RTX 4090 tarda unos 13 segundos por imagen de 832x1216.
+- Control de composicion en diseno grafico: mediante leyendas JSON de disposicion (formato MOSS-Image) se puede especificar la ubicacion de elementos, lo que resulta util para carteles o composiciones donde importa la posicion de texto e imagenes.
+- Produccion artistico en ComfyUI: el repositorio funciona como carpeta de nodos personalizados; se descarga en `custom_nodes`, se instalan los requisitos y se carga el flujo `dflow_2b/example_workflows/dflow_default.json` para integrar el modelo en pipelines visuales.
+- Ajuste fino y personalizacion con LoRAs: el paquete incluye codigo de referencia de entrenamiento, lo que permite adaptar el modelo a estilos o dominios concretos con recursos moderados (el modelo se entreno en una sola GPU).
+- Creacion de fondos y arte clasico para aplicaciones: al estar entrenado mayoritariamente en fotografias y arte clasico, es adecuado para generar fondos, paisajes o retratos en estilo tradicional (la galeria muestra ejemplos de paisajes al oleo, retratos de estudio y paisajes con cielos).
+- Despliegue local en equipos Apple Silicon: en un Mac con Apple Silicon (PyTorch 2.14 o posterior y 16 GB de memoria o mas) se puede generar una imagen de 832x1216 en unos minutos (por ejemplo, en un M5), lo que permite uso sin GPU NVIDIA.
+- Generacion de imagenes en pipelines de investigacion: el codigo en Python (`DFlowPipeline`) permite integrar el modelo en scripts para experimentacion con flow matching y comparativas de muestreo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: unos 9 GB libres en bfloat16 para inferencia en GPU NVIDIA.
-- GPU recomendadas: NVIDIA con soporte de bfloat16; se cita una RTX 4090 con unos 13 segundos por imagen de 832×1216 tras la compilación inicial (30-45 segundos adicionales la primera vez por `torch.compile`).
-- Cabe en GPU de consumo: sí, con aproximadamente 9 GB de VRAM; existe además una variante int8 opcional de los bloques de imagen.
-- Apple Silicon: Mac con PyTorch 2.14 o posterior y 16 GB de memoria o más; una imagen de 832×1216 tarda unos minutos en un M5.
-- Opciones de despliegue: paquete Python `dflow` (PyTorch 2.13 con CUDA, Python 3.12 o posterior), nodos de ComfyUI; en Windows la compilación en GPU NVIDIA requiere el paquete `triton-windows`.
-- Latencia y throughput: aproximadamente 13 segundos por imagen de 832×1216 en RTX 4090 tras la compilación inicial; el primer uso añade 30-45 segundos de compilación.
+- VRAM estimada para inferencia: aproximadamente 9 GB de VRAM libre para inferencia en bfloat16 en una GPU NVIDIA con soporte de bfloat16. La inferencia int8 opcional reduce los requisitos para los bloques de imagen.
+- GPU recomendadas: NVIDIA con soporte de bfloat16 (la informacion cita una RTX 4090 con unos 13 segundos por imagen de 832x1216 tras compilacion inicial). No se detallan recomendaciones para A100 o H100.
+- Cabe en GPU de consumo: si, en el rango de las GPU NVIDIA de gama alta con unos 9 GB de VRAM libre; tambien en Apple Silicon con 16 GB de memoria o mas (una imagen de 832x1216 tarda unos minutos en un M5).
+- Opciones de despliegue: paquete Python `dflow` (DFlowPipeline), nodos para ComfyUI y flujos de ejemplo. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion/flow matching).
+- Latencia y throughput estimados: primera imagen con 30 a 45 segundos adicionales por compilacion con `torch.compile`; despues, unos 13 segundos por imagen de 832x1216 en una RTX 4090. En Windows, la compilacion en GPU NVIDIA requiere el paquete `triton-windows`. Requisitos de software: Python 3.12 o posterior y PyTorch 2.13 con CUDA (o PyTorch 2.14 en Apple Silicon).
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia estructural, el modelo utiliza T5Gemma 2 270M (Google) como codificador de texto y toma el formato de layouts de MOSS-Image como referencia, pero no se ofrecen cifras comparativas de rendimiento, tamaño o licencia frente a alternativas.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| dflow_2b | 2.133.866.592 | no disponible | Apache 2.0 | Hugging Face (data-archetype/dflow_2b) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de datos de modelos comparables (parametros, contexto, rendimiento, licencia y disponibilidad de alternativas de la misma categoria). Por tanto, la comparativa se considera no disponible.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles en la información proporcionada; el entrenamiento se centró en fotografías y arte clásico, lo que puede limitar la cobertura de otros dominios visuales.
-- Riesgo de alucinación: no se documenta; como modelo generativo de imágenes, puede producir detalles inconsistentes con la leyenda, especialmente en layouts JSON complejos.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados ni longitud de contexto del codificador de texto.
-- Restricciones de licencia: el modelo principal es Apache 2.0, pero el codificador de texto T5Gemma 2 270M incluido se rige por los Gemma Terms of Use, que deben revisarse para uso comercial.
-- Caveats para producción: requiere Python 3.12 o posterior, PyTorch 2.13 con CUDA y una GPU NVIDIA con bfloat16; la compilación inicial con `torch.compile` añade latencia en el primer uso; en Windows se necesita `triton-windows`; el autoencoder dinac3_96 se descarga automáticamente en el primer uso; el tamaño del repositorio es de 56.1 GB (puede reducirse excluyendo `assets/*`).
-- El modelo fue entrenado desde cero en una única GPU, lo que puede implicar menor calidad o cobertura frente a modelos entrenados a mayor escala; no hay benchmarks publicados que lo confirmen.
+- Sesgos conocidos: el modelo se entreno mayoritariamente con fotografias y arte clasico; no se documenta que ocurre con otros dominios y es previsible un rendimiento inferior fuera de esos estilos.
+- Riesgo de alucinacion: al ser un modelo de generacion de imagenes, puede producir detalles inexactos o incoherentes respecto a la leyenda; no se aportan metricas de fidelidad en la informacion disponible.
+- Limitaciones de contexto o idioma: los idiomas soportados figuran como no disponibles; no se indica la longitud de contexto del codificador de texto.
+- Restricciones de licencia: los pesos del modelo se publican bajo Apache 2.0, pero la carpeta `text_encoder/` contiene la parte de T5Gemma 2 270M bajo los Gemma Terms of Use, por lo que su uso comercial debe respetar esas condiciones adicionales.
+- Caveat de version: la version 1.12 incluye una correccion del muestreador (los muestreadores estocasticos usan ruido inyectado independiente del ruido inicial); los pesos no cambian, pero las semillas estocasticas existentes producen una salida distinta.
+- Caveat de compilacion: la primera generacion tarda entre 30 y 45 segundos extra por `torch.compile`; en Windows, la compilacion con GPU NVIDIA requiere `triton-windows`.
+- Caveat de recursos: el repositorio ocupa 56,2 GB en total; conviene usar `--exclude "assets/*"` al descargar para omitir las imagenes de la galeria, que los nodos no necesitan.
+- Requisitos de entorno estrictos: Python 3.12 o posterior y PyTorch 2.13 con CUDA (o 2.14 en Apple Silicon).
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/data-archetype/dflow_2b
-- Codificador de texto T5Gemma 2 270M: https://huggingface.co/google/t5gemma-2-270m-270m
-- Autoencoder dinac3_96: https://huggingface.co/data-archetype/dinac3_96
-- MOSS-Image (referencia del formato de layouts): https://github.com/OpenMOSS/MOSS-Image
-- Galería de ejemplos: https://huggingface.co/data-archetype/dflow_2b/blob/main/GALLERY.md
+- Galeria de ejemplos: https://huggingface.co/data-archetype/dflow_2b/blob/main/GALLERY.md
 - Manual: https://huggingface.co/data-archetype/dflow_2b/blob/main/MANUAL.md
-- Informe técnico: https://huggingface.co/data-archetype/dflow_2b/blob/main/TECHNICAL_REPORT.md
-- Notas de versión: https://huggingface.co/data-archetype/dflow_2b/blob/main/RELEASES.md
-- Guía de entrenamiento: https://huggingface.co/data-archetype/dflow_2b/blob/main/TRAINING.md
+- Informe tecnico: https://huggingface.co/data-archetype/dflow_2b/blob/main/TECHNICAL_REPORT.md
+- Notas de version: https://huggingface.co/data-archetype/dflow_2b/blob/main/RELEASES.md
+- Codigo de entrenamiento: https://huggingface.co/data-archetype/dflow_2b/blob/main/TRAINING.md
+- Autoencoder dinac3_96: https://huggingface.co/data-archetype/dinac3_96
+- Codificador de texto base: https://huggingface.co/google/t5gemma-2-270m-270m
+- MOSS-Image (formato de layouts): https://github.com/OpenMOSS/MOSS-Image

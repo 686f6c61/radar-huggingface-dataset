@@ -2,121 +2,123 @@
 
 ## Resumen
 
-Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1-i1-GGUF es una cuantizacion en formato GGUF del modelo multimodal inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1, publicada por el usuario ggufvault. El modelo original es a su vez una fusion de 16 dominios ("DomainMix-16in1") construida sobre la linea de Qwen/Qwen3.5-0.8B, con arquitectura Qwen3_5ForConditionalGeneration y unos 873 millones de parametros (según la model card; los metadatos del Hub cifran 772.845.888 especificos de pesos).
+Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1-i1-GGUF es la cuantizacion en formato GGUF (perfil IQ4_XS con iMatrix) del modelo multimodal inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1, publicada por ggufvault el 27 de diciembre de 2026. El modelo base es un merge de tipo Uni-Merge construido sobre Qwen/Qwen3.5-0.8B que combina 16 dominios especializados, con arquitectura `Qwen3_5ForConditionalGeneration` y 772.845.888 parametros en los metadatos del Hub (873M segun la model card).
 
-El repositorio aporta unicamente ficheros GGUF cuantizados con la tecnica IQ4_XS e iMatrix (perfil tensor-protected "kaggle_27b_q8"), acompanados del proyector mmproj necesario para el modo multimodal. Es relevante porque permite ejecutar un modelo imagen-texto de menos de mil millones de parametros en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con licencia Apache 2.0 y soporte multilingue (ingles, chino, frances y tailandes ademas de etiqueta "multilingual").
+Resuelve el problema de disponer de un modelo multimodal pequeno (sub-1000M) ejecutable en local con llama.cpp, Ollama, LM Studio o Jan, capaz de tareas de vision, OCR, analisis de graficos y terreno GUI, ademas de razonamiento textual. Su relevancia radica en que el merge mejora de forma sustancial al modelo base en benchmarks generales y de especialista (media de +10,55 en el bloque Common-8 y +12,88 en 13 benchmarks de especialista) manteniendo un tamano inferior a 1B de parametros y una ventana de contexto de 16K en modo thinking.
 
-El objetivo declarado de la cuantizacion es conservar el rendimiento en tareas de vision, OCR, analisis de graficos y "grounding" de coordenadas, usando un corpus de calibracion especifico (VLM Vision / OCR / GUI Calibration Mix) en lugar de calibracion generica de solo texto.
+El repositorio ocupa 0,6 GB e incluye proyector multimodal (`mmproj`) para el pipeline image-text-to-text, con licencia Apache 2.0 y soporte declarado de en, zh, fr, th y multilingue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (multimodal, vision-lenguaje); pesos cuantizados como GGUF |
-| Parametros totales | 873M segun la model card (metadatos del Hub: 772.845.888) |
-| Parametros activos | No disponible (no se declara que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ4_XS (metodo iMatrix/i1-GGUF); la model card remite a otro repositorio para Q8_0, Q6_K, Q5_K_M y Q4_K_M |
-| Idiomas soportados | en, zh, fr, th, multilingual |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con vision) |
+| Parametros totales | 772.845.888 (metadatos del Hub); 873M (model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16K en modo thinking (referencia en benchmarks); contexto maximo no disponible |
+| Tipos de cuantizacion | IQ4_XS con iMatrix (perfil tensor-protected `kaggle_27b_q8`); Q8_0, Q6_K, Q5_K_M y Q4_K_M en repositorio separado |
+| Idiomas soportados | en, zh, fr, th, multilingue |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (incluye mmproj para vision); el modelo base en el Hub usa transformers |
-| Tamano del repositorio | 0.6 GB |
-| Pipeline | image-text-to-text |
-| Biblioteca declarada | transformers |
-| Plantilla de chat | ChatML (Qwen / Thinking-Ready), 7.755 caracteres, compatible con `--jinja` |
-| Tokens de parada | `<|im_end|>`, `<|im_start|>` |
+| Formato de pesos | GGUF (llama.cpp) + mmproj |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es Qwen3_5ForConditionalGeneration, un modelo condicional multimodal de la familia Qwen 3.5 en su variante de 0,8B parametros, orientado a tareas imagen-texto. Sobre esa base, inclusionAI aplica una estrategia de fusion de modelos denominada Uni-Merge, que combina los pesos de 16 especializaciones de dominio en un unico conjunto de parametros ("DomainMix-16in1"). No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon etapas de RLHF o DPO.
+El modelo es una cuantizacion GGUF del merge Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1, que a su vez deriva de Qwen/Qwen3.5-0.8B. La arquitectura es `Qwen3_5ForConditionalGeneration`, un transformer multimodal con torre de vision y proyector (`mmproj`) orientado a tareas image-text-to-text. El procedimiento de merge es de tipo Uni-Merge (modulefit), agregando 16 dominios especializados sobre el modelo base.
 
-La cuantizacion realizada por ggufvault utiliza llama.cpp con un metodo iMatrix ("i1-GGUF"), que asigna una importancia ponderada a cada tensor antes de cuantizar a IQ4_XS. El perfil empleado es "tensor-protected (kaggle_27b_q8)" y el corpus de calibracion se denomina "vlm_multimodal", descrito como una mezcla de probes de OCR/GUI/graficos para VLM, Bartowski v5 y teknium/OpenHermes-2.5. La plantilla Jinja2 embedded incluye macros para contar imagenes y videos y rechazar imagenes en mensajes de sistema, lo que confirma el soporte multimodal con entradas de tipo `image` o `image_url`. Los datos proporcionados no detallan innovaciones de atencion ni decodificacion especulativa.
+La cuantizacion emplea `llama.cpp` con pesos iMatrix, calibrada sobre el corpus `vlm_multimodal`, compuesto por sondas VLM de OCR/GUI/graficos, Bartowski v5 y teknium/OpenHermes-2.5. El perfil de cuantizacion es tensor-protected (`kaggle_27b_q8`), pensado para preservar capas sensibles en tareas de layout OCR, analisis de graficos y grounding de coordenadas. La plantilla de chat es ChatML estilo Qwen compatible con modo thinking (etiquetas think) y lista para `--jinja`. El modelo admite tool calling segun la plantilla documentada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multilingue con plantilla ChatML compatible con modo "thinking".
-- Comprension de imagenes (pipeline image-text-to-text), con soporte de proyector mmproj en GGUF.
-- OCR, analisis de graficos y "grounding" de coordenadas, segun el corpus de calibracion y los benchmarks MLLM declarados.
-- Razonamiento y conocimiento general (ARC-Challenge, MMLU, BBH, C-Eval, GSM8K, MATH-500) con mejoras sustanciales respecto al modelo base.
-- Soporte de tool calling / function calling mediante bloques `<tool_call>` dentro de la plantilla de chat.
-- Capacidades de vision orientadas a interfaces graficas (ScreenSpot-Pro) y espaciales (EmbSpatial).
-- Capacidades de dominio especializado: medicina (MedQA, MedMCQA), comercio electronico chino (Chinese-EcomQA), multilenguaje africano (AfriMMLU) y OCR en tailandes (ThaiOCRBench).
-- No se indica soporte de audio ni de otros modalidades fuera de imagen y texto.
+- Generacion de texto conversacional multilingue (en, zh, fr, th).
+- Comprension de imagenes: pipeline image-text-to-text con torre de vision y `mmproj`.
+- OCR y analisis de layout de documentos.
+- Analisis de graficos y grounding de coordenadas.
+- Tareas GUI (ScreenSpot-Pro reportado en benchmarks del modelo base).
+- Razonamiento matematico (GSM8K, MATH-500) y de codigo (LiveCodeBench, con resultados bajos).
+- Razonamiento general y conocimiento (MMLU, ARC-Challenge, C-Eval).
+- Modo thinking con ventana de 16K (etiquetas think).
+- Tool calling / function calling segun la plantilla ChatML con bloque `<tools>` y `<tool_call>`.
+- Capacidades de dominio especialista en el merge: medico (MedQA, MedMCQA), comercio electronico chino (Chinese-EcomQA), OCR tailandes (ThaiOCRBench), razonamiento espacial encarnado (EmbSpatial) y multilingue africano (AfriMMLU).
 
 ## Casos de uso
 
-- **OCR local de documentos**: el modelo procesa imagenes con prompts de layout y extrae texto; la calibracion especifica en OCR lo hace adecuado para pipelines con privacidad de datos en maquina local.
-- **Asistente de escritorio con vision**: clasificacion y descripcion de capturas, con soporte de proyector mmproj y ejecucion en Ollama o LM Studio sobre portatil con cuantizacion IQ4_XS.
-- **Analisis de graficos y tablas**: interpretacion de charts e imagenes de informes financieros combinando prompts de vision y el rendimiento MMMU/MMStar mejorado respecto al base.
-- **Automatizacion de GUI mediante "grounding"**: localizacion de coordenadas y elementos en pantallas, util para agentes que interactuan con interfaces; el benchmark ScreenSpot-Pro sugiere capacidad aunque limitada.
-- **Traduccion y respuesta multilingue**: atencion en ingles, chino, frances y tailandes, util para soporte en comercio electronico internacional y documentos tailandeses.
-- **Tareas medicas asistidas**: clasificacion de preguntas medicas con MedQA y MedMCQA, apropiado para limpieza y triaje de consultas en entornos con escasa VRAM.
-- **Generacion de codigo y matemáticas basicas**: GSM8K y LiveCodeBench mostrados como referencias para tareas de resolucion aritmetica y codigo simple; no apto para produccion compleja.
+- OCR de documentos escaneados en local: el modelo procesa imagenes con `mmproj` y genera transcripciones con layout, adecuado para pipelines embebidos donde no se puede enviar informacion sensible a la nube.
+- Extraccion de datos de graficos y tablas: util en informes financieros o paneles analiticos donde hay que convertir ejes y series en datos estructurados.
+- Automatizacion de GUI: con grounding de coordenadas puede asistir en agentes que localizan botones y campos en pantallas, integrable con herramientas que interpretan las coordenadas devueltas.
+- Asistente multimodal en escritorio: despliegue con Ollama o LM Studio para tareas de vision y chat sin GPU dedicada, dado el tamano de pesos de cuantizacion IQ4_XS.
+- Atencion al cliente con tickets con imagen: clasificacion de tickets que incluyen capturas de pantalla o fotos y generacion de respuestas multilingues en en, zh, fr y th.
+- Analisis de formularios medicos o administrativos: uso del conocimiento especialista del merge (MedQA, MedMCQA) para tareas de extraccion y clasificacion de documentos de dominio.
+- Prototipado de agentes con tool calling: la plantilla ChatML con bloque `<tools>` permite conectar el modelo a funciones externas en pipelines de razonamiento multi-paso.
 
 ## Benchmarks y rendimiento
 
-Datos heredados de la model card del modelo base (antes de cuantizacion):
+Datos del modelo base inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1 (pre-cuantizacion, segun la model card):
 
-| Benchmark | Base | UniMerge | Delta |
+| Benchmark | Base | UniMerge | Delta vs Base |
 |---|---:|---:|---:|
-| ARC-Challenge | 43.43 | 66.30 | +22.87 |
-| MMBench-EN | 62.70 | 80.20 | +17.50 |
-| MMMU | 22.33 | 37.78 | +15.45 |
-| BBH | 31.26 | 38.37 | +7.11 |
-| IFEval | 52.50 | 57.30 | +4.80 |
-| C-Eval | 42.35 | 46.73 | +4.38 |
-| MMStar | 50.20 | 51.93 | +1.73 |
-| Common-8 (media mejorada, 7 benchmarks) | 43.54 | 54.09 | +10.55 |
-| GSM8K | 0.00 | 48.98 | +48.98 |
-| MMLU | 3.86 | 52.84 | +48.98 |
-| AfriMMLU | 24.40 | 29.60 | +5.20 |
-| MedQA | 38.65 | 41.95 | +3.30 |
-| MedMCQA | 38.30 | 40.20 | +1.90 |
-| Jev-Decisions | 35.00 | 37.20 | +2.20 |
-| ScreenSpot-Pro | 17.58 | 18.72 | +1.14 |
-| EmbSpatial | 57.90 | 65.50 | +7.60 |
-| ThaiOCRBench | 24.03 | 28.90 | +4.87 |
-| Chinese-EcomQA | 67.05 | 69.36 | +2.31 |
-| MATH-500 (16K Thinking) | 0.00 | 30.60 | +30.60 |
-| LiveCodeBench | 0.00 | 6.29 | +6.29 |
-| GPQA-Diamond | 0.00 | 4.04 | +4.04 |
-| Media especialista (13 benchmarks) | 23.60 | 36.48 | +12.88 |
+| ARC-Challenge | 43,43 | 66,30 | +22,87 |
+| MMBench-EN | 62,70 | 80,20 | +17,50 |
+| MMMU | 22,33 | 37,78 | +15,45 |
+| BBH | 31,26 | 38,37 | +7,11 |
+| IFEval | 52,50 | 57,30 | +4,80 |
+| C-Eval | 42,35 | 46,73 | +4,38 |
+| MMStar | 50,20 | 51,93 | +1,73 |
+| Media Common-8 (7 benchmarks) | 43,54 | 54,09 | +10,55 |
 
-No se publican en el repositorio benchmarks propios de la version cuantizada IQ4_XS respecto al modelo base en float.
+| Categoria | Benchmark | Base | UniMerge | Delta |
+|---|---|---:|---:|---:|
+| LLM general | GSM8K | 0,00 | 48,98 | +48,98 |
+| LLM general | MMLU | 3,86 | 52,84 | +48,98 |
+| LLM vertical | AfriMMLU | 24,40 | 29,60 | +5,20 |
+| LLM vertical | MedQA | 38,65 | 41,95 | +3,30 |
+| LLM vertical | MedMCQA | 38,30 | 40,20 | +1,90 |
+| MLLM general | Jev-Decisions | 35,00 | 37,20 | +2,20 |
+| MLLM general | ScreenSpot-Pro | 17,58 | 18,72 | +1,14 |
+| MLLM vertical | EmbSpatial | 57,90 | 65,50 | +7,60 |
+| MLLM vertical | ThaiOCRBench | 24,03 | 28,90 | +4,87 |
+| MLLM vertical | Chinese-EcomQA | 67,05 | 69,36 | +2,31 |
+| 16K thinking | MATH-500 | 0,00 | 30,60 | +30,60 |
+| 16K thinking | LiveCodeBench | 0,00 | 6,29 | +6,29 |
+| 16K thinking | GPQA-Diamond | 0,00 | 4,04 | +4,04 |
+| Media especialista (13 benchmarks) | - | 23,60 | 36,48 | +12,88 |
+
+No se han publicado benchmarks especificos para la version cuantizada IQ4_XS en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 0,5 y 0,7 GB para IQ4_XS (coherente con el tamanio del repositorio de 0,6 GB); con proyector mmproj el consumo de memoria adicional para imagen es bajo (no se especifica exactamente).
-- GPU recomendadas: puede ejecutarse en GPU consumer (RTX 3060, RTX 4060, RTX 4090, incluso GPUs integradas modernas); tambien en CPU sin GPU dedicada.
-- Despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card; la biblioteca declarada es transformers.
-- Contexto: no se especifica; para contextos largos elongados debe validarse el impacto en memoria.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: muy inferior a 1 GB con cuantizacion IQ4_XS; aproximadamente 0,5-0,7 GB de pesos mas overhead de contexto KV, mmproj y buffers, quedando por debajo de 2 GB en uso tipico con contexto moderado.
+- GPU recomendadas: no requiere GPU dedicada. Ejecuta en CPU en cualquier portatil moderno; en GPU cabe en RTX 3060, RTX 4060, RTX 4090, A100 o H100 con consumo marginal, siendo suficiente cualquier tarjeta con 2-4 GB de VRAM.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo actuales, y tambien en ejecucion solo-CPU y en Apple Silicon.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y cualquier runtime compatible con GGUF. Para el pipeline multimodal hay que cargar tambien el `mmproj`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1 (base) | 873M | No disponible | MMLU 52.84, MMBench-EN 80.20 | apache-2.0 | Hugging Face (transformers) |
-| Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1-i1-GGUF | 873M | No disponible | Aproximado al base; verificado solo la cuantizacion | apache-2.0 | Hugging Face (GGUF) |
-| Qwen/Qwen3.5-0.8B (upstream) | ~0,8B | No disponible | Valores "Base" de la tabla anterior (ARC 43.43, MMLU 3.86) | No disponible en el repositorio | Hugging Face |
-| Otro cuantizado del mismo base (repositorio Q-GGUF estatico) | 873M | No disponible | No disponible | apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1-i1-GGUF | 772.845.888 (Hub) / 873M (card) | 16K thinking | Si (vision + mmproj) | apache-2.0 | GGUF IQ4_XS |
+| inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1 | ~873M | 16K thinking | Si | no disponible en la informacion | Hugging Face (modelo base) |
+| ggufvault/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1-GGUF | ~873M | mismo que el base | Si | apache-2.0 | GGUF con Q8_0, Q6_K, Q5_K_M, Q4_K_M |
+| Qwen/Qwen3.5-0.8B | ~800M | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo de aproximadamente 0,8B parametros: las puntuaciones absolutas en tareas complejas siguen siendo bajas (LiveCodeBench 6.29, GPQA-Diamond 4.04, MATH-500 30.60). No es apto para razonamiento avanzado o generacion de codigo en produccion.
-- El benchmark MMLU del base sin fusion era 3.86, muy cercano a aleatorio; gran parte de la mejora depende de la fusion Uni-Merge, lo que sugiere sensibilidad al dominio de uso.
-- No hay evidencia en el repositorio sobre sesgos especificos, pero al ser un modelo pequeno entrenado sobre mezcla multimodal y multilingue es previsible alucinacion en tareas abiertas y conocimiento especializado.
-- La cuantizacion IQ4_XS reduce la precision respecto a float; no se ha publicado evaluacion de la degradacion en la version cuantizada.
-- El soporte multilingue incluye etiquetas para en, zh, fr, th y "multilingual", pero no se aportan benchmarks especificos de calidad fuera del chino (C-Eval, Chinese-EcomQA), tailandes (ThaiOCRBench) y afriMMLU; el espanol no figura entre los idiomas declarados.
-- Licencia Apache 2.0 permite uso comercial, pero obliga a respetar los terminos del modelo base inclusionAI y, en cascada, de Qwen.
-- El repositorio esta recien creado (2026-12-27), sin descargas ni "likes"; su calidad y mantenimiento no estan avalados profesionalmente.
-- No se indica longitud de contexto soportada; el uso en aplicaciones multi-turno largas debe validarse previamente.
+- Riesgo de alucinacion alto en dominios donde los benchmarks son bajos: LiveCodeBench 6,29 y GPQA-Diamond 4,04 indican un rendimiento muy limitado en codigo competitivo y razonamiento cientifico avanzado.
+- MATH-500 con 30,60 y GSM8K con 48,98 implican fiabilidad moderada en matematicas; no conviene usarlo en calculo critico sin verificacion.
+- Contexto limitado a 16K en modo thinking; tareas que requieran ventanas mayores pueden truncar informacion.
+- Cobertura multilingue declarada (en, zh, fr, th, multilingue) pero con resultados desiguales: ThaiOCRBench 28,90 y AfriMMLU 29,60 muestran rendimiento bajo en esos idiomas.
+- La cuantizacion IQ4_XS introduce perdida adicional frente al modelo base; los benchmarks publicados corresponden al modelo sin cuantizar.
+- El merge agrega 16 dominios: el comportamiento puede degradarse fuera de esos dominios.
+- Licencia Apache 2.0 permitida para uso comercial, pero conviene verificar la cadena de licencias de los modelos base originales (Qwen3.5-0.8B) antes de produccion.
+- Discrepancia entre los parametros reportados por el Hub (772.845.888) y la model card (873M): verificar antes de dimensionar despliegues.
+- Modelo muy pequeno: precisa prompts claros, plantilla ChatML correcta y un proyector `mmproj` cargado para vision.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1-i1-GGUF
+- Repositorio principal (GGUF IQ4_XS): https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1-i1-GGUF
+- Repositorio de cuantizaciones K-Quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M): https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1
-- Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio de cuantizaciones K-Quants estaticas: https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Lineage upstream: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Activos de marca de ggufvault (logo): https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png

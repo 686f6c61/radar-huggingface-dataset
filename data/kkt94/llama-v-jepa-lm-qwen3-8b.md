@@ -2,55 +2,60 @@
 
 ## Resumen
 
-Llama-V-JEPA-LM-Qwen3-8B es un modelo de lenguaje y video (video-language model) desarrollado por el usuario kkt94, que acopla un codificador de video congelado V-JEPA 2.1 (world model, ViT-g) a un modelo de lenguaje Qwen3-8B mediante un puente espectral. El modelo transforma cada clip de 32 fotogramas en 1.024 tokens visuales y responde preguntas en lenguaje natural sobre el contenido y la dinamica del video.
+Llama-V-JEPA-LM-Qwen3-8B es un modelo de video-lenguaje de la familia Llama-V-JEPA-LM, desarrollado por el autor de Hugging Face kkt94. Combina un codificador de video congelado basado en el modelo del mundo V-JEPA 2.1 (ViT-g) con el modelo de lenguaje Qwen3-8B, unidos mediante un puente espectral que convierte cada clip de 32 fotogramas en 1.024 tokens visuales. La arquitectura resultante es una adaptación de tipo transformer multimodal con módulos personalizados (custom_code) gestionada con la librería transformers.
 
-Su relevancia radica en el enfoque de entrenamiento con supervision contrafactual: se generan variantes de videos publicos con respuestas equilibradas y fijadas por construccion, de modo que el modelo aprende a leer direccion, velocidad, orden y estado de la escena en lugar de memorizar sesgos del dataset. El autor declara resultados estado del arte en TOMATO y TVBench, y el cuarto puesto en NExT-QA segun los distintivos de Papers with Code enlazados en la model card.
+El modelo resuelve tareas de comprensión de video y respuesta a preguntas sobre video (video-text-to-text), con especial énfasis en el razonamiento temporal y en la lectura de dinámicas de escena: dirección, velocidad, orden de eventos y cambios de estado. Su entrenamiento se apoya en supervisión contrafactual, en la que transformaciones de píxeles sobre videos públicos generan variantes equilibradas en respuestas cuyo resultado queda fijado por construcción y solo varía según cómo cambia la escena.
 
-El modelo se distribuye bajo licencia Apache-2.0, con pesos en safetensors (9.228.761.088 parametros, repositorio de 18,5 GB), soporte de transformers con codigo personalizado y pipeline `video-text-to-text`. Solo declara soporte de ingles.
+Es relevante ahora por su rendimiento declarado en varios benchmarks de video, con resultados destacados en TOMATO (56,5), TVBench (75,3) y una cuarta posición en NExT-QA (81,2), según los distintivos de Papers with Code incluidos en la model card. El repositorio ocupa 18,5 GB, los pesos suman 9.228.761.088 parámetros y se publica bajo licencia Apache-2.0. El prefijo "Llama" del nombre se debe a que los datos de entrenamiento incluyen el split FGQA de PLM-Video-Human, cuyo licenciamiento exige ese prefijo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | V-JEPA 2.1 (ViT-g, world-model de video congelado) + puente espectral + Qwen3-8B (transformer decoder) |
-| Parametros totales | 9.228.761.088 (aprox. 9,2 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers, `custom_code`) |
+| Arquitectura | Transformer multimodal de video-lenguaje: codificador V-JEPA 2.1 (ViT-g, congelado) + puente espectral + modelo de lenguaje Qwen3-8B |
+| Parametros totales | 9.228.761.088 (según metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
+| Pipeline | video-text-to-text |
+| Libreria | transformers (con custom_code) |
+| Base | Qwen/Qwen3-8B (finetune) |
+| Entrada visual | Clips de 32 fotogramas convertidos en 1.024 tokens visuales |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina dos componentes: un codificador de video V-JEPA 2.1 de tipo ViT-g, congelado durante el entrenamiento, y el modelo de lenguaje Qwen3-8B como decodificador. Un puente espectral conecta ambos modulos y proyecta cada clip de 32 fotogramas en 1.024 tokens visuales, reduciendo de forma agresiva el coste computacional frente a enfoques que procesan todos los fotogramas.
+El modelo acopla un codificador de video congelado V-JEPA 2.1, de arquitectura ViT-g y concebido como modelo del mundo, a un modelo de lenguaje Qwen3-8B de 8.000 millones de parámetros (la familia Qwen3 incluye decodificadores de tipo transformer, aunque la model card no detalla aquí la configuración interna). El mecanismo de conexión es un puente espectral que proyecta cada clip de 32 fotogramas a 1.024 tokens visuales, de modo que el modelo de lenguaje razona sobre una representación compacta de la dinámica del video en lugar de sobre fotogramas individuales.
 
-El entrenamiento emplea supervision contrafactual: a partir de videos publicos se generan transformaciones a nivel de pixel que producen variantes con respuestas equilibradas y fijadas por construccion, de modo que la unica diferencia entre variantes es como cambia la escena. Asi, el modelo aprende a interpretar la dinamica (direccion, velocidad, orden temporal, estado) que codifica el world model. El conjunto de datos incluye el split FGQA de PLM-Video-Human (de Facebook, salida de Llama 3.2), lo que obliga por licencia a que el nombre del modelo empiece por "Llama". No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset ni si se aplico RLHF o DPO.
+El entrenamiento se basa en supervisión contrafactual: se aplican transformaciones de píxeles sobre videos públicos para producir variantes con respuestas equilibradas, fijadas por construcción y distintas únicamente en cómo evoluciona la escena. El objetivo es que el modelo de lenguaje aprenda a leer las dinámicas (dirección, velocidad, orden, estado). La model card no indica el número de tokens de entrenamiento ni la composición completa del conjunto de datos, y no menciona etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Respuesta a preguntas sobre video (video question answering) en modalidad video-texto-a-texto.
-- Razonamiento temporal sobre videos: orden de eventos, direccion, velocidad y cambios de estado.
-- Comprension de dinamica de escena mediante el codificador world model V-JEPA 2.1.
-- Generacion de texto en ingles como parte de la respuesta.
-- Extraccion de caracteristicas (`feature-extraction`) ademas de la generacion.
-- Inferencia acelerada con FlashAttention 2 y despliegue con vLLM, SGLang y TokenSpeed, segun la actualizacion de la model card.
-- Soporte de tool calling, function calling, agentes y modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
+- Generación de texto condicionada a video y respuesta a preguntas sobre video (video question answering), con foco en razonamiento temporal.
+- Comprensión de dinámicas de escena: dirección, velocidad, orden de eventos y cambios de estado.
+- Inferencia de pares y comparaciones temporales (evaluada en MVP, Vinoground y TemporalBench).
+- Clasificación de acciones y reconocimiento de eventos en formato de elección múltiple (evaluada en SSv2).
+- Extracción de características de vídeo (tag feature-extraction) gracias al codificador V-JEPA.
+- Soporte de etiquetas personalizadas (custom_code) y carga mediante la librería transformers.
+- Capacidades de tool calling, uso de agentes y razonamiento multietapa: no disponibles en la información proporcionada.
+- Capacidades multilingües: el modelo declara únicamente inglés.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Analisis de vigilancia y seguridad: el modelo puede describir eventos y su orden temporal en clips de 32 fotogramas, aprovechando su entrenamiento en dinamica de escena para detectar cambios de estado o direccion de movimiento.
-- Revision de contenido audiovisual: preguntas automaticas sobre lo que ocurre en un video (quien hace que, en que orden), util para moderacion y catalogacion de material grabado.
-- Accesibilidad y descripcion de video: generacion de respuestas en lenguaje natural sobre clips para subtitulado descriptivo o asistencia a personas con discapacidad visual.
-- Analisis deportivo o de movimiento: el modelo rinde especialmente en tareas de movimiento (MotionBench 59,1 y SSv2 93,8 en opcion multiple), por lo que es adecuado para consultas sobre acciones y trayectorias en clips cortos.
-- Investigacion en world models: como punto de partida para experimentar con el puente espectral entre un codificador V-JEPA congelado y un LLM, con codigo y paper publicados.
-- Evaluacion comparativa de modelos de video: util como referencia SOTA en TOMATO y TVBench para replicar o contrastar resultados en tareas de razonamiento temporal.
-- Integracion en pipelines de analisis de video con vLLM o SGLang: la model card documenta inferencia por lotes con FlashAttention 2, lo que permite servir el modelo en produccion para consultas sobre video a escala.
+- Búsqueda y anotación de video: el modelo transforma cada clip de 32 fotogramas en 1.024 tokens visuales, lo que permite indexar vídeos por contenido descriptivo y responder consultas textuales sobre ellos en pipelines de gestión de archivo audiovisual.
+- Auditoría de eventos en grabaciones de vigilancia o tráfico: la supervisión contrafactual orientada a dinámicas (dirección, velocidad, orden) lo hace adecuado para preguntas como qué ocurrió primero o hacia dónde se movía un objeto entre dos instantes.
+- Control de calidad en líneas de producción automatizada: permite consultar si el orden de operaciones observado en un vídeo de planta se corresponde con el esperado, evaluado en tareas de elección múltiple como SSv2 (93,8 declarado).
+- Evaluación de modelos de visión por computador: como codificador V-JEPA congelado con cabecera de lenguaje, puede servir para generar descripciones y preguntas de verificación en conjuntos de evaluación interna de investigación.
+- Etiquetado de datos para entrenamiento de modelos de vídeo: respondiendo preguntas sobre clips, puede asistir la generación de etiquetas temporales y de accion en conjuntos propios antes de entrenar otros modelos.
+- Sistemas de asistencia en accesibilidad audiovisual: descripción textual de secuencias de vídeo para resúmenes y subtítulos descriptivos, activando el modelo en modo one-shot sobre solicitudes del usuario.
+- Investigación en modelos del mundo y V-JEPA: al exponer el puente espectral y el codificador de mundo en un repo con código y paper, es útil como base para estudiar cómo la dinámica visual se transfiere al espacio del lenguaje.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, `verified: false`):
+Resultados declarados por el autor del modelo (video question answering):
 
 | Dataset | Metrica | Valor |
 |---|---|---|
@@ -67,48 +72,47 @@ Resultados declarados por el autor en la model card (no verificados, `verified: 
 | Vinoground text | text pair accuracy | 75,2 |
 | Vinoground video | video pair accuracy | 38,6 |
 
-La model card enlaza distintivos de Papers with Code que indican estado del arte en TOMATO y TVBench y cuarto puesto en NExT-QA para el paper arXiv:2611.17831. No se han publicado en la informacion disponible resultados de benchmarks de lenguaje general (MMLU, HumanEval, GSM8K) ni comparativas numericas con modelos concretos.
+La model card incluye distintivos de Papers with Code que declaran SOTA en TOMATO y TVBench y el puesto número 4 en NExT-QA. No hay resultados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 9,2 mil millones de parametros en precision completa (16 bits) serian necesarios aproximadamente 18-19 GB solo para pesos, mas el codificador de video y las activaciones.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no confirmado; el repositorio ocupa 18,5 GB en safetensors, por lo que una GPU de 24 GB (por ejemplo, RTX 4090) requeriria cuantizacion o precision reducida, dato no disponible.
-- Opciones de despliegue: transformers (con `custom_code`), vLLM, SGLang y TokenSpeed, segun la model card; inferencia por lotes con FlashAttention 2.
-- Latencia y throughput estimados: no disponible.
-- Demos en navegador con ZeroGPU disponibles en Hugging Face Spaces para las variantes Llama3.1-8B, Qwen3-4B y Qwen3-30B-A3B.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia aritmética, los pesos safetensors ocupan 9.228.761.088 parámetros, es decir, unos 18,5 GB en fp16 solo para el modelo, sin contar estado de kernel, caché KV ni el resto del repo.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- ¿Cabe en GPU de consumo?: no disponible; el tamaño del repo (18,5 GB) sugiere que necesita al menos una GPU de gama alta con VRAM suficiente, pero no se proporciona confirmación.
+- Opciones de despliegue: vLLM, SGLang y TokenSpeed, además de inferencia por lotes de Hugging Face con FlashAttention 2, según la actualización de diciembre de 2026 en el repositorio de GitHub. No se menciona soporte de llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponibles.
+- Existen demos en ZeroGPU de Hugging Face Spaces para las variantes Qwen3-4B, Qwen3-30B-A3B y Llama3.1-8B.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos numericos de modelos comparables de la misma categoria (video-language models de tamano similar). La model card menciona otras variantes de la misma familia, que sirven como referencia interna:
+No se dispone de una comparativa detallada en la información proporcionada. La model card menciona otros miembros de la familia Llama-V-JEPA-LM que comparten arquitectura: Llama-V-JEPA-LM-Llama3.1-8B, Llama-V-JEPA-LM-Qwen3-4B y Llama-V-JEPA-LM-Qwen3-30B-A3B (este último MoE). No hay datos de rendimiento de esas variantes en la información disponible.
 
-| Modelo | Base LM | Parametros | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Llama-V-JEPA-LM-Qwen3-8B | Qwen3-8B | 9.228.761.088 | apache-2.0 | Hugging Face (este modelo) |
-| Llama-V-JEPA-LM-Llama3.1-8B | Llama 3.1 8B | no disponible | no disponible | Hugging Face Space |
-| Llama-V-JEPA-LM-Qwen3-4B | Qwen3-4B | no disponible | no disponible | Hugging Face Space |
-| Llama-V-JEPA-LM-Qwen3-30B-A3B | Qwen3-30B-A3B | no disponible | no disponible | Hugging Face Space |
-
-La model card indica que la familia completa consta de siete modelos, pero no detalla sus especificaciones.
+| Modelo | Parametros | Contexto | NExT-QA | TVBench | TOMATO | Licencia |
+|---|---|---|---|---|---|---|
+| Llama-V-JEPA-LM-Qwen3-8B | 9.228.761.088 | No disponible | 81,2 | 75,3 | 56,5 | Apache-2.0 |
+| Llama-V-JEPA-LM-Llama3.1-8B | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Llama-V-JEPA-LM-Qwen3-4B | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Llama-V-JEPA-LM-Qwen3-30B-A3B | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; el entrenamiento con supervision contrafactual busca mitigar sesgos de respuesta, pero no se documentan analisis de sesgo.
-- Riesgo de alucinacion: presente como en cualquier LLM; las respuestas sobre video pueden no estar fundamentadas en el contenido real, especialmente en tareas de razonamiento temporal dificiles (Vinoground video: 38,6 de precision).
-- Limitaciones de idioma: solo se declara ingles; no hay soporte multilingue documentado.
-- Limitaciones de contexto: la longitud de contexto no esta disponible; cada clip se representa con 1.024 tokens visuales para 32 fotogramas, lo que limita la granularidad temporal.
-- Restricciones de licencia: el modelo es Apache-2.0, pero el nombre debe empezar por "Llama" porque los datos incluyen el split FGQA de PLM-Video-Human (salida de Llama 3.2), cuya licencia impone esa condicion; conviene revisar los terminos de la licencia de Llama para usos derivados.
-- Caveats para produccion: los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`); el modelo requiere `custom_code` en transformers, lo que anade complejidad de despliegue; no hay datos publicados de cuantizacion ni de latencia.
-- El rendimiento en tareas de movimiento o cambios finos (MotionBench 59,1, TOMATO 56,5, Vinoground video 38,6) es notablemente inferior al de tareas de accion general (SSv2 93,8), lo que debe tenerse en cuenta al elegir el caso de uso.
+- Solo admite inglés; las consultas en castellano u otros idiomas no están cubiertas por la declaración de idiomas del modelo.
+- Riesgo de alucinación en video question answering: no se ha publicado información sobre mitigaciones, métodos de grounding ni tasas de error.
+- El rendimiento en Vinoground video cae a 38,6 (frente a 75,2 en Vinoground text), lo que indica una debilidad clara en la distinción visual fina entre pares de vídeos.
+- TOMATO (56,5) y MVP (58,1) presentan valores modestos pese a que la model card declara SOTA en TOMATO, lo que sugiere tareas de razonamiento temporal aún difíciles.
+- Los resultados de benchmarks están marcados como no verificados (verified: false) en el model-index: son declaraciones del autor, no evaluaciones independientes.
+- La licencia del modelo es Apache-2.0, pero el nombre arrastra la obligación de prefijo "Llama" derivada del conjunto de datos PLM-Video-Human (FGQA), cuyo licenciamiento exige esa denominación a los modelos entrenados sobre él. Conviene revisar esa condición antes de renombrar o redistribuir.
+- El modelo requiere custom_code y la librería transformers; la compatibilidad con otras herramientas de inferencia depende del código publicado en el repositorio de GitHub.
+- No se documentan sesgos conocidos ni limitaciones de longitud de contexto en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kkt94/Llama-V-JEPA-LM-Qwen3-8B
+- Hugging Face: https://huggingface.co/kkt94/Llama-V-JEPA-LM-Qwen3-8B
 - Paper: https://arxiv.org/abs/2611.17831
-- Codigo y technical report: https://github.com/kkt94/Llama-V-JEPA-LM
-- Inferencia (vLLM, SGLang, TokenSpeed): https://github.com/kkt94/Llama-V-JEPA-LM/tree/main/inference
+- Código y technical report: https://github.com/kkt94/Llama-V-JEPA-LM
+- Carpeta de inferencia (vLLM, SGLang, TokenSpeed): https://github.com/kkt94/Llama-V-JEPA-LM/tree/main/inference
 - Demo Llama-V-JEPA-LM-Llama3.1-8B: https://huggingface.co/spaces/kkt94/llama-v-jepa-lm-8b
 - Demo Llama-V-JEPA-LM-Qwen3-4B: https://huggingface.co/spaces/kkt94/llama-v-jepa-lm-qwen3-4b
 - Demo Llama-V-JEPA-LM-Qwen3-30B-A3B: https://huggingface.co/spaces/kkt94/llama-v-jepa-lm-qwen3-30b-a3b
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
 - Dataset PLM-Video-Human: https://huggingface.co/datasets/facebook/PLM-Video-Human

@@ -1,89 +1,99 @@
 # dorel14/Splade_PP_en_v1-int8
 
 ## Resumen
+Splade_PP_en_v1-int8 es una versión cuantizada a INT8 en formato ONNX del modelo de recuperación dispersa aprendida SPLADE++ v1 para inglés. Lo publica el usuario dorel14 y deriva del export FP32 de Qdrant (prithivida/Splade_PP_en_v1). Su propósito es reducir el coste de inferencia en CPU manteniendo la calidad de recuperación del modelo original.
 
-`dorel14/Splade_PP_en_v1-int8` es una conversión a cuantización de 8 bits del modelo SPLADE++ English v1, un modelo de recuperación dispersa (*sparse retrieval*) basado en la arquitectura BERT y publicado en el repositorio de Hugging Face por el usuario dorel14. SPLADE (Sparse Lexical and Expansion) produce representaciones dispersas de documentos y consultas en las que cada dimensión corresponde a un término del vocabulario, lo que permite combinar la precisión semántica de los modelos neuronales con la eficiencia de los índices invertidos tradicionales.
+El modelo transforma texto en vectores dispersos sobre el vocabulario (un peso por término), lo que permite indexar y recuperar documentos con estructuras de índice invertido clásicas, a diferencia de los embeddings densos. La cuantización dinámica de los pesos MatMul a INT8 reduce el tamaño de 532 MB a 206 MB y acelera la inferencia aproximadamente 2,5 veces en CPU con instrucciones VNNI.
 
-El modelo original SPLADE++ English v1 proviene del trabajo de investigación de Naver Labs Europe sobre modelos de recuperación dispersa aprendida. Esta variante concreta aplica cuantización int8, presumiblemente para reducir el espacio de almacenamiento y acelerar la inferencia en entornos con recursos limitados, aunque la model card no detalla el procedimiento de cuantización empleado ni el impacto en métricas de recuperación.
+Es relevante para desarrolladores que despliegan búsqueda semántica o híbrida en entornos sin GPU, ya que ofrece recuperación de calidad comparable a FP32 con menor huella de memoria y latencia. El repositorio ocupa 0,2 GB y la licencia es Apache-2.0.
 
-El repositorio tiene un uso muy limitado: cero descargas y cero likes en el momento de la consulta, y la model card no incluye información sobre el proceso de conversión, los resultados de evaluación ni las instrucciones de uso. Su relevancia radica en ser una variante cuantizada de un modelo ampliamente utilizado en búsqueda y recuperación de información, pero la falta de documentación obliga a verificar su fidelidad respecto al modelo original antes de emplearlo en producción.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (BERT), recuperación dispersa tipo SPLADE |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | int8 (según el nombre del repositorio) |
-| Idiomas soportados | inglés (según el nombre del modelo; no confirmado en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | BERT (transformer encoder) con cabeza de enmascaramiento de lenguaje; recuperación dispersa aprendida (SPLADE++) |
+| Parametros totales | no disponible (modelo base BERT; tamaño del repo 0,2 GB en INT8) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (truncación configurada en el tokenizador) |
+| Tipos de cuantizacion | INT8 dinámica por canal en pesos MatMul (activaciones dinámicas); export ONNX |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (model.onnx) |
 
 ## Arquitectura y entrenamiento
+El modelo sigue la arquitectura SPLADE++ v1: un encoder BERT que produce logits por token del vocabulario y los transforma en pesos dispersos mediante `log1p(max(logits, 0))` agregados con max pooling sobre la secuencia. El resultado es un vector disperso con un peso por término del vocabulario, adecuado para índices invertidos y búsqueda híbrida.
 
-El modelo deriva de SPLADE++ English v1, un modelo de recuperación de información que transforma documentos y consultas en vectores dispersos sobre el vocabulario de WordPiece. A diferencia de los modelos densos, SPLADE conserva la interpretabilidad y la compatibilidad con índices invertidos, como Lucene o Anserini. La arquitectura subyacente es BERT, con una cabeza de predicción de *logits* sobre el vocabulario que se activa mediante funciones ReLU y regularización *FLOPS*.
+Esta copia no reentrena el modelo: parte del export FP32 de Qdrant en una revisión fijada y aplica cuantización dinámica INT8 con `onnxruntime.quantization.quantize_dynamic` (ONNX Runtime 1.31.0). El tokenizador y los ficheros de configuración se copian sin cambios. La receta de construcción es reproducible y produce ficheros idénticos byte a byte; `build_manifest.json` registra la revisión fuente, versiones de herramientas y SHA-256 de cada fichero.
 
-La información disponible no incluye detalles sobre los datos de entrenamiento, el número de tokens utilizados, la composición del dataset, el uso de técnicas de optimización como RLHF o DPO, ni el procedimiento concreto de cuantización a int8 aplicado por el autor del repositorio.
+Una particularidad técnica importante: el grafo usa `DynamicQuantizeLinear`, por lo que la escala INT8 de cada activación se calcula sobre el tensor de entrada completo. En un lote con padding, los pesos de un texto dependerían de los demás textos del lote; por eso se recomienda codificar un texto por ejecución si se necesita reproducibilidad.
 
 ## Capacidades
-
-- Generación de representaciones dispersas para documentos y consultas en tareas de recuperación.
-- Compatibilidad con pipelines de búsqueda basados en índices invertidos.
-- Recuperación léxica con expansión semántica aprendida.
-- Búsqueda semántica y *keyword search* combinadas.
-- Uso en sistemas de *retrieval-augmented generation* (RAG).
-- Modelo de un solo idioma (inglés según el nombre), sin capacidades multilingües confirmadas.
-- No dispone de *tool calling* ni soporte de agentes.
-- No dispone de modo de razonamiento ni capacidades de visión o audio.
+- Generación de representaciones dispersas (sparse embeddings) para recuperación de información en inglés.
+- Búsqueda léxica-semántica mediante índices invertidos sobre pesos por término.
+- Compatibilidad con pipelines de recuperación híbrida (sparse + dense).
+- Inferencia en CPU con ONNX Runtime, sin necesidad de GPU.
+- Integración con la librería libembedding-ng mediante `SparseTextEmbedding`.
+- Uso directo con ONNX Runtime y el tokenizador incluido.
+- No es un modelo generativo: no produce texto ni razonamiento conversacional.
+- No dispone de tool calling, agentes ni capacidades multimodales.
 
 ## Casos de uso
-
-- Búsqueda documental corporativa: el modelo puede indexar documentos en representaciones dispersas compatibles con Lucene y sustituir o complementar un sistema BM25, mejorando la recuperación semántica sin renunciar a la eficiencia de un índice invertido.
-- Recuperación para RAG: puede actuar como primer recuperador en un pipeline de generación aumentada, seleccionando pasajes relevantes a partir de una consulta antes de pasarlos a un modelo generativo.
-- Motor de búsqueda de productos: la expansión de términos permite cubrir variaciones y sinónimos en las consultas de los usuarios sobre catálogos, usando la cuantización int8 para reducir el espacio en disco del índice.
-- Búsqueda de soporte técnico: en bases de conocimiento grandes, la recuperación dispersa permite localizar artículos relevantes a partir de descripciones imprecisas del problema.
-- Sistemas de recomendación basados en texto: las representaciones dispersas capacitadas para expansión semántica son útiles para relacionar contenido descrito de forma diferente.
-- Indexación en entornos con restricciones de memoria: la cuantización int8 del repositorio puede interesar en despliegues donde el almacenamiento de los pesos y del índice es un factor limitante, siempre que se valide que la precisión no se degrada.
-
-El repositorio no proporciona documentación ni ejemplos de uso, por lo que cada aplicación requiere validar el comportamiento del binario cuantizado frente al modelo original.
+- Búsqueda documental en servidores sin GPU: el modelo codifica consultas y documentos en vectores dispersos que se indexan con un motor invertido (por ejemplo, Lucene o Tantivy), aprovechando la aceleración INT8 en CPU.
+- Recuperación híbrida en sistemas RAG: se combinan los pesos dispersos de SPLADE con embeddings densos para mejorar el recall en dominios técnicos donde los términos exactos importan.
+- Motor de búsqueda interno para documentación corporativa: al codificar un texto por ejecución se garantiza reproducibilidad de vectores y se pueden reconstruir índices existentes con el mismo fichero.
+- Clasificación y filtrado de documentos por relevancia: los pesos por término permiten inspeccionar qué términos activa el modelo, lo que facilita la depuración y la explicabilidad de resultados.
+- Despliegue en contenedores con memoria limitada: el tamaño de 206 MB frente a 532 MB en FP32 reduce el consumo de RAM y el tiempo de carga en entornos edge o serverless.
+- Evaluación y benchmarking de recuperación en inglés: útil para reproducir experimentos sobre BEIR (SciFact) con métricas nDCG@10, Recall@100 y MRR@10.
+- Preprocesado en pipelines de análisis de texto: la salida de pesos por término puede alimentar sistemas de expansión de consultas o ponderación de términos.
 
 ## Benchmarks y rendimiento
+Evaluación en BEIR SciFact (300 consultas, 1000 documentos, 512 tokens):
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de recuperación como NDCG o MRR, ni comparaciones con el modelo original SPLADE++ English v1.
+| Metrica | FP32 | INT8 (este modelo) |
+|---|---:|---:|
+| nDCG@10 | 0.8110 | 0.8136 |
+| Recall@100 | 0.9660 | 0.9667 |
+| MRR@10 | 0.7908 | 0.7947 |
+
+Rendimiento en CPU (documentos por segundo sobre abstracts de SciFact, un texto por ejecución):
+
+| CPU | FP32 | INT8 |
+|---|---:|---:|
+| Intel i7-1065G7, 4 hilos | 1.52 | 3.8 |
+
+Las cifras corresponden a CPUs con instrucciones VNNI; sin VNNI (solo AVX2) la ganancia es menor. La similitud coseno media entre pesos INT8 y FP32 es 0.997.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. Al tratarse de un BERT-base (según la familia SPLADE++) cuantizado a int8, el uso de memoria sería significativamente menor que el de una variante en float32, pero el repositorio no detalla la configuración.
-- GPU recomendadas: no especificadas en la información disponible.
-- Compatibilidad con GPU de consumo: probable dada la cuantización int8 y el tamaño típico de un BERT-base, pero no confirmada por el autor.
-- Opciones de despliegue: no documentadas. Los modelos de la familia SPLADE suelen desplegarse mediante Hugging Face Transformers y servidores de recuperación como Pyserini o Anserini.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica; el modelo está pensado para inferencia en CPU con ONNX Runtime.
+- RAM estimada: alrededor de 200-400 MB para el modelo y el tokenizador en INT8.
+- GPU: no requiere GPU; puede ejecutarse en cualquier CPU x86-64 con AVX2, y aprovecha VNNI para la aceleración completa.
+- Cabe en cualquier equipo consumer, incluidos portátiles y dispositivos edge.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider), libembedding-ng, o cualquier runtime compatible con ONNX.
+- Throughput observado: 3,8 documentos por segundo en un Intel i7-1065G7 con 4 hilos (aproximadamente 2,5 veces el rendimiento FP32).
+- Latencia: no disponible de forma explícita; se deriva del throughput anterior para textos de unas 200 palabras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| `dorel14/Splade_PP_en_v1-int8` | Disperso (cuantizado int8) | no disponible | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| SPLADE++ English v1 (Naver Labs) | Disperso | no disponible | no disponible | Apache 2.0 (según el modelo base) | Repositorio de Naver Labs |
-| BGE-M3 | Denso y disperso | 568M (aproximado) | 8K tokens | MIT | Hugging Face |
-| BM25 | Léxico | no aplica | no aplica | Open source | Estándar en Lucene |
-
-La comparativa se limita a rasgos generales, dado que la ficha no dispone de datos de evaluación del modelo cuantizado ni de especificaciones detalladas en la model card.
+| dorel14/Splade_PP_en_v1-int8 | no disponible (BERT base) | 512 | ONNX INT8 | Apache-2.0 | 206 MB, ~2,5x más rápido en CPU |
+| Qdrant/Splade_PP_en_v1 | no disponible (BERT base) | 512 | ONNX FP32 | Apache-2.0 | 532 MB, referencia FP32 |
+| prithivida/Splade_PP_en_v1 | no disponible (BERT base) | 512 | PyTorch | Apache-2.0 | Modelo original SPLADE++ v1 |
 
 ## Limitaciones y advertencias
-
-- La model card no documenta el procedimiento de cuantización ni las pérdidas de precisión que puede introducir el paso a int8.
-- No hay información sobre sesgos, alucinación o limitaciones idiomáticas más allá del nombre del repositorio.
-- El uso comercial está permitido por la licencia Apache 2.0, pero conviene verificar la licencia y los términos del modelo base original.
-- El repositorio tiene 0 descargas y 0 likes, sin validación de la comunidad, por lo que conviene reproducir evaluaciones antes de usarlo en producción.
-- No hay documentación de la longitud máxima de secuencia ni de los formatos de pesos.
-- Al estar orientado a recuperación en inglés, no debe asumirse soporte para otros idiomas sin pruebas.
+- Solo soporta inglés; no está entrenado ni validado para otros idiomas.
+- Los pesos por término cambian respecto a FP32 (coseno medio 0.997): hay que codificar documentos y consultas con el mismo fichero y reconstruir índices existentes.
+- El grafo usa `DynamicQuantizeLinear`: en lotes con padding los vectores dependen de los demás textos; se debe codificar un texto por ejecución para reproducibilidad.
+- La aceleración depende de instrucciones VNNI; en CPUs solo AVX2 la mejora es menor.
+- No es un modelo generativo; no sirve para tareas de generación de texto, razonamiento o conversación.
+- Riesgo de alucinación no aplica en el sentido generativo, pero la recuperación puede devolver documentos irrelevantes si la consulta está fuera del dominio de entrenamiento.
+- Licencia Apache-2.0: permite uso comercial con atribución y conservación de avisos; consultar `NOTICE` para los cambios respecto al modelo fuente.
+- El repositorio tiene pocas descargas y likes (20 descargas, 1 like), por lo que la validación comunitaria es limitada.
+- La fecha de creación indicada (2026-12-27) es futura respecto a la información habitual; conviene verificar la procedencia del artefacto.
 
 ## Enlaces
-
-- Repositorio de Hugging Face: https://huggingface.co/dorel14/Splade_PP_en_v1-int8
-- Modelo base SPLADE++ English v1 (Naver Labs): no disponible en la información proporcionada
-- Paper de SPLADE: no disponible en la información proporcionada
-- Blog o demo: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/dorel14/Splade_PP_en_v1-int8
+- Modelo base: https://huggingface.co/prithivida/Splade_PP_en_v1
+- Export FP32 de Qdrant: https://huggingface.co/Qdrant/Splade_PP_en_v1
+- Receta de cuantización: https://github.com/dorel14/splade-pp-en-v1-int8
+- Librería libembedding-ng: https://github.com/dorel14/libembedding-ng

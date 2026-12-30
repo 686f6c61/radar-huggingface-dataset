@@ -2,76 +2,106 @@
 
 ## Resumen
 
-LingDT-Decision-Fast-1.1-FP8 es un modelo publicado en Hugging Face por la organizacion antdigital-ai bajo licencia Apache 2.0. El identificador sugiere un modelo orientado a tareas de decision ("Decision"), una variante "Fast" de la version 1.1 y distribuido en precision FP8, lo que apunta a una optimizacion para inferencia de baja latencia en hardware con soporte de punto flotante de 8 bits. No obstante, la model card publicada no contiene descripcion funcional, arquitectura ni datos de entrenamiento, por lo que estas afirmaciones deben tratarse como inferencias a partir del nombre del repositorio y no como hechos confirmados.
+LingDT-Decision-Fast-1.1-FP8 es la version cuantizada en FP8 del modelo de decision no autoregresivo LingDT-Decision-Fast-1.1, desarrollado por Ant Digital (antdigital-ai) sobre el backbone Ling-3.0-Tiny. No es un generador de texto conversacional al uso: es un modelo especializado en prediccion estructurada que resuelve tareas de seleccion multiple etiqueta (multi-choice), extraccion de entidades (Extract), eleccion unica (Choice), juicio binario (Noul) y puntuacion (Score) mediante cabezas especializadas que predicen la salida directamente, evitando la decodificacion token a token.
 
-El repositorio no registra descargas ni likes en el momento de la consulta, y no declara pipeline, idiomas ni especificaciones tecnicas. Su relevancia actual es limitada para produccion: la ausencia de documentacion, benchmarks y detalles de arquitectura impide evaluar su comportamiento frente a alternativas establecidas. Se recomienda tratar esta ficha como un inventario de lo disponible y no como una evaluacion tecnica completa.
+El modelo combina una arquitectura hibrida de atencion con mezcla de expertos (MoE), con aproximadamente 7.900 millones de parametros totales y unos 1.300 millones activos, y una ventana de contexto de 64.000 tokens. Su relevancia actual radica en que ataca un cuello de botella real en pipelines de agentes y extraccion de informacion: la latencia y el coste de hacer que un LLM generativo responda preguntas de seleccion o extraccion. Segun la model card, el modo multi-choice nativo mejora el Micro SetEM en 9,47 puntos porcentuales y multiplica por 6,60 el throughput frente a juicios por opcion con los mismos pesos.
+
+Esta variante FP8 reduce el peso de los pesos a 8 bits, lo que facilita el despliegue en produccion manteniendo el comportamiento del modelo base. La licencia es Apache 2.0, lo que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (segun el nombre del repositorio); no se detallan otras variantes |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer hibrido con mezcla de expertos (MoE), no autoregresivo, con cabezas especializadas de prediccion directa |
+| Parametros totales | 7,9B (aproximadamente) |
+| Parametros activos | 1,3B (aproximadamente) |
+| Longitud de contexto | 64K tokens |
+| Tipos de cuantizacion | FP8 (esta variante); el modelo base esta disponible en precision completa |
+| Idiomas soportados | Ingles (en) y chino (zh) segun la model card; los tags del repo listan en, zh y ar |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (requiere custom_code) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El sufijo "FP8" indica que los pesos se distribuyen en punto flotante de 8 bits, una precision habitual para reducir el uso de memoria y aumentar el throughput en GPU con soporte nativo (por ejemplo, NVIDIA Hopper o Ada Lovelace), pero no se especifica el esquema de cuantizacion (per-tensor, per-channel, escalado dinamico) ni el formato exacto de los ficheros.
+LingDT-Decision-Fast-1.1 se construye sobre el backbone Ling-3.0-Tiny, un modelo hibrido de atencion con mezcla de expertos. La innovacion clave es que no genera texto: en lugar de decodificar token a token, utiliza cabezas especializadas que predicen directamente la salida estructurada de cada tarea (conjunto de opciones correctas, entidades extraidas, opcion unica, juicio o puntuacion). Esto elimina la sobrecarga de la decodificacion autoregresiva y reduce drasticamente la latencia en tareas de decision.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible.
+El modelo soporta de forma nativa los modos Multi-choice (seleccion multiple etiqueta, sin saber a priori cuantas opciones son correctas), Extract, Choice, Noul y Score. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion figura como no disponible en la documentacion proporcionada. La evaluacion se realizo sobre ZeroToN, un conjunto de 12.128 preguntas de 19 fuentes con entre 2 y 147 candidatos por pregunta y entre 0 y 28 respuestas correctas de referencia.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- El nombre "Decision" sugiere un posible enfoque en tareas de toma de decisiones o clasificacion, pero no hay confirmacion en la documentacion.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento con etiquetas think: no disponible.
-- Capacidades de vision o audio: no disponible.
+- Prediccion estructurada no autoregresiva: seleccion multiple etiqueta (multi-choice), extraccion de informacion (Extract), eleccion unica (Choice), juicio binario (Noul) y puntuacion (Score).
+- Seleccion multiple etiqueta nativa sin conocer el numero de respuestas correctas.
+- Extraccion de informacion estructurada orientada a pipelines de IE.
+- Enrutamiento de agentes (agent-routing) y clasificacion multi-etiqueta.
+- Capacidad multilingue limitada a ingles y chino (y arabe segun los tags del repositorio).
+- No es un modelo conversacional: no genera texto libre ni mantiene dialogos multi-turno.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible como capacidades declaradas; el modelo se orienta a decisiones puntuales dentro de un pipeline mayor.
+- Modo thinking, vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion preliminar en entornos de investigacion: el modelo puede descargarse y probarse en tareas de generacion o clasificacion para determinar su comportamiento real, dado que no existe documentacion que describa su proposito.
-- Prototipado de pipelines de decision: si el nombre refleja su funcion, podria integrarse en flujos de enrutamiento o clasificacion, aunque requeriria validacion empirica previa.
-- Pruebas de inferencia en FP8: util para desarrolladores que quieran evaluar el rendimiento de pesos en 8 bits en GPU compatibles dentro de sus propios pipelines.
-- Experimentos academicos sobre cuantizacion: el repositorio puede servir como caso de estudio de distribucion de modelos en FP8 bajo licencia permisiva.
-- Integracion en entornos con licencia Apache 2.0: al ser permisiva, permite uso comercial y modificacion, siempre que se cumplan las condiciones de atribucion.
-- Comparativas internas de modelos: puede incluirse en baterias de evaluacion propias junto a modelos documentados para medir diferencias de calidad y latencia.
-
-En todos los casos, la ausencia de model card detallada obliga a realizar una validacion exhaustiva antes de considerar el modelo en produccion.
+- Enrutamiento de agentes: el modelo decide a que herramienta o subagente debe dirigirse una peticion del usuario clasificandola entre un conjunto de opciones candidatas, con latencia mediana de 1,99 s en el benchmark System One single-choice.
+- Extraccion de informacion estructurada: en pipelines de IE, extrae entidades y campos de documentos (facturas, contratos, formularios) con el modo Extract, que lidero 7 de 10 benchmarks con un 65,95% de media.
+- Clasificacion multi-etiqueta en produccion: etiquetado de tickets, correos o contenidos con varias etiquetas simultaneas sin conocer a priori cuantas aplican, gracias al modo Multi-choice nativo.
+- Moderacion y filtrado de contenido: juicios binarios (Noul) o seleccion unica (Choice) sobre politicas de contenido, con throughput de 125,92 preguntas/s en una H20 a batch 256.
+- Analisis de sentimiento e intencion: clasificacion de emocion e intencion en conversaciones, evaluado en los 13 benchmarks de multi-choice (lectura comprensiva, deteccion de intencion, reconocimiento de emociones, clasificacion legal).
+- Clasificacion legal y cumplimiento normativo: asignacion de categorias regulatorias a documentos con el modo Choice, que alcanzo un 85,37% de precision macro en 15 benchmarks.
+- Reranking y puntuacion de candidatos: el modo Score permite ordenar respuestas o documentos candidatos dentro de un sistema de recuperacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card (modelo base, configuracion LingDT-Decision-Fast-1.1):
+
+| Benchmark / metrica | Resultado | Posicion |
+|---|---|---|
+| ZeroToN Micro SetEM | 79,66% | 1 de 14 configuraciones |
+| ZeroToN Micro F1 | 92,39% | 1 de 14 configuraciones |
+| ZeroToN MN Macro SetEM | 61,94% | 4 de 14 configuraciones |
+| Multi-choice (13 benchmarks, macro SetEM) | 71,39% | 1 de 24 modelos |
+| Extract (10 benchmarks, media) | 65,95% | 1 de 9 modelos (lidera 7 de 10) |
+| Single-choice (15 benchmarks, macro accuracy) | 85,37% | 6 de 16 modelos |
+| Throughput en H20, batch 256 (Multi-choice) | 125,92 preguntas/s | frente a 19,07 con Noul |
+| Latencia P95 en H20 (Multi-choice) | 2,24 s | frente a 12,97 s con Noul (-82,75%) |
+| Latencia mediana System One single-choice | 1,99 s | la mas baja de 17 configuraciones |
+
+Mejoras declaradas frente a inferencia por opcion (Noul) con los mismos pesos: +9,47 puntos de Micro SetEM y 6,60x de throughput. El modelo base supera en 0,88 puntos porcentuales al baseline generativo Qwen-27B en Extract y en 1,61 puntos a start-lux-4b en single-choice. No se han publicado resultados especificos para la variante FP8 en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible; el formato FP8 sugiere GPU con soporte nativo de FP8 (NVIDIA H100, H200, L40S o Ada Lovelace), aunque no se confirma.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan; habitualmente vLLM, TensorRT-LLM o TGI soportan FP8, pero no hay confirmacion para este modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 17,3 GB en safetensors FP8. Como referencia orientativa, ~7,9B parametros en FP8 equivalen a unos 8 GB de pesos mas overhead de activaciones y KV cache, pero el dato no esta confirmado por el autor.
+- GPU recomendadas: la evaluacion se realizo en NVIDIA H20; no se especifican otras GPU.
+- Cabe en GPU de consumo: no disponible; con cuantizacion FP8 y ~8 GB de pesos seria teoricamente posible en GPU de 16-24 GB, pero no hay confirmacion del autor.
+- Opciones de despliegue: no disponibles en la informacion proporcionada; la model card referencia una guia de inferencia (USAGE.md) y despliegue via DTMaaS y OpenRouter.
+- Latencia y throughput: 125,92 preguntas/s (batch 256, H20) en Multi-choice; 1,99 s de latencia mediana en System One single-choice; P95 de 2,24 s en Multi-choice.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables documentados en la informacion proporcionada, y la falta de especificaciones impide establecer una comparativa rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia |
+|---|---|---|---|---|
+| LingDT-Decision-Fast-1.1-FP8 | 7,9B totales / 1,3B activos | 64K | Multi-choice 71,39% macro SetEM (1 de 24) | Apache 2.0 |
+| Fastino/GLiDE | no disponible | no disponible | 25,77 pp por debajo en multi-choice | no disponible |
+| Qwen-27B (generativo) | 27B | no disponible | 0,88 pp por debajo en Extract | no disponible |
+| start-lux-4b | 4B | no disponible | 1,61 pp por debajo en single-choice | no disponible |
+
+La comparativa se basa en los baselines citados en la model card; los datos de arquitectura, contexto y licencia de los modelos alternativos no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no se documentan arquitectura, datos de entrenamiento ni capacidades.
-- Riesgo de alucinacion y sesgos: no evaluables sin documentacion ni benchmarks.
-- Idiomas soportados: no disponibles, lo que impide garantizar un rendimiento adecuado en castellano.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, conviene revisar si el repositorio incluye ficheros adicionales con terminos distintos.
-- El sufijo FP8 implica posibles perdidas de precision frente a versiones en BF16 o FP16; no se documenta el impacto en calidad.
-- Repositorio sin descargas ni likes: no hay evidencia publica de uso o validacion por la comunidad.
-- No se recomienda su uso en produccion sin una evaluacion propia y sin confirmar la integridad y el formato de los pesos.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo de clasificacion, hereda los sesgos de sus datos de entrenamiento, que no se detallan.
+- Riesgo de alucinacion: reducido en comparacion con modelos generativos, ya que predice directamente sobre un conjunto cerrado de opciones o campos; aun asi, puede seleccionar opciones incorrectas o extraer entidades erroneas.
+- Limitaciones de idioma: solo ingles y chino (y arabe segun los tags); no hay soporte declarado para castellano.
+- Limitaciones de contexto: 64K tokens, pero el modelo no es conversacional ni mantiene estado entre peticiones.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion; requiere custom_code para cargar el modelo.
+- Caveats para produccion: la comparativa de latencia con baselines historicos usa ejecuciones separadas con hardware y configuracion potencialmente distintos, segun advierte la propia model card; el recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM; la variante FP8 no tiene benchmarks publicados propios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.1-FP8
+- Modelo base: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.1
+- Backbone Ling-3.0-Tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- ModelScope: https://www.modelscope.cn/collections/antdigital/LingDT-Decision-Fast-11
+- OpenRouter: https://openrouter.ai/antdigital
+- DTMaaS: https://maas.antdigital.com/models/modelservice-1795057387430001240
+- Repositorio ZeroToN: https://github.com/antdigital-ai/ZeroToN
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.26357
+- Documentacion de la Decisions API de OpenRouter: https://openrouter.ai/docs/guides/features/decisions#5-multi_choice-multi-label-selection

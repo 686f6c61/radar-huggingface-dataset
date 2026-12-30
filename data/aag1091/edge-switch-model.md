@@ -2,49 +2,47 @@
 
 ## Resumen
 
-`aag1091/edge-switch-model` es un artefacto de investigación experimental publicado bajo el identificador de Hugging Face `aag1091/edge-switch-model`. No se trata de un modelo generativo al uso, sino de un conjunto de cabezas clasificadoras (classifier heads) basadas en regresión ridge con NumPy, entrenadas sobre 192 ejemplos sintéticos de un corpus gramatical estrecho. El repositorio fue creado a finales de diciembre de 2026 por el usuario `aag1091` y tiene un tamaño de 0,0 GB.
+`aag1091/edge-switch-model` no es un modelo generativo al uso: es un archivo experimental de cabezales de clasificación tipo ridge (regresión con regularización L2) implementados en NumPy, entrenados sobre 192 ejemplos sintéticos en la condición de "redacción variada" (varied-wording) del dataset `aag1091/edge-switch-data`. Los cabezales operan sobre las representaciones de 576 dimensiones extraídas por el backbone congelado SmolLM2 135M (token final de cada span candidato), y producen puntuaciones para siete roles: target, protected, data, voice, description, enable y disable, además de una detección de conflicto (ausencia/presencia) y un control léxico.
 
-El artefacto se concibe como un checkpoint histórico de "Mini Lab": requiere extraer características (embeddings de 576 dimensiones) de un backbone congelado externo (SmolLM2 135M) y aplicar las cabezas lineales sobre esos vectores. Las cabezas producen puntuaciones sobre siete roles (target, protected, data, voice, description, enable, disable), además de un par de señales u/c para detectar la presencia o ausencia de un conflicto, y una señal léxica de control (a, d, vocab).
-
-Su relevancia es limitada y estrictamente de investigación: el propio autor indica que el modelo no puede generar texto ni operar un dispositivo por sí mismo, que el decodificador original aplica restricciones de asignación tipada de roles y que una política separada debe comprobar todos los efectos propuestos. El estudio se restringe a un gramática sintética concreta, y no se ha establecido generalización entre dispositivos ni viabilidad de despliegue autónomo.
+Lo publica el usuario `aag1091` como artefacto de investigación para un estudio de "Mini Lab" sobre configuración de interruptores en un dominio estrecho y simulado. El repositorio pesa 0,0 GB y no incluye backbone, tokenizador ni runtime: el autor indica explícitamente que "este archivo no puede generar texto ni operar un dispositivo por sí solo". Su relevancia es metodológica (clasificación ligera sobre embeddings congelados para parsing de intenciones en el borde), no de rendimiento en producción, ya que no hay benchmarks ni evaluación de generalización publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezas lineales (regresion ridge en NumPy) sobre embeddings de 576 dimensiones extraidos de un backbone congelado externo (SmolLM2 135M) |
-| Parametros totales | No disponible (pesos en `heads.npz`; no se reporta recuento de parametros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del extractor externo; no se especifica) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (gramatica sintetica estrecha) |
+| Arquitectura | Cabezales de clasificación ridge (NumPy) sobre embeddings congelados de SmolLM2 135M (576 dimensiones) |
+| Parametros totales | No disponible (el artefacto es `heads.npz`; se desconoce el recuento de pesos de los cabezales) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible; heredada del extractor SmolLM2 135M, no declarada en la model card |
+| Tipos de cuantizacion | No disponible (pesos NumPy float en `.npz`; sin GGUF ni cuantizaciones publicadas) |
+| Idiomas soportados | No disponible (gramática sintética estrecha, idioma no declarado) |
 | Licencia | No disponible |
-| Formato de pesos | `.npz` (archivo NumPy `heads.npz`, debe cargarse con `numpy.load` y `allow_pickle=False`) |
+| Formato de pesos | NumPy `.npz` (`heads.npz`, SHA-256 `03d600d845f3cb9109bc811f302e773c8d6e055daf1629233b6f4e8442142026`), carga con `numpy.load(..., allow_pickle=False)` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no contiene un transformer entrenado, sino un conjunto de cabezas de clasificacion lineal ajustadas mediante regresion ridge sobre caracteristicas extraidas de un modelo congelado. Cada token candidato se representa por el embedding normalizado de 576 dimensiones en la ultima posicion de su span; la puntuacion de un rol se obtiene mediante `w · x + b`. El archivo `heads.npz` agrupa los vectores de peso y sesgo para siete roles (target, protected, data, voice, description, enable y disable) y para las señales adicionales (conflicto u/c y control léxico a/d/vocab).
+El artefacto no es una red neuronal entrenada de extremo a extremo, sino un conjunto de clasificadores lineales ridge ajustados en NumPy sobre 192 ejemplos sintéticos generados con una gramática estrecha en la condición de redacción variada. Las características de entrada son el embedding normalizado de 576 dimensiones correspondiente al último token de cada span candidato, obtenido de un extractor SmolLM2 135M congelado que no se distribuye en este repositorio.
 
-El entrenamiento se realizó sobre 192 ejemplos sintéticos en la condición "varied-wording" del conjunto `aag1091/edge-switch-data`. No se reporta el número de tokens totales, la composición detallada del dataset ni el uso de optimizadores más allá de la regresión ridge (suspendida por su naturaleza convexa y sin etapas de RLHF o DPO). No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. El backbone (SmolLM2 135M), su tokenizer y el runtime de ejecución son independientes del repo y deben obtenerse por separado.
+La inferencia se describe explícitamente en la model card: las puntuaciones de rol se calculan como el producto del vector de 576 dimensiones por `w` más el sesgo `b`, con columnas de salida ordenadas como target, protected, data, voice, description, enable y disable. El token final del prompt, junto con `u` y `c`, puntúa ausencia o presencia de conflicto; el control léxico usa `a`, `d` y `vocab`. El decodificador original impone asignaciones de rol tipadas y una política separada debe comprobar todos los efectos propuestos. No se documenta uso de RLHF, DPO ni ajuste por refuerzo.
 
 ## Capacidades
 
-- Clasificación de roles tipados sobre spans candidatos: produce puntuaciones independientes para target, protected, data, voice, description, enable y disable.
-- Detección de conflicto: el token final del prompt obtiene dos puntuaciones (u y c) que indican ausencia o presencia de conflicto.
-- Control léxico auxiliar: predicciones sobre a, d y vocab.
-- No genera texto ni mantiene conversaciones: el archivo solo contiene cabezas lineales.
-- No opera dispositivos ni ejecuta acciones: el decodificador original se limita a imponer asignaciones de rol válidas según el esquema tipado, y una política separada debe validar cualquier efecto propuesto.
-- No soporta tool calling, function calling, agentes autónomos ni razonamiento multietapa verificable fuera del esquema sintético.
-- Multilingüismo no documentado: la gramática de entrenamiento es sintética y estrecha.
+- Clasificación de spans candidatos en siete roles (target, protected, data, voice, description, enable, disable) sobre un prompt de configuración de interruptores simulado.
+- Detección binaria de conflicto (ausencia o presencia) mediante puntuación del token final del prompt.
+- Control léxico auxiliar sobre vocabulario para complementar la señal semántica de los embeddings.
+- Integración con un decodificador externo que aplica asignaciones de rol tipadas y una política de validación de efectos.
+- No genera texto por sí mismo; requiere el backbone SmolLM2 135M congelado, su tokenizador y un runtime externo.
+- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso de forma nativa.
+- Capacidad multilingüe no demostrada; el estudio se limita a una gramática sintética estrecha.
 
 ## Casos de uso
 
-- Investigación sobre asignación de roles en gramáticas sintéticas: sirve para reproducir los experimentos del autor sobre la condición "varied-wording" con 192 ejemplos y evaluar la capacidad de generalización de cabezas lineales sobre embeddings de un backbone pequeño.
-- Validación de perfiles de seguridad en asistentes de configuración: las cabezas podrían alimentar un módulo de detección de conflictos (u/c) en un pipeline que separe extracción de características y decisiones; el clasificador es solo una pieza y requiere una política externa que valide los efectos propuestos.
-- Análisis académico de decodificación con restricciones tipadas: el decodificador original aplica restricciones de asignación de roles; puede emplearse como referencia para estudiar cómo la validación tipada reduce falsos positivos en tareas de configuración.
-- Comparación de extras de características congeladas: sirve para experimentar con la selección de features (último token normalizado del span) frente a alternativas como pooling medio o concat de primeros y últimos tokens en un backbone fijo.
-- Benchmark de robustez ante variación léxica: la condición "varied-wording" permitiría medir sensibilidad a paráfrasis en una gramática sintética, siempre dentro de la distribución definida por el dataset.
-- Evaluación de artefactos NumPy seguros: el repo sirve para reproducir la carga con `allow_pickle=False` y verificar la integridad SHA-256 de `heads.npz`, relevante en pipelines de auditoría de modelos.
+- Investigación en parsing de intenciones con embeddings congelados: usar el extractor SmolLM2 135M para producir vectores de 576 dimensiones y aplicar los cabezales ridge como referencia ligera frente a clasificadores supervisados más complejos.
+- Prototipado de validación de propuestas de configuración en un dominio simulado: el decodificador tipado convierte las puntuaciones de rol en asignaciones y la política externa rechaza efectos no permitidos antes de mostrar una vista previa.
+- Estudio comparativo de condiciones de entrenamiento (redacción variada frente a otras): los 192 ejemplos sintéticos permiten reproducir el ajuste ridge con coste computacional mínimo y comparar estabilidad de los pesos.
+- Reproducción de resultados académicos: el hash SHA-256 de `heads.npz` y el archivo de origen `net_varied_heads.npz` en el archivo histórico de reproducción permiten verificar la integridad del artefacto.
+- Docencia sobre clasificadores lineales sobre representaciones: sirve para ilustrar cómo un modelo de 135 M de parámetros congelado puede alimentar cabezales de menos de unos pocos miles de parámetros efectivos sin reentrenar el backbone.
+- Análisis de detección de conflictos binarios: la combinación de `u` y `c` sobre el token final del prompt permite estudiar umbrales de sensibilidad en un conjunto de ejemplos controlado.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +50,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El artefacto `heads.npz` es minúsculo (pesos NumPy para embeddings de 576 dimensiones sobre 7 roles y señales auxiliares), del orden de kilobytes o decenas de kilobytes, pero no se cuantifica en la información proporcionada.
-- CPU suficiente: las cabezas se ejecutan en NumPy puro; no se documenta la latencia.
-- Backbone externo requerido: SmolLM2 135M se debe instalar y ejecutar aparte; su coste de memoria (aproximadamente 135 millones de parámetros en fp16/bf16/fp32 y cuantizaciones GGUF) no se detalla en la información.
-- GPU recomendadas: no disponibles; el componente publicdo no requiere GPU.
-- Inferencia en tarjetas de consumo: viable para las cabezas en CPU; la viabilidad del extractor depende del despliegue de SmolLM2 135M (no documentado aquí).
-- Opciones de despliegue: carga mediante `numpy.load(..., allow_pickle=False)` y consumo desde Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI porque el artefacto no es un modelo generativo.
+- VRAM para los cabezales: despreciable; `heads.npz` es un tensor numérico pequeño cargable en CPU con `numpy.load`.
+- VRAM para el extractor necesario: SmolLM2 135M en precisión completa ocupa del orden de centenares de MB; en cuantización de 4 bits cabe holgadamente en cualquier GPU de consumo, aunque el autor no publica requisitos oficiales.
+- GPU recomendadas: no disponibles; el autor no especifica hardware de referencia. Por tamaño del backbone, cabría en RTX 3060, RTX 4060, RTX 4090 o incluso en CPU para lotes pequeños.
+- Despliegue: no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI, ya que el artefacto no es un modelo de pesos estándar; la carga se realiza con NumPy y un runtime propio descrito en el repositorio de entrenamiento.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: no se han identificado modelos comparables en la información proporcionada. El artefacto es un conjunto de cabezas lineales experimentales sobre una gramática sintética, sin categoría equivalente clara en benchmarks públicos.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `aag1091/edge-switch-model` | Cabezales ridge sobre SmolLM2 135M congelado | No disponible en el repo | No disponible | No disponible | Hugging Face (0 descargas, 0 likes) |
+| SmolLM2 135M (backbone requerido) | Transformer decoder | 135 M | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Clasificadores lineales sobre embeddings (referencia genérica) | Ridge / regresión logística | Del orden de miles | No aplica | Variable | Múltiple |
+
+No se dispone de modelos comparables publicados con la misma tarea específica (configuración de interruptores simulada) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto no genera texto ni puede operar un dispositivo: es un conjunto de cabezas clasificadoras y requiere el backbone SmolLM2 135M, su tokenizer y un runtime externos.
-- Entrenado sobre una gramática sintética estrecha y 192 ejemplos: no se ha demostrado generalización entre dispositivos ni viabilidad de despliegue autónomo.
-- Sesgos conocidos: no documentados, pero la distribución sintética de entrenamiento introduce un sesgo de dominio severo hacia las variantes incluidas en el dataset.
-- Riesgo de alucinación: no aplica estrictamente por no ser un modelo generativo, aunque las cabezas pueden producir asignaciones de rol incorrectas fuera de la distribución de entrenamiento.
-- Limitaciones de contexto e idioma: no se documentan; dependen del extractor SmolLM2 135M y no hay cobertura multilingüe verificada.
-- Licencia no disponible: no se especifican términos para uso comercial; conviene tratarlo como material de investigación hasta confirmación del autor.
-- Seguridad en carga: el autor recomienda `allow_pickle=False`; debe verificarse el hash SHA-256 de `heads.npz` (`03d600d845f3cb9109bc811f302e773c8d6e055daf1629233b6f4e8442142026`) antes de usarlo.
-- El decodificador original impone asignaciones tipadas de roles y una política separada debe validar todos los efectos propuestos; el artefacto no sustituye esa validación.
+- El artefacto no es un modelo generativo: no puede producir texto ni operar dispositivos por sí solo; necesita el backbone SmolLM2 135M, tokenizador y runtime externos.
+- Entrenado con 192 ejemplos sintéticos en una gramática estrecha; el autor declara que no hay generalización entre dispositivos ni despliegue autónomo establecido.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas fuera de la distribución sintética de entrenamiento.
+- El decodificador solo impone asignaciones de rol tipadas; una política separada debe verificar todos los efectos propuestos antes de aplicar cualquier cambio.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor.
+- Idiomas soportados no declarados; la evaluación se limita a la condición de redacción variada del corpus sintético.
+- Sin benchmarks, métricas de precisión/recall ni evaluación de calibración publicadas.
+- Repositorio con 0 descargas y 0 likes; sin señales de mantenimiento ni soporte comunitario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/aag1091/edge-switch-model
+- Hugging Face: https://huggingface.co/aag1091/edge-switch-model
 - Dataset de entrenamiento: https://huggingface.co/datasets/aag1091/edge-switch-data
 - Framework de investigación: https://github.com/aag1091-alt/edge-model-training
+- Documento Try2 (reglas y CPython 3.12.10): https://huggingface.co/aag1091/edge-switch-model/blob/08f902761daa5fef0c208da3d102be6f6dd4f0a8/TRY-2.md

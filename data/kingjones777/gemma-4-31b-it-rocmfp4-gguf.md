@@ -1,131 +1,108 @@
 # kingjones777/Gemma-4-31B-it-ROCmFP4-GGUF
 
 ## Resumen
+Gemma-4-31B-it-ROCmFP4-GGUF es una cuantización post-entrenamiento en formato GGUF del modelo denso Gemma 4 31B IT de Google, publicada por el usuario kingjones777 y optimizada específicamente para la APU AMD Ryzen AI Max+ 395 con gráficos Radeon 8060S (arquitectura gfx1151, también conocida como Strix Halo). El modelo base es multimodal (image-text-to-text) e instruction-tuned, y este paquete lo redistribuye comprimido en cuantizaciones propietarias denominadas ROCmFP4 y ROCmFP5, acompañadas de recetas JSON de configuración, para su ejecución con el motor Super Roc (versión 0.27.3 o posterior).
 
-Gemma-4-31B-it-ROCmFP4-GGUF es una coleccion de cuantizaciones GGUF del modelo instructivo multimodal Gemma 4 31B de Google, publicada por el usuario kingjones777. El objetivo es ofrecer versiones optimizadas para ejecutarse en el Ryzen AI Max+ 395 con grafica Radeon 8060S y 128 GB de memoria unificada, es decir, la plataforma AMD Strix Halo (gfx1151) bajo ROCm.
+El interés de esta ficha radica en que permite ejecutar un modelo de ~30.700 millones de parámetros con entrada multimodal sobre una APU de memoria unificada, sin GPU discreta: los ficheros ocupan 16,7 GB (variante FAST) y 20,4 GB (variante COHERENT), con tasas declaradas de hasta 563 tok/s en procesamiento de prompt y 55,0 tok/s en generación. Incluye además un modelo asistente MTP (multi-token prediction) cuantizado en Q8_0 para decodificación especulativa, elemento que el autor usa para elevar el throughput.
 
-El repositorio incluye cuatro variantes de pesos (Q4_0 ROCmFP4 COHERENT, Q6_0 ROCmFPX AGENT y dos Q8_0 ROCmFPX) con tipos de tensor personalizados ROCmFP4 y ROCmFPX, desarrollados especificamente para GPU AMD. Ademas se distribuyen un proyector multimodal BF16 (`mmproj`) y un asistente MTP en Q8_0 para decodificacion especulativa.
-
-Su relevancia radica en que permite ejecutar un modelo denso de aproximadamente 30.700 millones de parametros con capacidades de vision y texto en hardware consumer AMD con memoria unificada, algo poco comun dado que la mayoria de cuantizaciones GGUF estan orientadas a CUDA o CPU. El modelo base es la version instruction-tuned m?id=Gemma 4 31B, con licencia Gemma de Google y arquitectura transformer densa (no MoE segun los metadatos disponibles).
+El repositorio tiene 149,1 GB de tamaño total y 3.320 descargas en el momento de la consulta. No se dispone de información sobre idiomas soportados ni de resultados publicados en benchmarks estándar tipo MMLU o HumanEval.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base: google/gemma-4-31B-it) |
-| Parametros totales | 30.697.345.596 (~30,7 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (en los ejemplos de servidor se usa -c 4096, -c 10240 y hasta 4K de prompt en benchmarks) |
-| Tipos de cuantizacion | ROCmFP4 4-bit (~4,5 bits/peso), ROCmFPX 6-8 bit (6,5-8,25 bits/peso), Q6_K, Q8_0, BF16 para mmproj; metricas de 4,6 a 8,4 bits por peso |
-| Idiomas soportados | No disponibles |
-| Licencia | Gemma |
-| Formato de pesos | GGUF (con tipos de tensor personalizados ROCmFP4 y ROCmFPX) |
-
-Detalle de ficheros y cuantizacion (segun la model card del autor):
-
-| Fichero | Cuantizacion | BPW medio | Tamano |
-|---|---:|---:|---:|
-| `gemma-4-31B-it-Q4_0_ROCMFP4_COHERENT.gguf` | 4-bit | 4,60 | 16,44 GiB (17,64 GB) |
-| `gemma-4-31B-it-Q6_0_ROCMFPX_AGENT.gguf` | Mixto 6/8-bit | 7,45 | 26,63 GiB (28,58 GB) |
-| `gemma-4-31B-it-Q8_0_ROCMFPX.gguf` | 8-bit | 8,26 | 29,54 GiB (31,7 GB) |
-| `gemma-4-31B-it-Q8_0_ROCMFPX_AGENT.gguf` | 8-bit | 8,40 | 30,04 GiB (32,24 GB) |
-| `mmproj-BF16.gguf` (vision) | BF16/FP32 | — | 1,2 GB |
-| `mtp-gemma-4-31B-it-Q8_0.gguf` (asistente MTP) | Q8_0 | — | 0,5 GB |
+| Arquitectura | Transformer denso multimodal (image-text-to-text), según el modelo base google/gemma-4-31B-it; el paquete es una cuantización GGUF |
+| Parametros totales | 30.697.345.596 (30,7B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 131.072 tokens (valor sugerido en el comando de ejemplo con `--context 131072`); el motor sin ese parámetro reserva la longitud máxima del modelo |
+| Tipos de cuantizacion | ROCmFP4 (variante FAST y Q4_0) y ROCmFP5 (variante COHERENT); asistente MTP en Q8_0 |
+| Idiomas soportados | no disponible |
+| Licencia | gemma (Gemma License) |
+| Formato de pesos | GGUF (safetensors no disponible en este repo); incluye ficheros `.recipe.json` de configuración |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente es Gemma 4 31B IT, un transformer denso multimodal de Google con capacidad de aceptar imagen y texto como entrada (`pipeline_tag: image-text-to-text`) y de generar texto. Este repositorio no contiene un entrenamiento propio: son cuantizaciones post-entrenamiento del checkpoint instruction-tuned estándar de Google, realizadas por el autor con su propia técnica ROCmFP4/ROCmFP5, orientada a la arquitectura gfx1151 de AMD.
 
-El modelo subyacente es Gemma 4 31B instruction-tuned de Google, un transformer denso de aproximadamente 30.697 millones de parametros, con capacidad multimodal de texto e imagen segun los tags (`image-text-to-text`) y el pipeline declarado. Las cuantizaciones del repositorio son conversiones post-entrenamiento del checkpoint IT estandar, no del checkpoint QAT oficial de Google, que usa pesos entrenados aparte. Los ficheros son cuantizaciones posteriores; el autor indica que cada objetivo debe usarse con su asistente MTP correspondiente.
-
-Como innovacion tecnica, el autor emplea formatos personalizados ROCmFP4 (4-bit, 4,5 bits por peso con dos escalas por cada 32 pesos) y ROCmFPX (6 y 8 bits) disenados para GPU AMD. Las capas de feed-forward y atencion se guardan en estos formatos, mientras que las normas y escalas permanecen en FP32. El embedding de entrada se guarda en Q6_K o Q8_0 segun variante. Se incluye un asistente MTP en Q8_0 que habilita decodificacion especulativa multi-token prediction con el motor Super Roc o llama.cpp (parametros `--spec-type draft-mtp`). No se dispone de informacion sobre composicion del dataset, numero de tokens de entrenamiento ni procesos de RLHF/DPO en la informacion proporcionada.
+El paquete no redistribuye los pesos originales sin alterar: cada variante se acompaña de un fichero `.recipe.json` que documenta los ajustes con los que fue medida (`Gemma-4-31B-it-ROCmFP4-FAST-w3.recipe.json`). El autor indica explícitamente que la release QAT de Google (`google/gemma-4-31B-it-qat-q4_0-gguf`) emplea pesos entrenados por separado, y advierte de que hay que mantener el asistente MTP correspondiente a cada objetivo. También se distribuye un asistente MTP Q8_0 (`mtp-gemma-4-31B-it-Q8_0.gguf`) para decodificación especulativa, aunque el modelo puede ejecutarse sin él. No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto conversacional instructivo (pipeline `conversational`).
-- Capacidad multimodal de texto e imagen (`image-text-to-text`), habilitada mediante el proyector `mmproj-BF16.gguf`.
-- Decodificacion especulativa mediante asistente MTP Q8_0 incluido, que en pruebas del autor acelera la generacion (hasta 2,33x en tests ROCmFPX).
-- Ejecucion de tareas de codigo (Python, SQL) y prosa; el autor reporta ejemplos de generacion de codigo Python y consultas SQL.
-- Compatibilidad con endpoints tipo OpenAI (`/v1/chat/completions`) al servirse con Super Roc.
-- Modo thinking y tool calling: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponibles.
+- Generación de texto y de código; el autor aporta medidas separadas para tareas de prosa y de programación.
+- Entrada multimodal imagen-texto: el pipeline es `image-text-to-text`, y el autor remite a instrucciones específicas de visión publicadas en el repositorio.
+- Conversación multi-turno: la etiqueta `conversational` y el ejemplo de chat con `--context` indican uso conversacional.
+- Contexto largo de hasta 131.072 tokens, apto para documentos extensos y ventanas de chat muy largas.
+- Decodificación especulativa mediante asistente MTP cuantizado en Q8_0, con tres propuestas de borrador por paso.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y servido mediante el motor Super Roc (`superroc serve`).
+- Modo "pensamiento" (etiquetas think): las mediciones se realizaron con el razonamiento desactivado, lo que implica que el modelo soporta ese modo.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
-
-- Asistencia de codigo en desarrollo local: utilizar la variante Q4_0 COHERENT (16,44 GiB) en un Strix Halo con memoria unificada para autocompletado y generacion de scripts Python o SQL; el autor reporta 53,10 tok/s en generacion Python y 38,93 tok/s en SQL en peticiones cortas.
-- Servidor local de chat multimodal: desplegar con `superroc serve llm` y el `mmproj-BF16.gguf` para procesar imagenes y preguntas en texto, por ejemplo clasificacion de capturas o descripcion de imagenes, aprovechando el pipeline image-text-to-text.
-- Agente conversacional de baja latencia: activar el asistente MTP Q8_0 para decodificacion especulativa y obtener hasta 2,33x de aceleracion en generacion, util para sistemas con requisitos de latencia estrictos en una sola maquina.
-- Prototipado y evaluacion de LLM en AMD sin CUDA: infraccion de pruebas de prompts instructivos en entornos ROCm/gfx1151 donde no hay acceso a GPUs NVIDIA.
-- Generacion de texto en streaming para aplicaciones de escritorio: el modelo Q4 corre en 16,44 GiB, dejando margen en los 128 GB de memoria unificada para otros procesos, con 10,88-18,41 tok/s segun MTP.
-- Integracion en pipelines CI/CD para tareas de resumen o transformacion de codigo: usar la variante Q8_0 ROCmFPX (29,54 GiB) cuando la precision importe mas que la velocidad, con 14,86 tok/s con MTP.
+- Atención al cliente multi-turno sobre memoria unificada: con 131.072 tokens de contexto, un asistente desplegado en un Ryzen AI Max+ 395 puede mantener conversaciones largas con historial completo sin fragmentar el contexto, y servirse por HTTP local con `superroc serve`.
+- Análisis de documentos extensos en equipo local: prompts de 32.000 y 46.000 tokens en las pruebas del autor alcanzan 406–470 tok/s de prefill, lo que hace viable procesar informes, contratos o transcripciones largas en una estación de trabajo sin GPU dedicada.
+- Asistente de código en un entorno de desarrollo: el autor mide 48,1 tok/s en generación sobre prompts de código de 4K (variante FAST), velocidad suficiente para autocompletado y explicación de código en tiempo interactivo.
+- Prototipado multimodal local: al aceptar imagen y texto, la cuantización permite describir capturas, diagramas o interfaces desde un equipo de escritorio, evitando el envío de datos a servicios externos.
+- Servidor de inferencia personal con API compatible con endpoints: el fichero se sirve por HTTP en localhost, de modo que aplicaciones y scripts pueden consumirlo con el formato estándar de endpoints sin infraestructura de nube.
+- Agente de desarrollo con contexto largo: los 131.072 tokens admiten inyectar un repositorio mediano o documentación técnica extensa y mantener pasos intermedios de razonamiento en una misma sesión.
+- Punto de partida para evaluación de cuantizaciones: los dos ficheros (FAST y COHERENT) permiten comparar la tasa de coincidencia de siguiente token frente al modelo de precisión completa (93,9 % frente a 96,1 %) para decidir el equilibrio calidad/velocidad en un despliegue concreto.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Sí hay medidas de rendimiento y fidelidad de cuantización publicadas por el autor:
 
-Rendimiento propio reportado por el autor (Super Roc, diciembre de 2026, Q4 COHERENT, un solo GPU, una peticion a la vez, tok/s):
+| Fichero | Tamano | Prefill (hasta) | Generacion (hasta) | Mismo siguiente token que el original |
+|---|---:|---:|---:|---:|
+| `Gemma-4-31B-it-ROCmFP4-FAST-w3.gguf` | 16,7 GB | 563 tok/s | 55,0 tok/s | 93,9 % |
+| `Gemma-4-31B-it-ROCmFP5-COHERENT-w3.gguf` | 20,4 GB | 471 tok/s | 41,0 tok/s | 96,1 % |
 
-| Tokens de entrada | Prefill (warm) | Generacion sin MTP | Generacion con MTP |
+Medidas por texto (Super Roc 0.27.3, Ryzen AI Max+ 395, gfx1151, 128 GB, perfil de rendimiento, temperatura 0, una petición simultánea, 128 tokens generados):
+
+| Prompt / generacion (tok/s) | prosa, 4K | codigo, 4K | prosa, 32K | codigo, 32K |
+|---|---:|---:|---:|---:|
+| FAST | 563 / 19,2 | 556 / 48,1 | 470 / 19,6 | 441 / 33,6 |
+| COHERENT | 471 / 16,6 | 467 / 34,0 | 406 / 15,9 | 383 / 31,5 |
+
+Efecto del asistente MTP en Q4 COHERENT (prompts fijos, 128 tokens cronometrados, tres borradores):
+
+| Tokens de entrada | Prefill en caliente | Generacion sin MTP | Generacion con MTP |
 |---:|---:|---:|---:|
 | 2.048 | 316,3 | 10,88 | 15,33 |
 | 8.192 | 290,8 | 10,57 | 18,41 |
 
-Resultados de desarrollo con los mismos ficheros (medias de dos ejecuciones):
-
-| Tarea | Tokens entrada | Tokens salida | Prefill (tok/s) | Generacion (tok/s) |
-|---|---:|---:|---:|---:|
-| Prosa | 2.038 | 128 | 456,22 | 20,27 |
-| Prosa | 2.030 | 128 | 451,37 | 20,81 |
-| Prosa | 3.575 | 96 | 460,55 | 19,91 |
-| Python | 67 | 108 | 129,21 | 53,10 |
-| SQL | 79 | 50 | 120,18 | 38,93 |
-
-Comparativa de cuantizaciones (mediciones antiguas en llama.cpp con ROCmFPX, ROCm 7.2.4, decodificacion de 300 tokens):
-
-| Fichero | BPW | Decode + MTP (tok/s) | Decode solo (tok/s) | Aceleracion |
-|---|---:|---:|---:|---:|
-| Q4_0_ROCMFP4_COHERENT | 4,60 | 21,68 | 11,77 | 1,84x |
-| Q6_0_ROCMFPX_AGENT | 7,45 | 14,82 | 7,33 | 2,02x |
-| Q8_0_ROCMFPX | 8,26 | 14,86 | 6,71 | 2,21x |
-| Q8_0_ROCMFPX_AGENT | 8,40 | 15,34 | 6,57 | 2,33x |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Otras referencias del autor: la release 0.26.3 de Super Roc registró 399 tok/s de prefill en un prompt de 4K y 30,6 tok/s en una prueba de generación de código con ruta F16 de prompt y MTP; en Lemonade, con Super Roc 0.27.1, se reportan 470 tok/s de procesamiento en prompts de 15.000 a 23.200 tokens y 35,7 tok/s de generación en tres peticiones cortas de programación.
 
 ## Requisitos de hardware
-
-- Hardware objetivo del autor: Ryzen AI Max+ 395 con Radeon 8060S y 128 GB de memoria unificada (Strix Halo, gfx1151) bajo ROCm.
-- VRAM/memoria necesaria segun variante: 16,44 GiB (Q4 COHERENT), 26,63 GiB (Q6 AGENT), 29,54 GiB (Q8), 30,04 GiB (Q8 AGENT); sumar ~1,2 GB del mmproj y ~0,5 GB del asistente MTP.
-- Cabe en GPU consumer AMD con memoria unificada (Strix Halo). No se proporciona informacion sobre compatibilidad con RTX 4090, A100 o H100, ya que los tipos ROCmFP4/ROCmFPX son especificos de AMD.
-- Motores de ejecucion: Super Roc (builds con soporte Gemma 4 31B) y llama.cpp/llama-server con flags `--spec-type draft-mtp`, `-ngl 999`, `-fa on`, `-fit off`. Otros motores GGUF genericos pueden rechazar los tipos de tensor personalizados.
-- Latencia y throughput: prefill de hasta ~460 tok/s en prompts de ~2K-3.5K; generacion de 10,57-20,81 tok/s sin MTP y hasta 53,10 tok/s en generacion de codigo corta; con MTP, 15,33-18,41 tok/s en contexts de 2K-8K. El release reporta 399 tok/s de prefill en 4K y 30,6 tok/s en una prueba de generacion de codigo con MTP y ruta F16.
-- Nota: los resultados experimentales se obtuvieron con builds de desarrollo; los releases pueden comportarse distinto.
+- VRAM/memoria: 16,7 GB para el fichero FAST y 20,4 GB para COHERENT, más el asistente MTP Q8_0 si se usa decodificación especulativa y la caché KV correspondiente a la longitud de contexto elegida. El autor indica que un `--context` menor reduce el consumo.
+- GPU/Acelerador recomendado: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151, Strix Halo) y 128 GB de memoria unificada, con alrededor de 140 W para el chip completo bajo carga. Con un límite de potencia inferior, el rendimiento baja.
+- Cabe en GPU de consumo: el tamaño de los ficheros queda dentro de los 16–24 GB típicos de GPUs discretas de consumo, pero el autor no aporta medidas en ese hardware y el motor Super Roc está orientado a ROCm/gfx1151, por lo que la compatibilidad efectiva con RTX 4090 u otras GPU no está documentada.
+- Despliegue: motor propio Super Roc (versión 0.27.3 o posterior) mediante `superroc serve`, con parámetros `--context`, `--recipe` y `--mtp-model`; también se menciona Lemonade como cliente. No se documenta compatibilidad con vLLM, TGI, llama.cpp estándar ni Ollama.
+- Latencia y throughput: ver la tabla de benchmarks; las cifras del autor son de una sola petición, temperatura 0 y caché de prompt vacía.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Gemma-4-31B-it-ROCmFP4-GGUF | google/gemma-4-31B-it | google/gemma-4-31B-it-qat-q4_0-gguf |
-|---|---|---|---|
-| Parametros | ~30,7 B (dense) | ~30,7 B (dense) | ~30,7 B (dense) |
-| Cuantizacion | ROCmFP4/ROCmFPX personalizados (4-8 bit) | Pesos completos | QAT Q4_0 (pesos entrenados para cuantizar) |
-| Contexto | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion |
-| Licencia | Gemma | Gemma | Gemma |
-| Plataforma | Optimizado AMD Strix Halo/ROCm | Generico | Generico; requiere runtime estandar GGUF |
-| Rendimiento | Tok/s reportados por el autor (ver seccion) | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `kingjones777/Gemma-4-31B-it-ROCmFP4-GGUF` (esta ficha) | 30,7B denso | 131.072 tokens | 563/55,0 tok/s (FAST) en Strix Halo; 93,9 % de coincidencia de token | gemma | GGUF en Hugging Face, motor Super Roc |
+| `google/gemma-4-31B-it` (base) | 30,7B denso | no disponible | punto de referencia de precisión completa usado por el autor | gemma | pesos originales en Hugging Face |
+| `google/gemma-4-31B-it-qat-q4_0-gguf` | 30,7B denso | no disponible | no disponible | gemma | GGUF QAT oficial, pesos entrenados por separado |
+| `kingjones777/Gemma-4-31B-it-ROCmFP4-GGUF` variante COHERENT | 30,7B denso | 131.072 tokens | 471/41,0 tok/s; 96,1 % de coincidencia | gemma | mismo repositorio |
 
-Existen otras cuantizaciones GGUF de Gemma 4 31B en la comunidad, pero no se dispone de datos comparativos concretos en la informacion proporcionada.
+No se dispone de datos de rendimiento de los modelos oficiales de Google en la información proporcionada, por lo que la comparativa de velocidad se limita a las variantes del autor.
 
 ## Limitaciones y advertencias
-
-- Los tipos de tensor ROCmFP4 y ROCmFPX son personalizados y especificos de AMD; los cargadores GGUF genericos pueden rechazarlos. La etiqueta propia de Hugging Face puede mostrar una cuantizacion distinta a la real.
-- Solo se ha validado en Ryzen AI Max+ 395 con Radeon 8060S (gfx1151). No hay datos de compatibilidad con otras GPUs AMD ni con CUDA.
-- Son cuantizaciones post-entrenamiento del checkpoint IT estandar, no del checkpoint QAT oficial de Google; las metricas de calidad del base no garantizan la misma calidad tras cuantizar a 4-bit.
-- Los datos de rendimiento proceden de builds de desarrollo de Super Roc y llama.cpp con ROCm 7.2.4, con cargas y pruebas especificas; no son extrapolables a otros contextos.
-- Riesgo de alucinacion y sesgos del modelo base: no disponibles en la informacion proporcionada, aplican los del base google/gemma-4-31B-it.
-- La licencia Gemma impone restricciones de uso comercial y condiciones especificas; es necesario revisar los terminos de la licencia Gemma de Google.
-- Idiomas soportados no disponibles; no se confirma cobertura multilingue concreta.
-- El modo thinking y el soporte de tool calling no estan documentados en la informacion disponible.
+- Fidelidad reducida: la variante FAST coincide con el modelo original en el 93,9 % de las elecciones de siguiente token, lo que implica divergencias medibles; no se cuantifica el impacto en tareas de razonamiento o code.
+- Sesgos: no hay información específica en la documentación disponible; los sesgos heredados del checkpoint original de Google no están evaluados aquí.
+- Riesgo de alucinación: inherente a un modelo cuantizado de 31B sin modo de pensamiento activado en las pruebas medidas; el autor midió con el razonamiento desactivado.
+- Contexto e idiomas: el contexto máximo declarado por el autor es 131.072 tokens, pero las pruebas solo cubren hasta ~46.000 tokens; los idiomas soportados no constan.
+- Licencia: Gemma License, con condiciones que deben revisarse antes de un uso comercial; no es una licencia permisiva tipo Apache 2.0.
+- Acoplamiento al motor: las tasas anunciadas corresponden a Super Roc 0.27.3 sobre gfx1151; otro runtime o otra GPU puede dar resultados muy distintos.
+- Origen de los pesos: cuantizaciones post-entrenamiento no oficiales, no las QAT de Google; el autor advierte de no mezclar un objetivo con el asistente MTP de otra release.
+- Compatibilidad de endpoints: aunque el repositorio está marcado como `endpoints_compatible`, no se detalla el contrato exacto ni el soporte fuera del servidor Super Roc.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Gemma-4-31B-it-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
 - Release QAT oficial de Google: https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-gguf
-- Super Roc (releases): https://github.com/kingjones30/superroc/releases
-- Super Roc CHANGELOG (benchmark de release 0.26.3): https://github.com/kingjones30/superroc/blob/v0.26.9/CHANGELOG.md#0263---2026-12-19
-- Fichero Q4 COHERENT directo: https://huggingface.co/kingjones777/Gemma-4-31B-it-ROCmFP4-GGUF/resolve/main/gemma-4-31B-it-Q4_0_ROCMFP4_COHERENT.gguf
+- Motor Super Roc (release 0.27.3): https://github.com/kingjones30/superroc/releases/tag/v0.27.3
+- Changelog de Super Roc 0.26.3 (benchmark de release): https://github.com/kingjones30/superroc/blob/v0.26.9/CHANGELOG.md#0263---2026-12-19
+- Strix Benchmarks (prompts de prueba): https://github.com/JohannesBertens/strix-benchmarks
+- Fichero Q4 COHERENT: https://huggingface.co/kingjones777/Gemma-4-31B-it-ROCmFP4-GGUF/resolve/main/gemma-4-31B-it-Q4_0_ROCMFP4_COHERENT.gguf
 - Asistente MTP Q8_0: https://huggingface.co/kingjones777/Gemma-4-31B-it-ROCmFP4-GGUF/resolve/main/mtp-gemma-4-31B-it-Q8_0.gguf
+- Video de velocidad: https://huggingface.co/kingjones777/Gemma-4-31B-it-ROCmFP4-GGUF/resolve/main/media/gemma-4-31b.mp4

@@ -2,104 +2,91 @@
 
 ## Resumen
 
-Moons-Nano es un artefacto publicado por SZLHOLDINGS (organización de Stephen P. Lutar Jr.) bajo el identificador `SZLHOLDINGS/Moons-Nano`. Según la propia model card, se describe como un clasificador NumPy mínimo con arquitectura 2→8→2 (dos entradas, ocho unidades ocultas con activación tanh, dos salidas con softmax) entrenado con SGD para estudiar la frontera de decisión del problema sintético clásico de "dos lunas". No es un modelo fundacional ni de lenguaje: el autor indica en la tarjeta que los pesos son "unos pocos cientos de floats" y que no debe confundirse con un modelo de 1,5B ni con un chatbot.
+Moons-Nano es un artefacto de referencia publicado por SZLHOLDINGS que consiste en un clasificador MLP de juguete (2→8→2) escrito en NumPy puro, pensado para estudiar la frontera de decisión del problema sintético "two-moons". No es un modelo de lenguaje ni una foundation model: el propio autor lo etiqueta explícitamente como "software / reference / test fixture" y advierte que no debe tratarse como un modelo de producción. El repositorio de Hugging Face pesa 0,0 GB y el archivo de pesos `moons.npz` ocupa 1.302 bytes.
 
-El interés de esta ficha es, por tanto, metodológico y de auditoría, no de rendimiento. La model card audita (con fecha 2026-12-21) que el repositorio no contiene en realidad pesos cargables ni código ejecutable: la lista de ficheros son 14 elementos y 627 111 bytes de tarjeta, licencia, avisos, activos y recibos, etiquetados como `szl-kind:card-only`. El propio autor lo declara un "software / reference / test fixture" y recomienda no tratarlo como modelo de producción.
+El entrenamiento se realizó en CPU con NumPy y descenso de gradiente estocástico (SGD), con una capa oculta de anchura 8, activación tanh y softmax sobre 2 clases. El autor reporta una accuracy de 0,93 y una pérdida de 0,1297 sobre los datos de entrenamiento sintéticos (semilla 20260721, 400 pasos), pero insiste en que estas cifras no constituyen una evaluación de generalización ni un benchmark publicado. CUDA y las mediciones de energía se declaran "UNAVAILABLE".
 
-La relevancia actual es limitada para desarrolladores e investigadores que busquen capacidad generativa, pero puede ser útil como ejemplo de trazabilidad documental, de etiquetado de evidencia (REPORTED frente a UNAVAILABLE) y de higiene de metadatos; el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia es metodológica más que funcional: sirve como fixture de trazabilidad y como ejemplo mínimo de un MLP entrenado que realmente se ejecutó, con recibos de entrenamiento y hashes SHA-256 documentados, dentro de la doctrina de "governed AI" del proyecto SZL-Khipu. Para desarrolladores e investigadores, el interés está en el patrón de verificación y en la honestidad declarativa de las métricas, no en el rendimiento del clasificador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP denso 2→8→2 (entrada 2, oculta 8 con tanh, salida 2 con softmax), entrenado con SGD |
-| Parametros totales | 42 (W1 [8,2], b1 [8], W2 [2,8], b2 [2]); todos float64 |
+| Arquitectura | MLP 2→8→2 (tanh + softmax), NumPy puro |
+| Parametros totales | 42 floats (W1 [8,2], b1 [8], W2 [2,8], b2 [2]); "unos pocos cientos de floats" según la model card |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; no procesa secuencias) |
-| Tipos de cuantizacion | No disponible (pesos float64 sin cuantizar) |
-| Idiomas soportados | No disponible (clasificador numérico, sin capacidad lingüística) |
+| Longitud de contexto | No aplica (clasificador de vectores de 2 dimensiones) |
+| Tipos de cuantizacion | No disponible (pesos en `float64` sin cuantizar) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | NumPy `.npz` (según la tarjeta, `moons.npz`, 1 302 bytes, SHA-256 reportado `dda50e3b293534de3f5aec01ebf9f8d6688e06069931618dfd35f01369904104`); el archivo no está verificado en el repositorio actual, catalogado como card-only |
-
-Datos adicionales del repositorio: `library_name` numpy, tamaño del repo 0.0 GB, creado el 2026-11-26 y actualizado el 2026-12-21, pipeline no disponible. Tags relevantes: `governed-ai`, `khipu`, `szl-holdings`, `mlp`, `reference`, `test-fixture`, `szl-kind:card-only`, `szl-audit:2026-12-21`.
+| Formato de pesos | NumPy `.npz` (`moons.npz`, 1.302 bytes, arrays `float64`, carga con `numpy.load(..., allow_pickle=False)`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un perceptrón multicapa mínimo con dos entradas, una capa oculta de ocho neuronas con activación tanh y una capa de salida de dos neuronas con softmax. Los pesos son cuatro arrays float64 de formas [8,2], [8], [2,8] y [2], cargables con `numpy.load(..., allow_pickle=False)`. La implementación de carga y forward pass no se distribuye en el repositorio de Hugging Face: según la tarjeta, reside en el paquete canónico `szl_khipu` del repositorio GitHub `szl-holdings/szl-khipu`, y no se incluye `config.json` ni loader empaquetado.
+Red neuronal de dos capas totalmente conectadas con anchura oculta 8 y salida de 2 clases. Las matrices de pesos son `W1` de forma `[8, 2]`, `b1` de forma `[8]`, `W2` de forma `[2, 8]` y `b2` de forma `[2]`, todas en `float64`. La función de activación oculta es tanh y la salida usa softmax. El entrenamiento se hizo con SGD sobre el conjunto sintético two-moons generado por el paquete `szl_khipu.train.moons` (semilla 20260721, 400 pasos), en CPU y sin aceleración CUDA.
 
-El entrenamiento se describe como una ejecución en CPU con NumPy, semilla `20260721`, 400 pasos de SGD sobre el conjunto sintético de dos lunas. El recibo `TRAINING_RECEIPT.json` reporta una precisión de entrenamiento de 0,93 y una pérdida de 0,12973121797997034. La propia tarjeta aclara que estas cifras son resultados sobre el conjunto de entrenamiento y no establecen generalización en held-out ni un benchmark publicado. El ejemplo de código de la tarjeta construye un fixture nuevo en lugar de cargar el archivo publicado. La tarjeta enumera como UNAVAILABLE la medición de energía y el soporte CUDA, y etiqueta como ADVISORY, con la "Conjecture 1" abierta, la unicidad del parámetro Λ.
+No hay datos de corpus, número de tokens, RLHF ni DPO porque no hay un modelo de lenguaje detrás. El autor documenta que las cifras de accuracy 0,93 y pérdida 0,12973121797997034 provienen de un recibo de entrenamiento firmado como "REPORTED" sobre los datos de entrenamiento, no sobre un conjunto de validación. El SHA-256 reportado del archivo es `dda50e3b293534de3f5aec01ebf9f8d6688e06069931618dfd35f01369904104`, no rehasheado en la revisión de la model card. La carga y la pasada forward viven en el paquete `szl_khipu`; el repositorio de Hugging Face no incluye `config.json` ni loader empaquetado.
 
 ## Capacidades
 
-- Clasificación binaria sobre un problema sintético de dos dimensiones (dos lunas).
-- Cálculo de un forward pass puntual mediante NumPy, en caso de disponer del paquete `szl_khipu` o de reconstruir el loader.
-- No es un modelo de lenguaje: no genera texto, código ni matemáticas.
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- No dispone de capacidades multilingües.
-- No dispone de visión, audio ni modo de razonamiento explícito.
-- Su función declarada es servir como fixture de test y referencia metodológica, no como modelo desplegable.
+- Clasificación binaria de puntos 2D en el problema sintético two-moons.
+- No genera texto, código, matemáticas ni visión.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-step.
+- No tiene capacidades multilingües (no es un modelo de lenguaje).
+- Capacidad especial: ninguna más allá de servir como fixture de referencia con trazabilidad documentada (recibo de entrenamiento, hashes y esquema de arrays).
 
 ## Casos de uso
 
-- Auditoría de repositorios de modelos: sirve como caso de estudio de cómo documentar explícitamente la diferencia entre pesos presentes, pesos reportados y artefactos ausentes, tal como hace el propio README con la auditoría del 2026-12-21.
-- Pruebas de pipelines de carga de pesos NumPy: permite validar un loader que use `numpy.load(..., allow_pickle=False)` y verifique el esquema de shapes y dtypes esperados (float64, formas [8,2], [8], [2,8], [2]).
-- Ejemplo didáctico de frontera de decisión en dos dimensiones: útil para reproducir el comportamiento de un MLP pequeño con activación tanh en un problema no linealmente separable.
-- Validación de procesos de recibos y checksums: el SHA-256 reportado de `moons.npz` y el recibo de entrenamiento permiten practicar flujos de trazabilidad artefacto-recibo, aunque la tarjeta advierte de que un digest sin firmar no autentica autoría.
-- Integración en documentación de normas internas de gobernanza de IA: los tags `governed-ai` y las etiquetas REPORTED / UNAVAILABLE / ADVISORY se pueden usar como plantilla de clasificación de evidencia.
-- Revisión de licencias y metadatos: con licencia Apache-2.0 y campos de idioma no disponibles, sirve para probar herramientas de catalogación que detectan metadatos incompletos.
-- Fixture negativo en suites de test: un repositorio card-only puede usarse para comprobar que el sistema de CI de un catálogo de modelos detecta que no hay pesos cargables antes de intentar desplegar nada.
+- Docencia de fundamentos de redes neuronales: el modelo permite ilustrar a mano el cálculo forward (dos capas, tanh, softmax) y comprobar empíricamente cómo un MLP de 42 parámetros separa dos lunas sintéticas sin dependencias de frameworks.
+- Pruebas unitarias de loaders NumPy: el archivo `moons.npz` sirve como fixture para validar funciones que cargan arrays con `numpy.load(..., allow_pickle=False)` y verifican formas y tipos `float64`.
+- Verificación de integridad de artefactos en pipelines de CI: el SHA-256 reportado y el recibo `TRAINING_RECEIPT.json` permiten comprobar que una descarga coincide con lo documentado, como prueba de concepto de gobernanza de artefactos.
+- Reproducibilidad mínima en investigación de metodologías: con semilla fija (20260721) y 400 pasos se puede reproducir el entrenamiento en cualquier CPU y comparar accuracy y pérdida con las cifras reportadas.
+- Prototipado de la frontera de decisión two-moons antes de escalar a un modelo mayor: sirve como línea base trivial para contrastar implementaciones propias de MLP o de librerías como scikit-learn.
+- Validación de entornos de ejecución NumPy en entornos aislados sin GPU: al ser CPU-only y no declarar CUDA, se usa para comprobar que un entorno Python+NumPy funciona correctamente antes de ejecutar cargas mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La tarjeta solo reporta métricas de entrenamiento sobre un conjunto sintético, que no deben leerse como evaluación de generalización:
-
-| Metrica | Valor | Etiqueta en la tarjeta |
-|---|---|---|
-| Precisión en entrenamiento ( moons sintéticas) | 0,93 | REPORTED (no held-out) |
-| Pérdida en entrenamiento ( moons sintéticas) | 0,12973121797997034 | REPORTED |
-| Energía | no disponible | UNAVAILABLE |
-| CUDA | no disponible | UNAVAILABLE |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta únicamente métricas de entrenamiento sobre el conjunto sintético: accuracy 0,93 y pérdida 0,12973121797997034 (semilla 20260721, 400 pasos), declaradas explícitamente como "REPORTED" y no válidas como evaluación de generalización.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo reporta 42 parámetros float64 (menos de 1 KB de pesos), por lo que el requisito real es prácticamente nulo.
-- GPU recomendadas: no disponible; la tarjeta indica explícitamente que CUDA es UNAVAILABLE y que el entrenamiento se ejecutó en CPU con NumPy.
-- Ejecución en GPU de consumo: no aplica, no hay implementación CUDA ni GPU descrita.
-- Opciones de despliegue: no hay despliegue soportado. vLLM, llama.cpp, Ollama y TGI no aplican. La tarjeta menciona una ruta `POST /api/infer` en una demo relacionada, pero aclara que es contexto ilustrativo y que este repositorio no establece endpoint, revisión servida ni garantía de despliegue.
+- VRAM: no aplica; ejecución en CPU con NumPy (`float64`).
+- GPU recomendadas: no aplica; la model card declara CUDA "UNAVAILABLE" y no documenta aceleración por GPU.
+- Consumer GPU: no es necesaria; el tamaño del artefacto (1.302 bytes) hace trivial la ejecución en cualquier máquina.
+- Opciones de despliegue: carga directa con `numpy.load` o a través del paquete `szl_khipu` (repositorio GitHub). No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI, y no se declara ningún endpoint servido ni revisión desplegada.
 - Latencia y throughput: no disponible.
-- Nota de auditoría: el repositorio se cataloga como `szl-kind:card-only`; según la tarjeta no contiene ni pesos ni código ejecutable, por lo que no es desplegable tal como está publicado.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la información proporcionada modelos comparables de la misma categoría (clasificadores NumPy de dos lunas publicados como fixtures de referencia). Como referencias genéricas, sin datos comparativos verificados en la búsqueda:
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Moons-Nano (SZLHOLDINGS) | 42 floats (MLP 2→8→2) | No aplica | Accuracy 0,93 (entrenamiento, REPORTED) | Apache-2.0 | Hugging Face, repo NumPy |
+| MLP equivalente en scikit-learn (`MLPClassifier`) | Configurable (p. ej. 2→8→2) | No aplica | Depende del diseño del experimento | BSD-3-Clause | Paquete `scikit-learn` |
+| MLP mínimo en PyTorch | Configurable (p. ej. 2→8→2) | No aplica | Depende del diseño del experimento | BSD-3-Clause | Paquete `torch` |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SZLHOLDINGS/Moons-Nano | 42 (float64) | no aplica | Apache-2.0 | Repositorio card-only, 0 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible información de comparativas contrastadas del autor frente a terceros. La model card advierte explícitamente que este fixture no cualifica a ningún modelo mayor y que no es "SZL-Khipu-1.5B", QLoRA ni un modelo de chat.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos cargables ni código ejecutable según la auditoría del autor; cualquier uso debe partir del paquete externo `szl_khipu` o de reconstruir el loader.
-- Las métricas (0,93 de precisión, ~0,13 de pérdida) son sobre el conjunto de entrenamiento y no constituyen generalización ni benchmark publicado.
-- El ejemplo de código de la tarjeta entrena un fixture nuevo, no carga el archivo publicado; hay que hacer coincidir el esquema de arrays y el loader antes de usarlo.
-- No es un modelo de lenguaje: no tiene capacidades generativas, multilingües, de tool calling ni de agente.
-- La medición de energía y el soporte CUDA se declaran UNAVAILABLE; no se deben asumir cifras de consumo o de rendimiento en acelerador.
-- La unicidad del parámetro Λ se mantiene como conjetura abierta, no como teorema.
-- El digest SHA-256 reportado no está refirmado ni autentica autoría; un posible match con un recibo local solo demostraría consistencia interna del artefacto.
-- La ruta `POST /api/infer` mencionada en la demo relacionada es contexto ilustrativo y no implica un endpoint servido ni garantía de despliegue.
-- Licencia Apache-2.0 permite uso comercial, pero la propia tarjeta desaconseja su empleo en producción al tratarse de un test fixture.
-- No hay información pública de sesgos, de ventana de contexto ni de idiomas porque el artefacto no es un modelo lingüístico.
+- Estado declarado: "SOFTWARE / REFERENCE / TEST FIXTURE". No es un modelo de producción.
+- Las métricas (accuracy 0,93, pérdida 0,1297) son de entrenamiento y etiquetadas "REPORTED"; no establecen generalización ni held-out performance.
+- El ejemplo de la model card entrena un fixture nuevo y no carga el archivo publicado; hay que igualar el esquema de arrays y el loader antes de usarlo.
+- No se incluye `config.json` ni loader empaquetado en el repositorio de Hugging Face; la implementación forward está en `szl_khipu`.
+- Los pesos no se rehashearon en la revisión de la model card; el SHA-256 es "receipt-reported".
+- CUDA y medición de energía están marcadas como "UNAVAILABLE"; el documento advierte explícitamente contra cifras energéticas fabricadas.
+- La "Λ uniqueness" se clasifica como "Conjecture 1 OPEN" y "ADVISORY"; no debe interpretarse como teorema.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías de soporte, despliegue ni servicio.
+- No apto para tareas de NLP, visión, agentes ni generación de texto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/Moons-Nano
-- Snapshot inmutable de la model card: https://huggingface.co/SZLHOLDINGS/Moons-Nano/blob/77d002f9314dc0c86cd0f14e63fff60364929652/README.md
-- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Modelo hermano: https://huggingface.co/SZLHOLDINGS/szl-khipu
-- Espacio Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
-- Repositorio canónico en GitHub: https://github.com/szl-holdings/szl-khipu
-- Evidencia revisada de la model card en GitHub: https://github.com/szl-holdings/szl-khipu/blob/8d06c9333b636a86a27d88feb49097906833af30/hf/Moons-Nano/README.md
-- Auditoría org-wide citada (referencia textual, no verificada en la búsqueda): SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-21/org-model-audit/`
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/Moons-Nano
+- Snapshot revisado: https://huggingface.co/SZLHOLDINGS/Moons-Nano/blob/77d002f9314dc0c86cd0f14e63fff60364929652/README.md
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/Moons-Nano/blob/77d002f9314dc0c86cd0f14e63fff60364929652/TRAINING_RECEIPT.json
+- Fuente canónica (GitHub `szl-khipu`): https://github.com/szl-holdings/szl-khipu
+- README fuente en GitHub: https://github.com/szl-holdings/szl-khipu/blob/8d06c9333b636a86a27d88feb49097906833af30/hf/Moons-Nano/README.md
+- Revisión de publisher source: https://github.com/szl-holdings/szl-khipu/blob/e53e3d24b22e356eb986c373aee27b3b3e7947ec/hf/Moons-Nano/README.md
+- Space relacionado (Command Lab): https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
+- Hermano en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-khipu
 - ORCID del autor: https://orcid.org/0009-0001-0110-4173

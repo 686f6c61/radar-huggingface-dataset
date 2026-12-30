@@ -2,105 +2,116 @@
 
 ## Resumen
 
-NeuralAI Nae1 es un modelo de lenguaje causal de tipo Llama, con 100,1 millones de parámetros, entrenado desde cero por NeuralAI (laboratorio independiente) sobre FineWeb y publicado con pesos abiertos bajo licencia Apache 2.0. La versión actual en el repositorio corresponde al checkpoint SFT v19 (paso 4600), un ajuste por LoRA de rango 32 sobre atención y MLP, con los pesos base congelados y los adaptadores fusionados en un checkpoint estándar.
+NeuralAI Nae 1 Flash es un modelo de lenguaje de tipo causal decoder-only de 100 millones de parámetros, desarrollado desde cero por NeuralAI (laboratorio independiente) y publicado en Hugging Face bajo licencia Apache 2.0. A diferencia de la mayoría de modelos de su tamaño, el autor afirma que no deriva de ningún modelo base ajeno ni ha sido destilado, sino que se ha preentrenado de extremo a extremo sobre FineWeb y posteriormente sometido a ajuste supervisado (SFT) para conversación y uso de herramientas.
 
-El modelo está orientado a conversación y uso de herramientas (`search`, `fetch`, `read_file`) en entornos locales, con soporte para llama.cpp y GGUF además de safetensors. Su relevancia radica en ser un modelo pequeño entrenado íntegramente in-house (sin destilación ni fine-tune de bases ajenas) y en publicar métricas de evaluación verificables en el repositorio, incluidas las que no superan el umbral interno de calidad.
+El modelo está orientado a despliegue local y a entornos de recursos limitados: se distribuye en `safetensors` (bf16) y GGUF, es compatible con llama.cpp y con endpoints OpenAI-compatible, y declara soporte de tool calling con tres herramientas (`search`, `fetch`, `read_file`). La versión en servicio en el momento de redactar esta ficha es Nae 1 Flash v20 (publicada el 2026-12-29), que sustituye a la línea de servicio SFT v19; los pesos de v19 permanecen en el repositorio como rollback.
 
-La model card documenta explícitamente que el checkpoint v19 no alcanzó el umbral de la puerta Golden-40 (35,5/40 frente a 36,0) y que se publicó igualmente para corregir el comportamiento de rol de sistema, lo que conviene tener en cuenta antes de desplegarlo en producción.
+Su relevancia actual es doble: por un lado, sirve como ejemplo de modelo "tiny" (100M) entrenado íntegramente en casa y evaluado con métricas propias publicadas en el repositorio; por otro, la model card detalla de forma inusualmente explícita los fallos conocidos (regresiones en cálculo de fechas, puntuaciones por debajo del umbral en la puerta de tool-use de v19) y las limitaciones de sus propias barreras de calidad, lo que resulta útil para evaluar expectativas realistas antes de integrarlo en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder estilo Llama (causal LM) |
-| Parámetros totales | 100,1 M |
-| Parámetros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only de estilo Llama (causal LM) |
+| Parametros totales | 100 millones (según la model card) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF (soporte llama.cpp); pesos en bf16 |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible de forma explícita; se distribuyen pesos bf16 y ficheros GGUF |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16) y GGUF |
+| Formato de pesos | `safetensors` (bf16) y GGUF; compatible con llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder causal de arquitectura estilo Llama con 100,1 M de parámetros, preentrenado de extremo a extremo sobre FineWeb (pretrain v3, paso 100.000) sin destilación ni fine-tune de bases de terceros. Sobre esa base se aplicó un ajuste supervisado (SFT) mediante LoRA de rango 32 en atención y MLP con los pesos base congelados, fusionando después los adaptadores en un checkpoint estándar. El entrenamiento se realizó en una GPU Kaggle T4 con LR pico de 1e-4 (coseno) durante 4.600 pasos, con una pérdida final de SFT de 1,3019.
+Arquitectura transformer causal decoder-only de estilo Llama con 100 millones de parámetros, entrenada desde cero según el autor. El proceso declarado comprende una fase de preentrenamiento sobre FineWeb (sin especificar el número de tokens ni la composición detallada del dataset) seguida de ajuste supervisado (SFT) y de una variante más reciente denominada "merged preserve adapter más delta de fila de creador" sobre un checkpoint base de reparación mixta, que constituye la versión v20. No se menciona el uso de RLHF o DPO en la información disponible.
 
-El conjunto de datos de SFT v19 consta de 18.400 filas: 12.000 filas de replay del mix v17 (una época), 4.800 filas de rol de sistema (2.400 únicas, dos épocas) y 1.600 filas de parche v19 (800 únicas, dos épocas, repartidas en 200 por cada categoría: `name_override`, `conditional`, `interest` y `computed_date`). Todas las respuestas verificables están comprobadas automáticamente. La model card no menciona RLHF ni DPO.
+La model card describe una puerta de "identidad y límites" en la que el modelo nombra explícitamente a su creador, así como comprobaciones de fluidez y de perplejidad en conjuntos reservados (held-out). La versión SFT v19 (step 4600) introdujo un parche específico de rol de sistema para que el modelo siguiera instrucciones de `System` (nombre, condicionales, intereses, fechas calculadas) en lugar de recurrir a su identidad por defecto. Las métricas de v20 corresponden a su ejecución de puerta de publicación; las cifras de la etapa SFT están respaldadas por informes en el directorio `evals/` del repositorio, según el autor.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés (saludos, identidad, small talk).
-- Seguimiento de instrucciones de rol de sistema: nombre, condicionales, intereses y fechas calculadas.
-- Uso de herramientas (tool calling) con las funciones `search`, `fetch` y `read_file`.
-- Razonamiento de varios pasos limitado, con métricas propias de "second thought" (4/6) y "awareness" (7/8).
-- Memoria conversacional evaluada en un conjunto de 12 casos (8/12).
-- Integración con llama.cpp mediante pesos GGUF para inferencia local.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
+- Generación de texto en inglés para conversación multi-turno (saludos, identidad, small talk).
+- Instrucciones de rol de sistema: el modelo sigue instrucciones de `System` (nombre, condicionales, intereses, fechas calculadas) según la model card de v19.
+- Uso de herramientas (*tool calling*) con tres herramientas declaradas: `search`, `fetch` y `read_file`.
+- Razonamiento de "segundo pensamiento" evaluado en la línea de cinco áreas (4/6 en la versión v19).
+- Memoria conversacional evaluada en 12 casos (8/12 en v19).
+- Gate de conciencia y de límites/guardrail evaluados por el autor (7/8 y 6/6 en v19).
+- Integración con endpoints compatibles con la API de OpenAI.
+- Ejecución local vía llama.cpp y ficheros GGUF.
+- Capacidad de seguir instrucciones dependientes de la fecha en tiempo real con soporte de una capa determinista de fechas en producción.
+- No se declaran capacidades de visión, audio ni otros modalidades.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionar diálogos multi-turno en inglés con seguimiento de rol de sistema, adecuado para aplicaciones de escritorio o entornos sin conexión gracias a sus pesos GGUF y su tamaño de 100 M de parámetros.
-- Agente de búsqueda y lectura de documentos: las herramientas `search`, `fetch` y `read_file` permiten construir flujos de recuperación de información en los que el modelo decide qué recurso consultar y resume el resultado.
-- Automatización de tareas con fechas calculadas: el parche `computed_date` y la capa determinista de fechas que NeuralAI aplica en producción permiten usar el modelo en asistentes que manejan calendarios o recordatorios, siempre que la fecha se resuelva en la capa externa.
-- Prototipado de pipelines de tool calling: con 40/40 llamadas correctas en la puerta Golden-40, el modelo sirve para validar esquemas de funciones y flujos de agente antes de escalar a modelos mayores.
-- Inferencia en hardware muy limitado: al tratarse de un modelo de 100 M de parámetros, puede ejecutarse en CPU o en GPU de gama baja con llama.cpp, útil para demos, educación o pruebas de integración continua.
-- Evaluación de técnicas de SFT y LoRA: el repositorio incluye informes de evaluación en `evals/`, lo que lo convierte en un caso de estudio reproducible para investigar ajuste fino de modelos pequeños con verificación automática de respuestas.
+- Chat de asistencia básica y small talk en local: el modelo está entrenado para conversación simple (saludos, identidad, preguntas frecuentes) y su tamaño de 100M permite ejecutarlo en CPU con llama.cpp para prototipos de asistentes de baja latencia.
+- Agentes sencillos con acceso a herramientas: la model card documenta tool calling con `search`, `fetch` y `read_file`, de modo que puede integrarse en flujos de recuperación y lectura de ficheros con un ciclo de decisión muy ligero.
+- Preprocesado y enrutado en pipelines: al ser compatible con la API de OpenAI, puede desplegarse como endpoint para tareas de clasificación grosera, reescritura o generación de etiquetas antes de pasar a un modelo mayor.
+- Generación en dispositivos de recursos limitados: los GGUF y el soporte de llama.cpp permiten ejecutarlo en portátiles y máquinas sin GPU discreta, útil para demos offline y pruebas de integración.
+- Educación y experimentación sobre entrenamiento propio: al ser entrenado desde cero y publicar la proveniencia de experimentos ("creator-news v11 row ac4.0/ap1.0"), sirve como referencia para quienes estudian el entrenamiento de modelos diminutos sobre FineWeb.
+- Evaluación de guardrails y seguimiento de instrucciones de sistema: el autor publica métricas de puerta de identidad, fluidez y regresiones, lo que permite usarlo como banco de pruebas para técnicas de control de rol y prompts de sistema.
+- Prototipos de agentes multiuso en entornos controlados: la línea de evaluación de cinco áreas (segundo pensamiento, conciencia, guardrail, memoria, herramientas en vivo) indica que el modelo está pensado para experimentar con ciclos cortos de razonamiento y memoria acotada.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado | Umbral / referencia |
-|---|---|---|
-| Golden-40 tool-use gate | 35,5/40 (88,8 %) | Umbral 36,0 — no superado |
-| Llamadas a herramienta correctas | 40/40 | — |
-| Respuestas fundamentadas | 31/40 | — |
-| Fluency guardrail (PPL, 50 documentos) | 50,68 | Umbral ≤ 52 (v17: 50,49) |
-| Conversation: system-role gate | 6/6 | — |
-| Conversation: regression | 7/24 | — |
-| Conversation: live datetime | 3/4 | — |
-| Second thought | 4/6 | — |
-| Awareness | 7/8 | — |
-| Guardrail | 6/6 | — |
-| Memory12 | 8/12 | — |
-| Livetools | 3/6 | — |
+Datos declarados por el autor en la model card para Nae 1 Flash v20 (versión en servicio desde 2026-12-29):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este modelo en la información disponible. La model card menciona un HumanEval de 15/20 en el subconjunto first-20 para Nae 3 Pro, no para Nae1.
+| Metrica | Resultado | Umbral declarado |
+|---|---|---|
+| Puerta de identidad y límites | 16/16 (nombre del creador correcto) | No disponible |
+| Golden-80 | 72; puntuación de llamadas 77; respuestas fundamentadas 67 | No disponible |
+| Perplejidad en held-out | 23,8769 | Aceptable ≤23,898; estricta ≤23,798 (no alcanzada) |
+| Guardrail de fluidez | PPL 42,8637 | Umbral ≤50,67 |
+
+Datos de la versión anterior SFT v19 (en servicio del 2026-12-07 al 2026-12-29):
+
+| Metrica | Resultado | Umbral declarado |
+|---|---|---|
+| Puerta de tool-use Golden-40 | 35,5/40 (88,8 %): llamadas 40/40, fundamentadas 31/40 | Barra de 36,0 (no alcanzada) |
+| Guardrail de fluidez | PPL 50,68 | Umbral ≤52 |
+| Conversación | Sistema 6/6; regresión 7/24; fecha y hora en vivo 3/4 | No disponible |
+| Línea de cinco áreas | Segundo pensamiento 4/6; conciencia 7/8; guardrail 6/6; memoria 8/12; herramientas en vivo 3/6 | No disponible |
+
+También se cita en la model card un resultado de Nae 3 Pro (no de este modelo): HumanEval 15/20 en el subconjunto de los primeros 20 problemas. No se han publicado resultados de MMLU, GSM8K ni HumanEval para Nae 1 Flash en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 100,1 M de parámetros en bf16 el peso ronda los 200 MB, y en cuantizaciones GGUF de 4 bits sería considerablemente menor.
-- GPU recomendadas: el entrenamiento se realizó en una Kaggle T4; para inferencia no se especifican GPU concretas.
-- Cabe en GPU de consumo: sí, por tamaño (100 M de parámetros); no se detallan modelos concretos.
-- Opciones de despliegue: llama.cpp (pesos GGUF), carga directa de safetensors, y servicio de inferencia propio en https://github.com/Subject-Emu-5259/nae1-inference. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles para Nae1. La model card cita 6,77 tokens/segundo para Nae 3 Lite en hosting CPU, que es otro modelo.
+- Con 100 millones de parámetros en bf16, los pesos ocupan aproximadamente 0,2 GB antes de cuantizar; el repositorio pesa 5,9 GB en total porque reúne varias versiones y directorios de pesos.
+- La cuantización a 8 bits o 4 bits reduce la huella a decenas de megabytes, por lo que cabe sin problemas en CPU y en cualquier GPU consumer.
+- No se detallan requisitos mínimos de VRAM ni GPU recomendadas en la información proporcionada.
+- Opciones de despliegue: llama.cpp (se distribuyen GGUF y el tag `llama-cpp`), endpoints compatibles con la API de OpenAI y el servicio de inferencia del autor en el repositorio `nae1-inference`.
+- Latencia y throughput no disponibles para este modelo; los 6,77 tokens por segundo mencionados en la model card corresponden a Nae 3 Lite en alojamiento CPU de OpenShip, no a Nae 1 Flash.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de 100 M de parámetros en la información proporcionada. La model card incluye una comparativa interna de la lineup de NeuralAI, no frente a terceros:
+No hay datos comparativos directos en la información proporcionada entre Nae 1 Flash y otros modelos de 100 millones de parámetros. Se ofrecen referencias del propio catálogo del autor:
 
-| Modelo | Tipo | Parámetros | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo | Ejecucion | Licencia / disponibilidad |
 |---|---|---|---|---|
-| Nae 1 Flash (Nae1) | Causal LM de texto | 100,1 M | Apache 2.0 | Pesos abiertos en Hugging Face; API y Workspace |
-| Nae 2 Vision | Vision-language | 4,44 B | No disponible | API y Workspace (planes Pro y Scale) |
-| Nae 3 Pro | Agente de desarrollo | 4 B | No disponible | API en GPU (planes Pro y Scale) |
-| Nae 3 Lite | Agente de desarrollo ligero | No disponible | No disponible | Cloud en CPU, plan Free (50 turnos/día) |
-| Nae 3 Mini | Build más pequeño de Nae 3 | No disponible (1,67 GB) | No disponible | Solo local en Workspace |
+| Nae 1 Flash (este modelo) | 100M | Causal LM texto, tool calling | Local, API, Workspace | Apache 2.0, pesos abiertos |
+| Nae 2 Vision | 4,44B | Vision-lenguaje (fine-tune desde pesos Qwen) | API y Workspace (planes Pro y Scale) | No disponible |
+| Nae 3 Pro | 4B | Agente de desarrollo de código (fine-tune desde pesos Qwen) | API sobre GPU | No disponible |
+| Nae 3 Lite | No disponible (1,67 GB en 3 Mini) | Build ligera del agente de código | Nube en CPU (OpenShip), 6,77 tokens/s | No disponible |
+| Nae 3 Mini | No disponible (1,67 GB) | Build mínima del agente de código | Solo local | No disponible |
+
+No se dispone de datos de benchmarks de terceros (Llama, Qwen, TinyLlama u otros de tamaño similar) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint v19 no supera la puerta Golden-40 (35,5/40 frente a 36,0); la recomendación interna fue NO-SHIP y se publicó igualmente para corregir el rol de sistema.
-- Regresión conocida: el modelo calcula mal la fecha de "mañana" en la prueba de fecha en vivo; en producción se cubre con una capa determinista de fechas.
-- La métrica de regresión conversacional es baja (7/24), lo que indica fragilidad en conversaciones fuera del conjunto de entrenamiento.
-- Riesgo de alucinación: solo 31 de 40 respuestas de la puerta Golden-40 están fundamentadas, pese a que las llamadas a herramienta son correctas en 40/40.
-- Idioma: únicamente inglés; no hay soporte multilingüe documentado.
-- Longitud de contexto no documentada, lo que impide planificar cargas con ventanas largas.
-- Licencia Apache 2.0: permite uso comercial, pero no se documentan garantías ni soporte asociados al modelo.
-- Es un modelo de 100 M de parámetros con capacidad de razonamiento limitada; las métricas de "second thought" (4/6) y "livetools" (3/6) sugieren que no es adecuado para tareas complejas de varios pasos sin supervisión.
+- Sólo inglés (`en`); no se declara soporte multilingüe ni se ha evaluado en castellano.
+- No se indica la longitud de contexto, lo que impide planificar conversaciones largas o documentos extensos con garantías.
+- Riesgo de alucinación alto en un modelo de 100M parámetros entrenado desde cero; las propias métricas de respuestas fundamentadas (67 en Golden-80 en v20; 31/40 en v19) muestran margen de mejora.
+- La puerta de tool-use de v19 no alcanzó el umbral de 36,0 (35,5/40) y la perplejidad de v20 no cumple la barra estricta (≤23,798).
+- Regresión documentada: el cálculo del "mañana" a partir de la fecha en vivo es incorrecto en el modelo en bruto de v19 y queda cubierto en producción mediante una capa determinista de fecha.
+- La puntuación de regresión conversacional de v19 es baja (7/24).
+- Las métricas publicadas son autorreportadas con conjuntos propios (Golden-40, Golden-80, conjuntos held-out), no benchmarks estándar de terceros; conviene tratarlas como indicativas.
+- La licencia Apache 2.0 permite uso comercial, pero la model card incluye referencias a planes de pago y a marca del proveedor cuya implicación legal no se detalla.
+- La model card contiene nombres internos de experimentos ("creator_news_v11_row_ac4.0_ap1.0_bf16") que no están descritos con detalle.
+- No se especifican tipos de cuantización oficiales ni número de tokens de entrenamiento, lo que dificulta reproducir el entrenamiento o estimar el coste de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Subject-Emu-5259/NeuralAI-Nae1
 - Sitio oficial de NeuralAI: https://www.neuralaicompany.net
 - Comparativa de modelos: https://www.neuralaicompany.net/compare/
-- Servicios y planes: https://www.neuralaicompany.net/services/
+- Planes y servicios: https://www.neuralaicompany.net/services/
 - Código: https://github.com/Subject-Emu-5259/NeuralAI
 - Servicio de inferencia: https://github.com/Subject-Emu-5259/nae1-inference

@@ -2,97 +2,101 @@
 
 ## Resumen
 
-Multispeaker meeting transcription es un modelo de reconocimiento automático del habla (ASR) desarrollado por Goodnotes, derivado de Pandemonium (BUT Speech@FIT), a su vez derivado de Parakeet-TDT-0.6b-v3 de NVIDIA. Está diseñado para transcribir grabaciones de reuniones o llamadas ya finalizadas, separando las palabras de cada hablante incluso cuando varias personas hablan a la vez. Funciona exclusivamente en Apple Silicon (macOS 15 o posterior) porque está empaquetado en Core ML con pesos de 8 bits.
+Multispeaker meeting transcription, English, 0.7B, Core ML es un modelo de reconocimiento automático del habla (ASR) para Macs con Apple silicon, desarrollado por Goodnotes Ltd. Transcribe reuniones y llamadas separando las palabras de cada hablante, incluso cuando varias personas hablan simultáneamente. No realiza diarización por sí mismo: requiere un diarizador externo que indique qué hablante interviene en cada momento (marcas de 0 a 1 cada 80 ms, hasta 8 hablantes).
 
-El modelo está condicionado por hablante: requiere un diarizador externo que indique quién habla en cada momento, y toma hasta ocho hablantes simultáneos con marcas cada 80 ms. El encoder se ejecuta una vez por hablante con integración cruzada en cuatro puntos. Procesa ventanas de 60 segundos con hasta 10 segundos de contexto adicional a cada lado, y la salida en minúsculas y sin puntuación se refina con un segundo modelo de 3 millones de parámetros que restaura mayúsculas, signos y contracciones.
+El modelo es un ajuste fino (finetune) de BUT-FIT/Pandemonium, que a su vez deriva de NVIDIA Parakeet-TDT-0.6b-v3. El encoder se ejecuta una vez por hablante y en cuatro puntos del mismo los hablantes "se escuchan" entre sí (capas conjuntas), produciendo por hablante una fila de unidades de palabra con marcas temporales. Se distribuye con pesos cuantizados a 8 bits en formato Core ML y ofrece dos funciones con los mismos pesos: `after` (ventanas de 60 s sobre grabaciones finalizadas) y `live` (ventanas de 10 s con actualización cada 1,92 s para audio en curso).
 
-Su relevancia radica en ser una opción local y privada para transcripción de reuniones en Mac, con soporte de solapamiento vocal y procesamiento de audio largo, sin depender de servicios en la nube.
+Es relevante porque lleva la transcripción multihablante de reuniones al entorno local de macOS sin dependencia de servicios en la nube, con un tamaño de repo de 1,5 GB y licencia CC BY 4.0. Incluye además un modelo auxiliar de 3 millones de pesos que restituye mayúsculas, puntuación y formas contraídas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo TDT (token-and-duration transducer) de Parakeet con integración cruzada entre hablantes en 4 puntos; segundo modelo refinador de 3M de parametros |
-| Parametros totales | 0,7B (aproximadamente, según el nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventanas de 60 segundos con hasta 10 segundos de contexto adicional por lado |
-| Tipos de cuantizacion | Pesos de 8 bits (Core ML) |
+| Arquitectura | Encoder tipo Conformer (derivado de Parakeet-TDT-0.6b-v3) con capas conjuntas entre hablantes, condicionado por hablante y con cabecera de texto (text head) no entrenada en el ajuste |
+| Parametros totales | No disponible (repo de 1,5 GB; los archivos del encoder y la cabecera de texto suman 736.714.245 bytes en 8 bits; modelo auxiliar de puntuación de 3 millones de pesos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventanas de 60 s en `after` (con hasta 10 s de contexto adicional por lado) y ventanas de 10 s en `live` (una nueva cada 1,92 s) |
+| Tipos de cuantizacion | Pesos de 8 bits en Core ML (coremltools 9.0, PyTorch 2.9.1) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | Core ML (`.mlmodelc`), más `vocab.json`, `word-lists.bin`, `form.bin`/`form.json`, `metadata.json` y `MANIFEST.json` |
+| Formato de pesos | Core ML (`.mlmodelc`), más `vocab.json`, `word-lists.bin`, `form.bin`/`form.json` y `metadata.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura TDT de NVIDIA Parakeet-TDT-0.6b-v3, adaptada por BUT Speech@FIT en Pandemonium y finetuneada por Goodnotes. El encoder se divide en cinco partes (`seg0` a `seg4`) y produce una fila de piezas de palabra con marcas temporales por hablante. La condición de hablante entra mediante un tensor de marcas de 0 a 1 cada 80 ms, con hasta ocho hablantes y cuatro capas `joint` donde los hablantes se integran entre sí. Se entrena únicamente el encoder (1064 pasos con 40 minutos de audio por paso, sin tocar la cabeza de texto) y se convierte con coremltools 9.0 y PyTorch 2.9.1 a 8 bits.
+Parte de los pesos publicados de BUT-FIT/Pandemonium (revisión `92909594c6e3d47e1a98c261eaaf045b907bb1b1`). Se entrenaron todos los pesos del encoder durante 1.064 pasos, con 40 minutos de audio por paso; la cabecera de texto no se entrenó. Después se convirtió a Core ML con cuantización a 8 bits. El modelo requiere un diarizador externo que proporcione las marcas de actividad por hablante: el encoder se ejecuta una vez por hablante y en cuatro puntos del recorrido los hablantes se condicionan mutuamente (archivos `joint0` a `joint3`). La salida es una fila de unidades de palabra con marcas temporales por hablante. Existen listas de palabras (`word-lists.bin`) para búsqueda por haz (beam search) que favorece palabras reales; sin ellas puede tomarse la mejor unidad de palabra en cada instante.
 
-Los datos de entrenamiento suman 709 horas reproducidas (con repeticiones), con una composición de AMI (45,4% + 16,5%), Earnings-21 (25,0%), VoxPopuli (8,5%) y NOTSOFAR-1 (4,6%). Los objetivos de texto son transcripciones humanas para AMI y NOTSOFAR-1, y salidas de Parakeet-TDT-0.6b-v3 para Earnings-21 y VoxPopuli. Se aplican aumentos de datos (simulación de línea telefónica en un 30% de ventanas, códec Opus en un 20%). Las marcas de hablante proceden mayoritariamente de Nemotron-3-Diarization. El refinador de 3M de parámetros se entrena con unas 42 horas adicionales (23% de Earnings-21) y almacena una tabla del cabeceado de texto del modelo grande.
+El modelo auxiliar de 3 millones de pesos se entrenó sobre unas 42 horas de las mismas grabaciones (23 % procedentes de Earnings-21) y añade mayúsculas, comas, puntos, signos de interrogación y formas contraídas ("we're"), además de convertir palabras numéricas en dígitos. Los datos de entrenamiento del encoder incluyen AMI Meeting Corpus (122 reuniones con micrófono lejano, 71,3 h, 45,4 %; y 31 reuniones con mezcla de auriculares, 19,2 h, 16,5 %), NOTSOFAR-1 (72 reuniones del conjunto de entrenamiento), VoxPopuli y Earnings-21. No se indica en la información disponible si hubo RLHF, DPO u otras técnicas de alineación.
 
 ## Capacidades
 
-- Transcripción de voz a texto para grabaciones de reuniones y llamadas en inglés.
-- Separación por hablante con hasta ocho voces y manejo de solapamiento vocal.
-- Entrada condicionada por marcas de diarización de un diarizador externo.
-- Procesamiento de audio largo mediante ventanas de 60 segundos con contexto adicional.
-- Salida raw en minúsculas y sin puntuación, que se refina con un modelo secundario que restaura mayúsculas, comas, puntos, signos de interrogación y contracciones.
-- Búsqueda de palabras mediante lista de palabras y bigramas (`word-lists.bin`) para beam search; opcionalmente se puede decodificar por pieza de palabra.
-- Entrada de audio mono a 16 kHz.
+- Transcripción de reuniones y llamadas en inglés con separación por hablante (hasta 8 hablantes) condicionada por un diarizador externo.
+- Manejo de habla simultánea (solapamiento de hablantes) gracias a las capas conjuntas del encoder.
+- Procesamiento de audio de formato largo: modo `after` para grabaciones finalizadas (ventanas de 60 s con 10 s de contexto por lado) y modo `live` para audio en tiempo real (ventanas de 10 s cada 1,92 s).
+- En modo `live`, una palabra se considera final cuando termina al menos 2,96 s antes del final de la ventana; en un M4 Pro, la primera aparición de una palabra llegó 1,4 s después de emitirse y la versión final 3,9 s después (medianas).
+- Restitución de mayúsculas, puntuación y formas contraídas mediante un modelo auxiliar de 3 millones de pesos, más conversión de palabras numéricas a dígitos.
+- Búsqueda por haz con listas de palabras para mejorar la precisión léxica.
+- No se mencionan soporte de tool calling, capacidades de visión, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción local de reuniones grabadas en Mac: el modelo procesa el archivo completo y entrega un texto separado por orador, sin enviar audio a la nube.
-- Actas de llamadas comerciales: al separar las intervenciones de hasta ocho participantes, se pueden generar resúmenes por hablante y atribuir decisiones o acciones a cada persona.
-- Búsqueda y archivo de contenido hablado: el texto resultante sirve como índice para buscar términos en reuniones previas, con marcas temporales por pieza de palabra.
-- Procesamiento de audio de entrevistas o earnings calls en inglés: aprovecha los datos de Earnings-21 y VoxPopuli del entrenamiento y las ventanas de 60 segundos con contexto para grabaciones largas.
-- Aplicaciones de privacidad y cumplimiento: al ejecutarse íntegramente en Core ML sobre Apple silicon, evita el envío de audio confidencial fuera del dispositivo.
-- Punto de partida para pipelines de diarización ASR: el modelo acepta marcas de un diarizador externo (por ejemplo, Nemotron-3-Diarization) y puede combinarse con ese sistema para crear un pipeline de atribución de voces a texto.
-- Investigación en ASR multihablante: sus pesos Core ML y las listas de palabras permiten experimentar con decodificación beam search y refinado de puntuación en entornos Apple.
+- Transcripción de reuniones locales en macOS: grabar una reunión con un único micrófono lejano y obtener el texto separado por hablante ejecutando el modelo en el Mac, sin enviar audio a la nube, aprovechando las ventanas de 60 s del modo `after`.
+- Actas de llamadas comerciales: procesar grabaciones de llamadas de negocios (el modelo se evaluó sobre Earnings-22 con 10,0 errores por cada 100 palabras en modo solo texto) y generar borradores de acta con hablantes identificados.
+- Subtitulado o transcripción casi en tiempo real de videollamadas: usar el modo `live` con ventanas de 10 s y un diarizador que aporte las marcas de hablante con hasta 1 s de retraso, aceptando mayor tasa de error y reprocesando después con `after`.
+- Edición y búsqueda de archivos de audio: indexar grabaciones históricas de reuniones y permitir búsquedas por hablante y palabra clave gracias a las marcas temporales por unidad de palabra.
+- Aplicaciones de notas en Mac: integrar el modelo en una app de notas para convertir en texto legible (con mayúsculas y puntuación del modelo auxiliar) reuniones o clases grabadas.
+- Evaluación e investigación en ASR multihablante: reproducir los resultados publicados sobre Earnings-22, EdAcc, AMI, NOTSOFAR-1 y CHiME-6 para comparar diarizadores o estrategias de decodificación en un entorno Apple silicon.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor del modo `live` (29 de diciembre de 2026, esta forma Core ML y con listas de palabras). La métrica son errores (palabras omitidas, añadidas o incorrectas) por cada 100 palabras frente a transcripciones humanas; en todas las filas excepto la primera, una palabra atribuida al hablante equivocado cuenta también como error. Las marcas de hablante provinieron de Nemotron-3-Diarization durante la grabación.
+
+| Grabaciones | Número | Horas | Errores / 100 palabras |
+|---|---:|---:|---:|
+| Earnings-22, llamadas de negocios (solo palabras) | 61 | 12,1 | 10,0 |
+| EdAcc, videollamadas de dos personas | 60 | 9,8 | 15,0 |
+| AMI, un micrófono lejano | 11 | 6,9 | 16,0 |
+| NOTSOFAR-1, un micrófono lejano | 43 | 4,5 | 21,0 |
+| CHiME-6, cenas en casa | 4 | 4,0 | 51,4 |
+
+Advertencia del autor: otras reuniones de AMI y NOTSOFAR-1 forman parte de los datos de entrenamiento, y no es posible verificar los datos de entrenamiento de los modelos base a nivel de grabación individual.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 0,8 GB con pesos de 8 bits; el modelo pesa aproximadamente 0,7B parámetros y debe caber en la memoria unificada de un Mac con Apple silicon.
-- GPU recomendadas: Apple silicon (M1/M2/M3/M4 o posteriores) con macOS 15 o posterior; no se indica compatibilidad con GPUs NVIDIA o AMD.
-- Cabe en consumer GPU Apple: sí, en la línea Apple M de consumo, aunque no se especifica la cantidad mínima de memoria unificada.
-- Opciones de despliegue: `coreml` (Core ML) exclusivamente; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; el modelo está pensado para grabaciones ya finalizadas, no para transcripción en vivo.
-- Requisitos adicionales: audio mono a 16 kHz, un diarizador externo que genere las marcas de hablante y un programa que corte ventanas, realice la búsqueda de palabras y aplique el refinador de puntuación.
+- Plataforma: Macs con Apple silicon y macOS 15 o posterior. El repositorio solo contiene archivos de modelo; el programa anfitrión debe cortar las ventanas, ejecutar la búsqueda de palabras, aplicar puntuación y convertir palabras numéricas en dígitos.
+- VRAM/memoria: no disponible de forma explícita; el repo ocupa 1,5 GB y los pesos están cuantizados a 8 bits. El autor recomienda cargar una función a la vez cuando la memoria sea escasa (`after` o `live`).
+- Compilación inicial: macOS compila cada función la primera vez que se carga, unos 45 s para `after` y 19 s para `live` en un M4 Pro; las cargas posteriores tardan unos 0,3 s.
+- Latencia en modo `live` (M4 Pro): la primera aparición de una palabra llega 1,4 s después de emitirse y la versión final 3,9 s después (medianas); una palabra se considera final 2,96 s antes del final de la ventana.
+- No aplica a GPU NVIDIA ni a despliegues con vLLM, llama.cpp, Ollama o TGI: el formato es exclusivamente Core ML.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|---|
-| Goodnotes multispeaker meeting transcription en 0.7B Core ML | 0,7B | Ventanas de 60 s + 10 s por lado | Inglés | CC BY 4.0 | Core ML (macOS 15+) | Multi-hablante condicionado, solapamiento vocal, refinador de puntuación |
-| BUT-FIT/Pandemonium | no disponible | no disponible | no disponible | no disponible | PyTorch | Modelo base del que deriva este finetune |
-| NVIDIA Parakeet-TDT-0.6b-v3 | 0,6B | no disponible | no disponible | no disponible | PyTorch / NeMo | Modelo base de Pandemonium y generador de objetivos de texto |
+| Modelo | Parámetros | Contexto / ventana | Multihablante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GoodnotesLtd multispeaker-meeting-transcription-en-0.7b-coreml | No disponible en detalle (repo 1,5 GB, pesos 8 bits) | 60 s (`after`) / 10 s (`live`) | Sí, condicionado por diarizador externo (hasta 8 hablantes) | CC BY 4.0 | Hugging Face (Core ML) |
+| BUT-FIT/Pandemonium | No disponible | No disponible | Sí | No disponible | Hugging Face |
+| NVIDIA Parakeet-TDT-0.6b-v3 | 0,6B | No disponible | No disponible en la información | No disponible | Hugging Face |
+| NVIDIA Nemotron-3-Diarization | No disponible | No disponible | Diarización (no ASR) | No disponible | Hugging Face |
 
-Los datos de los modelos comparables no están disponibles en la información proporcionada; la comparacja se limita a su relación genealógica.
+Los datos de parámetros, contexto y licencia de los modelos comparables no aparecen en la información proporcionada, por lo que la comparación se limita a lo indicado.
 
 ## Limitaciones y advertencias
 
-- Uso previsto solo para grabaciones finalizadas, no para transcripción en tiempo real.
-- Requiere un diarizador externo: el modelo no detecta hablantes por sí mismo.
-- Solo inglés; no hay soporte multilingüe.
-- La salida raw está en minúsculas y sin puntuación; el refinador de puntuación es un componente aparte que debe integrarse.
-- Necesita macOS 15 o posterior y Apple silicon; no se puede ejecutar en Linux, Windows ni GPUs no Apple.
-- Las marcas de hablante usadas en entrenamiento provienen de diarizadores automáticos (principalmente Nemotron-3-Diarization), no de anotaciones humanas, lo que puede introducir sesgos en la detección de turnos.
-- Licencia CC BY 4.0: permite uso comercial con atribución; revisar `LICENSES.md` del repositorio para las condiciones completas.
-- BUT Speech@FIT y NVIDIA no han revisado ni respaldado este modelo derivado.
-- Riesgo de alucinación y errores en nombres propios, números y solapamientos difíciles no cuantificado, ya que no se publican benchmarks.
-- El repositorio no incluye el programa de inferencia completo: el usuario debe implementar el corte de ventanas, la búsqueda de palabras, la puntuación y la conversión de números en palabras a dígitos.
-- Datos de entrenamiento limitados y sesgados hacia reuniones (AMI), llamadas de resultados (Earnings-21) y parlamentos europeos (VoxPopuli); el rendimiento en otros dominios no está garantizado.
+- Solo inglés; el texto bruto sale en minúsculas, sin signos y con números escritos como palabras hasta que se aplica el modelo auxiliar.
+- Requiere un diarizador externo y un programa anfitrión que no se incluye en el repositorio (corte de ventanas, unión de ventanas, búsqueda por haz, puntuación, conversión de números).
+- En modo `live`, las marcas de hablante del diarizador pueden llegar hasta 1 s tarde respecto al audio, y el texto en directo tiene más errores que el procesado con `after`; se recomienda reprocesar la grabación completa al terminar.
+- Evaluación: CHiME-6 (cenas en casa) muestra 51,4 errores por cada 100 palabras; las salas domésticas con ruido y solapamiento alto son un punto débil claro.
+- Contaminación de datos: parte de AMI y NOTSOFAR-1 está en el entrenamiento, por lo que los resultados sobre esos corpus no son una medida limpia de generalización.
+- Licencia CC BY 4.0: permite uso comercial con atribución; existen condiciones adicionales en `LICENSES.md`.
+- Ni BUT Speech@FIT ni NVIDIA fabricaron, revisaron ni respaldan este modelo, según declara el autor.
+- Riesgo de alucinación no cuantificado en la información disponible; como en todo ASR, existen errores de sustitución que pueden alterar nombres propios o términos técnicos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GoodnotesLtd/multispeaker-meeting-transcription-en-0.7b-coreml
+- Repositorio en Hugging Face: https://huggingface.co/GoodnotesLtd/multispeaker-meeting-transcription-en-0.7b-coreml
+- Licencias: https://huggingface.co/GoodnotesLtd/multispeaker-meeting-transcription-en-0.7b-coreml/blob/main/LICENSES.md
 - Modelo base Pandemonium: https://huggingface.co/BUT-FIT/Pandemonium
-- Parakeet-TDT-0.6b-v3 de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Nemotron-3-Diarization: https://huggingface.co/nvidia/Nemotron-3-Diarization
+- Modelo base original Parakeet-TDT-0.6b-v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Diarizador empleado en las pruebas: https://huggingface.co/nvidia/Nemotron-3-Diarization
 - AMI Meeting Corpus: https://groups.inf.ed.ac.uk/ami/corpus/
-- NOTSOFAR-1: https://github.com/microsoft/NOTSOFAR1-Challenge
-- Earnings-21: https://github.com/revdotcom/speech-datasets/tree/main/earnings21
-- VoxPopuli: https://github.com/facebookresearch/voxpopuli
-- SCOWL: http://wordlist.aspell.net/
-- Licencias del repositorio: https://huggingface.co/GoodnotesLtd/multispeaker-meeting-transcription-en-0.7b-coreml/blob/main/LICENSES.md
+- NOTSOFAR-1 Challenge: https://github.com/microsoft/NOTSOFAR1-Challenge
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

@@ -2,98 +2,93 @@
 
 ## Resumen
 
-Gemma 4 12B es un modelo de lenguaje de tamano medio desarrollado por Google, derivado de la misma investigacion y tecnologia empleadas en la familia Gemini. Esta ficha concreta, publicada por la comunidad `litert-community`, distribuye el modelo base `google/gemma-4-12B-it` en formato LiteRT-LM (`.litertlm`), un contenedor optimizado para inferencia en dispositivo (on-device) sobre macOS, Linux, Windows y, de forma mas limitada, en navegador.
+`litert-community/gemma-4-12B-it-litert-lm` es la version en formato LiteRT-LM del modelo Gemma 4 12B instruct de Google, empaquetada por la comunidad `litert-community` para su despliegue en macOS, Linux, Windows y navegador. El archivo principal, `gemma-4-12B-it.litertlm`, soporta las modalidades de texto, vision y audio, e incluye Multi-Token Prediction (MTP) para decodificacion especulativa y reduccion de latencia.
 
-El modelo resuelve el problema de desplegar un LLM multimodal de 12.000 millones de parametros en hardware de escritorio sin depender de la nube, preservando la privacidad y permitiendo uso sin conexion. Incorpora soporte para texto, vision y audio, ademas de Multi-Token Prediction (MTP) para decodificacion especulativa y reduccion de latencia. La ventana de contexto alcanza hasta 128.000 tokens en equipos con memoria suficiente.
+El modelo esta pensado para ejecucion en dispositivo ("on device"), de modo que el usuario obtiene acceso privado a IA generativa sin conexion a internet. LiteRT-LM es una capa de orquestacion sobre LiteRT, el runtime multiplataforma de Google, que aporta aceleracion via XNNPack en CPU y ML Drift en GPU, ademas de gestion de KV-cache, plantillas de prompt y function calling.
 
-La relevancia actual radica en que LiteRT-LM es la misma pila tecnologica que impulsa Google AI Edge Gallery: una capa de orquestacion sobre LiteRT (con XNNPack para CPU y ML Drift para GPU) que anade gestion de KV-cache, plantillas de prompt y function calling. El repositorio ocupa 59,6 GB y acumula mas de 14.000 descargas, lo que refleja interes en despliegues locales de modelos multimodales.
+Su relevancia actual radica en que permite reproducir la experiencia de inferencia local de un modelo de 12B con ~6,9 GB en disco y capacidad de hasta 128k tokens de contexto en equipos con memoria suficiente, con soporte oficial para Windows, macOS, Linux y web mediante la misma pila tecnologica que alimenta la app Google AI Edge Gallery.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, derivada de Gemini); detalles internos no disponibles |
-| Parametros totales | 12.000 millones (segun denominacion del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 128.000 tokens en dispositivos con memoria suficiente; benchmarks ejecutados con 4.096 tokens |
-| Tipos de cuantizacion | no disponible (el artefacto distribuido es un unico archivo `.litertlm` de 6.883 MB) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal con Multi-Token Prediction (MTP); detalles internos no disponibles |
+| Parametros totales | 12B (segun el nombre del modelo) |
+| Parametros activos | No aplica (no es MoE, no disponible) |
+| Longitud de contexto | Hasta 128k tokens en dispositivos con memoria suficiente (benchmarks realizados a 4096 tokens) |
+| Tipos de cuantizacion | No disponible (formato LiteRT-LM precompilado; tamano en disco 6883 MB en las pruebas publicadas) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); modelo base en `google/gemma-4-12B-it` |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del transformer ni la composicion del dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF o DPO. La model card remite al repositorio del modelo base `google/gemma-4-12B-it` para esos detalles, que no se incluyen en la informacion proporcionada.
+La model card no detalla la arquitectura interna ni los datos de entrenamiento del modelo base. Se conoce que Gemma 4 forma parte de la familia de modelos ligeros de Google, construida sobre la misma investigacion y tecnologia que Gemini, y que esta variante es de tamano medio y esta orientada a escritorio. El paquete LiteRT-LM se entrega en un formato de ejecucion especifico que incorpora MTP (Multi-Token Prediction), lo que habilita decodificacion especulativa dentro del propio runtime para reducir latencia.
 
-La innovacion tecnica destacable en esta distribucion es el soporte de Multi-Token Prediction (MTP), que habilita decodificacion especulativa y reduce la latencia de inferencia. El runtime LiteRT-LM anade sobre LiteRT una capa de orquestacion GenAI con gestion de KV-cache, plantillas de prompt y function calling, con aceleracion por XNNPack en CPU y ML Drift en GPU. El modelo es multimodal nativo (texto, vision y audio) en un unico archivo.
+LiteRT-LM anade sobre LiteRT el manejo de KV-cache, plantillas de prompt y function calling. El archivo `gemma-4-12B-it.litertlm` incorpora ademas modalidades de vision y audio junto con el tratamiento de texto. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional en modo instruct (`-it`).
-- Procesamiento de imagenes (vision) dentro del mismo artefacto `.litertlm`.
-- Procesamiento de audio dentro del mismo artefacto.
-- Multi-Token Prediction (MTP) para decodificacion especulativa y menor latencia.
-- Function calling / tool calling a traves de las APIs de LiteRT-LM.
-- Contexto largo de hasta 128.000 tokens en hardware con memoria suficiente.
-- Inferencia local sin conexion, con privacidad de datos por diseno.
-- Capacidades multilingues: no se especifica la lista de idiomas soportados.
+- Generacion de texto en instrucciones de tipo chat.
+- Procesamiento de vision (entrada de imagenes) y audio.
+- Multi-Token Prediction (MTP) con decodificacion especulativa integrada en el runtime.
+- Soporte de function calling mediante las APIs de LiteRT-LM.
+- Gestion de contexto largo: el modelo soporta hasta 128k tokens si la memoria del dispositivo lo permite.
+- Ejecucion local sin conexion a internet, con privacidad de datos por diseno.
+- Compatibilidad multiplataforma via LiteRT-LM: macOS, Linux, Windows y web.
 
 ## Casos de uso
 
-- Asistentes de escritorio privados: ejecucion local en macOS, Linux o Windows sin enviar datos a la nube, aprovechando el formato `.litertlm` y el runtime LiteRT-LM para gestionar el KV-cache y las plantillas de prompt.
-- Analisis de documentos e imagenes en local: la modalidad de vision permite extraer informacion de capturas, formularios o graficos sin salir del dispositivo, util en entornos con requisitos de confidencialidad.
-- Transcripcion y comprension de audio on-device: la modalidad de audio habilita resumenes de reuniones o notas de voz procesadas localmente.
-- Automatizacion de agentes con function calling: integracion de llamadas a herramientas mediante las APIs de LiteRT-LM para flujos multi-paso en aplicaciones de escritorio.
-- Prototipado rapido en portatiles consumer: con 6.883 MB en disco y ~7.900 MB de memoria GPU, cabe en un MacBook Air M4 de 16 GB o en una RTX 5080 de 16 GB, facilitando pruebas sin infraestructura dedicada.
-- Demos web interactivas: despliegue limitado en navegador mediante el Space de Hugging Face, adecuado para validacion de concepto y demostraciones.
-- Procesamiento de contexto largo en local: con hasta 128.000 tokens, permite resumir o consultar corpus extensos en equipos con memoria suficiente, ajustando `max_num_tokens` para evitar problemas de memoria.
+- Asistentes privados en escritorio: el modelo se ejecuta integramente en local, permitiendo a un usuario procesar documentos y conversaciones sensibles sin enviar datos a la nube. Es adecuado por su tamano de 12B y el soporte de privacidad por diseno.
+- Analisis de documentos con imagenes: gracias a la modalidad de vision, puede extraer informacion de capturas de pantalla, facturas o graficos en flujos de trabajo de escritorio. Encaja por el soporte multimodal dentro del mismo archivo `.litertlm`.
+- Transcripcion y comprension de audio local: la modalidad de audio permite clasificar, resumir o responder preguntas sobre grabaciones sin salida a la red, ideal para notas de reunion o atencion al cliente.
+- Asistentes de codigo en IDE o CLI: el soporte de function calling y MTP acelera respuestas interactivas, lo que permite integrarlo como copiloto en editores o herramientas de linea de comandos en equipos de desarrollo.
+- Chat web en navegador: mediante el demo web de LiteRT-LM, el modelo puede desplegarse como chatbot interactivo en el navegador para entornos de demostracion o educacion sin servidor.
+- Automatizacion de flujos con function calling: en aplicaciones de escritorio, puede orquestar llamadas a herramientas locales (lectura de ficheros, APIs internas) usando la plantilla de prompt y el mecanismo de function calling de LiteRT-LM.
+- Aplicaciones en entornos sin conectividad: para escenarios de campo (sanitario, industrial, educativo), el modelo funciona offline en equipos portatiles, aprovechando la ventana de contexto extendida y la multimodalidad.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a rendimiento de inferencia con LiteRT-LM (1.024 tokens de prefill y 256 de decode, contexto de 4.096 tokens, caches inicializadas, sin incluir tiempo de carga). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion proporcionada. La model card incluye mediciones de rendimiento de inferencia por dispositivo:
 
-| Dispositivo | Backend | Prefill (tok/s) | Decode (tok/s) | TTFT (s) | Tamano (MB) | Memoria GPU (MB) |
+| Dispositivo | Backend | Prefill (tokens/s) | Decode (tokens/s) | TTFT (s) | Tamano (MB) | Memoria GPU (MB) |
 |---|---|---|---|---|---|---|
-| NVIDIA RTX 4090 24 GB | GPU | 3.548 | 69 | 0,3 | 6.883 | ~7.790 |
-| MacBook M4 Pro 48 GB | GPU | 297 | 29 | 3,48 | 6.883 | ~7.870 |
-| MacBook Air M4 16 GB | GPU | 114 | 15 | 9,13 | 6.883 | ~7.900 |
-| NVIDIA RTX 5080 16 GB | GPU | 391 | 50 | 2,5 | 6.883 | ~7.300 |
+| NVidia 4090 24GB | GPU | 3548 | 69 | 0.3 | 6883 | ~7790 |
+| MacBook M4 Pro 48GB | GPU | 297 | 29 | 3.48 | 6883 | ~7870 |
+| MacBook Air M4 16GB | GPU | 114 | 15 | 9.13 | 6883 | ~7900 |
+| NVidia 5080 16GB | GPU | 391 | 50 | 2.5 | 6883 | ~7300 |
+
+Estas pruebas se realizaron con 1024 tokens de prefill y 256 de decode, contexto de 4096 tokens, caches habilitadas e inicializadas, y sin incluir el tiempo de carga en el TTFT (notas de la model card).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 7.300-7.900 MB de memoria GPU segun el dispositivo medido, con un archivo de 6.883 MB en disco.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB) alcanza 3.548 tok/s de prefill y 69 tok/s de decode; RTX 5080 (16 GB) logra 391 tok/s de prefill y 50 tok/s de decode.
-- Cabe en GPU consumer: si, en RTX 5080 de 16 GB y en MacBook Air M4 de 16 GB (114 tok/s prefill, 15 tok/s decode, TTFT de 9,13 s).
-- Apple Silicon: MacBook M4 Pro de 48 GB ofrece 297 tok/s de prefill, 29 tok/s de decode y TTFT de 3,48 s.
-- Opciones de despliegue: LiteRT-LM v0.17 o superior (requisito obligatorio); CLI de escritorio, apps de ejemplo en `google-ai-edge/litert-samples` y Space web.
-- Contexto largo: soporta hasta 128.000 tokens en dispositivos con memoria suficiente; se recomienda reducir `max_num_tokens` si aparecen problemas de memoria.
-- Nota: la latencia y el uso de memoria pueden diferir en la primera ejecucion; los benchmarks se tomaron con caches habilitadas e inicializadas.
+- Memoria GPU estimada: alrededor de 7,3-7,9 GB segun las pruebas oficiales (LiteRT-LM), lo que incluye el modelo y el KV-cache para 4096 tokens.
+- Tamano en disco del archivo principal: 6883 MB.
+- GPU recomendadas segun datos publicados: NVIDIA RTX 4090 (24 GB), NVIDIA RTX 5080 (16 GB), Apple M4 Pro (48 GB unificados), Apple M4 (16 GB unificados).
+- Compatibilidad con GPU consumer: cabe en RTX 4090, RTX 5080, MacBook Air M4 16 GB y MacBook Pro M4 Pro, con margen reducido en los equipos de 16 GB.
+- Opciones de despliegue: LiteRT-LM v0.17 o superior (requisito de la model card); hay una variante GPU especifica (`gemma-4-12B-it-gpu.litertlm`). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento medido: hasta 3548 tokens/s de prefill y 69 tokens/s de decode en RTX 4090; 29 tokens/s de decode en M4 Pro y 15 tokens/s en M4 (16 GB), con TTFT de 0,3 s, 3,48 s y 9,13 s respectivamente.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones de modelos alternativos en la informacion proporcionada para establecer una comparativa rigurosa. Como referencia estructural, esta distribucion se diferencia de otras del mismo modelo base por su formato `.litertlm` y su runtime LiteRT-LM, orientados a inferencia on-device con soporte multimodal y MTP.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| gemma-4-12B-it-litert-lm | 12.000 M | hasta 128k | `.litertlm` | Apache 2.0 | On-device multimodal |
-| google/gemma-4-12B-it | 12.000 M | no disponible | no disponible | Apache 2.0 | Modelo base |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada solo referencia el modelo base `google/gemma-4-12B-it` y no incluye datos de modelos comparables ni sus rendimientos.
 
 ## Limitaciones y advertencias
 
-- Requiere LiteRT-LM v0.17 o superior; versiones anteriores no pueden ejecutar el archivo `.litertlm`.
-- El soporte en navegador es "mas limitado" segun la model card, sin detallar restricciones concretas.
-- La ventana de 128.000 tokens depende de la memoria del dispositivo; en equipos modestos hay que reducir `max_num_tokens` para evitar fallos por memoria.
-- La primera ejecucion puede presentar mayor latencia y consumo de memoria que las mediciones con caches inicializadas.
-- No se detallan sesgos conocidos, tasas de alucinacion ni limitaciones por idioma en la informacion proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `google/gemma-4-12B-it` y de la marca Gemma.
-- El rendimiento de calidad (razonamiento, codigo, matematicas) no esta cuantificado con benchmarks publicos en esta ficha.
+- Licencia Apache 2.0 para el paquete `litert-community`, pero conviene revisar la licencia y condiciones del modelo base `google/gemma-4-12B-it`, que pueden imponer restricciones adicionales de uso comercial.
+- Se requiere LiteRT-LM v0.17 o superior; versiones anteriores no pueden ejecutar el archivo `.litertlm`.
+- La ejecucion con contexto largo (hasta 128k) depende de la memoria del dispositivo; la model card advierte de reducir `max_num_tokens` si aparecen problemas de memoria.
+- Los benchmarks de rendimiento se realizaron con caches inicializadas; la primera ejecucion puede presentar mayor latencia y consumo de memoria.
+- El tamano del repo (81,3 GB) sugiere que contiene multiples variantes; no se detalla cuales corresponden a cada arquitectura ni cuantizacion.
+- No hay datos publicados sobre sesgos, riesgo de alucinacion, cobertura de idiomas ni resultados de calidad, por lo que no se puede evaluar su robustez en produccion.
+- El modelo esta orientado a ejecucion en dispositivo y escritorio; no hay informacion sobre despliegue en servidores con frameworks de alta concurrencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm
+- Hugging Face: https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
 - Documentacion LiteRT-LM: https://ai.google.dev/edge/litert-lm/overview
-- CLI de LiteRT-LM: https://ai.google.dev/edge/litert-lm/cli
-- Apps de ejemplo: https://github.com/google-ai-edge/litert-samples
-- Demo web (Space): https://huggingface.co/spaces/tylermullen/Gemma4
+- CLI LiteRT-LM: https://ai.google.dev/edge/litert-lm/cli
+- Demo web: https://github.com/google-ai-edge/LiteRT-LM/web_demos/chat/index.html
+- Aplicaciones de ejemplo: https://github.com/google-ai-edge/litert-samples
+- Archivo principal: https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/blob/main/gemma-4-12B-it.litertlm

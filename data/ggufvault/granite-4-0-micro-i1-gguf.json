@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/granite-4.0-micro-i1-GGUF",
   "created_at": "2026-12-21T13:35:35.000Z",
-  "updated_at": "2026-12-28T08:11:14.000Z",
+  "updated_at": "2026-12-29T21:09:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

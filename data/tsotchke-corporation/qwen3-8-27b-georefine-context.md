@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Selenite-Qwen3.8-27B-Clear (anteriormente Qwen3.8-27B-GeoRefine-Context) es un checkpoint multimodal de 27.781 millones de parámetros derivado de Qwen/Qwen3.8-27B y publicado por Tsotchke-Corporation. Su particularidad no es el modelo en sí, sino el formato de almacenamiento: los pesos se guardan en el códec reversible bitexact-predictive-context-package-v1, que combina tramas BCTX de pesos con tramas predictivas PPCX condicionadas por referencia, logrando una compresión sin pérdida de 1,530696x (de 55,586 GB a 36,314 GB) sin cuantización, poda ni ablación.
+Selenite-Qwen3.8-27B-Clear (publicado en Hugging Face como `Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-Context`) es un paquete de compresion sin perdidas del modelo multimodal `Qwen/Qwen3.8-27B`, desarrollado por Tsotchke Corporation mediante su codec GeoRefine `BCTX v2`. No es un modelo nuevo ni un modelo cuantizado en sentido estricto: el paquete comprime los 18 shards de safetensors y 13 activos del checkpoint original de 55,586 GB a 36,314 GB (factor 1,530696x) y los restaura bit a bit, con cero cambios de bit y sin cuantizacion, poda ni ablacion.
 
-Todos los componentes del checkpoint original se conservan literalmente y se restauran bit a bit: los 18 shards de safetensors y 13 assets, incluyendo pesos del modelo de lenguaje, torre de visión, pesos de predicción multi-token (MTP), configuración y tokenizador. El objetivo declarado es demostrar que es viable servir un modelo de 27B en formato comprimido con aceleración real frente a BF16, manteniendo exactitud bit a bit.
+El modelo subyacente es Qwen3.8-27B, con 27.781.427.952 parametros, arquitectura `qwen3_5` de tipo transformer, pipeline `image-text-to-text` (vision-lenguaje) y capacidad de generacion de texto, razonamiento, codigo y uso agentico. La gran ventaja practica del paquete es reducir el espacio en disco y el ancho de banda de descarga en un 34,7 % manteniendo exactitud numerica completa: tras restaurar a BF16 se obtiene un checkpoint estandar compatible con vLLM, SGLang, Transformers, MLX y llama.cpp.
 
-La relevancia actual radica en que el modelo base Qwen3.8-27B es un VLM de última generación con capacidades de razonamiento, código y agentes, y este paquete demuestra una vía de despliegue que reduce el almacenamiento y mejora el throughput en un 34% en el runtime medido, con licencia Apache-2.0.
+Es relevante ahora porque propone un enfoque de "compresion de checkpoint" alternativo a la cuantizacion (GGUF Q4/Q8, AWQ, GPTQ), evitando la perdida de calidad y las validaciones de regresion que exige cualquier esquema con perdidas. La contrapartida es la dependencia de un runtime propietario (`georefine-runtime>=3.9.0`) en Linux x86-64 con CUDA para servir directamente el formato comprimido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (lenguaje + torre de visión + MTP), base Qwen3.8-27B |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (bfloat16); almacenamiento en tramas BCTX/PPCX sin cuantizacion |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | bitexact-predictive-context-package-v1 (BCTX + PPCX); restaurable a safetensors BF16 |
+| Arquitectura | Transformer multimodal (`qwen3_5`, vision-lenguaje, pipeline `image-text-to-text`) |
+| Parametros totales | 27.781.427.952 (27B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No aplica: el paquete es compresion sin perdidas bit-exacta; restaura BF16/bfloat16 |
+| Idiomas soportados | Ingles, chino y multilingue (segun etiquetas `en`, `zh`, `multilingual`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Paquete propietario `BCTX`/`PPCX` (36,314 GB) que restaura a safetensors BF16 (18 shards, 55,586 GB) |
+| Modelo base | `Qwen/Qwen3.8-27B` (revision `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`) |
+| Tamano del repositorio | 46,3 GB |
+| Runtime requerido | `georefine-runtime>=3.9.0` o `georefine-context-fast-runtime==0.1.1+cu129` |
+| Plataforma verificada | Linux x86-64 con CUDA; Windows y macOS Metal no cualificados en esta release |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una derivación del checkpoint Qwen/Qwen3.8-27B (revisión 1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0), un transformer multimodal con torre de visión y cabezas de predicción multi-token. No se realizó entrenamiento adicional: el paquete es una recompresión sin pérdida del checkpoint original mediante el códec GeoRefine Context v2 de Tsotchke Corporation.
+El modelo base Qwen3.8-27B es un transformer multimodal de 27.781.427.952 parametros que procesa texto e imagen (pipeline `image-text-to-text`) y esta orientado a generacion de texto, razonamiento, programacion, conversacion y flujos agenticos. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO; esos datos figuran como no disponibles.
 
-El códec combina tramas BCTX (pesos) con tramas PPCX predictivas condicionadas por referencia. La restauración es bit a bit: los 18 shards y 13 assets originales se recuperan de forma idéntica. La decodificación se acelera con kernels CUDA TBE21-v2 en el runtime georefine-context-fast-runtime 0.1.1+cu129, con un punto de entrada medido: glc_serve.context_batch_server.
+La innovacion tecnica del paquete no esta en la arquitectura neuronal, sino en el codec GeoRefine `BCTX v2`, que aplica compresion sin perdidas con verificacion criptografica: el manifest del paquete tiene un SHA-256 fijado (`bbac23fdeba3020f8951d7a0a005016985c40add08979f37a85df2f22ccbacee`) y la restauracion reproduce los 18 shards y los 13 activos del checkpoint original bit a bit (0 bit flips). El paquete incluye un runtime de servidor (`glc_serve.context_batch_server`) con perfil `BCTX`/`TBE21-v2` medido en Linux CUDA, y ofrece una ruta de "zero lock-in": decodificar el paquete a BF16 y servir con vLLM estandar (`vllm serve ./qwen38-restored-bf16 --dtype bfloat16`). No se admite `from_pretrained` directamente sobre los frames `BCTX`/`PPCX`.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno.
-- Razonamiento y conocimiento general (ARC-Challenge, MMLU).
-- Razonamiento matemático (GSM8K).
-- Generación de código (HumanEval).
-- Capacidades multimodales de visión (pipeline image-text-to-text, torre de visión).
-- Soporte declarado para agentes y razonamiento multi-paso (etiquetas reasoning, agentic).
-- Multilingüe (inglés, chino y otros).
-- Compatibilidad de despliegue con vLLM, SGLang, MLX y llama.cpp según etiquetas del autor, aunque solo Linux x86-64/CUDA está cualificado.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y conocimiento general (evaluado en ARC-Challenge y MMLU).
+- Razonamiento matematico de varios pasos (evaluado en GSM8K).
+- Generacion de codigo (evaluado en HumanEval con ejecucion real).
+- Comprension de imagen y texto (vision-lenguaje): etiquetas `vision`, `vision-language`, `multimodal`.
+- Flujos agenticos y de varios pasos (`agentic`), la model card menciona soporte agentico aunque no detalla tool calling ni function calling de forma explicita.
+- Capacidad multilingue con foco en ingles y chino.
+- Modo de razonamiento (`reasoning` en las etiquetas; la model card no detalla etiquetas think).
+- Despliegue estandar tras restauracion: vLLM, SGLang, Transformers, MLX y llama.cpp.
 
 ## Casos de uso
 
-- Despliegue de un VLM de 27B en infraestructura con almacenamiento limitado: el paquete reduce el checkpoint de 55,6 GB a 36,3 GB sin pérdida, lo que permite almacenar y distribuir el modelo en entornos con cuotas de disco ajustadas.
-- Servicio de chat multimodal en producción: el pipeline image-text-to-text permite atender consultas sobre imágenes con contexto conversacional, y el runtime medido ofrece 855 tokens/s agregados a 128 usuarios en RTX PRO 6000 Blackwell 96GB.
-- Análisis de documentos con imágenes: combinando la torre de visión con el razonamiento del modelo base se pueden procesar capturas, diagramas o páginas escaneadas.
-- Asistente de código con soporte de imágenes: HumanEval pass@1 de 87,5 en el modelo base permite integrarlo en flujos de revisión de código donde además se aporten capturas de errores o diagramas.
-- Razonamiento matemático en pipelines de evaluación: GSM8K de 96,88 en modo greedy con 1024 tokens sirve para tareas de cálculo verificable.
-- Investigación en compresión sin pérdida de modelos: el paquete es un caso de estudio reproducible para evaluar códecs de checkpoint y su impacto en latencia y throughput.
-- Sustitución de BF16 en servidores CUDA: el runtime reporta 1,4197x de velocidad por petición a 128 usuarios frente a BF16, útil para reducir coste de inferencia sin cambiar pesos.
+- Atencion al cliente automatizada: el modelo es conversacional y multilingue; tras restaurar a BF16 se puede servir con vLLM y gestionar dialogos de varios turnos con la ventana de contexto del modelo base (no publicada). La compresion reduce el almacenamiento en 19,27 GB por instancia desplegada.
+- Generacion de codigo en produccion: con 87,5 % de pass@1 declarado en HumanEval (N=40), es adecuado para asistentes de autocompletado, generacion de tests y revisiones; puede integrarse en pipelines de CI/CD como servicio OpenAI-compatible con vLLM.
+- Razonamiento matematico asistido: con 96,88 % de exact match en GSM8K (N=64, greedy, 1024 tokens) es viable para tutoria, resolucion de problemas aritmeticos y verificacion de calculos en herramientas internas.
+- Analisis de documentos con imagenes: al ser un modelo `image-text-to-text` puede extraer informacion de capturas, formularios o diagramas e integrarla en flujos de extraccion estructurada.
+- Agentes de investigacion y automatizacion: las etiquetas `agentic`, `reasoning` y `coding` lo orientan a tareas de varios pasos como navegacion asistida, resumen de fuentes y generacion de scripts.
+- Almacenamiento y distribucion de checkpoints en entornos con restricciones de ancho de banda: el paquete pasa de 55,586 GB a 36,314 GB con restauracion bit-exacta, lo que abarata el espejado interno del checkpoint entre clústeres y el archivo a largo plazo sin perder exactitud BF16.
+- Reproducibilidad de evaluaciones: al ser bit-exacto, permite reejecutar benchmarks del modelo base sin deriva numerica introducida por cuantizacion, algo util en auditorias de modelos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados):
+Resultados declarados por el autor en el `model-index` (no verificados de forma independiente):
 
-| Benchmark | Metrica | Valor | Notas |
+| Tarea | Dataset | Metrica | Resultado |
 |---|---|---|---|
-| AI2 ARC-Challenge (test, N=200) | Accuracy | 97,0 | Reasoning & Knowledge |
-| MMLU (test, N=200 estratificado) | Accuracy | 82,5 | World Knowledge |
-| GSM8K (test, N=64, greedy 1024 tok) | Exact Match | 96,88 | Mathematical Reasoning |
-| HumanEval (test, N=40, ejecución real) | pass@1 | 87,5 | Code Generation |
+| Razonamiento y conocimiento | AI2 ARC-Challenge (test, N=200) | Accuracy | 97,0 |
+| Conocimiento del mundo | MMLU (test, N=200 estratificado) | Accuracy | 82,5 |
+| Razonamiento matematico | GSM8K (test, N=64, greedy, 1024 tokens) | Exact Match | 96,88 |
+| Generacion de codigo | HumanEval (test, N=40, ejecucion real) | pass@1 | 87,5 |
 
-Rendimiento medido en Linux CUDA (RTX PRO 6000 Blackwell 96GB, runtime 0.1.1+cu129):
-
-| Medicion | Resultado | Ambito |
-|---|---|---|
-| Ratio referencia/paquete | 1.530696x (55.586 GB / 36.314 GB) | Inventarios completos con metadatos |
-| Decodificacion batch vs BF16, 64 usuarios | 1.2106x (14,6145 vs 12,0724 tok/s) | Tasa media por peticion |
-| Decodificacion batch vs BF16, 128 usuarios | 1.4197x (8,7160 vs 6,1393 tok/s) | Tasa media por peticion |
-| Throughput agregado vs BF16, 64 usuarios | 1.2333x (787,17 vs 638,25 tok/s) | Ventana de cliente completa |
-| Throughput agregado vs BF16, 128 usuarios | 1.3412x (855,49 vs 637,86 tok/s) | Ventana de cliente completa |
-| Exactitud mismo runtime | 768 comparaciones identicas | Token/logit en frame Blackwell |
-| TTFT p99 | 2,4738 s (64 usuarios); 5,7606 s (128 usuarios) | Frame Blackwell |
-| Pico GPU del proceso | 93.306.486.784 bytes | Incluye el proceso de servicio |
-| Pico RSS host | 67.127.918.592 bytes | Frame Blackwell |
+No se han publicado en la informacion disponible resultados de benchmarks de otros modelos comparables ni datos de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pico medido del proceso completo es de 93,3 GB en GPU, por lo que se requiere una GPU con al menos 96 GB para el runtime medido.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell 96GB (configuración medida); GPUs con memoria equivalente o superior.
-- ¿Cabe en consumer GPU? No con el runtime medido; no hay datos publicados de despliegue en GPUs de consumo.
-- Plataformas cualificadas: Linux x86-64 con CUDA. Windows y macOS Metal no están cualificados.
-- Opciones de despliegue: runtime georefine-context-fast-runtime (glc_serve.context_batch_server) para el paquete comprimido; restauración previa a BF16 para usar transformers, vLLM, SGLang, MLX o llama.cpp.
-- Latencia y throughput: TTFT p99 de 2,47 s a 64 usuarios y 5,76 s a 128 usuarios; 787,17 y 855,49 tokens/s agregados respectivamente.
+- VRAM estimada: no disponible de forma explicita. Como referencia estructural, un checkpoint BF16 de 27.781.427.952 parametros ocupa aproximadamente 55,6 GB en pesos, por lo que la inferencia completa requiere GPU de alta capacidad; no hay datos publicados de consumo con cuantizacion.
+- GPU verificadas por el autor: NVIDIA RTX PRO 6000 Blackwell (96 GB, CUDA 12.9, Linux) y NVIDIA A100-SXM4-40GB (worker residente).
+- GPU de consumo: no cualificadas en esta release; Windows y macOS Metal no estan soportados para servir directamente el paquete comprimido.
+- Almacenamiento: 36,314 GB para el paquete comprimido mas 55,586 GB si se restaura a safetensors densos BF16 (conviene reservar espacio para ambos).
+- Opciones de despliegue: `georefine-runtime>=3.9.0` o `georefine-context-fast-runtime==0.1.1+cu129` con `glc_serve.context_batch_server` para servir sobre frames `BCTX`/`PPCX`; o restauracion a BF16 y despliegue con vLLM, SGLang, Transformers, MLX o llama.cpp. `from_pretrained` directo no esta soportado sobre el paquete.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Selenite-Qwen3.8-27B-Clear | 27,78B | no disponible | BCTX/PPCX (comprimido) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.8-27B (base) | 27,78B | no disponible | safetensors BF16 | Apache-2.0 | Hugging Face |
-| Otros derivados de Qwen3.8-27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Selenite-Qwen3.8-27B-Clear | 27,78 B | No disponible | Apache 2.0 | Paquete `BCTX`/`PPCX` 36,31 GB que restaura a safetensors BF16 55,59 GB | Hugging Face, runtime Linux CUDA propio |
+| `Qwen/Qwen3.8-27B` (modelo base) | 27,78 B | No disponible | Apache 2.0 | Safetensors BF16 | Hugging Face |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa directa es con el modelo base: misma arquitectura y pesos, pero el paquete Selenite ocupa 36,3 GB frente a 55,6 GB y ofrece mayor throughput en el runtime medido, a cambio de requerir un runtime específico y no poder cargarse directamente con transformers.from_pretrained.
+La unica comparacion directa disponible es con el modelo base: mismas capacidades y resultados numericos, con 1,530696x menos almacenamiento, a cambio de requerir un paso de restauracion y un runtime especifico. No se proporcionan datos de otros modelos de tamano similar para comparar.
 
 ## Limitaciones y advertencias
 
-- Los pesos están en formato propietario BCTX/PPCX: transformers.from_pretrained no puede cargarlos directamente; es necesario restaurar el checkpoint o usar el runtime específico.
-- Solo Linux x86-64/CUDA está cualificado; Windows y macOS Metal no lo están.
-- Los benchmarks declarados no están verificados y usan muestras pequeñas (N=200, N=64, N=40), por lo que la incertidumbre estadística es alta.
-- Las mediciones de rendimiento corresponden a una configuración concreta (RTX PRO 6000 Blackwell 96GB, 48 vCPU) y no garantizan los mismos resultados en otros entornos.
-- No se han publicado datos sobre sesgos, tasas de alucinación ni evaluación multilingüe detallada.
-- Licencia Apache-2.0: el uso comercial está permitido siempre que se conserven las licencias y avisos del modelo base.
-- El modelo base Qwen3.8-27B puede generar contenido incorrecto; la compresión no altera los pesos, por lo que hereda todas sus limitaciones.
+- Los resultados de benchmarks son declarados por el autor, con muestras pequenas (N=40 en HumanEval, N=64 en GSM8K, N=200 en ARC-Challenge y MMLU) y no verificados de forma independiente; deben tomarse como orientativos.
+- El paquete no se puede cargar directamente con `from_pretrained` sobre los frames `BCTX`/`PPCX`: hay que restaurar a BF16 o usar el runtime Linux CUDA emparejado.
+- El runtime directo solo esta cualificado en Linux x86-64 con CUDA; Windows y macOS Metal quedan fuera de esta release.
+- Requiere `georefine-runtime>=3.9.0`, una dependencia externa al ecosistema Transformers estandar, lo que introduce un punto adicional de mantenimiento y de cadena de suministro.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al heredar el comportamiento del modelo base Qwen3.8-27B, arrastra los sesgos del dataset de entrenamiento de origen, no detallado.
+- Riesgo de alucinacion: no hay informacion publicada sobre tasas de alucinacion con este paquete; aplican las precauciones normales de un modelo generativo de 27B.
+- Idiomas: la cobertura se limita a lo indicado (ingles, chino, multilingue); no hay evaluacion especifica para castellano.
+- Licencia Apache 2.0 en el paquete y en el modelo base; conviene revisar las condiciones del runtime GeoRefine, que se distribuye aparte y no tiene licencia detallada en la informacion disponible.
+- El repositorio ocupa 46,3 GB y la restauracion necesita espacio adicional para el checkpoint denso; en entornos con cuotas ajustadas hay que planificar el almacenamiento.
+- Aviso de nomenclatura: el identificador de Hugging Face es `Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-Context`, mientras que la model card se refiere al modelo como `Selenite-Qwen3.8-27B-Clear` y su ejemplo de descarga usa `Tsotchke-Corporation/Selenite-Qwen3.8-27B-Clear` con una revision `v2-linux-20261101`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-Context
+- Hugging Face (repositorio actual): https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-Context
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio GeoRefine: https://github.com/Tsotchke-Corporation/GeoRefine/tree/main/context-runtime
+- Sitio del autor: https://tsotchke.org
+- Repositorio alternativo citado en la model card: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Clear
+- Paper, blog o demo adicionales: no disponible en la informacion proporcionada.

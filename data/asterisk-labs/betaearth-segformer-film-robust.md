@@ -2,118 +2,113 @@
 
 ## Resumen
 
-betaearth-segformer-film-robust es un modelo de extraccion de caracteristicas geoespaciales desarrollado por asterisk-labs que emula los embeddings del modelo cerrado AlphaEarth Foundations (AEF) de Google DeepMind a partir de imagenes publicas de Sentinel-2 (L1C y L2A), Sentinel-1 RTC y COP-DEM. Se basa en una arquitectura SegFormer-B2 de 104,8 millones de parametros con acondicionamiento FiLM sobre el dia del ano (DOY), y produce un embedding L2-normalizado de 64 dimensiones por pixel.
+betaearth-segformer-film-robust es un modelo de extraccion de caracteristicas geoespaciales desarrollado por asterisk-labs que emula los embeddings de AlphaEarth Foundations (AEF) de Google DeepMind a partir de imagenes publicas de Sentinel-2, Sentinel-1 y COP-DEM. El objetivo es ofrecer una alternativa abierta a un modelo cerrado: en lugar de necesitar acceso al modelo propietario, se predice directamente el vector de embedding por pixel (64 dimensiones, normalizado en L2) que AEF generaria para la misma zona.
 
-Su rasgo distintivo es la robustez ante modalidades ausentes: se entreno con dropout estructurado de modalidades, de modo que acepta cualquier subconjunto de las cuatro entradas (S2 L1C, S2 L2A, S1 RTC y DEM). Es el modelo por defecto del paquete `betaearth` y la variante "flagship" del curriculum SF del proyecto.
+Arquitectura SegFormer-B2 de 104,8 millones de parametros, con condicionamiento FiLM sobre el dia del ano (DOY) y entrenamiento con dropout estructurado de modalidades. Acepta cualquier subconjunto de las cuatro fuentes de entrada (S2 L1C, S2 L2A, S1 RTC, COP-DEM), lo que permite generar embeddings en zonas con cobertura parcial o imagenes ausentes. Es la variante "flagship" de la familia BetaEarth y el modelo por defecto del paquete `betaearth`.
 
-La relevancia actual radica en que ofrece una alternativa abierta (CC-BY 4.0) a un producto de embeddings geoespaciales cerrado, con una similitud coseno media de 0,886 frente a los embeddings reales de AEF sobre un conjunto de test de 6.250 celdas Major TOM.
+Su relevancia ahora radica en que alcanza una similitud coseno media de 0,886 respecto a AEF real y 0,831 de precision en linear probing sobre IO-LULC, con todos los pesos entrenables (104,8M) y tolerancia superior a la ausencia de S2-L1C y a entradas con una sola modalidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SegFormer-B2 con acondicionamiento FiLM por dia del ano (DOY) |
-| Parametros totales | 104,8M |
+| Arquitectura | SegFormer-B2 con condicionamiento FiLM (day-of-year) |
+| Parametros totales | 104,8 millones |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision por pixel; entrada de tiles con solapamiento de 112 pixeles) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision geoespacial, sin componente de lenguaje) |
+| Longitud de contexto | no disponible (modelo de vision por pixel; salida por tile) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo no documenta cuantizacion) |
+| Idiomas soportados | no disponible (modelo de imagenes, no de texto) |
 | Licencia | CC-BY 4.0 |
-| Formato de pesos | no disponible (tamano del repo: 0,4 GB; libreria `betaearth`) |
+| Formato de pesos | safetensors (tamano de repo 0,4 GB) |
+
+Entradas admitidas: S2 L1C (9 canales, uint16 DN), S2 L2A (9 canales, uint16 DN), S1 RTC (2 canales, float32, VV/VH), COP-DEM (1 canal, float32, metros) y DOY. Salida: tensor (H, W, 64) float32, L2-normalizado por pixel.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un SegFormer-B2 (transformer jerarquico de segmentacion adaptado a extraccion de features) con condicionamiento FiLM sobre el dia del ano de la adquisicion Sentinel-2. Acepta como entrada cualquier subconjunto de: S2 L1C (9 canales), S2 L2A (9 canales), S1 RTC (2 canales, VV y VH) y COP-DEM (1 canal en metros), y devuelve un tensor (H, W, 64) float32 normalizado en L2 por pixel.
+El modelo parte de un SegFormer-B2 con un codificador de cuatro entradas multimodales y un modulo FiLM que condiciona la representacion con la variable escalar dia del ano, permitiendo capturar estacionalidad fenologica en la vegetacion y cambios en la reflectancia. La salida es un vector de 64 dimensiones por pixel, alineado con el espacio de embeddings de AEF.
 
-El entrenamiento parte de la variante SF frozen+FiLM (reinit) tras un ajuste corto para robustez ante la ausencia de S2-L1C (30% con las cuatro modalidades, 30% con un par aleatorio, 40% solo S2-L2A). Despues se entrenaron 20 epocas con todos los encoders descongelados y dropout simetrico estructurado de modalidades (60% modalidad unica, 20% par, 20% las cuatro). Segun la model card, esta variante obtiene los mejores valores en escenarios solo-S1 y solo-DEM de todas las variantes del proyecto (frente a 0,62 y 0,48-0,49 de las variantes DINOv3). No se detalla el numero total de tokens de entrenamiento ni si hubo tecnicas de RLHF/DPO (no aplicables a un modelo de extraccion de features).
+El entrenamiento se realizo en dos fases: una inicializacion desde la variante `betaearth-segformer-film` (frozen+FiLM, reinit) seguida de un ajuste corto con dropout estructurado de modalidades para ganar robustez a la ausencia de S2-L1C (30% con las cuatro modalidades, 30% con pareja aleatoria, 40% solo con S2-L2A). Despues se entrenaron 20 epocas con todos los codificadores descongelados y dropout simetrico estructurado (60% modalidad unica, 20% pareja, 20% las cuatro). Los datos de entrenamiento son los conjuntos Major-TOM/Core-S2L1C, Core-S2L2A, Core-S1RTC y Core-AlphaEarth-Embeddings. No se documenta RLHF ni DPO al no tratarse de un modelo generativo de texto.
 
 ## Capacidades
 
-- Extraccion de embeddings geoespaciales de 64 dimensiones por pixel a partir de imagenes satelitales multiespectrales y radar.
-- Acepta cualquier subconjunto de modalidades de entrada: S2 L1C, S2 L2A, S1 RTC y COP-DEM, lo que permite inferencia con datos parciales.
-- Condicionamiento temporal mediante dia del ano (DOY), capturando estacionalidad en la vegetacion y la cobertura terrestre.
-- Emulacion de embeddings de AlphaEarth Foundations (AEF) con similitud coseno media de 0,886.
-- Soporte de procesamiento de tiles completos con solapamiento de 112 pixeles.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling ni capacidades de agentes; es exclusivamente un modelo de feature extraction.
+- Extraccion de embeddings densos de 64 dimensiones por pixel a partir de imagenes de teledeteccion.
+- Tolerancia a entradas parciales: funciona con cualquier subconjunto de S2-L1C, S2-L2A, S1-RTC y COP-DEM.
+- Condicionamiento temporal mediante DOY (dia del ano) para representar estacionalidad.
+- Salida L2-normalizada, directamente utilizable con similitud coseno y tecnicas de retrieval geoespacial.
+- Prediccion sobre tiles completos con solapamiento de 112 pixeles.
+- Integracion con Python mediante el paquete `betaearth` y `BetaEarth.from_pretrained(...)`.
+- No incluye tool calling, soporte de agentes ni capacidades multimodales de texto.
 
 ## Casos de uso
 
-- Clasificacion de cobertura y uso del suelo (LULC): los embeddings generados alcanzan una precision de 0,831 en un linear probe entrenado sobre IO-LULC, lo que permite sustituir o complementar embeddings cerrados de AEF en pipelines de cartografia tematica.
-- Analisis multitemporal y monitorizacion estacional: el acondicionamiento FiLM por dia del ano permite comparar embeddings de la misma zona en distintas epocas del ano con una referencia temporal explicita.
-- Procesamiento de zonas con cobertura nubosa: al aceptar solo S1 (radar) con similitud coseno de 0,718 o solo DEM con 0,548, el modelo sigue produciendo embeddings utiles cuando S2 no esta disponible.
-- Generacion de features para modelos aguas abajo: los embeddings L2-normalizados de 64 dimensiones sirven como entrada a clasificadores lineales, modelos de segmentacion o busqueda por similitud sobre grandes volumenes de tiles Major TOM.
-- Integracion en pipelines de teledeteccion a escala regional: el modelo se distribuye como paquete Python (`betaearth`) con API `predict`, pensado para procesar tiles completos con solapamiento.
-- Investigacion sobre destilacion de modelos cerrados: el proyecto documenta el curriculum de entrenamiento y las variantes, lo que lo hace util como referencia reproducible para estudiar la emulacion de embeddings propietarios.
-- Relleno de huecos en series de embeddings AEF: donde no se dispone de embeddings reales de AEF, el modelo puede generar aproximaciones con 0,886 de similitud coseno media.
+- Clasificacion de cobertura y uso del suelo (LULC): los embeddings sirven de entrada a un linear probe, alcanzando 0,831 de precision en IO-LULC segun la model card; permite clasificar zonas sin entrenar una red profunda propia.
+- Deteccion de cambios y monitorizacion temporal: al comparar embeddings de la misma zona en fechas distintas (con DOY diferente) se pueden localizar cambios en cultivos, deforestacion o expansion urbana mediante similitud coseno.
+- Retrieval y busqueda geoespacial: indexar rejillas de 64 dimensiones y recuperar zonas con vegetacion, agua o asentamiento similar a partir de un tile de ejemplo.
+- Reduccion de coste frente a AEF: para flujos donde no es viable usar el embedding propietario de Google (licencia, acceso, cuota), este modelo aproxima el mismo vector con similitud coseno de 0,886.
+- Relleno de huecos por cobertura parcial: escenas con nubosidad o ausencia de S2-L1C se procesan igualmente (solo S2-L2A o incluso solo S1 o DEM) manteniendo similitud de 0,826 / 0,718 / 0,548 respectivamente.
+- Analisis con radar solo (S1): en zonas permanentemente nubladas, la variante robusta obtiene similitud de 0,718 usando unica y exclusivamente datos SAR.
+- Integracion en pipelines de ML geospatial: los embeddings se pueden usar como features preentrenadas en modelos aguas abajo de deteccion, segmentacion o prediccion de variables ambientales.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Similitud coseno media frente a AEF | 0,886 (desviacion estandar 0,077) |
-| Precision LULC (linear probe sobre embeddings predichos) | 0,831 |
-| Precision X-probe | 0,686 |
-| Parametros entrenables / totales | 104,8M / 104,8M |
+| Metrica | Valor del modelo | Referencia AEF real |
+|---|---|---|
+| Similitud coseno media con AEF | 0,886 (desv. 0,077) | 1,000 (por definicion) |
+| Precision linear probe LULC | 0,831 | 0,849 |
+| X-probe (probe real sobre predicciones) | 0,686 | no disponible |
+| Parametros entrenables / totales | 104,8M / 104,8M | no disponible |
 
-Similitud coseno por subconjunto de entrada (recorte central de 224x224, n = 6.197 tiles):
+Similitud coseno por subconjunto de entrada (crop central 224x224, n = 6.197 tiles):
 
 | Todas | Solo S2 | Solo S1 | Solo DEM | Sin tiempo (DOY=0) |
 |---|---|---|---|---|
 | 0,882 | 0,826 | 0,718 | 0,548 | 0,782 |
 
-Comparativa interna del proyecto (variantes BetaEarth):
-
-| Repo HF | Variante | Cos sim | LULC | Entrenables / totales |
-|---|---|---|---|---|
-| betaearth-segformer-film-robust | SF curriculum (flagship) | 0,886 | 0,831 | 104,8M / 104,8M |
-| betaearth-segformer-film | SF frozen+FiLM (reinit) | 0,897 | 0,833 | ~0,3M / 104,8M |
-| betaearth-segformer-film-hilr | SF frozen+FiLM (hilr) | 0,896 | 0,835 | ~0,3M / 104,8M |
-| betaearth-segformer-film-scratch | SF from-scratch+FiLM | 0,896 | 0,834 | 104,8M / 104,8M |
-| betaearth-segformer | SF no FiLM (baseline) | 0,889 | 0,836 | 104,8M / 104,8M |
-| betaearth-dinov3-vitl16 | DINOv3 ViT-L/16 | 0,879 | 0,837 | 2,1M / 304M |
-| betaearth-dinov3-vits16 | DINOv3 ViT-S/16 | 0,868 | 0,832 | 1,8M / 24M |
-| betaearth-rgb-only | SF RGB-only+FiLM | 0,847 | 0,821 | 26,3M / 26,3M |
+Conjunto de test: 6.250 celdas de Major TOM, tiles completos con solapamiento de 112 pixeles, excluyendo el 1,2% de pixeles con vector AEF todo a ceros. LULC: linear probe sobre IO-LULC con split 70/30 por tile completo y media de 5 semillas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 104,8M de parametros en float32 (unos 0,42 GB de pesos) y el tamano del repo de 0,4 GB, un modelo de este tamano cabe con holgura en GPUs consumer; la memoria adicional depende del tamano de tile procesado.
-- GPU recomendadas: no se especifican en la informacion disponible. Por tamano de modelo, cualquier GPU consumer con al menos 4-6 GB de VRAM deberia ser suficiente para tiles individuales.
-- Opciones de despliegue: paquete Python `betaearth` (`BetaEarth.from_pretrained` y `model.predict`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 104,8 millones de parametros; en FP16 caben en aproximadamente 0,4-0,6 GB de pesos, mas memoria para los mapas de activacion del tile (depende de la HxW de entrada). Con tiles de 224x224, un equipo con 4-8 GB suele ser suficiente; tiles mas grandes incrementan proporcionalmente las activaciones.
+- GPU recomendadas: RTX 3060, RTX 4060, RTX 4090, L4, A10, A100 o H100. Por su tamano, incluso GPUs consumer de gama media-baja pueden ejecutar inferencia.
+- Cabe en GPU consumer: si, con margen amplio (RTX 3050, RTX 3060, RTX 4060 y superiores).
+- Opciones de despliegue: paquete `betaearth` (cargando pesos safetensors). No se documentan exportaciones a GGUF, ONNX ni scripts para vLLM/TGI/Ollama (no tienen sentido para un modelo de vision no generativo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| betaearth-segformer-film-robust | 104,8M | no aplica (vision por pixel) | Cos sim 0,886; LULC 0,831 | CC-BY 4.0 | Hugging Face |
-| betaearth-segformer-film (mismo proyecto) | 104,8M (0,3M entrenables) | no aplica | Cos sim 0,897; LULC 0,833 | CC-BY 4.0 | Hugging Face |
-| betaearth-dinov3-vitl16 (mismo proyecto) | 304M (2,1M entrenables) | no aplica | Cos sim 0,879; LULC 0,837 | CC-BY 4.0 | Hugging Face |
-| AlphaEarth Foundations (AEF) | no disponible | no disponible | objetivo de emulacion (referencia) | cerrado | no disponible publicamente |
+| Modelo | Familia | Parametros | Cos sim con AEF | LULC | Entrenables | Licencia |
+|---|---|---|---|---|---|---|
+| **betaearth-segformer-film-robust** | SegFormer-B2 | 104,8M | 0,886 | 0,831 | 104,8M | CC-BY 4.0 |
+| betaearth-segformer-film | SegFormer-B2 | 104,8M | 0,897 | 0,833 | ~0,3M | CC-BY 4.0 |
+| betaearth-segformer-film-scratch | SegFormer-B2 | 104,8M | 0,896 | 0,834 | 104,8M | CC-BY 4.0 |
+| betaearth-dinov3-vitl16 | ViT-L/16 | 304M | 0,879 | 0,837 | 2,1M | CC-BY 4.0 |
+| betaearth-dinov3-vits16 | ViT-S/16 | 24M | 0,868 | 0,832 | 1,8M | CC-BY 4.0 |
+| betaearth-rgb-only | SegFormer | 26,3M | 0,847 | 0,821 | 26,3M | CC-BY 4.0 |
 
-Frente a sus hermanos del proyecto, la variante robust pierde aproximadamente 0,01 de similitud coseno global respecto a `betaearth-segformer-film`, pero gana en escenarios con modalidades ausentes (solo S1 y solo DEM). Frente a AEF, no es una comparativa directa: AEF es el modelo cerrado cuyos embeddings se emulan.
+La variante robusta sacrifica alrededor de un punto de similitud coseno frente a `betaearth-segformer-film` (0,886 frente a 0,897) a cambio de una tolerancia estructuralmente mejor a la ausencia de modalidades: obtiene los valores mas altos de todas las variantes en S1-solo (0,718) y DEM-solo (0,548), frente a 0,62 y 0,48-0,49 de las variantes DINOv3.
 
 ## Limitaciones y advertencias
 
-- Similitud coseno de 0,548 cuando solo se dispone de DEM y 0,718 con solo S1: la calidad cae de forma notable con modalidades escasas frente a 0,882 con todas las entradas.
-- Sin condicionamiento temporal (DOY=0) la similitud baja a 0,782, por lo que el dia del ano debe proporcionarse siempre que sea posible.
-- La precision X-probe (0,686) es sensiblemente inferior a la del linear probe (0,831), lo que indica que los embeddings predichos no reproducen exactamente la geometria del espacio de AEF.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de embeddings poco fiables en zonas o condiciones fuera de la distribucion de los datos Major TOM.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; el modelo hereda los sesgos de los datasets Major TOM y de las predicciones de AEF usadas como objetivo.
-- Licencia CC-BY 4.0: permite uso comercial con atribucion. Es obligatorio incluir la atribucion de datos de entrenamiento: "The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind." y citar AlphaEarth Foundations (arXiv:2507.22291) al usar los embeddings.
-- La libreria `betaearth` es especifica del proyecto; no hay soporte documentado en ecosistemas estandar como transformers.
-- No se documentan tipos de cuantizacion ni formatos de pesos alternativos, lo que limita opciones de despliegue optimizado.
+- Sesgo de aproximacion: los embeddings se aproximan a los de AEF; la similitud coseno media de 0,886 implica errores direccionales no despreciables en tareas que dependan de la direccion exacta.
+- Rendimiento reducido con datos de muy baja cobertura: solo DEM baja a 0,548; sin DOY baja a 0,782.
+- La model card excluye del test el 1,2% de pixeles con vector AEF todo a ceros (zonas sin cobertura valida); conviene filtrar estas zonas en produccion.
+- Concordancia con LULC inferior a la del AEF real en el X-probe (0,686 frente a 0,849); para tareas sensibles conviene usar un probe entrenado directamente sobre los embeddings predichos (0,831).
+- Licencia CC-BY 4.0: uso comercial permitido con atribucion obligatoria a asterisk-labs y a "The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind."
+- Modelo geoespacial: no es un modelo de lenguaje ni de texto; no admite prompts, tool calling ni generacion.
+- No se documentan cuantizaciones ligeras para inferencia en CPU ni tiempos medidos de latencia.
+- Disponibilidad: 62 descargas y 1 like en Hugging Face; no tiene todavia comunidad amplia, por lo que la estabilidad futura del paquete `betaearth` no esta garantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/asterisk-labs/betaearth-segformer-film-robust
-- Repositorio GitHub del proyecto: https://github.com/asterisk-labs/beta-earth
-- Preprint (PDF): https://github.com/asterisk-labs/beta-earth/blob/main/docs/beta_earth_preprint.pdf
-- Formatos de entrada y orden de bandas: https://github.com/asterisk-labs/beta-earth#input-formats
-- Paper de AlphaEarth Foundations: https://arxiv.org/abs/2507.22291
-- Variante betaearth-segformer-film: https://huggingface.co/asterisk-labs/betaearth-segformer-film
-- Variante betaearth-segformer-film-hilr: https://huggingface.co/asterisk-labs/betaearth-segformer-film-hilr
-- Variante betaearth-segformer-film-scratch: https://huggingface.co/asterisk-labs/betaearth-segformer-film-scratch
-- Variante betaearth-segformer: https://huggingface.co/asterisk-labs/betaearth-segformer
-- Variante betaearth-dinov3-vitl16: https://huggingface.co/asterisk-labs/betaearth-dinov3-vitl16
-- Variante betaearth-dinov3-vits16: https://huggingface.co/asterisk-labs/betaearth-dinov3-vits16
-- Variante betaearth-rgb-only: https://huggingface.co/asterisk-labs/betaearth-rgb-only
+- Paper (EarthArXiv): https://doi.org/10.31223/X5GN8B
+- Codigo GitHub: https://github.com/asterisk-labs/beta-earth
+- Formatos de entrada: https://github.com/asterisk-labs/beta-earth#input-formats
+- Paper AlphaEarth Foundations: https://arxiv.org/abs/2507.22291
+- Variante emparentada: https://huggingface.co/asterisk-labs/betaearth-segformer-film
+- Variante emparentada: https://huggingface.co/asterisk-labs/betaearth-segformer-film-hilr
+- Variante emparentada: https://huggingface.co/asterisk-labs/betaearth-segformer-film-scratch
+- Variante emparentada: https://huggingface.co/asterisk-labs/betaearth-segformer
+- Variante emparentada: https://huggingface.co/asterisk-labs/betaearth-dinov3-vitl16
+- Variante emparentada: https://huggingface.co/asterisk-labs/betaearth-dinov3-vits16
+- Variante emparentada: https://huggingface.co/asterisk-labs/betaearth-rgb-only

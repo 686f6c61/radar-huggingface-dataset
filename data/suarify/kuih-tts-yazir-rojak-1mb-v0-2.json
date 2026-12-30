@@ -5,7 +5,7 @@
   "author": "Suarify",
   "url": "https://huggingface.co/Suarify/kuih-tts-yazir-rojak-1mb-v0.2",
   "created_at": "2026-12-30T00:31:17.000Z",
-  "updated_at": "2026-12-30T00:31:23.000Z",
+  "updated_at": "2026-12-30T03:51:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",

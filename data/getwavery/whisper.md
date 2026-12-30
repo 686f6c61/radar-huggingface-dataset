@@ -2,107 +2,124 @@
 
 ## Resumen
 
-`getwavery/whisper` es un repositorio de espejo que redistribuye conversiones a GGUF de los modelos Whisper de OpenAI, empaquetadas para el motor de inferencia transcribe.cpp 0.6.0 (proyecto handy-computer, licencia MIT) y utilizadas por la aplicacion Wavery Studio. No es un modelo nuevo: cada fichero es una copia byte a byte de la conversion publicada en el repositorio handy-computer correspondiente, con nombre versionado e inmutable y hash SHA-256 verificable.
+getwavery/whisper es un repositorio que recopila los modelos de reconocimiento automático del habla (ASR) de OpenAI Whisper convertidos al formato GGUF y cuantizados a Q6_K, listos para usar con el motor transcribe.cpp. No es un modelo entrenado desde cero: es una recopilación de conversiones derivadas de diez checkpoints oficiales de OpenAI (desde whisper-tiny hasta whisper-large-v3, incluidas las variantes .en de inglés exclusivo). Las conversiones originales las realizó el proyecto handy-computer (transcribe.cpp) y este repositorio distribuye copias sin modificar.
 
-El repositorio cubre diez variantes del modelo base: whisper-tiny, tiny.en, base, base.en, small, small.en, medium, medium.en, large-v2 y large-v3, todas en cuantizacion Q6_K. Whisper es un modelo de reconocimiento automatico del habla (ASR) de arquitectura transformer encoder-decoder entrenado por OpenAI sobre cientos de miles de horas de audio etiquetado, con una ventana de entrada fija de 30 segundos de audio.
+La relevancia práctica del repositorio está en que agrupa en un único punto de descarga las variantes cuantizadas de toda la familia Whisper, lo que facilita elegir el equilibrio entre tamaño y precisión para inferencia local en CPU o GPU sin depender del framework original de PyTorch. Whisper es una arquitectura encoder-decoder transformer entrenada para transcripción y traducción de audio; los modelos van desde aproximadamente 39 millones de parámetros (tiny) hasta 1.550 millones (large-v3).
 
-Su relevancia practica es de distribucion: al alojar los ficheros en un repositorio controlado por el propio desarrollador, Wavery Studio puede descargar pesos con integridad verificada y sin depender de la disponibilidad de terceros. El tamano total del repo es de 4,5 GB, correspondiente a la suma de los diez ficheros GGUF.
+El repositorio acumula 969 descargas y su tamaño total es de 4,5 GB, coherente con la suma de diez archivos GGUF cuantizados a 6 bits. La licencia declarada es Apache 2.0, heredada de los modelos originales de OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper de OpenAI) |
-| Parametros totales | No disponible en la informacion proporcionada (el recuento de parametros no esta verificado y no debe inferirse del tamano del repo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; Whisper procesa ventanas de audio de 30 segundos con 1500 posiciones de tokens de audio |
-| Tipos de cuantizacion | Q6_K (unica cuantizacion publicada en este repo) |
-| Idiomas soportados | No disponible en la metadata del repo; las variantes `.en` cubren solo audio en ingles |
-| Licencia | Apache-2.0 (pesos de OpenAI; la conversion a GGUF y la cuantizacion Q6_K por transcribe.cpp, MIT, no alteran la licencia) |
+| Arquitectura | Encoder-decoder transformer (familia Whisper de OpenAI); formato de pesos GGUF para transcribe.cpp |
+| Parametros totales | Variable segun variante: ~39 M (tiny), ~74 M (base), ~244 M (small), ~769 M (medium), ~1.550 M (large-v2/large-v3) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (Whisper procesa ventanas de audio de 30 segundos por segmento; el dato de contexto en tokens no se explicita en la informacion disponible) |
+| Tipos de cuantizacion | Q6_K (6 bits) en todos los archivos; no se ofrecen otras precisiones en este repositorio |
+| Idiomas soportados | Las variantes sin sufijo .en son multilingues (idiomas concretos no disponibles en la informacion); las variantes .en transcriben unicamente ingles |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
-| Libreria | gguf |
-| Pipeline | automatic-speech-recognition |
-| Tamano del repo | 4,5 GB (suma de los diez ficheros) |
-| Descargas / likes | 0 / 0 |
 
-Tamano de cada fichero GGUF Q6_K:
+Archivos incluidos en el repositorio:
 
-| Fichero | Modelo base | Bytes |
+| Archivo | Modelo original | Precision |
 |---|---|---|
-| `whisper-tiny-Q6_K.gguf` | openai/whisper-tiny | 44 838 304 |
-| `whisper-tiny.en-Q6_K.gguf` | openai/whisper-tiny.en | 44 761 760 |
-| `whisper-base-Q6_K.gguf` | openai/whisper-base | 67 865 664 |
-| `whisper-base.en-Q6_K.gguf` | openai/whisper-base.en | 67 789 088 |
-| `whisper-small-Q6_K.gguf` | openai/whisper-small | 212 107 328 |
-| `whisper-small.en-Q6_K.gguf` | openai/whisper-small.en | 212 030 528 |
-| `whisper-medium-Q6_K.gguf` | openai/whisper-medium | 648 019 904 |
-| `whisper-medium.en-Q6_K.gguf` | openai/whisper-medium.en | 647 942 912 |
-| `whisper-large-v2-Q6_K.gguf` | openai/whisper-large-v2 | 1 296 353 280 |
-| `whisper-large-v3-Q6_K.gguf` | openai/whisper-large-v3 | 1 297 130 208 |
+| whisper-tiny-Q6_K.gguf | openai/whisper-tiny | Q6_K |
+| whisper-tiny.en-Q6_K.gguf | openai/whisper-tiny.en | Q6_K |
+| whisper-base-Q6_K.gguf | openai/whisper-base | Q6_K |
+| whisper-base.en-Q6_K.gguf | openai/whisper-base.en | Q6_K |
+| whisper-small-Q6_K.gguf | openai/whisper-small | Q6_K |
+| whisper-small.en-Q6_K.gguf | openai/whisper-small.en | Q6_K |
+| whisper-medium-Q6_K.gguf | openai/whisper-medium | Q6_K |
+| whisper-medium.en-Q6_K.gguf | openai/whisper-medium.en | Q6_K |
+| whisper-large-v2-Q6_K.gguf | openai/whisper-large-v2 | Q6_K |
+| whisper-large-v3-Q6_K.gguf | openai/whisper-large-v3 | Q6_K |
 
 ## Arquitectura y entrenamiento
 
-Whisper es un transformer encoder-decoder disenado para transcripcion y traduccion de voz. El encoder consume espectrogramas log-Mel de 80 canales (o 128 en large-v3) en ventanas de 30 segundos y el decoder genera tokens de texto autoregresivamente, con tokens especiales para idioma, tarea (transcribir o traducir) y marcas de tiempo. El modelo se entreno de forma supervisada sobre una mezcla a gran escala de audio y transcripciones, con una parte importante de audio debilmente etiquetado; no se documento RLHF ni DPO en la informacion disponible.
+Todos los archivos proceden de los modelos oficiales de OpenAI Whisper, una arquitectura encoder-decoder transformer diseñada para transcripcion automatica del habla y traduccion de audio a texto. El encoder procesa el espectrograma mel del audio y el decoder genera la transcripcion de forma autorregresiva. Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) corresponden a los modelos originales de OpenAI y no se documentan en la informacion disponible de este repositorio.
 
-En este repositorio no hay entrenamiento propio ni cambios de arquitectura: el trabajo realizado es la conversion de los pesos originales a formato GGUF y su cuantizacion a Q6_K mediante el proyecto transcribe.cpp. La cuantizacion Q6_K reduce el peso en disco y memoria frente a los pesos en punto flotante, manteniendo una precision alta (6 bits con escalas por bloque). Cada fichero conserva el nombre de la version y no se sobrescribe: una reconversion se publica con un nombre nuevo, lo que permite fijar versiones por hash SHA-256.
+Lo especifico de este repositorio es el proceso de conversion: el proyecto transcribe.cpp (handy-computer) convirtio los pesos originales a GGUF y los cuantizo a 6 bits con el esquema Q6_K. Segun la model card, los modelos no se reentrenaron y pueden transcribir de forma distinta a los originales; los archivos son copias sin modificar de la fuente. No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) en la informacion disponible.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en las variantes multilingues.
-- Traduccion de voz a texto en ingles para las variantes multilingues de Whisper (tarea de traduccion del decoder).
-- Marcas de tiempo a nivel de segmento y de token, utiles para subtitulado y alineacion.
-- Deteccion automatica de idioma en las variantes multilingues.
-- Variantes `.en` especializadas en audio en ingles, con menor tamano y sin capacidad multilingue.
-- No soporta tool calling ni function calling: es un modelo ASR, no un modelo de instrucciones.
-- No soporta modo de razonamiento extendido ni etiquetas think.
-- No tiene capacidades de vision ni de audio generativo: solo entrada de audio y salida de texto.
+- Reconocimiento automatico del habla (transcripcion de audio a texto), tarea principal del pipeline automatic-speech-recognition.
+- Transcripcion multilingue en las variantes sin sufijo .en; transcripcion solo en ingles en las variantes .en.
+- Traduccion de audio a texto en ingles, capacidad propia de los modelos Whisper multilingues (no verificada especificamente en la informacion de este repositorio).
+- Ejecucion mediante transcribe.cpp, lo que permite inferencia local con pesos GGUF cuantizados.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Subtitulado y transcripcion de video en produccion: se usa `whisper-large-v3-Q6_K.gguf` con transcribe.cpp para generar transcripciones con marcas de tiempo, aprovechando la ventana de 30 segundos y la salida estructurada del decoder.
-- Actas de reuniones y notas de voz: las variantes `small` y `medium` en Q6_K (212 MB y 648 MB) permiten transcripcion local en equipos sin GPU dedicada, con latencia aceptable para audio de varios minutos.
-- Dictado en aplicaciones de escritorio: `whisper-base-Q6_K.gguf` (68 MB) o `whisper-tiny-Q6_K.gguf` (45 MB) son adecuados para transcripcion en tiempo casi real en CPU, integrados en el cliente mediante transcribe.cpp.
-- Indexado y busqueda de archivos de audio: transcripcion por lotes de un corpus de grabaciones con `large-v3` para generar texto indexable y busqueda semantica posterior.
-- Traduccion de contenido audiovisual en ingles: las variantes multilingues permiten traducir audio en otros idiomas a texto en ingles en una sola pasada, sin pipeline separado de traduccion.
-- Accesibilidad en aplicaciones moviles o embebidas: los ficheros tiny y base, de menos de 70 MB, caben en dispositivos con memoria limitada y permiten transcripcion offline sin conexion.
-- Verificacion de integridad en pipelines de distribucion: al ser espejos byte a byte con SHA-256 publicado, se pueden usar como origen fiable en builds reproducibles de Wavery Studio o de cualquier cliente de transcribe.cpp.
+- Transcripcion de reuniones y llamadas en local: con un archivo GGUF de la variante small o medium ejecutado en transcribe.cpp se puede transcribir audio sin enviar datos a servicios externos, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Subtitulado de video: la variante large-v3 en Q6_K ofrece la mayor precision de la familia para generar subtitulos, mientras que tiny o base permiten subtitulado rapido en equipos modestos.
+- Dictado por voz en aplicaciones de escritorio: la variante base o small en Q6_K ocupa pocos cientos de MB y se integra en herramientas de escritorio basadas en transcribe.cpp para dictado en tiempo casi real.
+- Procesamiento por lotes de archivos de audio: un pipeline que recorra grabaciones archivadas y use medium o large-v2 en Q6_K para obtener transcripciones de mayor calidad sin coste de API.
+- Transcripcion de contenido en ingles con maxima eficiencia: las variantes .en estan especializadas en ingles y pueden rendir mejor que las multilingues del mismo tamano en ese idioma (comportamiento propio de la familia Whisper; no verificado con datos en este repositorio).
+- Prototipado y evaluacion de ASR: disponer de todos los tamanos en un mismo formato permite comparar precision y velocidad entre tiny, base, small, medium y large para elegir el punto de equilibrio antes de desplegar.
+- Accesibilidad: generacion de transcripciones para contenido educativo o institucional en entornos sin conexion a internet.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de WER, MMLU ni de ningun otro conjunto de evaluacion; solo documenta ficheros, cuantizacion, tamanos y hashes.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de WER, MMLU ni de ningun otro tipo, ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial en la informacion proporcionada. Como referencia de orden de magnitud, el tamano en disco de cada fichero Q6_K (45 MB en tiny, 68 MB en base, 212 MB en small, 648 MB en medium, 1,3 GB en large) da una cota inferior del espacio de pesos en memoria; el pico real depende del runtime y de la ventana de audio.
-- GPU recomendadas: no disponible en la informacion proporcionada. Los modelos tiny, base y small son candidatos razonables para GPU de consumo; medium y large requieren mas memoria y encajan mejor en GPU de gama alta o profesional.
-- Cabe en GPU de consumo: si para las variantes tiny, base y small por tamano de pesos; medium y large dependen de la VRAM disponible y del backend.
-- Opciones de despliegue: transcribe.cpp 0.6.0 (runtime objetivo de estos GGUF). No se documenta compatibilidad con vLLM, Ollama ni TGI en la informacion disponible.
+- VRAM estimada para inferencia: no disponible como dato publicado. Como referencia orientativa basada en el tamano de los modelos originales cuantizados a 6 bits, las variantes tiny y base caben en menos de 0,5 GB, small en torno a 0,5-1 GB, medium en torno a 1,5-2 GB y large-v2/large-v3 en torno a 2-3 GB; estas cifras son estimaciones, no datos del repositorio.
+- GPU recomendadas: no disponibles en la informacion. Por el tamano de los modelos, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superiores) deberia poder ejecutar large-v3 en Q6_K; las variantes pequenas pueden ejecutarse incluso en CPU.
+- Cabe en GPU consumer: si, previsiblemente todas las variantes, dado que el mayor archivo corresponde a large-v3 (~1.550 M de parametros a 6 bits); no hay confirmacion documentada en el repositorio.
+- Opciones de despliegue: transcribe.cpp (motor objetivo segun la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| getwavery/whisper (Q6_K) | No disponible (diez variantes de Whisper) | Ventanas de 30 s | GGUF | Apache-2.0 | Hugging Face, repo espejo |
-| openai/whisper-large-v3 | No disponible en la informacion | Ventanas de 30 s | PyTorch / safetensors | Apache-2.0 | Hugging Face, modelo original |
-| handy-computer/whisper-large-v3-gguf | No disponible en la informacion | Ventanas de 30 s | GGUF | Apache-2.0 | Hugging Face, origen de la conversion |
+| getwavery/whisper (Q6_K) | ~39 M a ~1.550 M segun variante | No disponible | GGUF | Apache 2.0 | Hugging Face, 969 descargas |
+| openai/whisper-large-v3 (original) | ~1.550 M | Ventanas de audio de 30 s | PyTorch (safetensors) | Apache 2.0 | Hugging Face, oficial de OpenAI |
+| handy-computer/whisper-*-gguf (fuente) | Mismos parametros | No disponible | GGUF | Apache 2.0 | Hugging Face, repositorio fuente de las conversiones |
+| Modelos ASR alternativos (por ejemplo, wav2vec 2.0 de Meta) | No disponible | No disponible | No disponible | No disponible | No evaluado en la informacion disponible |
 
-La diferencia entre este repositorio y los anteriores no es de arquitectura ni de calidad: los pesos son identicos byte a byte. La diferencia es operativa (espejo controlado por el desarrollador, nombres versionados, hashes publicados).
+La diferencia principal frente a los originales de OpenAI es el formato (GGUF en lugar de PyTorch) y la cuantizacion a 6 bits, orientada a inferencia ligera con transcribe.cpp; la licencia es la misma (Apache 2.0).
 
 ## Limitaciones y advertencias
 
-- Es un espejo de conversiones, no un modelo entrenado por getwavery: cualquier limitacion de Whisper aplica integramente (alucinacion en audio con ruido o silencio, errores en acentos y nombres propios, dependencia del idioma detectado).
-- Las variantes `.en` solo cubren audio en ingles; usarlas con otro idioma produce transcripciones incorrectas.
-- La cuantizacion Q6_K introduce una perdida de precision frente a los pesos originales; no se han publicado evaluaciones del impacto en WER.
-- La licencia Apache-2.0 permite uso comercial, pero la atribucion a OpenAI y el aviso de licencia deben conservarse al redistribuir.
-- El repositorio tiene 0 descargas y 0 likes y fue creado en 2026-12-18: no hay evidencia publica de uso ni de validacion por terceros.
-- El recuento de parametros no esta verificado y no debe inferirse del tamano del repo.
-- La compatibilidad esta orientada a transcribe.cpp 0.6.0; otros runtimes GGUF pueden no cargar estos ficheros.
-- No se documentan idiomas soportados en la metadata del repo; debe consultarse la model card de cada modelo base de OpenAI.
+- Al estar cuantizados a Q6_K, los modelos pueden transcribir de forma distinta a los originales de OpenAI, segun advierte la propia model card. No hubo reentrenamiento.
+- No hay metricas de calidad (WER) publicadas para estas versiones cuantizadas, por lo que la perdida de precision frente a los originales no esta cuantificada.
+- Las variantes .en transcriben unicamente ingles; no deben usarse para otros idiomas.
+- El repositorio no lista los idiomas concretos soportados por las variantes multilingues.
+- Solo hay una precision disponible (Q6_K); no se ofrecen variantes de 4 bits o 8 bits para ajustar el equilibrio tamano/precision.
+- El formato GGUF de este repositorio esta pensado para transcribe.cpp; la compatibilidad con otros motores GGUF (llama.cpp, Ollama, etc.) no esta documentada.
+- Riesgo de alucinacion: los modelos Whisper originales son conocidos por generar texto inventado en segmentos de silencio o audio ruidoso; este comportamiento no se documenta ni se mitiga en el repositorio.
+- No se documentan sesgos especificos, pero al ser derivados de Whisper heredan los del modelo base de OpenAI.
+- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de la licencia; no se documentan restricciones adicionales en el repositorio.
+- El repositorio tiene 0 likes y 969 descargas; la validacion comunitaria es limitada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/getwavery/whisper
-- Runtime transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
-- Modelos base en OpenAI: https://huggingface.co/openai/whisper-tiny, https://huggingface.co/openai/whisper-tiny.en, https://huggingface.co/openai/whisper-base, https://huggingface.co/openai/whisper-base.en, https://huggingface.co/openai/whisper-small, https://huggingface.co/openai/whisper-small.en, https://huggingface.co/openai/whisper-medium, https://huggingface.co/openai/whisper-medium.en, https://huggingface.co/openai/whisper-large-v2, https://huggingface.co/openai/whisper-large-v3
-- Repositorios de origen de las conversiones: https://huggingface.co/handy-computer/whisper-tiny-gguf, https://huggingface.co/handy-computer/whisper-tiny.en-gguf, https://huggingface.co/handy-computer/whisper-base-gguf, https://huggingface.co/handy-computer/whisper-base.en-gguf, https://huggingface.co/handy-computer/whisper-small-gguf, https://huggingface.co/handy-computer/whisper-small.en-gguf, https://huggingface.co/handy-computer/whisper-medium-gguf, https://huggingface.co/handy-computer/whisper-medium.en-gguf, https://huggingface.co/handy-computer/whisper-large-v2-gguf, https://huggingface.co/handy-computer/whisper-large-v3-gguf
+- Motor transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Modelos fuente de OpenAI:
+  - https://huggingface.co/openai/whisper-tiny
+  - https://huggingface.co/openai/whisper-tiny.en
+  - https://huggingface.co/openai/whisper-base
+  - https://huggingface.co/openai/whisper-base.en
+  - https://huggingface.co/openai/whisper-small
+  - https://huggingface.co/openai/whisper-small.en
+  - https://huggingface.co/openai/whisper-medium
+  - https://huggingface.co/openai/whisper-medium.en
+  - https://huggingface.co/openai/whisper-large-v2
+  - https://huggingface.co/openai/whisper-large-v3
+- Conversiones fuente (handy-computer):
+  - https://huggingface.co/handy-computer/whisper-tiny-gguf
+  - https://huggingface.co/handy-computer/whisper-tiny.en-gguf
+  - https://huggingface.co/handy-computer/whisper-base-gguf
+  - https://huggingface.co/handy-computer/whisper-base.en-gguf
+  - https://huggingface.co/handy-computer/whisper-small-gguf
+  - https://huggingface.co/handy-computer/whisper-small.en-gguf
+  - https://huggingface.co/handy-computer/whisper-medium-gguf
+  - https://huggingface.co/handy-computer/whisper-medium.en-gguf
+  - https://huggingface.co/handy-computer/whisper-large-v2-gguf
+  - https://huggingface.co/handy-computer/whisper-large-v3-gguf
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "tori29umai/Ming-Image-0.2-Design-Layer-NVFP4FP8",
+  "slug": "tori29umai-ming-image-0-2-design-layer-nvfp4fp8",
+  "author": "tori29umai",
+  "url": "https://huggingface.co/tori29umai/Ming-Image-0.2-Design-Layer-NVFP4FP8",
+  "created_at": "2026-12-30T06:41:59.000Z",
+  "updated_at": "2026-12-30T07:00:06.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "custom",
+  "languages": [],
+  "tags": [
+    "custom",
+    "diffusers",
+    "safetensors",
+    "bailingmm_moe_v2_lite",
+    "layer-decomposition",
+    "rgba",
+    "nvfp4",
+    "fp8",
+    "quantized",
+    "base_model:inclusionAI/Ming-Image-0.2-Design-Layer",
+    "base_model:finetune:inclusionAI/Ming-Image-0.2-Design-Layer",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 18531549620,
+  "storage_human": "18.5 GB",
+  "context_length": null,
+  "base_model": "inclusionAI/Ming-Image-0.2-Design-Layer",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "lichess.org open database",
+      "url": "https://database.lichess.org/",
+      "snippet": "Jun 19, 2017 · Elite database containing only games by players rated 2400+ Combined puzzle and game database Fun stuff World …"
+    },
+    {
+      "title": "Puzzles • lichess.org",
+      "url": "https://lichess.org/training/daily",
+      "snippet": "Lichess tactic trainer: Find the best move for white.. Played by 105056 players."
+    }
+  ]
+}

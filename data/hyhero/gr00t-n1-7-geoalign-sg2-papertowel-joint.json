@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "HYHero/GR00T-N1.7-GeoAlign-SG2-PaperTowel-Joint",
+  "slug": "hyhero-gr00t-n1-7-geoalign-sg2-papertowel-joint",
+  "author": "HYHero",
+  "url": "https://huggingface.co/HYHero/GR00T-N1.7-GeoAlign-SG2-PaperTowel-Joint",
+  "created_at": "2026-12-30T08:51:59.000Z",
+  "updated_at": "2026-12-30T09:07:06.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [
+    "en",
+    "ko"
+  ],
+  "tags": [
+    "safetensors",
+    "robotics",
+    "vision-language-action",
+    "geoalign",
+    "gr00t",
+    "manipulation",
+    "en",
+    "ko",
+    "base_model:depth-anything/Depth-Anything-V2-Small-hf",
+    "base_model:finetune:depth-anything/Depth-Anything-V2-Small-hf",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 23629146621,
+  "storage_human": "23.6 GB",
+  "context_length": null,
+  "base_model": "nvidia/GR00T-N1.7-3B, depth-anything/Depth-Anything-V2-Small-hf",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

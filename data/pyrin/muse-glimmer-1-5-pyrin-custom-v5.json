@@ -37,7 +37,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1621,
+  "downloads_30d": 1645,
   "trending_score": 0,
   "parameters": 27854794240,
   "parameters_human": "27.85B",
@@ -57,31 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Pyrine — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Pyrine",
-      "snippet": "Les mutations dans l'exon 2 sont responsables de la PAAND (Pyrin-Associated Autoinflammation with Neutrophilic Dermatosis), une …"
-    },
-    {
-      "title": "Pyrin Location, How to Breed, and Drops | Palworld｜Game8",
-      "url": "https://game8.co/games/Palworld/archives/439975",
-      "snippet": "Dec 15, 2026 · Pyrin is a Pal with the Red Hare Partner Skill and the Fire Element type. Learn how to get Pyrin, its work suitability, …"
-    },
-    {
-      "title": "Pyrin domain - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Pyrin_domain",
-      "snippet": "A pyrin domain (PYD, also known as PAAD/DAPIN) is a protein domain and a subclass of protein motif known as the death fold, the …"
-    },
-    {
-      "title": "Ordered Pyrin inflammasome assembly is licensed by regulated ...",
-      "url": "https://www.nature.com/articles/s41586-026-11408-4",
-      "snippet": "Dec 9, 2026 · In THP-1 macrophages, activated Pyrin first forms dynamic condensates that mature into solid complexes, and …"
-    },
-    {
-      "title": "MEFV - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/MEFV",
-      "snippet": "MEFV (Mediterranean fever) is a human gene that provides instructions for making a protein called pyrin (also known as …"
-    }
-  ]
+  "sources": []
 }

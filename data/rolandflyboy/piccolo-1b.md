@@ -1,101 +1,97 @@
 # RolandFlyBoy/Piccolo-1b
 
 ## Resumen
+Piccolo-1-B es un modelo de lenguaje conversacional de muy pequeno tamano (50,3 millones de parametros) desarrollado por Roland Selmer (RolandFlyBoy) y publicado en Hugging Face bajo licencia MIT. Pese a su nombre "1b", el modelo tiene en realidad 50,3M de parametros: se trata de una implementacion densa de arquitectura Qwen3, con 8 capas, tamano oculto de 512 y 8 cabezas de atencion (4 de key-value). Su ventana de contexto es de 2.048 tokens y su vocabulario de 49.152 tokens.
 
-Piccolo-1B es un modelo de lenguaje de tipo chat desarrollado por Roland Selmer (usuario RolandFlyBoy en Hugging Face) y publicado bajo licencia MIT. A pesar del sufijo "1B" en su nombre, el modelo tiene 50,3 millones de parámetros reales según los metadatos del Hub, lo que lo sitúa en la categoría de modelos ultracompactos. Está construido sobre una arquitectura Qwen3 densa de 8 capas con un tamaño de ocultación de 512 y una ventana de contexto de 2.048 tokens.
+El modelo esta entrenado para chat y para invocacion de herramientas (tool calling) en el formato de Qwen3. Su relevancia practica radica en su huella minima: los pesos en F16 ocupan unos 102 MB y la version cuantizada Q8_0 unos 55 MB, lo que permite ejecutarlo en CPU, en movil o en cualquier GPU de consumo con un consumo de memoria trivial. Es un modelo pensado para investigacion, experimentacion y tareas ligeras de conversacion, no para cargas de produccion exigentes.
 
-El modelo está diseñado para tareas ligeras de conversación, instrucciones simples y experimentación en hardware modesto. Su rasgo más distintivo es el soporte de tool calling en el formato de Qwen3, con dos herramientas concretas para las que fue entrenado explícitamente: `web_search` y `read_file`. Se distribuye en formatos GGUF (F16 y Q8_0) y safetensors, lo que facilita su despliegue tanto en llama.cpp, Ollama o LM Studio como en transformers y mlx-lm.
-
-Su relevancia actual radica en el nicho de modelos extremadamente pequeños con capacidades de agente y tool calling, útiles para prototipado rápido, entornos con recursos muy limitados y estudios sobre comportamiento de modelos compactos.
+La ficha se basa exclusivamente en la informacion publicada en el repositorio de Hugging Face a fecha de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3 (decoder denso) |
-| Parametros totales | 50,3 M |
-| Parametros activos | no disponible (modelo denso) |
+| Parametros totales | 50,3 millones (50.341.376) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | F16 (precisión completa) y Q8_0 (8 bits) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | F16 y Q8_0 en GGUF; safetensors en el formato original |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors y GGUF |
 
-Datos adicionales de arquitectura: 8 capas, tamaño de ocultación 512, 8 cabezas de atención (4 de key-value) y vocabulario de 49.152 tokens.
+| Parametro adicional | Valor |
+|---|---|
+| Capas | 8 |
+| Tamano oculto | 512 |
+| Cabezas de atencion | 8 (4 de key-value) |
+| Vocabulario | 49.152 tokens |
+| Tamano del repositorio | 0,3 GB |
+| Tamano de fichero F16 GGUF | 102 MB |
+| Tamano de fichero Q8_0 GGUF | 55 MB |
 
 ## Arquitectura y entrenamiento
+Piccolo-1-B emplea una arquitectura transformer de tipo decoder denso siguiendo el diseno de Qwen3, con 8 capas, dimension oculta de 512 y atencion con 8 cabezas de consulta y 4 de clave-valor (posiblemente atencion con grupos de consultas). El modelo fue entrenado en dos fases: un preentrenamiento sobre aproximadamente 9.000 millones de tokens y un ajuste supervisado (SFT) sobre 565 millones de tokens de respuesta por pasada.
 
-Piccolo-1B emplea una arquitectura transformer densa de tipo decoder, heredada de la familia Qwen3, con 8 capas, dimensión de ocultación 512 y atención con 8 cabezas (4 de key-value). El vocabulario es de 49.152 tokens. No se trata de un modelo MoE ni de una arquitectura híbrida o SSM; es un transformer denso convencional.
-
-El entrenamiento se dividió en dos fases: un preentrenamiento sobre 9.000 millones de tokens y un ajuste supervisado (SFT) con 565 millones de tokens de respuesta por pasada. Las fuentes de datos incluyen smol-smoltalk para el ajuste supervisado (licencia Apache 2.0), y para el preentrenamiento texto web educativo, libros de texto, matemáticas (todos con licencia ODC-BY) y Wikipedia (CC-BY-SA-3.0 y GFDL). No se menciona el uso de RLHF ni DPO en la información disponible.
-
-La innovación técnica más destacable es el entrenamiento específico para tool calling en el formato de Qwen3, con dos herramientas concretas (`web_search` y `read_file`) cuyas descripciones y parámetros deben ofrecerse tal cual para obtener el comportamiento esperado.
+Los datos de entrenamiento incluyen conjuntos con licencias abiertas: smol-smoltalk (Apache 2.0) para el ajuste supervisado, y datos web educativos, libros de texto y matematicas bajo ODC-BY y Wikipedia bajo CC-BY-SA-3.0 y GFDL para el preentrenamiento. La model card no menciona uso de RLHF, DPO ni una fase de razonamiento explicito. El modelo hereda el formato de chat y de invocacion de herramientas de Qwen3, lo que permite integrarlo con runners que ya reconocen ese formato.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés, orientada a respuestas cortas e instrucciones simples.
-- Tool calling en el formato de Qwen3: las llamadas se devuelven como JSON entre las etiquetas `<tool_call>` y `</tool_call>`, y los resultados se pasan como mensaje `tool`.
-- Soporte para dos herramientas entrenadas explícitamente: `web_search` (búsqueda web con consulta) y `read_file` (lectura de archivos por ruta).
-- Capacidad de encadenar el resultado de una herramienta en la respuesta final, según la model card.
-- Plantilla de chat integrada en el tokenizador y en cada archivo GGUF.
-- Razonamiento multi-paso y capacidades de agente: no disponible (no se documentan).
-- Capacidades multilingües: limitadas al inglés según los metadatos.
-- Visión, audio u otras modalidades: no disponible.
+- Generacion de texto en ingles y conversacion multirrondo dentro de una ventana de 2.048 tokens.
+- Invocacion de herramientas (tool calling) en el formato de Qwen3: las llamadas se devuelven como JSON entre las etiquetas think de Qwen3 y los resultados se pasan como mensajes de tipo `tool`.
+- Entrenado especificamente para dos herramientas: `web_search` (con parametro `query`) y `read_file` (con parametro `path`); funciona mejor ofreciendo esas mismas herramientas con sus nombres, descripciones y parametros originales.
+- Seguimiento basico de instrucciones y respuestas cortas, orientado a chat de bajo coste.
+- Capacidad de identidad: el modelo se presenta como "Piccolo-1B" (identidad medida en un 90 %).
+- No incluye vision, audio, modos de razonamiento extendido ni soporte multilingue declarado (solo ingles).
 
 ## Casos de uso
-
-- Prototipado rápido de asistentes conversacionales: el modelo puede gestionar conversaciones multi-turno breves en inglés gracias a su plantilla de chat y a su ventana de 2.048 tokens, suficiente para diálogos acotados en entornos de desarrollo.
-- Agentes ligeros con acceso a herramientas: al estar entrenado para llamar a `web_search` y `read_file`, puede integrarse en flujos donde el modelo decide cuándo buscar información o leer un archivo local y luego compone la respuesta con el resultado.
-- Experimentación educativa y de investigación: su tamaño de 50,3 M de parámetros y licencia MIT lo hacen adecuado para estudiar comportamiento de modelos compactos, efectos de la cuantización Q8_0 (apenas +0,26 % de perplejidad frente a F16) o dinámicas de tool calling.
-- Despliegue en hardware muy limitado: con un archivo Q8_0 de 55 MB, puede ejecutarse en Raspberry Pi, móviles o CPUs sin GPU mediante llama.cpp, Ollama o LM Studio, para tareas de chat simple sin conexión.
-- Generación de respuestas cortas en pipelines de automatización: para clasificación ligera, resúmenes breves o respuestas plantilla donde no se requiere razonamiento profundo y prima la latencia mínima.
-- Integración en aplicaciones de escritorio con mlx-lm en Apple Silicon: el formato safetensors es compatible con mlx-lm, lo que permite ejecutar el modelo localmente en Macs para asistentes de escritorio o demos interactivas.
-- Evaluación comparativa de modelos pequeños: útil como línea base en estudios sobre instruction following (IFEval estricto del 16 %) y estabilidad de parada (80 % de paradas limpias).
+- Chat conversacional local en equipos modestos: con 55 MB en Q8_0 puede ejecutarse en CPU o en un movil mediante llama.cpp, LM Studio u Ollama, gestionando conversaciones breves dentro de los 2.048 tokens de contexto.
+- Agentes ligeros con busqueda web: al estar entrenado para `web_search`, puede integrarse en un runner que ejecute la busqueda y devuelva los resultados como mensaje `tool`, empleandolo como planificador minimo en prototipos.
+- Asistentes de lectura de ficheros: la herramienta `read_file` permite construir flujos sencillos de preguntas y respuestas sobre notas o documentacion local en un workspace.
+- Base para investigacion sobre modelos pequenos: su tamano y licencia MIT lo hacen adecuado para experimentos de ajuste fino, cuantizacion, destilacion o analisis de comportamiento en un entorno academico o de laboratorio.
+- Evaluacion de pipelines de tool calling: sirve para probar runners compatibles con Qwen3 (por ejemplo, servidores llama.cpp con `--jinja`) y verificar el parseo de llamadas a herramientas sin coste de infraestructura.
+- Clasificacion y transformacion de texto muy ligera: tareas acotadas como resumir fragmentos cortos o reformatear salidas, siempre que se acepten las limitaciones de calidad del modelo.
+- Integracion en prototipos de mlx-lm en Apple Silicon: permite probar inferencia local en Mac con safetensors y el runner `mlx_lm`.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Bits por byte en texto reservado | 1,025 |
-| Paradas limpias | 80 % |
-| Instruction following (IFEval, estricto) | 16 % |
+| Bits por byte en texto reservado (binario de referencia de bits por byte) | 1,025 |
+| Paradas limpias (clean stops) | 80 % |
+| Seguimiento de instrucciones (IFEval, strict) | 16 % |
 | Identidad | 90 % |
+| Perplejidad Q8_0 respecto a precision completa | +0,26 % ± 0,11 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: menos de 1 GB en cualquier cuantización; el archivo Q8_0 ocupa 55 MB y el F16 102 MB, por lo que la memoria necesaria es mínima.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (incluso integradas) es suficiente.
-- Cabe en cualquier GPU consumer, incluida una Raspberry Pi o un móvil, gracias a su tamaño reducido.
-- Opciones de despliegue: llama.cpp (y runners basados en él como LM Studio u Ollama), transformers, mlx-lm en Apple Silicon y text-generation-inference según los tags del Hub.
-- Latencia y throughput estimados: no disponible en la información proporcionada. Por el tamaño del modelo, se espera una latencia muy baja en CPU, pero no hay cifras publicadas.
+- VRAM estimada: inferior a 1 GB incluso en F16; aproximadamente 55-70 MB para Q8_0 y unos 102 MB para F16, mas el coste del KV cache y el overhead del runtime.
+- Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, GTX 1650, iGPU) e incluso en CPU y dispositivos moviles.
+- GPU recomendadas: no requiere GPU dedicada; cualquier GPU moderna es sobrada. En A100 o H100 no tendria sentido salvo por pruebas de batch masivo.
+- Opciones de despliegue: llama.cpp (CLI, servidor y `--jinja` para tool calls), LM Studio, Ollama y otros runners basados en llama.cpp; `transformers` con safetensors; `mlx-lm` en Apple Silicon; tambien compatible con text-generation-inference segun las etiquetas del repositorio.
+- Latencia y throughput estimados: no disponibles. Por tamano de modelo se espera inferencia en milisegundos por token en CPU moderno y throughput muy alto en GPU con batching, pero no hay cifras publicadas.
+- Parametros de muestreo recomendados por el autor: temperatura 0,7 y top-p 0,9. La plantilla de chat esta incluida en el tokenizer y en cada fichero GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
-|---|---|---|---|---|---|
-| Piccolo-1B | 50,3 M | 2.048 | MIT | safetensors, GGUF | Tool calling entrenado, inglés |
-| SmolLM2-135M | 135 M | 2.048 | Apache 2.0 | safetensors, GGUF | Modelo compacto de Hugging Face, más parámetros |
-| Qwen2.5-0.5B | 0,5 B | 32.768 | Apache 2.0 | safetensors, GGUF | Contexto mucho mayor, multilingüe |
-| TinyLlama-1.1B | 1,1 B | 2.048 | Apache 2.0 | safetensors, GGUF | Modelo de 1 B parámetros reales |
+| Modelo | Parametros | Contexto | Licencia | Tool calling | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Piccolo-1-B | 50,3 M | 2.048 | MIT | Si (formato Qwen3) | Hugging Face (safetensors + GGUF) |
+| Qwen3-0.6B | 600 M | mayor (no disponible en esta ficha) | Apache 2.0 (segun familia Qwen3) | Si | Hugging Face |
+| SmolLM2-135M | 135 M | mayor (no disponible en esta ficha) | Apache 2.0 (segun repositorio original) | no disponible | Hugging Face |
 
-No hay datos de benchmarks comparativos en la información disponible para establecer una comparación de rendimiento cuantitativa.
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con estas alternativas; se trata de modelos comparables por orden de magnitud de tamano y enfoque "small", pero las cifras de rendimiento no son contrastables con la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Un modelo de 50,3 M de parámetros afirma hechos incorrectos con confianza; hay que verificar cualquier dato relevante.
-- Conocimiento limitado a los datos de entrenamiento y nulo sobre eventos posteriores al entrenamiento.
-- Ventana de contexto de solo 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Solo soporta inglés según los metadatos; no se documenta comportamiento en otros idiomas.
-- Instruction following estricto bajo (16 % en IFEval), lo que limita su uso en tareas que exijan cumplir instrucciones complejas con precisión.
-- El tool calling está entrenado para dos herramientas concretas con nombres y parámetros específicos; ofrecer otras herramientas o modificar las descripciones puede degradar el comportamiento.
-- No ha sido probado para usos críticos de seguridad, médicos, legales o financieros.
-- La licencia MIT permite uso comercial sin restricciones, pero el modelo no ofrece garantías de calidad para producción.
-- El nombre "1B" puede inducir a error: los parámetros reales son 50,3 M.
+- Modelo muy pequeno: tiende a afirmar hechos incorrectos con confianza; cualquier dato relevante debe verificarse.
+- Conocimiento limitado al conjunto de entrenamiento y sin actualizacion posterior; no conoce eventos recientes.
+- Ventana de contexto muy corta (2.048 tokens), lo que limita conversaciones largas, documentos extensos y razonamiento multicadena.
+- Solo ingles: no se ha validado su comportamiento en castellano ni en otros idiomas.
+- Seguimiento de instrucciones debil (IFEval strict 16 %) y tasa de paradas limpias del 80 %; puede cortar respuestas o no terminar correctamente en algunas generaciones.
+- Las herramientas estan entrenadas para `web_search` y `read_file` con esquemas concretos; otras herramientas no estan validadas y podrian fallar o generar llamadas malformadas.
+- No probado para usos criticos en seguridad, medicina, ambito legal ni financiero.
+- Licencia MIT: permite uso comercial y modificaciones, pero sin garantias; conviene revisar las licencias de los datos fuente (ODC-BY, CC-BY-SA-3.0, GFDL, Apache 2.0) si se redistribuyen derivados.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/RolandFlyBoy/Piccolo-1b
-- Repositorio de archivos GGUF y safetensors: incluido en la misma página del modelo en Hugging Face
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Repositorio de Hugging Face: https://huggingface.co/RolandFlyBoy/Piccolo-1b
+- No se han encontrado otros enlaces (paper, blog, demo, repositorio de codigo) en la informacion proporcionada.

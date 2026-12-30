@@ -2,97 +2,101 @@
 
 ## Resumen
 
-Film to robot es un paquete de artefactos (no un modelo generativo de lenguaje entrenado) publicado por el usuario anatolicvs en Hugging Face bajo el identificador `anatolicvs/film-to-robot`. Contiene los ficheros de un cuaderno de Jupyter que convierte grabaciones de movil de objetos de cocina en un gemelo digital simulado: cada objeto recibe una forma, un peso estimado y una representacion de apariencia mediante 3D Gaussian Splatting, y un robot simulado (el Stanford TidyBot del conjunto MuJoCo Menagerie) ejecuta ordenes en lenguaje natural dentro de un entorno de cocina reconstruido.
+Film to robot es un paquete de artefactos publicados en Hugging Face por el usuario anatolicvs que acompaña a un cuaderno (notebook) de un flujo real2sim: a partir de un vídeo grabado con un móvil se reconstruyen gaussianas 3D con 3DGRUT-ArtiFixer, se traslada la escena a MuJoCo junto con un robot y se permite interactuar con el entorno y dar órdenes en lenguaje natural al brazo robótico. El repositorio no contiene un modelo de lenguaje generativo propio, sino el conjunto de pesos y utilidades necesarios para reproducir el experimento: una red de control del brazo (`arm.safetensors`), adaptadores LoRA para Qwen3-VL-4B que interpretan órdenes (`orders.safetensors`), un inpainting LaMa y la escena del robot Stanford TidyBot.
 
-El objetivo es un pipeline real2sim que elimina la necesidad de modelado manual: tres videos de movil de unos 13 segundos (lata de Coca-Cola, vaso y pera, procedentes del conjunto WildRGB-D de Xia et al., CVPR 2024) y una reconstruccion de cocina de 1.131.570 gaussianas 3D entrenada sobre 4.470 fotos del conjunto Eyeful Tower de Meta. Sobre ese gemelo se ejecuta aprendizaje por imitacion y se evalua el cumplimiento de ordenes.
+El interés es relevante ahora porque muestra un pipeline completo de real2sim2real de código abierto en el que un sistema de imitación aprende tareas de manipulación a partir de una sola grabación de móvil, con resultados medidos en simulación: 96 de 100 tareas nuevas resueltas en la mesa del vídeo, 200 de 200 tras el entrenamiento frente a 2 de 200 sin él, y 83 de 84 órdenes sencillas comprendidas.
 
-Su relevancia actual es metodologica: demuestra un flujo completo de captura con consumidor, reconstruccion 3D gaussiana, simulacion fisica en MuJoCo y control por instrucciones, con resultados medidos y publicados (99 de 100 tareas nuevas resueltas, 73 de 84 ordenes de lenguaje comprendidas, 28,6 dB de PSNR en ocho fotos no vistas) y con todas las limitaciones explicitadas. El repositorio ocupa 0,4 GB y no registra descargas en el momento de la consulta.
+El tamaño del repositorio es de 0,4 GB, la licencia es mixta (`mixed-open-licenses`) y la librería declarada es PyTorch. No se especifican idiomas ni parámetros totales de un modelo base: los componentes son redes específicas (controlador de brazo de 573.520 parámetros, LoRA sobre Qwen3-VL-4B, LaMa).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es una red neuronal unica: pipeline de reconstruccion 3D con 3D Gaussian Splatting (1.131.570 gaussianas para la cocina) mas simulacion fisica en MuJoCo y control por imitacion |
-| Parametros totales | No disponible (el repositorio almacena escenas, mallas y puntos gaussianos, no pesos de un transformer) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (la entrada es una orden de texto corta; no se especifica ventana) |
+| Arquitectura | Conjunto de componentes: red de control para brazo robótico (política de imitación, safetensors), adaptadores LoRA sobre Qwen3-VL-4B, red de inpainting LaMa, reconstrucción 3D con Gaussian Splatting (3DGRUT-ArtiFixer) y simulación en MuJoCo |
+| Parametros totales | No disponible como modelo único; `arm.safetensors` contiene 573.520 parámetros; LoRA sobre Qwen3-VL-4B (tamaño del adaptador no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende de Qwen3-VL-4B en la parte de órdenes; no especificado para el controlador) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible; las ordenes de ejemplo y el examen de lenguaje (`talks.json`) estan en ingles |
-| Licencia | Mixta: `film_*.mp4` y `phone_check.npz` MIT (WildRGB-D); `kitchen.safetensors` y `kitchen_check*` MIT (Eyeful Tower de Meta); `robot/` MIT en la base, BSD en el brazo Kinova y BSD en la mano Robotiq; `talks.json`, `evidence.json`, `evidence/`, `live.webp` y `programs/` Apache-2.0 |
-| Formato de pesos | `safetensors` (escena gaussiana `kitchen.safetensors`), `npz`, `json`, `mp4` y ficheros de malla del robot en `robot/` |
+| Idiomas soportados | No disponible |
+| Licencia | Mixta (`mixed-open-licenses`): Apache-2.0 para pesos propios (`arm*.safetensors`, `orders.safetensors`, `lama.safetensors`), MIT para `film.mp4` (WildRGB-D), MIT/BSD para el robot, y restricciones de NVIDIA para pesos de ArtiFixer (solo investigación y evaluación) |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se organiza en cuatro etapas. Primero, reconstruccion de objetos a partir de video de movil: las trayectorias de camara y la lente vienen dadas por el conjunto WildRGB-D y se usan solo como comprobacion. Segundo, representacion de la escena de cocina como 3D Gaussian Splatting: el fichero `kitchen.safetensors` almacena cuatro tablas con 1.131.570 gaussianas, donde `place` da posiciones en metros con el eje z hacia arriba, `axes` es una matriz 3x3 con los tres semiejes de cada gaussiana, y `colour` y `solid` (opacidad) se guardan como bytes que hay que dividir entre 255. Tercero, construccion del gemelo fisico: cada objeto recibe una malla, una masa estimada y un valor de friccion, y se inserta en MuJoCo junto al robot TidyBot. Cuarto, ejecucion de ordenes: un modelo de lenguaje traduce la instruccion a una secuencia de acciones que el robot simulado lleva a cabo en tiempo real.
+El sistema se compone de varias piezas. Por un lado, la red `arm.safetensors` es una política de imitación que controla el brazo del robot Stanford TidyBot en MuJoCo; la model card indica que se entrenaron dos variantes adicionales (`arm_15_to_95cm.safetensors` y `arm_without_mistakes.safetensors`), usadas solo por los programas de test. Por otro lado, `orders.safetensors` contiene adaptadores LoRA para Qwen3-VL-4B entrenados con 2.453 lecciones generadas por Qwen3-VL-8B, de modo que el modelo de lenguaje interprete órdenes más complejas; el script `programs/teach_orders.py` permite volver a entrenarlos. Complementariamente, `lama.py`/`lama.safetensors` implementa LaMa en unas 60 líneas de PyTorch para rellenar huecos en imágenes, y la reconstrucción 3D con gaussianas se realiza con 3DGRUT-ArtiFixer a partir de un vídeo de móvil de 14 segundos con siete objetos.
 
-No se documenta el numero de tokens, la composicion del conjunto de entrenamiento ni el uso de RLHF o DPO, porque el artefacto no es un modelo de lenguaje entrenado aqui. La innovacion tecnica destacable es la combinacion de Gaussian Splatting con simulacion fisica para obtener un gemelo digital utilizable por un politicas de imitacion, con una evaluacion en dos ejes: tareas fisicas con el objeto desplazado en cada intento y comprension de ordenes generadas por un modelo de lenguaje en 28 roles de persona distintas. Todos los resultados provienen del simulador; ningun robot real se movio.
+El entrenamiento de la política de brazo se evalúa en simulación: antes de las lecciones en esa mesa resolvía 2 de 200 tareas y después 200 de 200. Para la comprensión de órdenes, el LoRA se evalúa con 83 aciertos de 84 en órdenes sencillas y 121 de 160 en órdenes más difíciles como "swap the two cups". No se detalla el número de tokens de entrenamiento ni si hubo RLHF/DPO; no consta ninguna innovación técnica adicional más allá del pipeline real2sim con gaussianas y el ajuste LoRA del modelo de visión-lenguaje.
 
 ## Capacidades
 
-- Reconstruccion 3D de objetos de cocina a partir de video de movil (lata, vaso, pera y otros) con forma, peso estimado y apariencia gaussiana.
-- Renderizado fotorrealista de la escena mediante 3D Gaussian Splatting, con 28,6 dB de PSNR en ocho fotos no vistas durante el entrenamiento.
-- Simulacion fisica de manipulacion en MuJoCo con el robot Stanford TidyBot, incluyendo agarre por friccion.
-- Comprension de ordenes en lenguaje natural: 73 de 84 ordenes correctas generadas por un modelo de lenguaje en 28 roles de persona.
-- Ejecucion de tareas de recogida y colocacion en tiempo real dentro de la simulacion: 99 de 100 tareas nuevas resueltas, con el objeto a mover desplazado en cada intento.
-- Acepta material propio: el cuaderno admite una grabacion de movil nueva del usuario.
-- Soporte de tool calling, agentes multi-paso, razonamiento matematico, vision general, audio y modo de pensamiento: no disponibles o no documentados (las capacidades anteriores son las unicas descritas en la model card).
+- Reconstrucción 3D de una escena de mesa a partir de un vídeo de móvil mediante Gaussian Splatting (3DGRUT-ArtiFixer).
+- Simulación física de la escena reconstruida en MuJoCo con el robot Stanford TidyBot.
+- Control robótico de brazo para tareas de manipulación (agarrar, mover objetos) mediante la red de imitación.
+- Comprensión de órdenes en lenguaje natural sencillas ("put the glass in the corner") y compuestas ("swap the two cups") gracias al LoRA sobre Qwen3-VL-4B.
+- Interacción en una ventana en vivo: el usuario puede pasearse por la escena, empujar objetos con el ratón y escribir órdenes al robot.
+- Relleno de huecos en imágenes con LaMa para completar zonas no observadas por la cámara.
+- Evaluación cuantitativa del rendimiento de la política mediante programas de test incluidos en `programs/`.
+- No constan capacidades de generación de texto autónoma, tool calling ni agentes generales fuera del flujo descrito.
 
 ## Casos de uso
 
-- Generacion de gemelos digitales de cocinas y objetos cotidianos para laboratorios de robotica: el pipeline convierte tres videos de 13 segundos y una reconstruccion gaussiana en una escena simulable, lo que permite disponer de entornos de entrenamiento sin escaneres dedicados.
-- Entrenamiento y evaluacion de politicas de imitacion en simulacion: el robot TidyBot ejecuta tareas de recogida y colocacion sobre escenas generadas, con 99 de 100 tareas nuevas resueltas, lo que sirve como banco de pruebas reproducible antes de transferir a hardware.
-- Evaluacion de interfaces lenguaje-accion: el fichero `talks.json` contiene 28 conversaciones con tres ordenes cada una y su significado, util para medir la tasa de comprension de un interprete de ordenes (73 de 84 en este caso).
-- Validacion de reconstrucciones 3D para vision por computador: el conjunto `kitchen_check/` con ocho fotos no vistas y sus camaras permite calcular PSNR de forma objetiva (28,6 dB) frente a otras representaciones como NeRF o mallas texturizadas.
-- Prototipado de asistentes domesticos con restricciones de fisica: la estimacion de pesos y friccion, aunque aproximada, permite estudiar agarres fallidos y limites de carga en un entorno sin riesgo.
-- Docencia y demostraciones de real2sim2real: el cuaderno y los datos asociados constituyen un ejemplo completo y ejecutable, con visor en vivo (`live.webp` muestra la ventana del cuaderno acelerada tres veces) para explicar el ciclo captura-reconstruccion-simulacion-control.
-- Comparacion de motores y herramientas de simulacion: el directorio `programs/` contiene pruebas del gemelo en otros simuladores y comparaciones entre herramientas, reutilizable como referencia metodologica.
+- Prototipado rápido de robótica de manipulación: grabar una mesa con objetos cotidianos y entrenar una política de agarre en MuJoCo sin disponer de un entorno físico instrumentado, gracias a la reconstrucción con gaussianas y al controlador `arm.safetensors`.
+- Evaluación de políticas de imitación en escenas reales reconstruidas: comparar el rendimiento antes y después de entrenar con la variante `arm_without_mistakes.safetensors` y medir aciertos sobre 200 tareas.
+- Investigación en real2sim2real: usar el flujo completo (3DGRUT-ArtiFixer -> MuJoCo -> política) para estudiar la transferencia del simulador a robots reales, sabiendo que todos los resultados publicados son en simulación.
+- Asistentes de órdenes para robots de mesa: integrar el LoRA `orders.safetensors` sobre Qwen3-VL-4B para interpretar instrucciones del tipo "put the glass in the corner" o "swap the two cups" en aplicaciones domésticas o de laboratorio.
+- Docencia y demostraciones interactivas: ejecutar `demo.ipynb` en Colab con GPU A100 para mostrar a estudiantes cómo un vídeo de móvil se convierte en una escena física simulada e interactiva.
+- Desarrollo de agentes de manipulación con órdenes compuestas: emplear las 2.453 lecciones de `orders.safetensors` como base para adaptar el modelo de visión-lenguaje a otras tareas de razonamiento espacial con objetos.
+- Reconstrucción y visualización de escenas de cocina o mesa: reutilizar `kitchen.safetensors` y los vídeos auxiliares (`film_can.mp4`, `film_glass.mp4`, `film_pear.mp4`) para estudiar reconstrucción y segmentación de objetos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| Exito en tareas nuevas | 99 de 100 | Simulador; en cada tarea se desplaza el objeto que el robot debe recoger |
-| Comprension de ordenes de lenguaje | 73 de 84 | Ordenes generadas por un modelo de lenguaje en 28 roles de persona |
-| Calidad de reconstruccion de la cocina | 28,6 dB PSNR | Ocho fotos no vistas durante el entrenamiento, con sus camaras |
+| Prueba | Resultado |
+|---|---|
+| Tareas nuevas en la mesa del vídeo | 96 de 100 resueltas (objeto movido previamente en cada tarea) |
+| Generalización a otras mesas | En 11 de 16 vídeos adicionales, más de 90 de 100 tareas resueltas; en 2 de ellos la mano no pudo sujetar nada |
+| Aprendizaje de la política en la mesa | 2 de 200 tareas antes de las lecciones; 200 de 200 después |
+| Comprensión de órdenes | 83 de 84 órdenes sencillas; 121 de 160 órdenes difíciles ("swap the two cups") |
+| Calidad de imagen (PSNR, 8 fotos no vistas) | 28,4 dB para la habitación; entre 23,1 y 29,4 dB para los objetos |
 
-No se han publicado resultados de benchmarks en la informacion disponible mas alla de estas tres cifras. No hay datos de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros sistemas.
+Todos los resultados proceden de simulación; ningún robot real fue movido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el cuaderno necesita una GPU con 15 GB de memoria, segun la model card; es la unica cifra oficial.
-- GPU recomendadas: no disponible. Con 15 GB de requisito encajan tarjetas de gama profesional (A100, H100, L40S) y, en consumidor, RTX 4080/4090 con 16 GB o mas; las de 12 GB no cumplen el requisito declarado.
-- Cabe en GPU de consumidor: si, en modelos con al menos 15-16 GB de VRAM; no se documenta soporte en tarjetas de 8-12 GB.
-- Opciones de despliegue: cuaderno de Jupyter (cuaderno de `real2sim2real` en el repositorio `anatolicvs/intelligentmachinevision`), que descarga los ficheros automaticamente; simulacion con MuJoCo y renderizado gaussiano con PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este artefacto.
-- Latencia y throughput: no disponibles. La model card indica que el robot ejecuta las ordenes en tiempo real y que el video `live.webp` se muestra acelerado tres veces, pero no aporta cifras de FPS ni de latencia.
-- Repositorio: 0,4 GB de almacenamiento, mas el espacio adicional de Python, PyTorch, MuJoCo y dependencias del cuaderno.
+- VRAM estimada: no disponible de forma explícita; el cuaderno requiere en Colab la GPU A100 con High-RAM, lo que sugiere que el pipeline completo (gaussianas + MuJoCo + Qwen3-VL-4B con LoRA) necesita memoria de gama alta.
+- GPU recomendadas: NVIDIA A100 (opción High-RAM indicada para Colab). No se especifican otras GPU.
+- ¿Cabe en GPU de consumo? No consta; el flujo completo probablemente no cabe en una GPU de consumo por la combinación de Qwen3-VL-4B y el entrenamiento de gaussianas, pero no hay datos publicados.
+- Opciones de despliegue: el flujo se ejecuta como cuaderno `demo.ipynb` del repositorio `real2sim2real`; MuJoCo como motor de simulación; PyTorch como framework. No consta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card indica que la ventana en vivo muestra la imagen a 4 veces la velocidad real mientras el robot trabaja.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Escala | Contexto | Resultado publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Film to robot (anatolicvs) | Pipeline real2sim con 3DGS y MuJoCo | 1.131.570 gaussianas; 3 objetos de video; 4.470 fotos de entrenamiento | Ordenes cortas | 99/100 tareas, 73/84 ordenes, 28,6 dB PSNR | Mixta (MIT, BSD, Apache-2.0) | Hugging Face y GitHub, 0 descargas |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo / flujo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Film to robot (anatolicvs) | Pipeline real2sim2real (política de brazo + LoRA Qwen3-VL-4B + LaMa + MuJoCo) | 573.520 en `arm.safetensors`; LoRA sobre Qwen3-VL-4B de tamaño no disponible | No disponible | Mixta (Apache-2.0, MIT, BSD, restricciones NVIDIA) | Hugging Face, 0 descargas, 0 likes |
+| Qwen3-VL-4B-Instruct | Modelo de visión-lenguaje | 4B | No disponible en esta ficha | Apache-2.0 | Hugging Face (Qwen) |
+| 3DGRUT-ArtiFixer | Reconstrucción 3D con gaussianas | No disponible | No disponible | Restricciones NVIDIA (investigación y evaluación) | GitHub nv-tlabs / Hugging Face nvidia |
+| LaMa (Suvorov et al.) | Inpainting de imágenes | No disponible | No disponible | Apache-2.0 | GitHub advimman/lama |
 
-No se dispone en la informacion proporcionada de otros sistemas directamente comparables en este mismo formato (pipeline real2sim con gemelo gaussiano y robot simulado), por lo que no se ofrece una comparacion cuantitativa.
+No se dispone de otros pipelines real2sim2real comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados provienen del simulador: no se ha validado la transferencia a un robot real ni el rendimiento con camaras y objetos fuera de las condiciones de WildRGB-D y Eyeful Tower.
-- El robot solo conoce los objetos presentes en el video y solo los sujeta por friccion; los agarres dependen de una friccion estimada, no medida.
-- Los pesos de los objetos los adivino un modelo de lenguaje a partir de fotos, de modo que las magnitudes fisicas de la simulacion son aproximadas.
-- Las tazas son solidas por dentro y las puertas y cajones permanecen cerrados, lo que restringe la manipulacion de contenedores y articulaciones.
-- La estimacion de masa y friccion provoca posibles discrepancias entre la simulacion y la realidad; cualquier uso en produccion requiere recalibracion.
-- Las ordenes del examen de lenguaje estan en ingles y se generaron con un modelo de lenguaje; no hay evaluacion con usuarios humanos reales ni en otros idiomas.
-- La licencia es mixta y por componentes: debe revisarse cada fichero (MIT en los datos de WildRGB-D y Eyeful Tower, MIT/BSD en el robot, Apache-2.0 en los datos y programas propios) antes de un uso comercial o de redistribucion.
-- El numero de descargas registradas es 0 y el modelo se publico el 24 de diciembre de 2026, por lo que no existe aun validacion independiente de los resultados publicados por el autor.
-- No hay datos sobre sesgos, alucinacion o comportamiento fuera de dominio porque el artefacto no es un modelo generativo de texto.
+- El robot solo conoce los objetos presentes en el vídeo y en la pose en que aparecían; si un objeto ha volcado, en general no lo encuentra.
+- El agarre depende solo de la fricción; la fricción y los pesos son estimaciones.
+- Cada objeto se modela como un cuerpo sólido, de modo que una taza es sólida por dentro.
+- Las zonas que la cámara no observó se rellenan con dos redes (inpainting), por lo que la geometría allí es inventada.
+- Todos los resultados publicados proceden de simulación; no se ha validado con un robot real.
+- El uso de pesos de ArtiFixer está restringido por NVIDIA a investigación y evaluación; las imágenes `live_window.webp` e `invented.jpg` muestran zonas pintadas con esa herramienta y deben tratarse con esa restricción.
+- La licencia del conjunto es mixta (`mixed-open-licenses`), con componentes Apache-2.0, MIT y BSD; es necesario revisar la sección "Licences" del README antes de uso comercial.
+- No hay información sobre sesgos, idiomas soportados ni cuantizaciones disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/anatolicvs/film-to-robot
-- Repositorio del cuaderno (carpeta `real2sim2real`): https://github.com/anatolicvs/intelligentmachinevision/tree/main/real2sim2real
-- Licencias detalladas en la model card: https://huggingface.co/anatolicvs/film-to-robot/blob/main/README.md#licenses
-- Imagen de demostracion: https://huggingface.co/anatolicvs/film-to-robot/blob/main/live.webp
-- Conjunto WildRGB-D (Xia et al., CVPR 2024) y ficheros de licencia `LICENSE-WildRGB-D` en el propio repositorio
-- Conjunto Eyeful Tower (Meta) y fichero de licencia `LICENSE-EyefulTower` en el propio repositorio
-- MuJoCo Menagerie (robot Stanford TidyBot): incluido en el directorio `robot/` del repositorio
+- Cuaderno y repositorio real2sim2real: https://github.com/anatolicvs/intelligentmachinevision/tree/main/real2sim2real
+- 3DGRUT-ArtiFixer: https://github.com/nv-tlabs/3DGRUT-ArtiFixer
+- ArtiFixer (NVIDIA): https://huggingface.co/nvidia/ArtiFixer
+- MuJoCo: https://github.com/google-deepmind/mujoco
+- LaMa: https://github.com/advimman/lama
+- Qwen3-VL-4B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Licencias detalladas: https://huggingface.co/anatolicvs/film-to-robot/blob/main/README.md#licences

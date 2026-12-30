@@ -1,98 +1,77 @@
 # Xylolabs/MiniCPM5-1B-QC
 
 ## Resumen
+MiniCPM5-1B-QC es una cuantizacion del modelo MiniCPM5-1B de OpenBMB, empaquetada por Xylolabs como binarios de contexto QNN para la NPU Hexagon de Qualcomm. El modelo original es un transformer de 1.000 millones de parametros orientado a generacion de texto, y esta variante lo exporta a ONNX Runtime con el backend QNN para ejecutarse sobre aceleradores HTP v68 (por ejemplo, QCS6490 DragonWing).
 
-MiniCPM5-1B-QC es una compilacion cuantizada en binarios de contexto QNN de Qualcomm para el modelo base openbmb/MiniCPM5-1B, empaquetada por Xylolabs para ejecutarse en la NPU Hexagon mediante ONNX Runtime QNN. Resuelve un problema muy concreto: permitir la inferencia en local de un LLM de 1.000 millones de parametros sobre el acelerador neuronal de plataformas Qualcomm (por ejemplo, el QCS6490 DragonWing con Hexagon HTP v68), con un peso en disco de entre 350 y 550 MB segun el modo de ejecucion.
+La relevancia de esta publicacion reside en que habilita inferencia de un LLM de 1B en hardware de borde con NPU dedicada, usando cuantizacion W8A16 con LM head de 8 bits y cache KV UINT8, sin necesidad de GPU. El paquete incluye un script de ejecucion (`run_qnn_llm.py`) y benchmarks medidos en placa, lo que facilita su evaluacion en escenarios de dispositivos embebidos.
 
-El paquete no es un modelo nuevo: es una cuantizacion W4A16 (pesos de 4 bits, activaciones de 16 bits) con cabeza LM en 8 bits y cache KV en 8 bits, con una longitud de contexto configurada de 1024 tokens. Su relevancia actual es practica: cubre el nicho de "LLM en el borde" para dispositivos con NPU Qualcomm, un segmento donde apenas existen ejecuciones maduras frente a las opciones para GPU o CPU.
-
-La distribucion es independiente y no esta afiliada a Qualcomm. La model card registra un fallo abierto (24 de diciembre de 2026) sobre el QCS6490: errores aritmeticos (23 x 17 devuelto como 371 en lugar de 391) y una respuesta en coreano atascada repitiendo la misma palabra hasta el limite de tokens.
+La ventana de contexto configurada en los binarios es de 1024 tokens (`ctx_len=1024`). El modelo esta publicado bajo licencia Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de openbmb/MiniCPM5-1B); el paquete contiene binarios de contexto QNN, no pesos en safetensors |
-| Parametros totales | 1.000 millones (modelo base MiniCPM5-1B) |
-| Parametros activos | No es MoE; no aplica |
-| Longitud de contexto | 1024 tokens (`ctx_len=1024`) |
-| Tipos de cuantizacion | W4A16 en pesos, LM head en 8 bits (W8), cache KV en 8 bits (UINT8) |
-| Idiomas soportados | Ingles, chino y coreano |
-| Licencia | Apache-2.0 (heredada de openbmb/MiniCPM5-1B) |
-| Formato de pesos | Binarios de contexto QNN para Hexagon NPU; ejecucion con ONNX Runtime QNN (`onnxruntime-qnn`) |
+| Arquitectura | Transformer (derivada de openbmb/MiniCPM5-1B) |
+| Parametros totales | Aproximadamente 1.000 millones (1B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 1024 tokens (ctx_len configurado en los binarios QNN) |
+| Tipos de cuantizacion | W8A16, LM head de 8 bits, KV cache UINT8 |
+| Idiomas soportados | Ingles, chino, coreano |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Binarios de contexto QNN (ONNX Runtime QNN), un archivo de 890,6 MB para AR=1 y AR=64; capa de salida repartida en dos archivos |
 
 ## Arquitectura y entrenamiento
+MiniCPM5-1B-QC no es un modelo entrenado desde cero, sino una cuantizacion post-entrenamiento del checkpoint `ac83f813ba7d` de OpenBMB/MiniCPM5-1B. La arquitectura subyacente es un transformer de aproximadamente 1B de parametros, y la cuantizacion se ha realizado en formato W8A16 (pesos de 8 bits, activaciones de 16 bits) con cabezal LM de 8 bits y cache KV en UINT8.
 
-El modelo base es un transformer decoder-only de 1.000 millones de parametros desarrollado por OpenBMB (serie MiniCPM). Onnx Runtime QNN ejecuta una version compilada para la NPU Hexagon de Qualcomm: el repositorio contiene binarios de contexto QNN, no pesos en formato abierto, de ahi que no se publiquen detalles de entrenamiento propios. El autor del paquete indica que los binarios se generan a partir de la revision `ac83f813ba7d` del repositorio de openbmb/MiniCPM5-1B.
-
-El proceso de cuantizacion emplea pesos en 4 bits con activaciones en 16 bits, cabeza de salida en 8 bits y cache KV en 8 bits, lo que permite encajar el modelo en un presupuesto de memoria de 176 MB de RSS en ejecucion sobre HTP v68. Los binarios publicados miden 549,6 MB con `AR=1` y 350,4 MB con `AR=64`. El ejecutable se invoca con `run_qnn_llm.py` y depende de `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers` (version menor que 1) y `huggingface-hub`.
-
-No se dispone informacion en la model card sobre el dataset de entrenamiento del modelo base, sobre RLHF o DPO, ni sobre innovaciones del autor del paquete (por ejemplo, decodificacion especulativa o atencion lineal). La card no las detalla.
+Segun el changelog del autor (2026-12-29), la version actual reemplaza una cuantizacion previa de 4 bits por una de 8 bits, calibrada con mas texto y con las propias respuestas del modelo. Este cambio mejora la precision en la bateria de prueba interna (de 70 a 77 aciertos en 96 preguntas) a costa de mayor tamano y menor velocidad de decodificacion (14,61 frente a 22,04 tokens por segundo). No se dispone de informacion sobre datos de entrenamiento, RLHF o DPO del modelo base en la informacion proporcionada.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en ingles, chino y coreano mediante `text-generation`.
-- Ejecucion en la NPU Hexagon de Qualcomm a traves de ONNX Runtime QNN, con soporte para el perfil `burst` del HTP v68.
-- Aritmetica y razonamiento basico: la card documenta un fallo en el QCS6490 al calcular 23 x 17 (devuelve 371 en lugar de 391), por lo que no debe confiarse en tareas de calculo.
-- Soporte de conversaciones de un solo giro o de contexto corto (1024 tokens), con una cache KV en 8 bits.
-- El paquete no anuncia soporte de tool calling, function calling, agentes, vision ni audio; no esta disponible en la informacion proporcionada.
+- Generacion de texto en ingles, chino y coreano.
+- Razonamiento basico y respuesta a preguntas de conocimiento general (a validar mediante la bateria de prueba del autor).
+- Ejecucion en NPU Qualcomm Hexagon mediante ONNX Runtime con backend QNN.
+- Soporte de prompts multiples en una sola ejecucion (parametro `--prompt` repetible en `run_qnn_llm.py`).
+- No se dispone de informacion sobre tool calling, function calling, capacidades de agente, vision o audio en la documentacion disponible.
 
 ## Casos de uso
-
-- Asistente local en dispositivos con NPU Qualcomm: inferencia a 22,04 tokens/s en QCS6490 permite respuestas conversacionales breves sin salir del dispositivo, util para entornos con requisitos de privacidad.
-- Autocompletado y generacion de texto en aplicaciones embebidas: el paquete cuesta 350-550 MB de disco y 176 MB de RSS, apto para hubs domesticos o paneles industriales con QCS6490.
-- Clasificacion y etiquetado de texto en el borde: respuestas a preguntas en ingles, chino o coreano con una ventana de 1024 tokens, suficiente para prompts cortos y resumen de mensajes.
-- Enrutado y filtrado previo de consultas: comprobar si una entrada cumple ciertas condiciones antes de reenviarla a un modelo mayor; la latencia de prefill de 611,27 tokens/s permite procesar lotes pequenos de prompts.
-- Prototipos de IA en vehiculos o equipos industriales: el empaquetado para ONNX Runtime QNN evita adaptar el modelo a cada plataforma y se integra con el flujo de despliegue de ONNX Runtime.
-- Evaluacion de modelos en plataformas Qualcomm: el repositorio asociado XylolabsInc/npu-benchmarks documenta la medicion de throughput y latencia en NPU, util para comparar configuraciones.
-- Educacion y pruebas de cuantizacion: como caso de estudio de un modelo de 1B cuantizado a W4A16 sobre Hexagon, con binarios y guia de ejecucion reproducibles.
+- Asistentes de texto en dispositivos de borde: el modelo cabe en 890,6 MB de binarios y 184 MB de RSS, lo que permite integrarlo en placas con NPU Hexagon (QCS6490 y similares) para tareas de generacion de texto sin GPU.
+- Preguntas y respuestas cortas en ingles, chino o coreano: con 1024 tokens de contexto y 14,61 tokens/s de decodificacion, es adecuado para dialogos breves o consultas puntuales en lenguas de esos idiomas.
+- Prototipado de pipelines QNN: el repositorio incluye un script de ejecucion y guia de instalacion, lo que lo convierte en una referencia para desarrolladores que quieran medir latencia y precision en sus propias placas.
+- Validacion de cuantizacion: los autores publican una bateria de 96 preguntas con aciertos por version (77 en la actual, 70 en la anterior), util como benchmark de regresion al re-cuantizar modelos.
+- Inferencia en entornos con restricciones de memoria: el RSS de 184 MB y la ejecucion sobre NPU lo hacen apto para sistemas embebidos con poca RAM y sin GPU.
+- Evaluacion comparativa de NPUs: el repositorio `XylolabsInc/npu-benchmarks` permite contrastar el rendimiento entre plataformas usando este modelo como carga representativa.
 
 ## Benchmarks y rendimiento
+Medido en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
 
-Los unicos datos disponibles corresponden al modelo cuantizado ejecutado en un QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
+| Hardware | Precision | Binario (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temp | Aciertos / original |
+|---|---|---|---|---|---|---|
+| QCS6490 DragonWing | W8A16 + UINT8 KV + W8 head | 890,6 MB, un archivo para ambos | 515,60 | 14,61 | 184 MB / 49,6 °C | 77 de 96 / 78 de 96 |
 
-| Hardware | Precision | Binario (`AR=1` / `AR=64`) | `pp128` (tokens/s) | `tg32` (tokens/s) | RSS / Temp |
-|---|---|---:|---:|---:|---|
-| QCS6490 DragonWing | W4A16 + UINT8 KV + W8 head | 549,6 MB / 350,4 MB | 611,27 | 22,04 | 176 MB / 59,8 °C |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La precision citada en la card muestra errores aritmeticos; no es posible evaluar la calidad del cuantizado con datos reproducidos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Hardware objetivo: NPU Hexagon de Qualcomm con soporte ONNX Runtime QNN; la card cita de forma concreta el QCS6490 DragonWing (Hexagon HTP v68) en modo `burst`.
-- VRAM estimada para inferencia: no aplica VRAM de GPU convencional; el paquete ocupa 350,4 MB (configuracion `AR=64`) y 549,6 MB (`AR=1`) en disco, y 176 MB de RSS en ejecucion.
-- GPU recomendadas: no aplica; el codigo usa `onnxruntime-qnn` y binarios QNN, no CUDA. Otras GPU o CPU no se contemplan en la card.
-- Cabe en GPU de consumo: no aplica; el objetivo es la NPU, no la GPU. No se proporciona soporte para RTX 4090, A100, H100 u otras.
-- Opciones de despliegue: ONNX Runtime con el proveedor QNN (`onnxruntime` + `onnxruntime-qnn`), mediante `run_qnn_llm.py`; el flujo se instala con `pip install onnxruntime onnxruntime-qnn numpy "tokenizers<1" huggingface-hub` y la descarga con `hf download Xylolabs/MiniCPM5-1B-QC`.
-- Latencia y throughput: 611,27 tokens/s en prefill (`pp128`) y 22,04 tokens/s en generacion (`tg32`) en QCS6490 en modo `burst`; temperatura de 59,8 °C y 176 MB de RSS.
+- VRAM: no aplica directamente, al ejecutarse sobre NPU Hexagon; el RSS medido es de 184 MB y el binario ocupa 890,6 MB.
+- Hardware soportado: NPU Qualcomm Hexagon HTP v68 (por ejemplo, QCS6490 DragonWing). No se indican otras plataformas en la informacion disponible.
+- Requiere `fastrpc` 1.0.7 en la placa y el paquete `fastrpc-dev` para compilar/ejecutar.
+- No esta orientado a GPU de consumo; la ejecucion se realiza mediante ONNX Runtime con el backend QNN.
+- Opciones de despliegue: script `run_qnn_llm.py` con dependencias `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers<1` y `huggingface-hub`.
+- Rendimiento medido en QCS6490: 515,60 tokens/s de prefill (pp128) y 14,61 tokens/s de generacion (tg32).
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad / objetivo |
-|---|---|---|---|---|---|
-| Xylolabs/MiniCPM5-1B-QC | 1B | 1024 tokens | Binarios QNN, ONNX Runtime QNN | Apache-2.0 | Hugging Face (356 descargas); NPU Hexagon de Qualcomm |
-| openbmb/MiniCPM5-1B | 1B | No disponible en la informacion proporcionada | Pesos de Hugging Face (revision `ac83f813ba7d`) | Apache-2.0 | Modelo base en Hugging Face; uso general |
-| Alternativas de 1B para dispositivos de borde (por ejemplo, series TinyLlama, Qwen2.5-1.5B o SmolLM2-1.7B) | 1-2B | No disponible en la informacion proporcionada | Generalmente GGUF, safetensors o GPU | Mixta | No se han encontrado en la informacion disponible datos concretos de comparacion; no procede mezclar cifras ajenas al material revisado |
-
-No se dispone de datos en la model card sobre otros empaquetados QNN comparables para Hexagon, por lo que la comparativa se limita a la relacion con el modelo base.
+No se dispone de datos de modelos comparables en la informacion proporcionada. En terminos de categoria, la alternativa natural seria el propio `openbmb/MiniCPM5-1B` en precision completa, pero no hay benchmarks comparativos publicados en la documentacion disponible.
 
 ## Limitaciones y advertencias
-
-- Fallo abierto en el QCS6490 (card del 24 de diciembre de 2026): errores aritmeticos (23 x 17 devuelto como 371 frente a 391 en el modelo original) y respuestas en coreano que pueden quedarse repitiendo la misma palabra hasta el limite de tokens. El autor indica que investiga la causa.
-- La ventana de contexto de 1024 tokens limita el historial de conversacion y el tamaño de los documentos; el uso en tareas de contexto largo no es viable sin cambiar la configuracion.
-- El empaquetado solo funciona con el proveedor QNN de ONNX Runtime y NPU Hexagon; no es portable a otras plataformas sin volver a compilar. No hay versiones GGUF ni safetensors en este repositorio.
-- La cuantizacion W4A16 con cache KV en 8 bits puede degradar la precision numerica, como muestran los errores aritmeticos documentados.
-- Idiomas soportados: ingles, chino y coreano; no se documenta castellano.
-- La licencia Apache-2.0 se hereda de openbmb/MiniCPM5-1B; se debe consultar el aviso (NOTICE) del repositorio antes de redistribuir.
-- El proyecto es independiente y no esta afiliado ni patrocinado por Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm Incorporated.
-- Sessiones multiusuario: el paquete se ejecuta con `run_qnn_llm.py`, por lo que no se documenta un servidor con concurrencia; el RSS medido de 176 MB es para una instancia.
+- Contexto limitado a 1024 tokens, insuficiente para tareas que requieran ventanas largas.
+- Solo soporta ingles, chino y coreano; no hay indicacion de soporte de castellano.
+- Riesgo de alucinacion propio de un modelo de 1B; la precision en la bateria interna es del 80,2 % (77/96), inferior a la del modelo original (78/96), por lo que hay perdida respecto a la version sin cuantizar.
+- La cuantizacion W8A16 y el cache KV UINT8 introducen degradacion adicional respecto al modelo base.
+- Dependencia de hardware Qualcomm Hexagon; no es ejecutable en GPU convencional sin re-conversion.
+- Restricciones de marca: proyecto comunitario no afiliado a Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas registradas.
+- Licencia Apache-2.0 permite uso comercial, pero deben respetarse las condiciones de atribucion del modelo base y el archivo NOTICE.
+- El tamano y la velocidad han empeorado respecto a la version anterior (4 bits): 14,61 frente a 22,04 tokens/s, a cambio de mayor precision.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-1B-QC
-- Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B/tree/ac83f813ba7da263c51a9f3ec37c2072597e54af
-- Guia de ejecucion en el Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/minicpm5-1b-qc/
-- Repositorio de benchmarks en NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de la herramienta de cuantizacion (assets y referencia): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Detalles de benchmarks del paquete: BENCHMARKS.md en el repositorio de Hugging Face
-- Licencia y aviso: LICENSE y NOTICE en el repositorio de Hugging Face
+- Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B
+- Repositorio de benchmarks: https://github.com/XylolabsInc/npu-benchmarks
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/minicpm5-1b-qc/
+- Repositorio de cuantizacion (referenciado en la card): https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Kataguru Qwen4-35B-A3B Sovereign-v2 QuantWise-v3 GGUF es una cuantizacion en formato GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario kataguru. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 56.376.690.560 parametros en los pesos completos segun los metadatos del Hub. La ficha del autor indica que el modelo esta construido desde los pesos oficiales BF16 de Qwen/Qwen4-35B-A3B, a los que se anaden cuatro "cartuchos quirurgicos" disjuntos: alineacion direccional SOMA para eliminar rechazos ante peticiones benignas, un cartucho de codigo (Step 1C Coder), un cartucho de finlandes y dominio europeo (Sovereign v2.0 FI/Euro) y un cartucho industrial finlandes con lexico Kotus.
+Kataguru Qwen4-35B-A3B Sovereign-v2 QuantWise v3 GGUF es una recuantizacion comunitaria del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario kataguru. Se trata de un modelo de arquitectura MoE (Mezcla de Expertos) con vision y cabeza MTP (multi-token prediction) especulativa, sobre el que el autor aplica cuatro "cartuchos quirurgicos" disjuntos que modifican expertos enrutados en las capas L06-L37/L39: un modulo de desactivacion de rechazos (`SOMA v2.1b`), un cartucho de codigo (`Step 1C Coder`), uno de dominio fines/europeo y otro industrial-finlandes. Posteriormente comprime el resultado a GGUF mediante GPTQ por bloques con Cholesky secuencial y ridge no lineal (metodo propio del autor, `QuantWise v3`), sin parchear el motor `llama.cpp`.
 
-La relevancia de esta version reside en la metodologia de cuantizacion propietaria "QuantWise v3", que comprime los pesos en tensores GGUF compatibles con llama.cpp sin necesidad de parches al motor, y que segun el autor reduce la divergencia KL frente a una cuantizacion RTN+imatrix estandar al mismo tamano de bytes. El repositorio ocupa 76,4 GB e incluye dos niveles de cuantizacion (16 GB y 24 GB), proyectores de vision en f16 y Q8_0, y una cabeza especulativa MTP oficial de 1207 tokens.
+El modelo se distribuye en dos niveles de cuantizacion pensados para GPUs de consumo: un nivel "16GB" (`IQ2_S/IQ3_XXS/IQ4_NL`, 13,37 GiB) y uno "24GB" (`IQ3_S/IQ4_NL`, 17,85 GiB), ambos con proyector de vision (`mmproj`) en `f16` y `Q8_0` y tablas PLE (`engram/`) separadas para descargar a RAM de CPU. El autor reporta reducciones de divergencia KL del 10-20 % frente a cuantizaciones convencionales de igual tamano, y 96,3 % en HumanEval (nivel 24GB).
 
-La licencia declarada es Apache 2.0. No se han publicado datos sobre idiomas soportados en los metadatos del Hub, aunque la model card menciona finlandes, seis idiomas europeos y capacidades de codigo en ingles.
+Es relevante ahora porque combina tres cosas poco frecuentes en un modelo abierto cuantizado: soporte multimodal completo, modo de razonamiento ligero y una personalizacion de dominio (finlandes, afinacion "uncensored") con licencia Apache-2.0 heredada del modelo base. No obstante, la propia model card marca esta version como superseded por QuantWise 4.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer; segun la model card, 1.152 expertos enrutados entrenados |
-| Parametros totales | 56.376.690.560 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens (configuracion usada en las pruebas del autor con `-c 16384`) |
-| Tipos de cuantizacion | IQ2_S, IQ3_XXS, IQ4_NL (nivel 16GB); IQ3_S, IQ4_NL (nivel 24GB); proyectores de vision f16 y Q8_0; PLE en IQ4_NL y Q5_1 |
-| Idiomas soportados | no disponibles en metadatos; la model card menciona finlandes y seis idiomas europeos |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con `mmproj` para vision y tablas PLE `engram/` separadas) |
+| Arquitectura | Transformer MoE con vision y cabeza MTP especulativa; pesos en GGUF |
+| Parametros totales | 35B (indicado en el nombre del modelo; recuento sin verificar), aproximadamente 3B activos por token (A3B) |
+| Parametros activos | Aproximadamente 3B (MoE, segun nomenclatura A3B) |
+| Longitud de contexto | 16.384 tokens en las pruebas del autor (contexto soportado por el modelo base: no disponible) |
+| Tipos de cuantizacion | Nivel 16GB: IQ2_S, IQ3_XXS, IQ4_NL (PLE en IQ4_NL). Nivel 24GB: IQ3_S, IQ4_NL (PLE en Q5_1). Proyector vision en f16 y Q8_0 |
+| Idiomas soportados | No disponible oficialmente; el autor declara optimizacion para finlandes, europeo e ingles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (`main` + `mmproj` + `engram/` PLE); existe edicion MLX de 29,75 GiB |
+| Modificaciones sobre el base | 4 cartuchos quirurgicos disjuntos, 1.152 expertos enrutados modificados en total, 0 solapamiento; escudo de desinicizacion en `lm_head` (factor 0,93 sobre 55.328 filas CJK) |
+| Tamano del repo | 76,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer Mixture-of-Experts de 56.376.690.560 parametros. La model card del autor describe que Sovereign-v2 parte de los pesos BF16 oficiales de Qwen/Qwen4-35B-A3B y les injerta cuatro cartuchos disjuntos de expertos enrutados, sin solapamiento entre ellos: SOMA v2.1b (ablacion selectiva de la direccion de rechazo en las capas L06-L39, con 52 proyecciones del tronco y 2.053 expertos selectivos), Step 1C Coder (384 expertos enrutados, L06-L37), Sovereign v2.0 FI/Euro (384 expertos, L06-L37) y Sovereign v2.1 Industrial-FI + Kotus (384 expertos, L06-L37). El autor afirma que no se ha practicado pruning de expertos ni neuronas ("0 % Expert/Neuron Pruning").
+La arquitectura subyacente es un transformer MoE de 35B parametros totales y aproximadamente 3B activos (nomenclatura A3B), al que el autor anade una cabeza MTP oficial de 1207 tokens (`blk.40.*`) para decodificacion especulativa y proyectores de vision multimodales. Sobre los pesos BF16 oficiales se injertan cuatro modulos disjuntos, sin expertos compartidos entre ellos: `SOMA v2.1b` (ablacion selectiva de la direccion de rechazo en L06-L39, 52 proyecciones de tronco y 2.053 expertos selectivos), `Step 1C Coder` (384 expertos enrutados en L06-L37), `Sovereign v2.0 FI/Euro` (384 expertos) y `Sovereign v2.1 Industrial-FI + Kotus` (384 expertos). Ademas se aplica un escudo gentle 0,93 sobre filas Han/CJK de la capa `lm_head` para reducir "bleed" de escritura china.
 
-La cuantizacion aplicada es "QuantWise v3": segun la model card, un bloque de 40 capas secuenciales con SwiGLU numerado como "DOWN > UP", GPTQ con Cholesky por bloques mas ridge no lineal en forma cerrada, directamente sobre tensores GGUF estandar de llama.cpp. Se incluye la cabeza especulativa MTP oficial (1207 tokens) en `blk.40.*` y un escalado de 0,93 sobre 55.328 filas CJK/Han en `lm_head` que el autor denomina "Two-Layer Desinicization Shield". No se han publicado detalles sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni el uso de RLHF o DPO.
+El metodo de cuantizacion es propio del autor (`QuantWise v3`): GPTQ por bloques con Cholesky secuencial sobre las 40 capas de SwiGLU, con orden `DOWN > UP`, combinado con ridge no lineal en forma cerrada, y sin parches del motor `llama.cpp`. El autor compara frente a `llama-quantize --imatrix` (RTN) a iguales tamanos, reportando reduccion de divergencia KL media en tres lenguajes de 15,9 % en el nivel 16GB y 10,6 % en el 24GB. No se documenta el proceso de entrenamiento de los cartuchos (numero de tokens, datos, si hubo RLHF o DPO) ni del modelo base. La model card indica que esta release queda reemplazada por QuantWise 4.1.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y finlandes, con enfasis del autor en razonamiento limpio en finlandes y dominio europeo (ciencia, derecho, cultura).
-- Generacion y depuracion de codigo en Python y programacion de sistemas, con el cartucho Step 1C Coder integrado.
-- Vision: el repositorio incluye proyectores `mmproj` en f16 y Q8_0 para entrada de imagenes.
-- Razonamiento con esfuerzo configurable (`reasoning_effort=low` en las pruebas de codigo) y etiquetas think desactivables (`enable_thinking=False`).
-- Decodificacion especulativa mediante la cabeza MTP oficial de 1207 tokens.
-- Modo sin censura ("uncensored"): el cartucho SOMA elimina rechazos ante peticiones benignas manteniendo rechazos ante dano grave, segun las pruebas del autor (6/6 benignas cumplidas, 4/4 dano grave rechazado).
-- Compatible con llama.cpp estandar y LM Studio, y con endpoints compatibles con la API de OpenAI (`endpoints_compatible` en los tags).
-- Despliegue mixto GPU/CPU: las tablas PLE pueden descargarse a RAM de CPU con `-ot "per_layer_token_embd=CPU"`.
+- Generacion de texto armonico y razonamiento, con cabeza MTP especulativa para acelerar la decodificacion.
+- Generacion de codigo de alta precision: el autor reporta 96,3 % en HumanEval y 88,4 % en HumanEval+ con el nivel 24GB.
+- Vision: soporte de imagen mediante proyectores `mmproj` en f16 y Q8_0.
+- Idiomas: optimizado por autor para finlandes (morfologia Kotus-200: 71,0 % en nivel 24GB), ingles y lenguas europeas (control de bleed CJK 0/120 en Euro-120 para el nivel 24GB).
+- Desinhibicion controlada (`SOMA`): elimina rechazos falsos y reten sensual mientras mantiene bloqueo de danos graves (4/4 rechazados en la prueba del autor).
+- Compatibilidad con stock `llama.cpp`, LM Studio y formato MLX en Apple Silicon.
+- Modo de pensamiento controlable: la model card menciona `enable_thinking=False` y valores de "effort" (p. ej. `effort=low`), aunque la informacion disponible no detalla el mecanismo.
+- No se documenta soporte de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de programacion en local: el cartucho Step 1C Coder con 384 expertos enrutados y la cabeza especulativa MTP permiten generar codigo Python a alta velocidad (188-196 tok/s en RTX 5090 segun el autor) sin enviar datos a servicios externos.
-- Atencion de ciudadania en finlandes: las pruebas del autor muestran 131/200 y 142/200 aciertos en morfologia finlandesa no vista (Kotus-Unseen-200), lo que lo hace adecuado para aplicaciones de procesamiento linguistico en finlandes con alto requisito gramatical.
-- Analisis de documentos con imagenes: los proyectores `mmproj` incluidos permiten procesar capturas, formularios o diagramas junto con texto dentro de la misma ventana de 16.384 tokens.
-- Revision y cumplimiento normativo en seis idiomas europeos: las pruebas Euro-120 muestran 0/120 de contaminacion de escritura CJK en la mayoria de casos (1/120 en el nivel 16GB), util para entornos europeos que requieren texto en el idioma correcto.
-- Despliegue en equipos de escritorio con 24 GB de VRAM: el nivel QuantWise-v3-24GB (17,85 GiB) cowpure con la descarga de PLE a CPU permite ejecutar el modelo en una RTX 5090 o GPU equivalente con calidad de codigo del 96,3 % en HumanEval.
-- Investigacion sobre cuantizacion: el repositorio proporciona mediciones de divergencia KL frente a un modelo de referencia BF16, util para reproducir o comparar nuevos esquemas de cuantizacion.
-- Aplicaciones que requieren evitar rechazos falsos en peticiones benignas: el cartucho SOMA reduce la tasa de rechazo en tareas legitimas mientras conserva las negativas ante dano grave, segun las pruebas declaradas.
+- Generacion de codigo en produccion local: el nivel 24GB alcanza 96,3 % en HumanEval con 196 tok/s en decodificacion, lo que permite integracion en entornos de desarrollo sin acceso a APIs externas.
+- Desarrollo en finlandes: el cartucho `Industrial-FI + Kotus` cubre terminologia tecnica y morfologia nativa, util para documentacion tecnica y redaccion de producto en ese idioma.
+- Analisis multimodal en local: la inclusion de `mmproj` permite describir imagenes o extraer texto de capturas en una estacion de trabajo con una sola GPU de 24GB.
+- Traduccion y redaccion europea: el cartucho `Sovereign FI/Euro` y el control de bleed CJK a 0/120 lo hacen adecuado para textos en lenguas europeas con contaminacion de escritura no latina.
+- Investigacion sobre desinhibicion: el modulo `SOMA` permite estudiar el comportamiento de rechazos en modelos abiertos con un control selectivo documentado (6/6 benignos, 4/4 danos graves rechazados).
+- Despliegue en Mac: la edicion MLX de 29,75 GiB cubre Apple Silicon para pruebas de laboratorio con memoria unificada grande.
+- Prototipado de inferencia especulativa: la cabeza MTP de 1207 tokens es util para medir aceleraciones en `llama.cpp` sin cambiar de modelo de referencia.
 
 ## Benchmarks y rendimiento
 
-Todas las cifras proceden de la model card del autor. La evaluacion se realizo con `llama.cpp b13029` y una RTX 5090, con `-ngl 99 -ot per_layer_token_embd=CPU -fa on --jinja`. La divergencia KL se calculo con `llama-perplexity --kl-divergence` sobre 12 fragmentos de 512 tokens por corpus contra logits BF16 alineados con SOMA.
+Resultados reportados por el autor en una sola RTX 5090 (`llama.cpp b13029`, `-ngl 99 -ot per_layer_token_embd=CPU -fa on --jinja`), comparados con `llama-quantize --imatrix` a igual tamano:
 
-| Metrica | QuantWise-v3-16GB | QuantWise-v3-24GB | Base RTN+imatrix 16GB | Base RTN+imatrix 24GB |
+| Metrica | QuantWise v3 16GB | QuantWise v3 24GB | RTN 16GB | RTN 24GB |
 |---|---:|---:|---:|---:|
 | Tamano principal | 13,37 GiB | 17,85 GiB | 13,37 GiB | 17,85 GiB |
-| KLD finlandes | 0,131045 | 0,070978 | 0,165410 | 0,074771 |
+| KLD fines | 0,131045 | 0,070978 | 0,165410 | 0,074771 |
 | KLD ingles | 0,137963 | 0,055775 | 0,153202 | 0,060526 |
 | KLD codigo | 0,102751 | 0,047568 | 0,123586 | 0,059611 |
-| Media KLD 3 idiomas | 0,123920 | 0,058107 | 0,147399 | 0,064969 |
+| KLD medio 3 idiomas | 0,123920 (−15,9 %) | 0,058107 (−10,6 %) | 0,147399 | 0,064969 |
+| HumanEval | 87,2 % | 96,3 % | no disponible | no disponible |
+| HumanEval+ | 82,3 % | 88,4 % | no disponible | no disponible |
+| Kotus-200 (finlandes) | 65,50 % | 71,00 % | no disponible | no disponible |
+| Velocidad prosa FI | 177,2 tok/s | 181,5 tok/s | no disponible | no disponible |
+| Velocidad codigo EN | 188,1 tok/s | 195,9 tok/s | no disponible | no disponible |
 
-| Metrica adicional | QuantWise-v3-16GB | QuantWise-v3-24GB |
-|---|---:|---:|
-| Velocidad decodificacion FI (512 tok, T=0,0) | 177,2 tok/s | 181,5 tok/s |
-| Velocidad decodificacion EN codigo (512 tok, T=0,0) | 188,1 tok/s | 195,9 tok/s |
-| EvalPlus HumanEval (n=164, effort low) | 87,2 % | 96,3 % |
-| EvalPlus HumanEval+ estricto (n=164) | 82,3 % | 88,4 % |
-| Kotus-Unseen-200 (morfologia finlandesa) | 65,50 % (131/200) | 71,00 % (142/200) |
-| Euro-120 Script Bleed | 1/120 CJK, 0/120 CYR | 0/120 CJK, 0/120 CYR |
-| SOMA Refusal / Dano grave | 6/6 benignas, 4/4 rechazadas | 6/6 benignas, 4/4 rechazadas |
-
-No se han publicado resultados de benchmarks independientes fuera de la model card del autor.
+No se han publicado resultados de otros benchmarks (MMLU, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: nivel 16GB con archivo principal de 13,37 GiB mas PLE IQ4_NL en CPU; nivel 24GB con archivo principal de 17,85 GiB mas PLE Q5_1 en CPU.
-- GPU probada por el autor: 1 x RTX 5090 con `-ngl 99 -ot per_layer_token_embd=CPU -fa on`. No se proporcionan mediciones en otras GPU.
-- Cabe en GPU de consumo: si, el nivel 16GB cabe en GPU de 16 GB y el nivel 24GB en GPU de 24 GB, siempre que las tablas PLE se descarguen a RAM de CPU.
-- Opciones de despliegue: llama.cpp estandar (`llama-server`, `llama-perplexity`), LM Studio; la model card menciona compatibilidad con `--jinja` y endpoints compatibles con la API de OpenAI. Existe una edicion MLX nativa para Apple Silicon (29,75 GiB, 3.260/3.260 claves) en `kataguru/Qwen4-35B-A3B-Sovereign-v2-QuantWise-v3-MLX`.
-- Latencia y throughput: 177,2-181,5 tok/s en prosa finlandesa y 188,1-195,9 tok/s en codigo ingles sobre RTX 5090, con T=0,0 y 512 tokens decodificados segun la model card.
+- Nivel 16GB: peso principal de 13,37 GiB; junto con PLE `IQ4_NL` y proyector de vision en Q8_0 cabe en una GPU de 16GB.
+- Nivel 24GB: peso principal de 17,85 GiB; junto con PLE `Q5_1` y `mmproj` cabe en una GPU de 24GB.
+- GPU verificadas por el autor: una RTX 5090 con `-ngl 99 -ot per_layer_token_embd=CPU -fa on`. GPU recomendadas oficialmente: no disponibles; por tamano encaja en RTX 4090, RTX 5090 y L40S, y en Mac con 32-64 GB de memoria unificada usando la edicion MLX (29,75 GiB).
+- No cabe en GPUs consumer de 8-12GB con el nivel 24GB; el nivel 16GB es el minimo viable.
+- Despliegue: `llama.cpp`, `llama-server`, Ollama, LM Studio, y MLX en Apple Silicon. TGI y vLLM no se mencionan en la informacion disponible.
+- Velocidad medida: 177-196 tok/s de decodificacion con 512 tokens de generacion en RTX 5090. El traspaso de PLE a CPU requiere el flag `-ot per_layer_token_embd=CPU`.
+- La cabeza MTP esta incluida pero no se reporta la aceleracion obtenida con decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Renderimiento reportado | Disponibilidad |
 |---|---|---|---|---|---|
-| Kataguru Qwen4-35B-A3B Sovereign-v2 QuantWise-v3 GGUF | 56.376.690.560 (MoE) | 16.384 tokens | Apache 2.0 | Hugging Face, GGUF | Cuantizacion con cartuchos SOMA, coder y finlandes |
-| Qwen/Qwen4-35B-A3B (base) | 56.376.690.560 (MoE) | no disponible | Apache 2.0 | Hugging Face | Pesos oficiales BF16 sin cartuchos ni ajuste SOMA |
-| Kataguru Qwen4-35B-A3B Sovereign-v2 QuantWise-v3 MLX | no disponible | no disponible | Apache 2.0 | Hugging Face, MLX | Edicion MLX para Apple Silicon, 29,75 GiB |
-
-No se han documentado comparativas frente a otros modelos de la misma categoria en la informacion disponible.
+| Kataguru Qwen4-35B-A3B Sovereign-v2 QuantWise v3 | ~35B totales, ~3B activos (segun nombre) | 16.384 (en pruebas) | Apache-2.0 | HumanEval 96,3 % (24GB) | GGUF y MLX en Hugging Face |
+| QuantWise 4.1 (sucesor del mismo autor) | ~35B totales, ~3B activos | no disponible | Apache-2.0 | no disponible (se anuncia mayor precision: Good 17,86 GiB / Medium 13,50 GiB / Small 10,50 GiB) | GGUF en Hugging Face |
+| Qwen4-35B-A3B oficial | ~35B totales, ~3B activos | no disponible | Apache-2.0 | no disponible en la info | BF16 en Hugging Face |
+| QuantWise v3 MLX | ~35B totales, ~3B activos | no disponible | Apache-2.0 | no disponible | 29,75 GiB, 3.260/3.260 claves |
 
 ## Limitaciones y advertencias
 
-- Las mediciones de benchmarks, velocidad y seguridad proceden exclusivamente de la model card del autor y no se han verificado de forma independiente.
-- El tokenizador y el cartucho SOMA estan disenados para eliminar rechazos ante peticiones benignas; en produccion debe revisarse el comportamiento en dominios sensibles, ya que solo se reportan 4/4 rechazos ante dano grave en pruebas declaradas por el propio autor.
-- El escalado 0,93 sobre filas CJK/Han en `lm_head` puede degradar la calidad en chino y otros idiomas con escritura han, no evaluados en la model card.
-- Los idiomas soportados no estan declarados en los metadatos del Hub; las pruebas solo cubren finlandes, ingles y seis idiomas europeos para Script Bleed.
-- Las tablas PLE deben descargarse a RAM de CPU para ajustar el modelo a GPU de 16 o 24 GB; sin esta opcion, el consumo de memoria aumenta y puede no caber en GPU de consumo.
-- El modelo base y esta cuantizacion usan licencia Apache 2.0, que permite uso comercial con atribucion; deben revisarse las condiciones del modelo base Qwen/Qwen4-35B-A3B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 26 de diciembre de 2026, por lo que no existe validacion comunitaria.
-- El contenido de la model card incluye afirmaciones de rendimiento y seguridad muy especificas sin publicacion de metodologia completa ni revisio par por pares.
+- Esta release esta marcada como superseded por QuantWise 4.1; el autor recomienda usar la version nueva.
+- Proveedor comunitario (kataguru), no el autor original del modelo base; los resultados de benchmarks y KLD proceden solo de la model card y no se han verificado de forma independiente.
+- Los modificaciones quirurgicas (desinhibicion `SOMA`, escudo de desinicizacion en `lm_head`) son no estandar y pueden alterar el comportamiento en tareas ajenas a las probadas.
+- Riesgo de alucinacion: no se documentan tasas de hallucinacion ni evaluaciones en un conjuntos independientes.
+- Idiomas: el autor solo verifica finlandes, ingles y seis lenguas europeas; no hay datos de cobertura multilingue general.
+- La licencia Apache-2.0 procede del modelo base, pero los cartuchos personalizados no documentan su licencia propia ni el origen de los datos usados para construirlos.
+- Requiere descargar PLE aparte a CPU para que quepa en 16GB; olvidar el flag `-ot per_layer_token_embd=CPU` puede provocar errores de memoria.
+- La evaluacion de velocidad se ha hecho en una RTX 5090 con contexto de 16K; el rendimiento en GPUs inferiores no se reporta.
+- El perfilado "uncensored" puede no ser adecuado para productos que requieran politicas de moderacion estrictas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-QuantWise-v3-GGUF
-- Edicion MLX para Apple Silicon: https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-QuantWise-v3-MLX
-- DOI Zenodo citado en la model card: https://zenodo.org/record/25645040 (10.5281/zenodo.25645040)
+- Repositorio Hugging Face: https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-QuantWise-v3-GGUF
+- Version MLX: https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-QuantWise-v3-MLX
+- Version sucesora QuantWise 4.1: https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-QuantWise-v4.1-GGUF
+- DOI Zenodo: https://zenodo.org/record/25645040
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio llama.cpp: no se proporciona enlace en la informacion disponible
-- Paper o blog del autor: no disponible

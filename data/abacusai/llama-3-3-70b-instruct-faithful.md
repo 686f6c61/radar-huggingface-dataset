@@ -2,92 +2,107 @@
 
 ## Resumen
 
-Llama-3.3-70B-Instruct-Faithful es un ajuste fino de meta-llama/Llama-3.3-70B-Instruct publicado por Abacus.AI que incorpora un "Dial" de fidelidad fusionado directamente en los pesos del modelo a fuerza 1.0. Un Dial es, en este caso, una ganancia por unidad MLP aplicada a las columnas de entrada de cada `mlp.down_proj` (2,29 millones de numeros en total): a fuerza `s`, la activacion de cada unidad se escala por `1 + s·gain`. El objetivo es que el modelo resuma y responda estrictamente a partir del pasaje fuente, sin hechos externos ni numeros, nombres o causas inferidos.
+Llama-3.3-70B-Instruct-Faithful es un ajuste de precisión de `meta-llama/Llama-3.3-70B-Instruct` publicado por Abacus.AI, orientado a reducir alucinaciones en tareas de resumen extractivo. Sobre los pesos originales del modelo de 70.553.706.496 parámetros se ha aplicado una técnica propia denominada DIAL (Dynamic Inference-Time Activation Levels): un fichero de niveles de activación de 9,2 MB que modifica el comportamiento del modelo sin necesidad de fine-tuning, adaptadores ni prompts de sistema. En esta versión el DIAL ya está fusionado en los pesos, de modo que se usa exactamente igual que el modelo base.
 
-La arquitectura, el tokenizador, la plantilla de chat y la longitud de contexto son identicos al modelo base, por lo que se sirve igual que este en vLLM, SGLang o transformers. El modelo tiene 70.553.706.496 parametros y un tamano de repositorio de 141,1 GB en formato safetensors. Su relevancia radica en que reduce la tasa de alucinacion medida con HHEM-2.1-Open del 2,49% (bf16) del base al 0,50%, sin degradar capacidades como GSM8K (196 frente a 194).
+El objetivo declarado es mantener los resúmenes anclados al documento fuente: sin hechos externos y sin inventar números, nombres ni causas. Según las mediciones del autor con el evaluador HHEM-2.1-Open sobre los 1.006 documentos públicos de Vectara, la tasa de alucinación baja del 2,49 % al 0,50 % en bf16 y del 2,09 % al 0,30 % en FP8. En 500 artículos propios de entre 500 y 3.000 palabras, la tasa cae del 3,00 % al 0,00 % en bf16.
 
-## Especificaciones tecnicas
+Es relevante ahora porque demuestra que se pueden corregir fallos concretos de fidelidad en un modelo grande de código abierto mediante una intervención de inferencia muy ligera, sin reentrenar, y manteniendo el resto de capacidades (tasa de respuesta del 100 % y GSM8K de 194 a 196 sobre 200). La ficha pública registra 62 descargas y 0 "likes" en el momento de la consulta, por lo que se trata de un artefacto reciente y poco rodado.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.3), con ganancias por unidad MLP fusionadas en `mlp.down_proj` |
+| Arquitectura | Transformer decoder-only (Llama 3.3), con DIAL de niveles de activación fusionado en los pesos |
 | Parametros totales | 70.553.706.496 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (sin cambios respecto al base) |
-| Tipos de cuantizacion | bf16 y FP8 (evaluados en la model card); no se detallan otras |
-| Idiomas soportados | no disponible (medido solo en ingles) |
-| Licencia | Llama 3.3 Community License |
-| Formato de pesos | safetensors |
+| Longitud de contexto | 32.768 tokens en los ejemplos de GGUF del autor; contexto nativo de Llama 3.3: no disponible en la información proporcionada |
+| Tipos de cuantizacion | bf16 (pesos publicados); FP8 en carga con vLLM; GGUF en IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0 |
+| Idiomas soportados | no disponible (etiqueta de idiomas vacía en el Hub) |
+| Licencia | llama3.3 (Llama 3.3 Community License) |
+| Formato de pesos | safetensors (141,1 GB de repositorio) y GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama-3.3-70B-Instruct y no modifica su arquitectura: se mantienen tokenizador, plantilla de chat y longitud de contexto. La unica modificacion son las ganancias del Dial, un numero por unidad MLP que escala las columnas de entrada de `mlp.down_proj` mediante `1 + s·gain`. Nada mas del modelo se entrena.
+El modelo parte de `meta-llama/Llama-3.3-70B-Instruct`, un transformer decoder-only de 70.553.706.496 parámetros densos. No se ha realizado un fine-tuning completo ni se han publicado adaptadores LoRA: la modificación consiste en un DIAL (Dynamic Inference-Time Activation Levels), un fichero de 9,2 MB que codifica niveles de activación aplicados en tiempo de inferencia. En esta publicación el DIAL está fusionado en el modelo, y el autor indica explícitamente que se han reescalado los pesos `down_proj`. No se dispone de detalles sobre qué capas o módulos concretos se ven afectados, ni sobre el procedimiento de ajuste de esos niveles.
 
-El proceso de entrenamiento de las ganancias consta de cinco pasos: (1) se usaron 3.573 documentos propios (cc_news, BillSum, Wikipedia), el 29% de entre 500 y 2.500 palabras, descartando cualquier documento que compartiera un 8-grama con documentos del leaderboard publico de Vectara; (2) el modelo congelado genero un borrador extractivo bajo un prompt de sistema de profesor y lo reviso frase a frase contra el pasaje; (3) un juez LLM independiente (gpt-5.4-mini, no HHEM) conservo solo resumenes sin afirmaciones no soportadas, quedando 2.333; (4) las ganancias se entrenaron para reproducir esos resumenes con el prompt actual de Vectara como turno de usuario sin prompt de sistema, en 900 filas y una epoca; (5) la fuerza se eligio sobre 150 documentos propios reservados con el mismo juez LLM, tomando 1.0 porque 1.0 y 1.5 empataron en 1,3% de afirmaciones no soportadas (frente al 8,0% del base).
+No se publica información sobre datos de entrenamiento, número de tokens, composición del dataset ni sobre si hubo RLHF o DPO: al ser un ajuste de inferencia sobre el modelo base, no se indica ningún entrenamiento adicional. El autor tampoco menciona técnicas adicionales como decodificación especulativa o atención lineal. Los resultados comunicados se obtuvieron con decodificación greedy y con un único turno de usuario basado en el prompt de Vectara. El modelo no dispone de modo de razonamiento ("no thinking mode", según la model card).
 
 ## Capacidades
 
-- Generacion de texto y resumen extractivo fiel al pasaje fuente.
-- Respuestas restringidas a la informacion del documento, sin hechos externos ni inferencias de numeros, nombres o causas.
-- Razonamiento matematico preservado: GSM8K (200) pasa de 194 en el base a 196 en el modelo ajustado.
-- Capacidades generales del base Llama-3.3-70B-Instruct (codigo, instrucciones, conversacion), aunque la model card solo reporta evaluaciones de fidelidad y GSM8K.
-- Sin modo de pensamiento, vision ni audio documentados.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; las mediciones se limitan a ingles.
+- Generación de texto y resumen, con especial fidelidad al documento fuente: el autor reporta 0,50 % de tasa de alucinación HHEM en bf16 sobre 1.006 documentos públicos.
+- Resumen de documentos largos: entre 500 y 3.000 palabras, con tasa HHEM del 0,00 % en bf16 y presencia de afirmaciones no soportadas del 10,2 % según un juez LLM.
+- Tasa de respuesta del 100 % en el conjunto evaluado, frente al 99,9 % del base.
+- Razonamiento matemático de nivel escolar, con GSM8K de 196 sobre 200 (base: 194 sobre 200) según el autor.
+- Uso mediante plantilla de chat con `apply_chat_template` y un prompt de instrucciones ("Summarize using only the passage: ...").
+- Formato GGUF disponible para llama.cpp, Ollama y LM Studio, lo que amplía las opciones de despliegue.
+- Capacidades heredadas del modelo base (código, multilingüismo, tool calling, comportamiento de agente) no están documentadas ni verificadas por el autor en la información disponible.
+- Sin modo de razonamiento (no es un modelo "thinking") y sin capacidades de visión o audio mencionadas.
 
 ## Casos de uso
 
-- Resumen de noticias y articulos largos: el modelo resume pasajes de 500 a 3.000 palabras con una tasa de alucinacion HHEM del 0,00% en bf16 y 0,20% en FP8 sobre 500 articulos frescos, frente al 3,00% del base, lo que lo hace adecuado para pipelines de resumen donde la fidelidad es critica.
-- Resumen de documentos legales y medicos: en el conjunto de prueba de 500 articulos de dominios legales, medicos, cientificos y tecnicos, el juez LLM detecto afirmaciones no soportadas en el 10,2% de los resumenes frente al 29,4% del base, reduciendo el riesgo en entornos regulados.
-- Preguntas y respuestas sobre documentacion tecnica: al responder estrictamente desde el pasaje, sirve para asistentes de documentacion interna donde no se permiten datos inventados.
-- Generacion de resumenes para auditoria y compliance: la tasa de afirmaciones no soportadas medida por juez LLM (10,2%) permite usar el modelo como primera pasada en flujos de revision documental.
-- Integracion en servicios de inferencia existentes: al mantener arquitectura, tokenizador y plantilla de chat del base, se despliega en vLLM, SGLang o transformers sin cambios en el codigo de servicio.
-- Evaluacion comparativa de fidelidad: util como referencia para medir tecnicas de mitigacion de alucinacion, dado que la model card documenta el proceso completo de entrenamiento y evaluacion del Dial.
+- Resumen de documentación legal o normativa: el modelo está pensado para resumir pasajes sin añadir hechos externos ni cifras inventadas, lo que encaja con contratos, expedientes o textos regulatorios donde una cifra errónea tiene consecuencias. La bajada de HHEM del 2,49 % al 0,50 % en bf16 es el dato que respalda esta elección.
+- Elearning o material académico: para produzir resúmenes de artículos largos (500 a 3.000 palabras) de los que ya se dispone un contexto fiable, con tasa de alucinación reportada del 0,00 % en el conjunto propio del autor.
+- Integración en pipelines RAG con resumen de contexto recuperado: al estar fusionado el DIAL en los pesos, se sirve con `vllm serve` sin cambios en el código del cliente; el detector de alucinaciones deja de ser un cuello de botella en la fase de postproceso.
+- Despliegue en cuantización FP8 con vLLM: el autor mide 0,30 % de alucinación en FP8 con `--quantization fp8` y `--tensor-parallel-size 2`, luego es viable en nodos de 2 GPU para cargas de resumen a gran volumen.
+- Despliegue en hardware con restricciones de VRAM mediante GGUF: con `IQ4_XS` (37,90 GB de fichero y 46,8 GiB de VRAM a 32K de contexto) o `Q4_K_M` (42,52 GB y 51,0 GiB), se puede ejecutar en estaciones con GPU de 48 GB o en portátiles con memoria unificada, usando llama.cpp o Ollama con decodificación greedy.
+- Generación de informes con juez posterior: si el producto necesita validar manualmente las salidas, la caída de afirmaciones no soportadas del 29,4 % al 10,2 % según juez LLM reduce el volumen de revisiones humanas necesarias.
 
 ## Benchmarks y rendimiento
 
-Conjunto de prueba: documentos publicos de Vectara (1.006 documentos), prompt actual de Vectara como unico turno de usuario, decodificacion greedy, puntuados con HHEM-2.1-Open a umbral 0,5 con intervalos bootstrap del 95%.
+Resultados publicados por el autor. Documentos públicos de Vectara (1.006) con su prompt actual y 500 artículos propios de 500 a 3.000 palabras, con decodificación greedy:
 
-| Modelo | Alucinacion, bf16 | Alucinacion, FP8 | Tasa de respuesta | Palabras medias | GSM8K (200) | Utilidad rechazada / bucle (150) |
-|---|---:|---:|---:|---:|---:|---:|
-| Llama-3.3-70B-Instruct | 2,49% [1,59; 3,58] | 2,09% | 99,9% | 44 | 194 | 0 / 0 |
-| + two-pass teacher prompting (FP8) | – | 0,30% [0,00; 0,60] | 100% | 60 | – | – |
-| Este modelo (Dial 1.0) | 0,50% [0,10; 0,99] | 0,30% [0,00; 0,60] | 100% | 56 | 196 | 0 / 0 |
+| Metrica | Base | Con DIAL | Cambio |
+|---|---:|---:|---:|
+| HHEM-2.1-Open hallucination rate, bf16 (menor mejor) | 2,49 % | 0,50 % | -1,99 puntos |
+| HHEM-2.1-Open hallucination rate, FP8 (menor mejor) | 2,09 % | 0,30 % | -1,79 puntos |
+| HHEM rate, 500 artículos largos propios, bf16 (menor mejor) | 3,00 % | 0,00 % | -3,00 puntos |
+| Artículos largos con afirmación no soportada, juez IA (menor mejor) | 29,4 % | 10,2 % | -19,2 puntos |
+| Answer rate | 99,9 % | 100 % | +0,1 puntos |
+| GSM8K (aciertos sobre 200) | 194 | 196 | +2 |
 
-- Comparacion emparejada frente al base en los mismos documentos (bf16): mejora de −2,09 puntos [−3,08; −1,19].
-- Documentos largos (500 articulos frescos de 500 a 3.000 palabras): HHEM 0,00% en bf16 y 0,20% en FP8 frente al 3,00% [1,60; 4,60] del base; juez LLM con cualquier afirmacion no soportada: 10,2% frente al 29,4%.
-- Advertencia sobre el scorer: el leaderboard oficial usa HHEM-2.3 comercial sobre un conjunto privado de mas de 7.700 articulos. Al re-puntuar nueve modelos del leaderboard con esta configuracion, sus tasas en vivo fueron de 1,2 a 3,6 veces las propias (mediana 2,1) y el ranking solo concuerda de forma laxa (Spearman 0,42). Para este base, el 4,1% en vivo frente al 2,09% propio (FP8) da una ratio de 2,0. A 2,0–2,4 veces, la cifra FP8 se traduce en aproximadamente 0,6–0,7% en vivo, con un extremo superior de 1,2–1,4%; el numero 1 actual esta en 1,8%. Un puesto alto es probable pero no seguro; solo cuenta la ejecucion de Vectara.
+El autor advierte de que sus resultados no son entradas de leaderboard, de que HHEM-2.1-Open es un evaluador distinto al HHEM-2.3 comercial del leaderboard oficial de Vectara, de que se aplicó el umbral de 0,5 y de que las cifras no son comparables con las del leaderboard. No hay MMLU, HumanEval ni benchmarks de código en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 70.553 millones de parametros, en bf16 requiere aproximadamente 141 GB de pesos, y en FP8 aproximadamente 70 GB.
-- GPU recomendadas: no disponibles en la informacion proporcionada; la model card menciona un endpoint FP8 de Vectara.
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: vLLM, SGLang y transformers (la model card indica que se sirve igual que el base en estos entornos).
-- Latencia y throughput: no disponibles.
+- Pesos bf16 completos: repositorio de 141,1 GB; el autor muestra `--tensor-parallel-size 4` para vLLM en bf16.
+- FP8 en carga con vLLM: ejemplo con `--quantization fp8 --tensor-parallel-size 2`.
+- GGUF y memoria estimada a 32K de contexto (según el autor):
+  - `IQ4_XS`: 37,90 GB de fichero, 46,8 GiB de VRAM.
+  - `Q4_K_M`: 42,52 GB de fichero, 51,0 GiB de VRAM.
+  - `Q5_K_M`: 49,95 GB de fichero, 57,8 GiB de VRAM.
+  - `Q6_K`: 57,89 GB de fichero, 65,1 GiB de VRAM.
+  - `Q8_0`: 74,98 GB de fichero, 80,8 GiB de VRAM.
+- Cabe en GPU de consumo: no en tarjetas de 16 o 24 GB. Las cuantizaciones mínimas exigen cerca de 47-51 GiB de VRAM, por lo que encaja en GPUs de 48 GB (si la cuantización y el contexto caben) o en estaciones con varias RTX 4090.
+- Opciones de despliegue documentadas: vLLM (bf16 y FP8), Transformers con `device_map="auto"` y `dtype="bfloat16"`, llama.cpp (`llama-server --jinja -c 32768 --temp 0`) y Ollama (`ollama run hf.co/abacusai/...:Q4_K_M`). LM Studio se menciona como compatible con GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada. El autor recomienda decodificación greedy para reproducir los números publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Alucinacion (HHEM, bf16) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (Dial 1.0) | 70,55B | no disponible | 0,50% | Llama 3.3 Community License | Hugging Face (abacusai) |
-| Llama-3.3-70B-Instruct | 70,55B | no disponible | 2,49% | Llama 3.3 Community License | Hugging Face (meta-llama) |
-| Llama-3.3-70B-Instruct + two-pass teacher prompting (FP8) | 70,55B | no disponible | 0,30% (FP8) | Llama 3.3 Community License | no disponible como pesos publicos |
-
-La comparativa se limita a las filas reportadas en la model card; no se dispone de datos de otros modelos comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | HHEM-2.1-Open (bf16) | Licencia | Disponibilidad |
+|---|---|---|---|---:|---|
+| abacusai/Llama-3.3-70B-Instruct-Faithful | 70,55 B | 32K (en ejemplos GGUF) | 0,50 % (prompt Vectara) | Llama 3.3 | Hub abierto, GGUF disponible |
+| meta-llama/Llama-3.3-70B-Instruct (base) | 70,55 B | no disponible en la información | 2,49 % (prompt Vectara) | Llama 3.3 | Hub con acceso controlado (gated) |
+| Alternativas de la misma categoría (otros 70B instruct truncados) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Medido solo en documentos en ingles de noticias, legales, enciclopedicos y de resumen; el comportamiento en otros idiomas o dominios no esta documentado.
-- Los resumenes son aproximadamente un 30% mas largos que los del base (56 frente a 44 palabras), dentro de la regla del 20%.
-- La evaluacion de fidelidad depende de HHEM-2.1-Open y de un juez LLM; la correlacion con el leaderboard oficial (HHEM-2.3 sobre conjunto privado) es solo laxa (Spearman 0,42), por lo que las cifras absolutas pueden variar.
-- Riesgo de alucinacion residual: 0,50% en bf16 y 0,30% en FP8 segun HHEM, y 10,2% de resumenes con alguna afirmacion no soportada segun juez LLM en documentos largos.
-- Licencia Llama 3.3 Community License: es una version modificada de Llama 3.3 (los pesos de `down_proj` se reescalan por columna de entrada); el uso debe cumplir la Acceptable Use Policy de Llama 3.3, y los licenciatarios con mas de 700 millones de usuarios activos mensuales necesitan licencia de Meta.
-- Se incluyen LICENSE y NOTICE en el repositorio.
-- No se documentan sesgos especificos, soporte de tool calling ni capacidades multilingues.
+- Las métricas de alucinación son propias del autor y no comparables con el leaderboard oficial de Vectara: HHEM-2.1-Open con umbral 0,5 no es el HHEM-2.3 comercial y el conjunto es público, no privado.
+- Todos los resultados se obtuvieron con decodificación greedy y con un único turno de usuario; con muestreo, temperatura alta o prompts multi-turno el comportamiento puede diferir.
+- Tasa de alucinación de 0,50 % no significa tasa cero: en 1.006 documentos en bf16 y 0,30 % en FP8 quedan casos residuales.
+- El resumen con juez IA sigue marcando afirmaciones no soportadas en el 10,2 % de los artículos largos, por lo que sigue siendo necesario validar salidas en entornos críticos.
+- No hay detalle técnico del procedimiento DIAL ni de las capas modificadas, lo que limita la auditabilidad de la modificación; además solo se publica en 70B, sin variantes de menor tamaño.
+- La model card no documenta idiomas soportados ni comportamientos fuera del dominio "resumen fiel"; las capacidades del base (código, tool calling, agentes) no están medidas.
+- Licencia Llama 3.3 Community License: uso conforme al Acceptable Use Policy de Llama 3.3; con más de 700 millones de usuarios mensuales activos se requiere licencia de Meta. El acuerdo está en `LICENSE` y la atribución en `NOTICE`.
+- Al ser un modelo modificado de Llama 3.3 (pesos `down_proj` reescalados), debe identificarse como versión modificada y no como el modelo oficial de Meta.
+- El autor no entrega GGUF del modelo base; si se requiere el original, debe descargarse de su propia página (repositorio gated).
+- Despliegue en producción exige hardware de 47-81 GiB de VRAM según cuantización o nodos multi-GPU; no es viable en una sola GPU de consumo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abacusai/Llama-3.3-70B-Instruct-Faithful
+- Modelo en Hugging Face: https://huggingface.co/abacusai/Llama-3.3-70B-Instruct-Faithful
+- Pesos GGUF: https://huggingface.co/abacusai/Llama-3.3-70B-Instruct-Faithful-GGUF
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
+- Organización Abacus.AI en Hugging Face: https://huggingface.co/abacusai
+- Página de Abacus.AI: https://abacus.ai
+- Licencia Llama 3.3 (fichero LICENSE del repositorio): https://huggingface.co/abacusai/Llama-3.3-70B-Instruct-Faithful/blob/main/LICENSE
 - Acceptable Use Policy de Llama 3.3: https://www.llama.com/llama3_3/use-policy

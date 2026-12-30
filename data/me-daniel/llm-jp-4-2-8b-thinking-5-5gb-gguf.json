@@ -5,7 +5,7 @@
   "author": "Me-Daniel",
   "url": "https://huggingface.co/Me-Daniel/llm-jp-4.2-8b-thinking-5.5GB-GGUF",
   "created_at": "2026-12-28T11:26:58.000Z",
-  "updated_at": "2026-12-28T15:46:47.000Z",
+  "updated_at": "2026-12-29T21:15:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,8 +38,8 @@
   "trending_score": 0,
   "parameters": 8590200832,
   "parameters_human": "8.59B",
-  "storage_bytes": 5502561447,
-  "storage_human": "5.5 GB",
+  "storage_bytes": 13458606801,
+  "storage_human": "13.5 GB",
   "context_length": 65536,
   "base_model": "llm-jp/llm-jp-4.2-8b-thinking",
   "formats": [
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Me-Daniel/llm-jp-4.2-8b-thinking-GGUF",
+  "renamed_at": "2026-12-30T05:04:15.210Z",
   "benchmarks": [],
   "sources": []
 }

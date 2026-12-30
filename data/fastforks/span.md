@@ -2,119 +2,134 @@
 
 ## Resumen
 
-SPAN (Small Parameter-free Attention Network) es una red neuronal convolucional ligera para superresolución de imágenes bicúbica, presentada por Wan et al. en CVPRW 2024 y ganadora de la categoría eficiente del desafío NTIRE 2024. El modelo resuelve la tarea de restaurar imágenes de baja resolución a alta resolución, con variantes de factor x2 y x4, y destaca por su reducidísimo coste computacional: alrededor de 0,4 millones de parámetros en inferencia.
+SPAN (fastforks) es un modelo de super-resolución bicúbica de imagen a imagen que implementa la arquitectura SPAN presentada por Wan et al. en CVPRW 2024, ganadora de la NTIRE 2024 en super-resolución eficiente. El modelo es una red pequeña de aproximadamente 0,4 M de parámetros en inferencia, formada por seis bloques de atención sin parámetros con convoluciones 3 x 3 re-parametrizadas y un módulo de pixel-shuffle para el aumento de escala, entrenada para optimizar PSNR.
 
-Esta ficha documenta el repositorio `fastforks/span`, que es únicamente una model card de integración: no aloja pesos, sino que describe cómo la librería fastforks descarga los pesos originales de los autores y los verifica mediante SHA-256. El modelo original está desarrollado por el equipo de Hongyuanyu y publicado bajo licencia Apache-2.0, lo que permite uso comercial.
+El repositorio Hugging Face de `fastforks/span` actúa únicamente como model card y no aloja pesos: el código de fastforks descarga los checkpoints originales de los autores y los verifica mediante SHA-256. Se distribuyen dos variantes, `span-x2@1` y `span-x4@1`, con 48 canales, ambos bajo licencia Apache-2.0 y con uso comercial permitido.
 
-Su relevancia actual radica en que ofrece una alternativa de muy baja latencia y bajo consumo de memoria para pipelines de upscaling en producción, con tiempos de inferencia de 14-15 ms por imagen de 512x512 en una GPU consumer (RTX 5060 Ti) y un pico de memoria de unos 487 MiB. No es un modelo generativo ni multimodal: es una red de restauración puramente convolucional orientada a PSNR.
+Su relevancia radica en la eficiencia: con un modelo de menos de medio millón de parámetros ofrece latencias de 5,2-5,6 ms por imagen de 512x512 mediante el backend de kernels en una RTX 5060 Ti, lo que lo hace adecuado para pipelines de restauración y escalado de imagen en producción donde el coste computacional y la memoria son críticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con seis bloques de atención sin parámetros (convoluciones 3x3 re-parametrizadas, atención = sigmoid(features) - 0.5) y upsampler pixel-shuffle |
-| Parametros totales | Aproximadamente 0,4 M en inferencia (48 canales en las variantes publicadas) |
+| Arquitectura | SPAN: red de super-resolución con seis bloques de atención sin parámetros, convoluciones 3 x 3 re-parametrizadas y upsampler pixel-shuffle |
+| Parametros totales | Aproximadamente 0,4 M en inferencia |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible (fp32 y fp16 documentados; no se listan cuantizaciones formales) |
+| Longitud de contexto | No aplica (modelo de imagen); entrada de cualquier alto x ancho >= 4, redimensionada o con padding interno |
+| Tipos de cuantizacion | fp16 y fp32 (según la información disponible) |
 | Idiomas soportados | No aplica (modelo de imagen) |
-| Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | `.pth` (PyTorch); no se alojan en el repo, se descargan desde enlaces del autor |
-| Escalas soportadas | x2 y x4 |
-| Entrada | Una imagen RGB, cualquier H x W >= 4 |
-| Salida | Imagen RGB restaurada en [0, 1], escala x2 o x4 |
-| Backends | `portable` y `kernels` |
-| Repositorio de pesos | Externo (Google Drive del autor), verificado por SHA-256 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Checkpoints `.pth` originales de los autores (no alojados en este repositorio); el repositorio es solo model card |
 
 ## Arquitectura y entrenamiento
 
-SPAN es una red convolucional pura, sin componentes transformer ni mecanismos de atención con parámetros aprendidos. Consta de seis bloques de atención "parameter-free": las convoluciones 3x3 se re-parametrizan en inferencia y la atención se calcula como `sigmoid(features) - 0.5`, una operación sin pesos adicionales que modula las activaciones. El upsampling se realiza mediante pixel-shuffle, lo que permite factores x2 y x4 con un coste muy contenido. Las variantes publicadas usan 48 canales.
+SPAN se basa en una red feed-forward para super-resolución bicúbica compuesta por seis bloques de atención sin parámetros. Cada bloque emplea convoluciones 3 x 3 re-parametrizadas y una atención definida como `sigmoid(features) - 0.5`, seguida de un upsampler de pixel-shuffle que produce la imagen de salida ampliada por un factor de escala (x2 o x4). Las variantes publicadas utilizan 48 canales y se entrenaron con el objetivo de PSNR.
 
-El entrenamiento se realizó sobre el dataset DF2K, compuesto por DIV2K (1000 imágenes 2K del desafío NTIRE 2017) y Flickr2K (2650 imágenes 2K de Flickr, del trabajo EDSR). Las imágenes de alta resolución se degradaron mediante downsampling bicúbico para generar los pares LR/HR. El objetivo de entrenamiento está orientado a PSNR, no a percepción visual, lo que explica su comportamiento conservador y su buena métrica objetiva pero su menor capacidad de generar detalle realista frente a modelos GAN como Real-ESRGAN. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de restauración.
+El entrenamiento emplea DF2K, la combinación de DIV2K (1000 imágenes 2K del NTIRE 2017 de super-resolución) y Flickr2K (2650 imágenes 2K de Flickr usadas en EDSR), con imágenes HR reducidas bicúbicamente para generar los pares de entrenamiento. No se menciona en la información disponible el uso de RLHF, DPO ni etapas de ajuste por preferencias humanas.
 
 ## Capacidades
 
-- Superresolución de imágenes con factores x2 y x4 sobre entradas bicúbicas.
-- Restauración de imagen RGB a imagen RGB, con salida normalizada en [0, 1].
-- Procesamiento de imágenes de cualquier tamaño H x W >= 4, con redimensionado o padding interno.
-- Ejecución por teselas solapadas mediante el parámetro `tile=`, pensada para imágenes grandes (equivalente al comportamiento de ComfyUI).
-- Inferencia en fp32 y fp16, con paridad numérica verificada frente al código original (max |diff| <= 1e-05 en CPU fp32; error absoluto medio <= 0.02 y p99 <= 0.25 en GPU fp16).
-- Dos backends: `portable` (PyTorch) y `kernels` (kernels optimizados), con aceleración de hasta 1,8x frente al código original.
-- Compatibilidad con `torch.compile` y TensorRT (exportación ONNX + construcción de engine).
-- No soporta tool calling, agentes, texto, visión semántica, audio ni razonamiento multi-paso: es exclusivamente image-to-image.
+- Super-resolución de imagen bicúbica con factores de escala x2 y x4 (`span-x2` y `span-x4`).
+- Restauración y escalado de imágenes RGB: entrada de una imagen RGB, salida de tamaño `model.scale` x la entrada, con valores RGB en [0, 1].
+- Procesamiento de imágenes grandes mediante teselado con solapamiento (`tile=`), análogo a ComfyUI.
+- Entradas de cualquier tamaño H x W >= 4, con redimensionado o padding interno.
+- Dos backends de ejecución: `portable` (PyTorch estándar) y `kernels` (kernel optimizado), además de compatibilidad con `torch.compile` y TensorRT.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión generativa, tool calling ni agentes: es exclusivamente un modelo image-to-image.
 
 ## Casos de uso
 
-- Restauración de imágenes en pipelines de preprocesado: el modelo puede ampliar capturas de baja resolución antes de pasarlas a un detector o clasificador, con 14-15 ms por imagen de 512x512 y solo 487 MiB de pico en el backend `kernels`, lo que permite procesar lotes grandes sin agotar VRAM.
-- Upscaling en aplicaciones de edición fotográfica: integrado vía `tile=` para imágenes de hasta 1988x2880 (probado en RTX 5060 Ti con 12,9 GiB de pico), adecuado para revelado digital y exportación a resoluciones mayores.
-- Mejora de miniaturas y assets web: al ser un modelo de 0,4 M de parámetros con tiempos de carga de 0,10 s en modo portable, puede desplegarse en servicios de generación de thumbnails sin coste apreciable de arranque.
-- Restauración de capturas de pantalla y documentos escaneados: la naturaleza bicúbica y orientada a PSNR del modelo lo hace apropiado para texto e imágenes sintéticas donde se prioriza fidelidad métrica sobre realismo perceptual.
-- Preprocesado para modelos generativos: usar SPAN como etapa previa de upscaling determinista antes de un modelo de difusión, reduciendo el coste de generación a alta resolución.
-- Procesamiento por lotes en GPU consumer: con backend `kernels` y TensorRT (7,98-8,28 ms por 512x512), encaja en estaciones de trabajo con RTX 4090 o RTX 5060 Ti para tareas de restauración masiva.
-- Integración en ComfyUI y flujos de nodos: el soporte de teselas imita el comportamiento de ComfyUI, facilitando su incorporación a grafos de restauración existentes.
+- Mejora de miniaturas y fotografías en plataformas de contenido: aplicar `span-x2` o `span-x4` a imágenes subidas por usuarios para generar versiones de mayor resolución con más de 30 dB de PSNR en x4 sobre DIV2K, adecuado porque el modelo ocupa pocos recursos y puede ejecutarse en GPU consumer.
+- Restauración de imágenes históricas o de baja resolución en archivos digitales: el modelo escala imágenes bicúbicamente degradadas hasta 1988x2880 mediante teselado, manteniendo detalles fieles en escenarios de preservación donde no se desea síntesis generativa.
+- Upescalado en pipelines de e-commerce: ampliar imágenes de producto antes de su publicación con latencias de 10-11 ms por lote de 480x640 en backend `kernels`, integrable en procesos de carga de catálogo.
+- Preprocesado para modelos de visión por computador: aumentar la resolución de entradas en pipelines de detección o segmentación para mejorar la precisión en objetos pequeños, con memoria pico moderada (alrededor de 173-316 MiB para 512x512 y 480x640).
+- Integración en herramientas de edición como ComfyUI: el soporte de procesamiento por tiles con solapamiento permite encadenar el modelo como nodo de upscaling en flujos de trabajo de restauración de imagen.
+- Escalado en aplicaciones móviles o de borde con GPU: el modelo de aproximadamente 0,4 M de parámetros puede desplegarse como ONNX o TensorRT (por ejemplo, 7,98 ms en 512x512 en la configuración medida), lo que lo hace viable para entornos con recursos limitados.
+- Producción de fondos y texturas a partir de recursos de baja resolución: generar versiones 12 MP (3000x4000) o superiores mediante teselado, aunque con requerimientos de memoria a considerar (la prueba de 1988x2880 alcanzó 12,9 GiB pico en la RTX 5060 Ti 16 GB).
 
 ## Benchmarks y rendimiento
 
-Precisión sobre DIV2K validation (100 imágenes, LR bicúbico oficial, una pasada sin teselas, PSNR/SSIM en canal Y):
+### Precisión en DIV2K validation (PSNR / SSIM Y, imágenes redondeadas a uint8, recorte de borde de `scale` px)
 
-| Variante | Dataset | Original fp32 | Portable | Portable fp32 | Kernels |
+| Variante | Conjunto | Original fp32 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|
-| `span-x4` | DIV2K val, bicubic x4 | 30,47 / 0,8382 | 30,47 / 0,8382 | 30,47 / 0,8382 | 30,47 / 0,8382 |
-| `span-x2` | DIV2K val, bicubic x2 | 36,20 / 0,9460 | 36,20 / 0,9460 | 36,20 / 0,9460 | 36,20 / 0,9460 |
+| `span-x4` | DIV2K validation (100 imágenes), bicubic x4 LR -> HR | 30,47 / 0,8382 | 30,47 / 0,8382 | 30,47 / 0,8382 | 30,47 / 0,8382 |
+| `span-x2` | DIV2K validation (100 imágenes), bicubic x2 LR -> HR | 36,20 / 0,9460 | 36,20 / 0,9460 | 36,20 / 0,9460 | 36,20 / 0,9460 |
 
-Rendimiento y memoria en restauración sintética 512x512 (RTX 5060 Ti 16 GB, sm_120):
+### Velocidad y memoria (512x512, RTX 5060 Ti 16 GB, sm_120)
 
-| Modelo | Tiempo original | Portable | Kernels | Aceleración kernels vs original | Pico memoria portable (MiB) | Pico memoria kernels (MiB) |
+| Variante | Original | Portable | Kernels | Speed-up kernels vs original | Speed-up kernels vs portable | Memoria pico (MiB, allocated/reserved): original | portable | kernels |
+|---|---|---|---|---|---|---|---|---|
+| `span-x2` | 24,6 ms | 17,0 ms | 5,24 ms | 4,7x | 3,2x | 611 / 648 | 487 / 522 | 173 / 182 |
+| `span-x4` | 26,9 ms | 17,6 ms | 5,61 ms | 4,8x | 3,1x | 611 / 648 | 487 / 522 | 173 / 182 |
+
+### `torch.compile` y TensorRT (512x512)
+
+| Variante | Portable | Compile | TensorRT (fp16) | Kernels | Preparación compile (primera llamada en frío) | ONNX + build de engine | Memoria pico (MiB, alloc/reserved): TensorRT (engine + torch) |
+|---|---|---|---|---|---|---|---|
+| `span-x2` | 17,0 ms | 13,2 ms | 7,98 ms | 5,24 ms | 7,26 s | 9,60 s | 243 / 266 |
+| `span-x4` | 17,6 ms | 13,2 ms | 8,28 ms | 5,61 ms | 4,57 s | 9,80 s | 319 / 346 |
+
+### Velocidad y memoria pico en tamaños fijos
+
+| Variante | Modo | 480x640 | 1080x1920 |
+|---|---|---|---|
+| `span-x2` | portable | 20,4 ms / 570 / 676 MiB | 146,9 ms / 3849 / 4254 MiB |
+| `span-x2` | kernels | 10,1 ms / 273 / 306 MiB | 66,3 ms / 1843 / 1880 MiB |
+| `span-x4` | portable | 21,5 ms / 570 / 676 MiB | 153,3 ms / 3849 / 4254 MiB |
+| `span-x4` | kernels | 11,0 ms / 316 / 346 MiB | 72,2 ms / 2127 / 2164 MiB |
+
+Formato de las celdas de tamaño fijo: tiempo (ms) / memoria pico allocated / memoria pico reserved (MiB).
+
+### Arranque y primera llamada
+
+| Variante | Carga (s): original | portable | kernels | Primera llamada (s): original | portable | kernels |
 |---|---|---|---|---|---|---|
-| `span-x2` | 24,6 ms | 23,5 ms | 14,9 ms | 1,6x | 607 / 662 | 487 / 522 |
-| `span-x4` | 26,9 ms | 24,2 ms | 14,6 ms | 1,8x | 607 / 662 | 487 / 522 |
+| `span-x2` | 0,23 | 0,15 | 0,18 | 0,32 | 0,13 | 0,04 |
+| `span-x4` | 0,45 | 0,24 | 0,27 | 0,58 | 0,07 | 0,07 |
 
-`torch.compile` y TensorRT (512x512):
-
-| Modelo | Portable | Compile | TensorRT fp16 | Kernels | Compile (cold) | ONNX + engine |
-|---|---|---|---|---|---|---|
-| `span-x2` | 23,5 ms | 13,2 ms | 7,98 ms | 14,9 ms | 7,26 s | 9,60 s |
-| `span-x4` | 24,2 ms | 13,2 ms | 8,28 ms | 14,6 ms | 4,57 s | 9,80 s |
-
-No se han publicado resultados de benchmarks frente a otros modelos de superresolución en la información disponible; los datos anteriores comparan los modos de ejecución de fastforks con el código original del autor.
+Máximo probado (portable, fp16, RTX 5060 Ti 16 GB): `span-x2` y `span-x4` con entrada 1988x2880, 12,9 GiB pico allocated y 14,0 GiB reserved.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 487 MiB de pico asignado (522 MiB reservado) en backend `kernels` para 512x512; unos 607 MiB en modo portable. Para imágenes de 1988x2880 se midieron 12,9 GiB de pico asignado y 14,0 GiB reservado en fp16.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; probado en RTX 5060 Ti 16 GB (sm_120). Para imágenes grandes se recomienda al menos 16 GB de VRAM o el modo teselado.
-- Cabe en GPU consumer: sí, ampliamente; con 0,4 M de parámetros y ~500 MiB de pico para 512x512, funciona en GPUs de gama media e incluso en CPU en fp32 (con paridad numérica verificada).
-- Opciones de despliegue: librería fastforks (backends `portable` y `kernels`), PyTorch nativo, `torch.compile`, TensorRT vía exportación ONNX, y ejecución por teselas para imágenes grandes.
-- Latencia y throughput: 14,6-14,9 ms por imagen 512x512 en `kernels`; 7,98-8,28 ms con TensorRT fp16; 13,2 ms con `torch.compile`. Carga del modelo de 0,10 s en portable y primera llamada de 0,05-0,10 s en kernels.
+- VRAM estimada para inferencia:
+  - 512x512: alrededor de 173-182 MiB (kernels), 204-222 MiB (compile) y 243-346 MiB (TensorRT).
+  - 480x640: 273-316 MiB (kernels) y 570-676 MiB (portable).
+  - 1080x1920: 1843-2127 MiB (kernels) y 3849-4254 MiB (portable).
+  - Imágenes muy grandes (1988x2880): 12,9 GiB pico allocated, 14,0 GiB reserved en portable fp16.
+- GPU recomendadas: la información disponible solo documenta pruebas en NVIDIA GeForce RTX 5060 Ti 16 GB (sm_120). No se especifican recomendaciones para A100, H100 u otras GPUs.
+- Cabe en GPU consumer: sí; con el backend `kernels` y resolución 512x512 se requieren menos de 200 MiB de memoria pico, muy por debajo de la VRAM de GPUs consumer actuales. Para imágenes de alta resolución (12 MP o más) se recomienda una GPU de 16 GB o superior.
+- Opciones de despliegue: backends `portable` (PyTorch) y `kernels` de fastforks, `torch.compile` y TensorRT (con exportación ONNX). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de imagen de este tipo.
+- Latencia y throughput estimados (RTX 5060 Ti 16 GB, sm_120): 5,24 ms (`span-x2`) y 5,61 ms (`span-x4`) por imagen de 512x512 con `kernels`; 10,1-11,0 ms para 480x640; 66,3-72,2 ms para 1080x1920. El modelo está pensado para inferencia individual, no se publican cifras de throughput en batching.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Escalas | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SPAN (fastforks) | ~0,4 M | x2, x4 | Bicúbico, orientado a PSNR | Apache-2.0 | Pesos externos vía fastforks |
-| Real-ESRGAN | No disponible en la informacion | x2, x4 | Degradaciones reales, perceptual | No disponible en la informacion | Público |
-| EDSR | No disponible en la informacion | Múltiples | Residual, orientado a PSNR | No disponible en la informacion | Público |
+La información disponible no proporciona comparaciones de benchmark con otros modelos de super-resolución, salvo la mención a Real-ESRGAN, cuyo PSNR no es comparable al estar entrenado para degradaciones del mundo real en lugar de bicúbicas.
 
-La model card señala explícitamente que Real-ESRGAN está entrenado para degradaciones del mundo real y no para bicúbico, por lo que su PSNR en DIV2K no es comparable directamente con la de SPAN. No se dispone de datos de benchmarks cruzados con EDSR ni con otros modelos en la información proporcionada.
+| Modelo | Escalas | Parámetros | Enfoque | Licencia | Notas |
+|---|---|---|---|---|---|
+| `span-x2` / `span-x4` (este modelo) | x2, x4 | Aproximadamente 0,4 M | Super-resolución bicúbica con atención sin parámetros | Apache-2.0 | Optimizado para PSNR; ganador NTIRE 2024 super-resolution eficiente |
+| Real-ESRGAN | x1, x2, x3, x4 | No disponible | Restauración de degradaciones reales | No disponible en la información | PSNR no comparable por entrenamiento con degradaciones reales |
+| Modelos SPAN originales | x2, x4 | Aproximadamente 0,4 M | Misma arquitectura, código de referencia de los autores | Apache-2.0 | Mismo checkpoint, protocolo y resultados que la implementación fastforks |
 
 ## Limitaciones y advertencias
 
-- El repositorio `fastforks/span` no contiene pesos: es solo una model card. La disponibilidad real depende de los enlaces externos del autor (Google Drive) y de la verificación SHA-256.
-- El modelo está entrenado para degradaciones bicúbicas; su rendimiento en imágenes con ruido real, compresión JPEG o artefactos de sensor no está documentado y probablemente sea inferior al de modelos orientados a degradaciones reales.
-- El objetivo es PSNR, no percepción visual: puede producir resultados suaves o con menor detalle textural que modelos GAN.
-- No es un modelo generativo ni multimodal: no admite texto, audio, tool calling ni razonamiento. Su uso está acotado a image-to-image.
-- Para imágenes grandes sin teselado se requieren ~13-14 GiB de VRAM; sin GPU adecuada debe usarse `tile=` o CPU.
-- La licencia Apache-2.0 permite uso comercial según la evidencia enlazada, pero la model card advierte que el paquete original es de "research-use" y recomienda revisar las cadenas de licencia antes de otros usos.
-- No se documentan sesgos (no aplica a un modelo de imagen) ni tasas de alucinación; el riesgo principal es la pérdida de detalle en dominios fuera de distribución.
-- El backend `kernels` tiene un tiempo de carga mayor (1,11-2,88 s) que portable (0,10 s), lo que puede penalizar despliegues con arranques frecuentes.
+- El modelo está entrenado para super-resolución bicúbica; no está diseñado para degradaciones del mundo real (ruido, compresión JPEG, desenfoque), a diferencia de modelos como Real-ESRGAN.
+- No se han documentado sesgos específicos ni evaluación de calidad perceptual (LPIPS, NIQE) más allá de PSNR y SSIM.
+- Riesgo de artefactos en imágenes con estructuras finas o contenido fuera del dominio de DIV2K/Flickr2K (fotografía natural de escenas).
+- Uso comercial permitido por la licencia Apache-2.0 de los pesos y del código, según la tabla de variantes de la model card; se recomienda revisar las cadenas de licencia del código original antes de otros usos, tal y como advierte el autor.
+- Este repositorio no contiene los pesos: la obtención de los checkpoints depende de enlaces externos (Google Drive) y de sus hashes SHA-256 completos disponibles en `card.toml`.
+- El tamaño máximo probado de imagen (1988x2880) requiere aproximadamente 12,9 GiB de memoria pico allocated con el backend portable; para entradas mayores conviene usar teselado (`tile=`) o el backend de kernels para reducir el consumo hasta aproximadamente 2 GiB en 1080x1920.
+- No se proporcionan idiomas ni capacidades multimodales: el modelo no admite texto ni otras modalidades más allá de la imagen de entrada y salida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fastforks/span
-- Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels para backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original de SPAN: https://github.com/hongyuanyu/SPAN (commit c77a5917759f)
+- Repositorio de código fastforks: https://github.com/kleinicke/fastforks
+- Definición de la variante y hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/restoration/models/span/card.toml
+- Documentación de benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Código original de SPAN: https://github.com/hongyuanyu/SPAN
 - Licencia del código original: https://github.com/hongyuanyu/SPAN/blob/c77a5917759f09e66fbc7124220c5afc5ee221e5/LICENSE.txt
 - README del código original: https://github.com/hongyuanyu/SPAN/blob/c77a5917759f09e66fbc7124220c5afc5ee221e5/README.md
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Pesos `span-x2`: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1iYUA2TzKuxI0vzmA-UXr_nB43XgPOXUg
-- Pesos `span-x4`: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1iYUA2TzKuxI0vzmA-UXr_nB43XgPOXUg
+- Pesos `span-x2` (autor): https://drive.usercontent.google.com/download?export=download&confirm=t&id=1iYUA2TzKuxI0vzmA-UXr_nB43XgPOXUg
+- Pesos `span-x4` (autor): https://drive.usercontent.google.com/download?export=download&confirm=t&id=1iYUA2TzKuxI0vzmA-UXr_nB43XgPOXUg

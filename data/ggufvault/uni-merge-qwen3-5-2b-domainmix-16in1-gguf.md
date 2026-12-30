@@ -2,117 +2,120 @@
 
 ## Resumen
 
-Uni-Merge-Qwen3.5-2B-DomainMix-16in1-GGUF es la versión cuantizada en formato GGUF del modelo inclusionAI/Uni-Merge-Qwen3.5-2B-DomainMix-16in1, un modelo multimodal de 2,27 B de parámetros derivado de la línea Qwen3.5-2B y construido mediante fusión de dominios («DomainMix-16in1», fusión de 16 especializaciones). El repositorio ha sido publicado por el usuario ggufvault y ofrece cuantizaciones estáticas K-Quant del modelo base, pensadas para ejecución local con llama.cpp, Ollama, LM Studio y herramientas compatibles.
+Uni-Merge-Qwen3.5-2B-DomainMix-16in1-GGUF es la version cuantizada en formato GGUF del modelo multimodal inclusionAI/Uni-Merge-Qwen3.5-2B-DomainMix-16in1, publicado por el usuario ggufvault. Se trata de un modelo de vision-lenguaje (pipeline image-text-to-text) de 1.942.653.248 parametros en pesos completos (2,27B segun la model card) construido sobre la arquitectura Qwen3_5ForConditionalGeneration, con linaje ascendente desde Qwen/Qwen3.5-2B.
 
-El interés de esta ficha reside en dos factores: por un lado, bajar a 2 B de parámetros un modelo que mantiene capacidades de visión e imagen-a-texto (pipeline `image-text-to-text`, con proyector multimodal `mmproj`), lo que lo sitúa en el rango de ejecución en GPU de consumo y portátiles; por otro, la fusión de dominios reportada por el autor del modelo base, que según las cifras de la model card mejora de forma notable tareas de razonamiento matemático y visión-OCR frente al Qwen3.5-2B original.
+El modelo base es un "merge" de dominio que combina 16 especializaciones sobre el checkpoint de Qwen3.5-2B, pensado para tareas de OCR, analisis de graficos, grounding de coordenadas y dialogo multimodal. ggufvault publica cuantizaciones estaticas K-Quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M) acompanadas de proyector multimodal (mmproj) para su uso en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-La licencia Apache 2.0, el chat template ChatML con soporte de etiquetas think y el formato GGUF con fichero mmproj para visión lo convierten en una opción práctica para prototipos de agentes visuales y OCR en local. No obstante, la ausencia de datos de contexto máximo y de cuantizaciones IQ en este repositorio (publicadas en otro repo hermano) son limitaciones a tener en cuenta.
+Su relevancia actual radica en que permite ejecutar localmente un modelo multimodal de 2B con mejoras notables frente a su base en benchmarks de OCR, razonamiento matematico y vision medica, con licencia Apache 2.0 y un repositorio de 7,2 GB que cabe en equipos de consumo. La model card reporta mejoras de hasta +60,27 puntos en GSM8K y +45,80 en MATH-500 respecto al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, imagen-a-texto con proyector `mmproj`) |
-| Parametros totales | 2,27 B (metadatos Hub: 1.942.653.248 pesos; model card: 2,27 B) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (multimodal vision-lenguaje) |
+| Parametros totales | 1.942.653.248 (2,27B segun la model card) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estáticas con llama.cpp + mmproj); cuantizaciones iMatrix iQuants (IQ4_NL, IQ4_XS, IQ3_M, etc.) en repositorio separado `ggufvault/Uni-Merge-Qwen3.5-2B-DomainMix-16in1-i1-GGUF` |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quants); IQ4_NL, IQ4_XS, IQ3_M en repositorio separado i1-GGUF |
 | Idiomas soportados | en, zh, multilingual |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
+| Formato de pesos | GGUF (llama.cpp) con mmproj para vision |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura multimodal tipo Qwen3.5: un LLM decodificador (clase `Qwen3_5ForConditionalGeneration`) acompañado de un codificador visual y un proyector multimodal exportado como `mmproj`, lo que permite entrada de imagen y texto. El chat template es ChatML («Qwen / Thinking-Ready»), de 7.755 caracteres, embebido en la clave `tokenizer.chat_template` del GGUF, con tokens de parada `<|im_end|>` y `<|im_start|>`. El soporte de etiquetas think indica un modo de razonamiento explícito por etapas.
+El modelo base emplea la arquitectura Qwen3_5ForConditionalGeneration, que integra un decodificador de lenguaje con un codificador visual para procesar entradas de imagen y texto. La variante Uni-Merge-DomainMix-16in1 se obtiene mediante tecnicas de model merging que fusionan 16 especializaciones de dominio sobre el checkpoint Qwen/Qwen3.5-2B, de modo que el modelo resultante conserva las capacidades generales del base mientras refuerza tareas verticales (OCR multilingue, vision medica, razonamiento matematico, grounding espacial y codigo).
 
-El modelo base no es un entrenamiento desde cero: procede de la línea Qwen3.5-2B y ha sido generado por inclusiónAI mediante fusión de modelos de dominio («DomainMix-16in1»). La model card del cuantizador no detalla número de tokens de entrenamiento ni composición del dataset original; sí describe la composición del corpus de calibración usado por ggufvault: `vlm_multimodal`, formado por sondas VLM de OCR, GUI y gráficos, junto con Bartowski v5 y teknium/OpenHermes-2.5. El propósito declarado del calibrado es alinear las cuantizaciones para prompts de layout OCR, análisis de gráficos, grounding de coordenadas y diálogo multimodal. No consta información sobre RLHF o DPO en la información disponible.
+Los detalles concretos del entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La cuantizacion GGUF se ha generado con llama.cpp usando cuantizacion estatica (no iMatrix) y un corpus de calibracion especifico denominado vlm_multimodal, compuesto por sondas VLM de OCR/GUI/graficos, Bartowski v5 y teknium/OpenHermes-2.5, orientado a prompts de layout OCR, analisis de graficos, grounding de coordenadas y dialogo multimodal. El chat template empleado es ChatML (compatible con modo thinking) copiado del modelo base, con tokens de parada `<|im_end|>` y `<|im_start|>`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla ChatML y tokens de parada estándar Qwen.
-- Comprensión imagen-texto (pipeline `image-text-to-text`): análisis de imágenes, gráficos y capturas de pantalla.
-- OCR y análisis de layout documental (calibración específica sobre sondas OCR/GUI/Chart).
-- Grounding de coordenadas y análisis de interfaces GUI (orientado a agentes de escritorio/navegador).
-- Modo de razonamiento con etiquetas think («Thinking-Ready»), según el chat template.
-- Tool calling / function calling: el template incluye bloque `<tools>` con JSON y formato `<tool_call>` para emisión de llamadas a herramientas.
-- Capacidades multilingües: inglés y chino como idiomas principales, además de etiqueta «multilingual»; entre los benchmarks del autor aparecen OCR en tailandés (ThaiOCRBench) y turco (TurkishOCR-Bench), lo que sugiere cobertura adicional en visión.
-- Razonamiento matemático y de código, si bien en el rango limitado esperable para un modelo de 2 B con razón/entrenamiento de fusión.
+- Generacion de texto y razonamiento en modo thinking (el chat template es "Thinking-Ready").
+- Procesamiento de imagen y texto (image-text-to-text) con proyector multimodal mmproj.
+- OCR multilingue y analisis de layout, con soporte especialmente reforzado para ingles, chino, tailandes y turco.
+- Analisis de graficos y grounding de coordenadas (ScreenSpot-Pro).
+- Razonamiento matematico y cientifico (MATH-500, GSM8K, GPQA-Diamond).
+- Generacion y razonamiento sobre codigo (LiveCodeBench).
+- Tool calling / function calling mediante el formato `<tool_call>` del template ChatML.
+- Dialogo conversacional multi-turno con plantilla ChatML.
+- Capacidades multilingues (en, zh y multilingual).
+- Vision medica especializada (VQA-RAD, PathVQA) y QA de comercio electronico en chino (Chinese-EcomQA).
 
 ## Casos de uso
 
-- Procesamiento local de documentos: el modelo puede recibir páginas escaneadas y devolver texto estructurado, aprovechando la calibración OCR y el soporte `mmproj` en llama.cpp sin depender de servicios externos.
-- Agentes visuales de escritorio: con grounding de coordenadas y formato de tool calling, se puede construir un bucle que observe una captura y emita acciones sobre la interfaz (ScreenSpot-Pro como referencia, aunque los números son bajos, ~24,6).
-- Asistencia en análisis de gráficos y paneles: interpretación de tablas, ejes y series para informes automáticos en pipelines de BI, con la ventaja de ejecutarse en GPU de consumo.
-- Atención al cliente multimodal: chat multi-turno en inglés o chino que admite texto e imagen (por ejemplo, capturas del error del usuario) para triaje de incidencias.
-- Asistente de estudio en razonamiento matemático: el modo think y la mejora reportada en MATH-500 (+45,8 puntos frente al base) lo hacen útil para explicaciones paso a paso, aunque no para matemáticas avanzadas.
-- Extracción de información en dominios verticales médicos: VQA-RAD y PathVQA muestran mejoras moderadas, lo que permite prototipos de búsqueda sobre radiografías o patologías en lamport的开发, siempre con supervisión humana.
-- Prototipado de agentes de código asistido con tool calling: para tareas cortas de edición, llamadas a funciones y consultas a herramientas, más apropiado para formularios y automatizaciones que para generación de código compleja (LiveCodeBench 13,71).
+- Digitalizacion de documentos con OCR multilingue: el modelo puede extraer texto de imagenes y documentos en ingles, chino, tailandes y turco, aprovechando las mejoras reportadas en ThaiOCRBench (+14,13) y olmOCR-Bench (+2,60).
+- Analisis de graficos e informes visuales: con el corpus de calibracion orientado a chart probes, es adecuado para interpretar graficos y responder preguntas sobre datos visuales en dashboards o informes.
+- Automatizacion de interfaces graficas (GUI agents): el soporte de grounding de coordenadas (ScreenSpot-Pro) permite localizar elementos de interfaz a partir de capturas de pantalla.
+- Asistente de comercio electronico en chino: el refuerzo en Chinese-EcomQA (+4,05) lo hace util para atencion al cliente y consultas de producto en mercados de habla china.
+- Apoyo a diagnostico asistido por imagen: las mejoras en VQA-RAD (+6,65) y PathVQA (+6,50) permiten prototipar sistemas de pregunta-respuesta sobre imagenes medicas como apoyo, nunca como sustituto de criterio clinico.
+- Tutoria matematica y resolucion de problemas paso a paso: con modo thinking y mejoras de +45,80 en MATH-500 y +60,27 en GSM8K, puede generar explicaciones detalladas de problemas de nivel escolar y universitario.
+- Despliegue local en portatil o equipo de sobremesa: gracias a las cuantizaciones Q4_K_M y Q5_K_M con mmproj, puede ejecutarse en llama.cpp, Ollama o LM Studio sin GPU de datacenter.
+- Agentes con tool calling: el template ChatML incluye formato de llamada a herramientas, lo que permite integrarlo en flujos de automatizacion que consultan APIs o ejecutan acciones.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen del modelo base antes de cuantizar, copiados por el autor de la model card de inclusiónAI. No hay mediciones específicas de las cuantizaciones GGUF en la información disponible.
+Los datos proceden de la model card y corresponden a cifras del modelo base **antes** de la cuantizacion (referencia pre-cuantizacion). No se reportan benchmarks de las versiones GGUF cuantizadas.
 
-| Categoría | Benchmark | Base | UniMerge | Δ |
-|---|---|---:|---:|---:|
-| General multimodal | MMMU | 36,00 | 43,44 | +7,44 |
-| Razonamiento | BBH | 37,78 | 42,67 | +4,89 |
-| Chino | C-Eval | 54,09 | 57,73 | +3,64 |
-| Multimodal EN | MMBench-EN | 82,30 | 84,90 | +2,60 |
-| Multimodal | MMStar | 59,73 | 62,27 | +2,54 |
-| Razonamiento | ARC-Challenge | 80,46 | 81,14 | +0,68 |
-| Alucinación visual | HallusionBench | 68,03 | 68,66 | +0,63 |
-| LLM general | GSM8K | 20,70 | 80,97 | +60,27 |
-| LLM general | MMLU | 33,47 | 65,33 | +31,86 |
-| Llama medical | MedMCQA | 47,80 | 51,50 | +3,70 |
-| MLLM general | ThaiOCRBench | 28,33 | 42,46 | +14,13 |
-| MLLM general | olmOCR-Bench | 46,96 | 49,56 | +2,60 |
-| MLLM general | TurkishOCR-Bench | 79,37 | 81,20 | +1,83 |
-| MLLM general | ScreenSpot-Pro | 24,48 | 24,60 | +0,12 |
-| MLLM vertical | VQA-RAD | 49,67 | 56,32 | +6,65 |
-| MLLM vertical | PathVQA | 32,50 | 39,00 | +6,50 |
-| MLLM vertical | Chinese-EcomQA | 69,36 | 73,41 | +4,05 |
-| MLLM vertical | EmbSpatial | 64,70 | 68,50 | +3,80 |
-| Thinking 16K | MATH-500 | 12,00 | 57,80 | +45,80 |
-| Thinking 16K | GPQA-Diamond | 4,55 | 21,21 | +16,66 |
-| Thinking 16K | LiveCodeBench | 1,71 | 13,71 | +12,00 |
-
-Medias reportadas: Common-8 improved avg (7 benchmarks) 59,77 → 62,97 (+3,20); Specialist improved avg (14 benchmarks) 36,83 → 51,83 (+15,00). Cabe notar que los valores absolutos de GPQA-Diamond, LiveCodeBench y MATH-500 siguen siendo bajos en términos absolutos para razonamiento avanzado, reflejo del tamaño de 2 B.
+| Benchmark | Base | UniMerge | Delta |
+|---|---:|---:|---:|
+| MMMU | 36,00 | 43,44 | +7,44 |
+| BBH | 37,78 | 42,67 | +4,89 |
+| C-Eval | 54,09 | 57,73 | +3,64 |
+| MMBench-EN | 82,30 | 84,90 | +2,60 |
+| MMStar | 59,73 | 62,27 | +2,54 |
+| ARC-Challenge | 80,46 | 81,14 | +0,68 |
+| HallusionBench | 68,03 | 68,66 | +0,63 |
+| Media Common-8 (7 benchmarks) | 59,77 | 62,97 | +3,20 |
+| GSM8K | 20,70 | 80,97 | +60,27 |
+| MMLU | 33,47 | 65,33 | +31,86 |
+| MedMCQA | 47,80 | 51,50 | +3,70 |
+| ThaiOCRBench | 28,33 | 42,46 | +14,13 |
+| olmOCR-Bench | 46,96 | 49,56 | +2,60 |
+| TurkishOCR-Bench | 79,37 | 81,20 | +1,83 |
+| ScreenSpot-Pro | 24,48 | 24,60 | +0,12 |
+| VQA-RAD | 49,67 | 56,32 | +6,65 |
+| PathVQA | 32,50 | 39,00 | +6,50 |
+| Chinese-EcomQA | 69,36 | 73,41 | +4,05 |
+| EmbSpatial | 64,70 | 68,50 | +3,80 |
+| MATH-500 | 12,00 | 57,80 | +45,80 |
+| GPQA-Diamond | 4,55 | 21,21 | +16,66 |
+| LiveCodeBench | 1,71 | 13,71 | +12,00 |
+| Media Specialist (14 benchmarks) | 36,83 | 51,83 | +15,00 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (2,27 B de parámetros): ~2,4 GB en Q4_K_M; ~3 GB en Q5_K_M; ~3,5 GB en Q6_K; ~4,5 GB en Q8_0. Hay que añadir la memoria del codificador visual (mmproj) y el KV cache, que dependerá del contexto elegido (no disponible).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB para holgura y contextos largos; A10G/L4 24 GB y A100/H100 para servidores, todas ellas sobredimensionadas para un modelo de 2,27 B.
-- GPU de consumo: cabe sin problema en GPU de 8 GB, incluso en Q8_0; también es viable en portátiles con 6 GB, con cuantizaciones Q4_K_M.
-- Despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, según el autor; también es posible vLLM/TGI con el modelo base en safetensors, aunque el repo ofrecido es solo GGUF. Para visión es necesario cargar el fichero `mmproj`.
-- Latencia y throughput: no disponible en la información proporcionada. A título orientativo no confirmado, un modelo de 2 B en Q4_K_M con RTX 4090 suele superar las decenas de tokens por segundo, pero no hay mediciones oficiales en este repositorio.
+- VRAM estimada para inferencia: un modelo de ~2B en Q4_K_M suele ocupar del orden de 1,5-2 GB de pesos mas el proyector visual mmproj; Q8_0 se acerca a 2,5-3 GB. Son estimaciones orientativas, no cifras publicadas en la model card.
+- GPU consumer: cabe previsiblemente en cualquier GPU con 6-8 GB de VRAM o superior (RTX 3060, RTX 4060, RTX 4070, RTX 4090). En CPU es viable con cuantizaciones Q4_K_M o Q5_K_M.
+- GPU de datacenter: aunque no es necesario, puede ejecutarse en A100, H100 o L40S para servir multiples instancias.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (mencionados en la model card). El template ChatML embebido es compatible con `--jinja`.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Visión | Licencia | Competencias clave |
-|---|---:|---|---|---|---|
-| Uni-Merge-Qwen3.5-2B-DomainMix-16in1 (GGUF) | 2,27 B | no disponible | Sí (mmproj) | Apache 2.0 | MMMU 43,44; GSM8K 80,97; OCR multilingüe |
-| Qwen/Qwen3.5-2B (upstream) | ~2 B | no disponible | Sí | Apache 2.0 (según upstream) | Mismo linaje; puntuaciones más bajas reportadas en la tabla (MMLU 33,47, MATH-500 12,00) |
-| ggufvault i1-GGUF (IQ4_NL/IQ4_XS/IQ3_M) | 2,27 B | no disponible | Sí | Apache 2.0 | Misma familia cuantizada con iMatrix, para menor VRAM |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Uni-Merge-Qwen3.5-2B-DomainMix-16in1 (GGUF) | ~2,27B | no disponible | apache-2.0 | Hugging Face (ggufvault) |
+| inclusionAI/Uni-Merge-Qwen3.5-2B-DomainMix-16in1 | ~2,27B | no disponible | apache-2.0 | Hugging Face (original) |
+| Qwen/Qwen3.5-2B | ~2B (2,27B en la model card) | no disponible | no disponible en la informacion | Hugging Face |
+| Versiones IQ (ggufvault i1-GGUF) | ~2,27B | no disponible | apache-2.0 | Hugging Face (repositorio paralelo) |
 
-Alternativas de tamaño similar y visión (no incluidas en la información proporcionada, por lo que no se aportan cifras): otros GGUF Qwen2.5-VL-3B y modelos tipo Gemma 3 4B; no hay datos comparativos disponibles en el material recibido.
+No se dispone en la informacion proporcionada de datos de benchmarks ni de contexto de otros modelos comparables de 2B multimodales, por lo que la comparativa se limita a las variantes del propio modelo y su base.
 
 ## Limitaciones y advertencias
 
-- Tamaño de 2 B: rendimiento absoluto bajo en tareas de razonamiento profundo (GPQA-Diamond 21,21, LiveCodeBench 13,71), no apto como sustituto de modelos grandes en matemáticas avanzadas o programación compleja.
-- Riesgo de alucinación en contenido visual: HallusionBench 68,66 indica que queda margen; debe validarse en dominios críticos (médico, legal, financiero).
-- Idiomas: el conjunto declarado se reduce a en, zh y «multilingual» sin detalle; los benchmarks de OCR turco y tailandés sugieren cobertura parcial, pero no hay garantías para español u otros idiomas.
-- Longitud de contexto no documentada en el repositorio: no es posible planificar ventanas de 32K/128K sin confirmar en la model card del base (no incluida aquí).
-- Calibración orientada a OCR/GUI: en tareas muy alejadas de visión documental o chat, la calidad puede degradarse de forma desigual.
-- Licencia Apache 2.0: uso comercial permitido en principio, aunque conviene verificar las obligaciones del modelo base de Qwen y de inclusiónAI (procedencia de datos de fusión) antes de producción.
-- No hay métricas de cuantización publicadas: las cifras de la model card corresponden al base, no a Q4_K_M ni a otras cuantizaciones; el impacto de la cuantización no está medido.
-- Repositorio con 0 descargas y 0 likes: no hay verificación comunitaria ni casos de uso reportados.
-- El chat template contiene bloques de sistema con herramientas; el uso indebido de llamadas a herramientas puede derivar en ejecuciones no deseadas si no se restringe el parser en llama.cpp/Ollama.
+- Los benchmarks reportados corresponden al modelo base sin cuantizar; las versiones Q4_K_M o Q5_K_M pueden degradar parcialmente tareas sensibles a precision como OCR, grounding o razonamiento matematico.
+- La cuantizacion estatica puede introducir divergencias respecto al modelo original en prompts largos o con multiples imagenes.
+- Los resultados de benchmarks verticales (medicion medica, OCR de idiomas concretos) son cifras de referencia; conviene validar en el dominio real antes de produccion.
+- El soporte de idiomas declarado es en, zh y multilingual; no se certifica calidad en espanol ni en otras lenguas europeas.
+- La longitud de contexto no esta disponible en la informacion proporcionada, por lo que no debe asumirse una ventana larga.
+- El modelo base es un merge de dominios; los merges pueden degradar tareas generales no presentes en el conjunto de fusion.
+- Requiere el archivo proyector mmproj para el procesamiento de imagen; usarlo sin mmproj desactiva las capacidades visuales.
+- La licencia Apache 2.0 permite uso comercial, pero no se verifica aqui la trazabilidad legal de los datasets y merges originales del modelo base.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-2B-DomainMix-16in1-GGUF
-- Modelo base (inclusionAI/Uni-Merge-Qwen3.5-2B-DomainMix-16in1): https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-2B-DomainMix-16in1
-- Línea upstream (Qwen/Qwen3.5-2B): https://huggingface.co/Qwen/Qwen3.5-2B
-- Repositorio hermano con cuantizaciones iMatrix iQuants: https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-2B-DomainMix-16in1-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Repositorio GGUF: https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-2B-DomainMix-16in1-GGUF
+- Repositorio IQ (cuantizaciones iMatrix): https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-2B-DomainMix-16in1-i1-GGUF
+- Modelo base: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-2B-DomainMix-16in1
+- Modelo ascendente: https://huggingface.co/Qwen/Qwen3.5-2B
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Perfil del autor: https://huggingface.co/ggufvault

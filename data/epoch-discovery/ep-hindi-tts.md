@@ -2,84 +2,84 @@
 
 ## Resumen
 
-ep-hindi-tts es un modelo de síntesis de voz (text-to-speech) en hindi desarrollado por la organización epoch-discovery. Se construye como un ajuste fino (finetune) del modelo de lenguaje google/gemma-3-270m, al que se acopla un decodificador de audio basado en NeuCodec para convertir la representación interna del texto en audio. El resultado es un sistema TTS compacto, con 352 millones de parámetros en total, orientado explícitamente al despliegue en dispositivo (on-device), sin conexión y sobre CPU, incluyendo equipos Mac y entornos de borde (edge).
+ep-hindi-tts es un modelo de síntesis de voz (text-to-speech) para hindi, publicado por epoch-discovery y obtenido mediante ajuste fino del modelo de texto google/gemma-3-270m. El objetivo es generar audio hablado en hindi (devanagari) directamente en dispositivos locales, sin conexión a la nube, lo que lo sitúa en el segmento de TTS ligero para CPU, edge y Mac.
 
-El modelo está especializado en un único idioma, el hindi (código `hi`, escritura devanagari), y forma parte del ecosistema de modelos pequeños de la familia Gemma 3. Su propuesta de valor es ofrecer síntesis de voz en hindi con requisitos de hardware mínimos, algo relevante para aplicaciones de accesibilidad y tecnología asistiva en contextos donde no hay conectividad o donde el cómputo en la nube no es viable.
+El modelo combina un backbone Gemma 3 de 270 millones de parámetros con un códec neuronal de audio (etiquetado como neucodec en el repositorio), y el conjunto de pesos alcanza unos 352 millones de parámetros (352.028.416 según los metadatos del Hub), con un repositorio de 1,1 GB en formato safetensors. Su relevancia actual reside en que ofrece una alternativa de pequeña huella para accesibilidad y tecnología asistiva en hindi, un idioma con menos cobertura de calidad en el ecosistema TTS abierto.
 
-La relevancia actual del modelo radica en su tamaño reducido (352 M de parámetros, repositorio de 1,1 GB) y en su enfoque de licencia Gemma con acceso restringido (gated), lo que lo sitúa en la intersección entre modelos ligeros de código abierto y despliegues de producción en dispositivos de gama baja. No se han publicado resultados de benchmarks en la información disponible.
+El acceso está restringido: requiere aceptar las condiciones de la licencia Gemma en Hugging Face antes de la descarga. El modelo está orientado a entornos con recursos limitados, no a clústeres de GPU de altas prestaciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje Gemma 3 (270M) con decodificador de audio NeuCodec |
-| Parámetros totales | 352.028.416 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en safetensors; se desconoce si hay versiones GGUF/ONNX publicadas) |
-| Idiomas soportados | Hindi (`hi`, devanagari) |
-| Licencia | Gemma |
+| Arquitectura | Backbone transformer (Gemma 3) con códec neuronal de audio (neucodec) para síntesis de voz |
+| Parametros totales | 352.028.416 (pesos completos según metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Hindi (hi) |
+| Licencia | Gemma (gated, requiere aceptación de condiciones) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-3-270m, un transformer decoder-only de la familia Gemma 3, y se ajusta para la tarea de síntesis de voz en hindi. La salida del modelo de lenguaje se conecta a un decodificador de audio NeuCodec, que transforma las representaciones latentes en señal de audio. El etiquetado del repositorio indica un finetune del modelo base (`base_model:finetune:google/gemma-3-270m`), aunque no se detalla en la información disponible el volumen de datos de entrenamiento, la composición del corpus de audio en hindi ni si se aplicaron técnicas de RLHF o DPO.
+El modelo parte de google/gemma-3-270m, un transformer pequeño de la familia Gemma 3, y se ajusta para la tarea de síntesis de voz en hindi. La salida de audio se modela mediante un códec de audio neuronal (neucodec), siguiendo el patrón habitual de TTS basado en tokens de audio: el texto en hindi se codifica, el modelo predice tokens de audio y el códec los reconstruye como forma de onda. El repositorio pesa 1,1 GB y los metadatos del Hub reportan 352.028.416 parámetros totales, por encima de los 270 millones del backbone, lo que es coherente con la inclusión de los componentes de audio.
 
-El diseño está optimizado para inferencia en dispositivo: el tamaño total de 352 M de parámetros y el repositorio de 1,1 GB apuntan a un modelo pensado para ejecutarse en CPU y en hardware de borde. No se dispone de información sobre innovaciones técnicas adicionales como decodificación especulativa, atención lineal o variantes híbridas SSM.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus de hindi, ni la existencia de etapas de RLHF o DPO. Tampoco hay datos públicos sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). La ficha se limita a lo declarado en los metadatos del repositorio.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en hindi a partir de texto en devanagari.
-- Generación de audio orientada a despliegue on-device, sin conexión y en CPU.
-- Modelo especializado en un único idioma, sin cobertura multilingüe declarada.
-- No se ha documentado soporte de tool calling, function calling ni razonamiento multi-paso orientado a agentes.
-- No se ha documentado capacidad de visión, audio de entrada ni modo de razonamiento explícito (thinking mode).
-- Uso previsto en accesibilidad y tecnología asistiva, según los tags del repositorio.
+- Síntesis de voz (text-to-speech) a partir de texto en hindi escrito en devanagari.
+- Generación de audio ejecutable en local, sin conexión a servicios externos (offline).
+- Diseñado para ejecución en CPU, dispositivos edge y Mac, según los tags del repositorio.
+- Orientado a accesibilidad y tecnología asistiva (lectura de texto en hindi para personas con discapacidad visual o dificultades de lectura).
+- Modelo de un solo idioma (hindi); no se declara soporte multilingüe.
+- No se declaran capacidades de tool calling, agentes, visión, audio de entrada, razonamiento multi-paso ni modo de pensamiento.
 
 ## Casos de uso
 
-- Lectura de pantalla para personas con discapacidad visual: el modelo puede convertir texto en hindi en voz sintetizada directamente en el dispositivo, sin depender de servicios en la nube, gracias a su tamaño de 352 M de parámetros y su orientación a CPU.
-- Aplicaciones de accesibilidad en dispositivos de gama baja: al caber en hardware de borde y no requerir GPU, permite integrar TTS en teléfonos y equipos con recursos limitados.
-- Asistentes de voz offline en hindi: útil en entornos sin conectividad (zonas rurales, aviones, entornos industriales) donde se necesita síntesis de voz local.
-- Sistemas de navegación y avisos por voz en hindi: la inferencia en dispositivo reduce la latencia y evita el envío de datos a servidores externos.
-- Herramientas educativas de aprendizaje de hindi: lectura en voz alta de material didáctico en devanagari con un modelo ligero que puede ejecutarse en portátiles convencionales.
-- Prototipado rápido de aplicaciones TTS en hindi: el repositorio de 1,1 GB y los pesos en safetensors facilitan la experimentación local antes de escalar a soluciones mayores.
-- Integración en dispositivos Mac y entornos de borde: el etiquetado `mac` y `edge` sugiere despliegues en equipos de escritorio Apple y hardware embebido.
+- Lectores de pantalla para hindi: el modelo puede convertir texto de aplicaciones, webs o documentos en voz sintetizada localmente en CPU, lo que permite integrarlo en sistemas de accesibilidad sin depender de API en la nube.
+- Tecnología asistiva en dispositivos de bajo coste: al ejecutarse offline en edge y Mac, es apto para dispositivos con recursos limitados donde no es viable un modelo TTS grande.
+- Aplicaciones educativas en hindi: narración de contenidos de aprendizaje (textos, ejercicios, cuentos) en entornos sin conectividad, como escuelas rurales, usando el modelo en local.
+- Automatización de avisos y notificaciones: generación de mensajes de voz en hindi para sistemas internos o kioscos, pregenerando audio o sintetizándolo en tiempo de ejecución en el propio dispositivo.
+- Prototipado de asistentes de voz en hindi: como componente TTS inicial en pipelines de investigación, al ser un modelo pequeño y de acceso controlado pero descargable.
+- Generación de audio para contenidos de audio-libro en hindi a pequeña escala: síntesis por lotes en estaciones de trabajo con CPU, sin coste de inferencia en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. No hay métricas de calidad de voz (MOS, WER de reconocimiento sobre el audio generado), ni comparativas numéricas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 352 M de parámetros con pesos en safetensors, la huella en memoria ronda los 1,4 GB en precisión FP16 (2 bytes por parámetro) y aproximadamente 0,7 GB en cuantización de 8 bits; el tamaño del repositorio es de 1,1 GB.
-- GPU recomendadas: no se especifican; el modelo está etiquetado como `cpu`, `on-device` y `edge`, por lo que no requiere GPU dedicada.
-- Compatibilidad con GPU de consumo: por su tamaño, cabría en cualquier GPU de consumo moderna (RTX 3060, RTX 4090, etc.), aunque el diseño apunta a ejecución en CPU.
-- Opciones de despliegue: no se detallan en la información disponible; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI, y el formato publicado es safetensors.
+- VRAM estimada: no disponible de forma oficial. Con 352 millones de parámetros en safetensors, la inferencia en precisión completa ronda los 1,4 GB de memoria (2 bytes por parámetro) más el overhead del códec de audio; las cuantizaciones no están documentadas en el repositorio.
+- GPU recomendadas: no se especifican. Por tamaño, cualquier GPU consumer moderna (RTX 3060, RTX 4090) puede alojar el modelo con holgura; también es viable en CPU, que es el objetivo declarado.
+- Cabe en GPU consumer: sí, por el tamaño de los pesos, aunque no hay guía oficial de despliegue.
+- Opciones de despliegue: no disponibles en la información; el pipeline del Hub es text-to-speech y los pesos están en safetensors. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ep-hindi-tts | 352 M | No disponible | Hindi | Gemma | Gated en Hugging Face |
-| google/gemma-3-270m | 270 M (base) | No disponible | Multilingüe (base) | Gemma | Público |
-| Alternativas TTS en hindi | No disponible | No disponible | Hindi | No disponible | No disponible |
+| ep-hindi-tts | 352.028.416 | no disponible | Hindi | Gemma (gated) | Hugging Face (acceso restringido) |
+| Alternativas TTS para hindi | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos TTS comparables en la misma categoría (TTS en hindi, on-device) para establecer una comparación cuantitativa de rendimiento.
+No se dispone de información sobre modelos comparables en la búsqueda proporcionada; no se ofrecen datos que no estén verificados.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en hindi; no cubre otros idiomas ni variantes regionales más allá de lo declarado.
-- Riesgo de alucinación y de errores de pronunciación en texto ambiguo, sin datos publicados sobre tasas de error.
-- No se han documentado sesgos conocidos ni evaluaciones de calidad de audio o inteligibilidad.
-- Licencia Gemma: el uso comercial está sujeto a los términos de la licencia Gemma, que impone restricciones y obligaciones específicas; es necesario revisarlos antes de un despliegue en producción.
-- Acceso restringido (gated): requiere aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la automatización de pipelines.
-- No se dispone de información sobre longitud de contexto, cuantizaciones soportadas ni formatos alternativos de despliegue (GGUF, ONNX), lo que limita la planificación de producción.
-- Al ser un finetune de un modelo de 270 M de parámetros, la calidad de la síntesis puede ser inferior a la de sistemas TTS de mayor tamaño.
+- Acceso restringido: requiere aceptar las condiciones de la licencia Gemma en Hugging Face; no es descargable sin autenticación.
+- Licencia Gemma: existen restricciones y obligaciones específicas para uso comercial y redistribución que deben revisarse antes de integrar el modelo en producción.
+- Un solo idioma: el modelo solo declara hindi (hi); no se garantiza comportamiento en castellano ni en otros idiomas.
+- Sin benchmarks publicados: no hay evidencia numérica de calidad de síntesis (naturalidad, prosodia, inteligibilidad) ni de robustez ante texto fuera de dominio.
+- Sin datos de entrenamiento: se desconoce el corpus utilizado, por lo que no se pueden evaluar sesgos de pronunciación, cobertura dialectal del hindi ni posibles artefactos en nombres propios o números.
+- Riesgo de errores de pronunciación y alucinación de audio ante entradas anómalas, texto mal formado o caracteres fuera de devanagari, dado que no hay documentación al respecto.
+- Longitud de contexto no disponible: se desconoce el máximo de texto procesable por llamada, lo que limita planificar la segmentación de textos largos.
+- Repositorio con pocas descargas (7) y sin likes: no hay evidencia de uso comunitario ni de mantenimiento continuado.
+- No se documentan cuantizaciones ni formatos alternativos a safetensors, lo que puede complicar el despliegue en entornos con herramientas que esperan GGUF u otros formatos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/epoch-discovery/ep-hindi-tts
-- Perfil de la organización: https://huggingface.co/epoch-discovery
+- Hugging Face: https://huggingface.co/epoch-discovery/ep-hindi-tts
 - Modelo base: https://huggingface.co/google/gemma-3-270m
+- Licencia Gemma: https://ai.google.dev/gemma/terms

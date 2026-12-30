@@ -2,49 +2,49 @@
 
 ## Resumen
 
-primeline-whisper es una conversión al formato GGUF del modelo primeline/whisper-large-v3-turbo-german, un sistema de reconocimiento automático del habla (ASR) derivado de Whisper large-v3-turbo y especializado en alemán. Lo publica el usuario getwavery como artefacto listo para su uso con transcribe.cpp 0.6.0, el motor de inferencia empleado por Wavery Studio.
+primeLine Whisper es una conversion a formato GGUF y cuantizacion a 6 bits (Q6_K) del modelo de reconocimiento automatico del habla primeline/whisper-large-v3-turbo-german, publicado por el usuario getwavery. Se trata, por tanto, de un derivado cuantizado y no de un modelo entrenado desde cero: los pesos originales de primeLine se han transformado para su uso con el motor transcribe.cpp.
 
-El modelo resuelve la transcripción de audio a texto en alemán con un tamaño contenido: 808.904.208 parámetros según los safetensors del repositorio, lo que corresponde a una variante turbo de Whisper (arquitectura encoder-decoder transformer con atención estándar y decodificación autorregresiva). El repositorio ocupa 0,7 GB e incluye un único fichero cuantizado en Q6_K de 692.537.088 bytes.
+El modelo base deriva de la familia Whisper large-v3-turbo de OpenAI, adaptada al aleman, y conserva la tarea de transcripcion de audio a texto (pipeline automatic-speech-recognition). El repositorio ocupa 0,7 GB y los metadatos del Hub indican 808.904.208 parametros de pesos completos.
 
-Su relevancia es práctica: ofrece una ruta de despliegue ligera y reproducible para transcripción en alemán dentro de transcribe.cpp, con versionado inmutable por nombre de fichero y verificación por SHA-256. No es un modelo nuevo entrenado desde cero, sino una redistribución cuantizada del trabajo de primeline, publicada bajo licencia Apache 2.0.
+Su relevancia practica es acotada pero clara: ofrece una variante ligera y ejecutable en local de un modelo Whisper turbo especializado en aleman, con licencia Apache 2.0 y un unico fichero GGUF Q6_K listo para motores C++ de inferencia. La informacion disponible no incluye detalles de arquitectura, datos de entrenamiento, benchmarks ni idiomas declarados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (familia Whisper large-v3-turbo) |
-| Parametros totales | 808.904.208 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper, no especificada en la informacion) |
-| Tipos de cuantizacion | Q6_K (unico fichero publicado) |
-| Idiomas soportados | aleman (modelo base especializado); lista completa no disponible |
+| Arquitectura | Whisper (transformer encoder-decoder), variante large-v3-turbo del modelo base; no se detallan capas ni dimensiones |
+| Parametros totales | 808.904.208 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (en Whisper se corresponde con ventanas de audio de 30 s, dato no confirmado en la informacion) |
+| Tipos de cuantizacion | Q6_K (6 bits) |
+| Idiomas soportados | No disponible (el nombre del modelo base indica aleman; no hay lista oficial de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para transcribe.cpp 0.6.0) |
+| Formato de pesos | GGUF (unico fichero: `primeline-whisper-large-v3-turbo-german-Q6_K.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Whisper large-v3-turbo: un encoder que procesa espectrogramas de audio y un decoder autorregresivo que genera tokens de texto, con atención multi-cabeza estándar. La variante turbo reduce el numero de capas del decoder respecto a large-v3, lo que baja el coste de inferencia a cambio de una ligera pérdida de precisión. El modelo base, primeline/whisper-large-v3-turbo-german, es un ajuste fino de Whisper large-v3-turbo orientado al alemán.
+El modelo es un derivado cuantizado de primeline/whisper-large-v3-turbo-german, que a su vez parte de la arquitectura Whisper large-v3-turbo. No se ha realizado ningun reentrenamiento: getwavery convirtio los pesos a GGUF y los cuantizo a Q6_K. La model card advierte explicitamente de que, al no haber reentrenamiento, la transcripcion puede diferir de la del modelo original.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base. La contribución de este repositorio es exclusivamente la conversión a GGUF y la cuantización a Q6_K, que no altera la licencia ni la arquitectura. Cada fichero es una versión inmutable identificada por nombre y verificable mediante SHA-256 (`197d3cae1eab07ecefb20b144afe728297b2e21d35eb2801543090531e200656`), lo que facilita la reproducibilidad en producción.
+No hay informacion disponible sobre el numero de tokens de audio empleados en el entrenamiento del modelo base, la composicion del dataset, el uso de tecnicas de ajuste (RLHF, DPO u otras) ni innovaciones tecnicas adicionales. Tampoco se detallan hiperparametros de la cuantizacion mas alla del tipo Q6_K.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en alemán: transcripción de audio a texto.
-- Conversión a GGUF optimizada para transcribe.cpp 0.6.0, con soporte nativo en ese runtime.
-- Ejecución ligera: el fichero Q6_K ocupa unos 0,69 GB, adecuado para entornos con recursos limitados.
-- Versionado inmutable por fichero, con hash SHA-256 para verificación de integridad.
-- No se documentan capacidades de tool calling, agentes, visión, audio adicional ni modo de razonamiento extendido.
-- Capacidades multilingües: el modelo base está especializado en alemán; no hay datos sobre otros idiomas en la información disponible.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) como tarea principal declarada en el pipeline.
+- Especializacion en aleman segun el nombre del modelo base (no confirmada por una lista de idiomas en la ficha).
+- Ejecucion en local mediante el motor transcribe.cpp, orientado a inferencia C++ de modelos Whisper en formato GGUF.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no aplica / no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio generativo): no disponibles; el modelo solo procesa audio como entrada y produce texto.
 
 ## Casos de uso
 
-- Transcripción de reuniones en alemán: el modelo convierte grabaciones de voz en texto dentro de pipelines basados en transcribe.cpp, con un fichero de menos de 1 GB fácil de distribuir.
-- Subtitulado automático de vídeo en alemán: integrado en un flujo de postproducción, genera transcripciones que se alinean con la pista de audio para producir subtítulos.
-- Actas y notas de voz: aplicaciones de productividad que transcriben dictados o notas de voz en alemán en local, sin depender de servicios en la nube.
-- Atención al cliente con análisis de llamadas: transcripción de grabaciones para su posterior análisis de calidad o extracción de temas, aprovechando el tamaño reducido para despliegue en servidores modestos.
-- Investigación en ASR: punto de partida reproducible (hash verificado) para experimentos de evaluación o comparación de cuantizaciones en alemán.
-- Despliegue en dispositivos con recursos limitados: al ocupar 0,69 GB en Q6_K, puede ejecutarse en máquinas sin GPU dedicada o en entornos embebidos compatibles con transcribe.cpp.
-- Archivado y búsqueda de audio: transcripción masiva de archivos de audio en alemán para indexación y búsqueda textual posterior.
+- Transcripcion de reuniones en aleman en local: el fichero GGUF Q6_K puede cargarse con transcribe.cpp en un portatil o servidor sin GPU, permitiendo transcribir grabaciones sin enviar audio a servicios externos.
+- Subtitulado de contenido en aleman: integracion del motor transcribe.cpp en un pipeline que procese ficheros de audio y genere texto con marcas temporales, aprovechando el bajo peso del modelo (0,7 GB de repositorio).
+- Dictado por voz en aplicaciones de escritorio: al estar orientado a C++, puede embeberse en aplicaciones nativas para transcripcion en tiempo real con requisitos de memoria reducidos gracias a la cuantizacion Q6_K.
+- Procesamiento por lotes de archivos de audio: el bajo consumo de recursos permite ejecutar varias instancias en paralelo en una maquina de CPU para transcribir volumenes grandes de grabaciones.
+- Archivado y busqueda de audio: transcribir historicos de llamadas o grabaciones internas en aleman para indexarlos y hacerlos consultables por texto.
+- Prototipado rapido de pipelines ASR: como derivado de Whisper large-v3-turbo, sirve para validar flujos de transcripcion en entornos con recursos limitados antes de pasar a modelos mayores o a GPU.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; el fichero Q6_K ocupa 692.537.088 bytes (unos 0,69 GB), por lo que la inferencia cabe holgadamente en GPUs consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre debería ser suficiente para el fichero Q6_K; no se especifican modelos concretos.
-- Cabe en GPU consumer: sí, previsiblemente en GTX 1650, RTX 3050, RTX 4060 y superiores, así como en CPU.
-- Opciones de despliegue: transcribe.cpp 0.6.0 (runtime objetivo declarado). No se documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el fichero GGUF Q6_K ocupa aproximadamente 0,7 GB (tamano del repositorio), por lo que la inferencia en CPU con memoria RAM del orden de 1-2 GB es plausible; no hay datos oficiales de consumo.
+- GPU recomendadas: no disponible. Por tamano, cualquier GPU consumer con 4 GB o mas de VRAM deberia poder cargarlo, aunque no hay confirmacion del autor.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 4 GB de VRAM, dado el tamano del fichero cuantizado.
+- Opciones de despliegue: transcribe.cpp (motor indicado por el autor). Otros motores compatibles con GGUF para Whisper no se mencionan en la informacion disponible; llama.cpp, vLLM, Ollama o TGI no estan confirmados.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| primeline-whisper (este) | 808.904.208 | no disponible | Apache 2.0 | GGUF Q6_K | Especializado en alemán, para transcribe.cpp |
-| primeline/whisper-large-v3-turbo-german | no disponible | no disponible | Apache 2.0 | safetensors (upstream) | Modelo base sin cuantizar |
-| Whisper large-v3-turbo (OpenAI) | no disponible en la informacion | no disponible | no disponible en la informacion | no disponible | Referencia general de la familia turbo |
+| getwavery/primeline-whisper (Q6_K) | 808.904.208 | No disponible | Sin benchmarks publicados | Apache 2.0 | GGUF en Hugging Face (615 descargas) |
+| primeline/whisper-large-v3-turbo-german (original) | No disponible en la informacion | No disponible | No disponible | Apache 2.0 (segun la model card del derivado) | Hugging Face (referenciado como modelo base) |
+| whisper-large-v3-turbo (OpenAI) | No disponible en la informacion | No disponible | No disponible | No disponible en la informacion | No disponible en la informacion |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La informacion proporcionada no incluye datos de rendimiento ni especificaciones de los modelos comparables, por lo que la comparativa se limita a lo indicado.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en alemán: su uso en otros idiomas puede degradar gravemente la calidad; no hay lista oficial de idiomas soportados.
-- Riesgo de alucinación en pasajes de audio con ruido, silencios largos o habla solapada, comportamiento habitual en la familia Whisper.
-- Sesgos: no se documentan evaluaciones de sesgo; al derivar de Whisper, puede heredar sesgos de sus datos de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los pesos pertenecen a sus autores originales (primeline) y deben conservarse la atribución y el aviso de licencia.
-- Compatibilidad limitada: el fichero está pensado para transcribe.cpp 0.6.0; otros runtimes pueden no cargarlo correctamente.
-- Un único fichero publicado (Q6_K): no hay alternativas de cuantización para ajustar el equilibrio precisión/tamaño.
-- Sin datos de benchmarks ni de latencia: la idoneidad para producción debe validarse con pruebas propias.
+- Al ser una cuantizacion Q6_K de un modelo ya existente, la salida puede diferir de la del modelo original, tal como advierte el autor en la model card.
+- No se ha reentrenado el modelo; cualquier limitacion del modelo base se hereda.
+- No hay lista de idiomas oficial: el uso fuera del aleman no esta garantizado.
+- No se han publicado benchmarks, por lo que el impacto de la cuantizacion en la tasa de error de palabra (WER) es desconocido.
+- Riesgo de alucinacion propio de los modelos Whisper en segmentos de silencio o audio ruidoso; no hay datos especificos para esta variante.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribucion.
+- El unico fichero es GGUF Q6_K; no se ofrecen otras precisiones (Q4, Q8, FP16) en la informacion disponible.
+- El modelo tiene 0 likes y 615 descargas; no hay evidencia de validacion por la comunidad en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/getwavery/primeline-whisper
+- Hugging Face: https://huggingface.co/getwavery/primeline-whisper
 - Modelo base: https://huggingface.co/primeline/whisper-large-v3-turbo-german
-- Revisión concreta del modelo base: https://huggingface.co/primeline/whisper-large-v3-turbo-german/tree/9e7012dad9247f07553aac8a99c4d50ad7c3d36d
-- Runtime transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Revision concreta del modelo base: https://huggingface.co/primeline/whisper-large-v3-turbo-german/tree/9e7012dad9247f07553aac8a99c4d50ad7c3d36d
+- Motor transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

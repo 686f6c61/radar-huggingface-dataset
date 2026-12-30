@@ -2,99 +2,107 @@
 
 ## Resumen
 
-MiniMax-M3 Legal REAP 0.22 es un checkpoint derivado de MiniMax-M3 (aproximadamente 428.000 millones de parametros totales y unos 23.000 millones activos en su version original) al que se le han podado expertos enrutados mediante la tecnica REAP, publicada por PLI Labs (la rama de investigacion abierta de Proprietary Legal Intelligence). El resultado es un modelo de mezcla de expertos (MoE) de unos 335.284 millones de parametros totales, en formato BF16 y repartido en 126 shards de safetensors, orientado a investigacion sobre redaccion y revision juridica en ingles.
+MiniMax-M3 Legal REAP 0.22 es un checkpoint derivado de MiniMax-M3, publicado por PLI Labs (el brazo de investigación abierta de Proprietary Legal Intelligence). Se trata de una poda (*prune*) sobre el modelo base que elimina el 22 % de los expertos enrutados en 57 capas dispersas y descarta por completo la torre de visión, dejando un modelo solo de texto orientado a investigación en redacción y revisión legal.
 
-El checkpoint elimina la torre de vision y el proyector del modelo base, de modo que solo conserva el camino de texto, y reduce la fraccion de expertos enrutados en un 0,22 en 57 capas dispersas, quedando entre 89 y 111 expertos de los 128 originales por capa (el modulo incluido asume 111 si no se adapta). La calibracion se hizo con un conjunto privado de 975 filas en 13 grupos por longitud y tarea, dando mas peso a la redaccion.
+El modelo base MiniMax-M3 es un *mixture-of-experts* de unos 428 000 millones de parámetros totales y aproximadamente 23 000 millones activos. Tras la poda, el inventario del Hub arroja 335 284 628 283 parámetros. La selección de expertos a eliminar se realizó combinando pesos de router y magnitudes de activación con el método REAP (arXiv:2510.13999) sobre un conjunto de calibración privado de 975 filas en 13 grupos por longitud y tarea.
 
-La relevancia de esta publicacion es mas metodologica que de rendimiento: el propio autor advierte de que el checkpoint no fue reparado con entrenamiento posterior, de que las comprobaciones de KL y fidelidad en held-out no se llegaron a completar y de que no hay puntuaciones de benchmarks juridicos publicadas. El estado registrado en `reap_prune_status.json` es `SERIALIZED_UNVERIFIED`.
+Es relevante ahora como material de estudio reproducible sobre pruning de MoE a gran escala: incluye planes de corte con hash, ficheros de procedencia y un serializador que reescribe un *shard* cada vez. No obstante, el propio autor advierte de que el checkpoint no fue reparado con entrenamiento posterior, de que las comprobaciones de KL y fidelidad en *held-out* nunca se completaron y de que no hay puntuaciones publicadas de benchmarks legales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion dispersa, 60 capas (0-2 densas, 3-59 dispersas), un experto compartido y enrutado sigmoide top-4 |
-| Parametros totales | 335.284.628.283 segun el inventario del Hub (estimacion original: unos 330.000 millones) |
-| Parametros activos | no disponible (el modelo base declara unos 23.000 millones activos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 nativo; 4-bit NF4 soportado mediante `BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4")` gracias al formato de expertos separados |
-| Idiomas soportados | ingles (en) |
-| Licencia | minimax-community (campo `license: other` con `license_name: minimax-community`) |
-| Formato de pesos | safetensors en BF16, 126 shards, expertos separados; 670.639.198.956 bytes indexados (unos 624,6 GiB) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), atención dispersa, 60 capas |
+| Parametros totales | 335 284 628 283 (inventario del Hub; estimación original ~330B) |
+| Parametros activos | No disponible (el base declara ~23B activos antes de la poda) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 nativo; compatible con bitsandbytes 4-bit NF4 (`load_in_4bit=True`, `bnb_4bit_quant_type="nf4"`); sin GGUF publicado |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | MiniMax Community License (`license: other`, `license_name: minimax-community`) |
+| Formato de pesos | Safetensors (126 shards, expertos separados), BF16 |
+
+Datos adicionales del checkpoint: fracción objetivo eliminada 0,22 en 57 capas dispersas; semilla 42; plan de corte con hash `2e71105f68e30c81073623dc613448c24e94c06356d82414b9db86a78dd020c8`; tamaño del repositorio 670,6 GB; datos indexados de tensores 670 639 198 956 bytes (unos 624,6 GiB); estado en `reap_prune_status.json`: `SERIALIZED_UNVERIFIED`.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de MiniMax-M3, un MoE de unas 60 capas con atencion dispersa y enrutado top-4 con funcion sigmoide sobre 128 expertos enrutados por capa. La version publicada mantiene intactas las capas densas 0 a 2 y, en las capas 3 a 59, conserva un experto compartido y los expertos enrutados que sobreviven a la poda: la fraccion objetivo eliminada fue de 0,22, con semilla 42 y entre 89 y 111 expertos retenidos por capa segun `reap_adaptive_retained_experts_by_layer` en `config.json`. Los pesos y sesgos del router se recortaron sin renormalizar; la atencion dispersa, las normalizaciones y los embeddings se conservaron. Aunque la configuracion menciona prediccion multi-token (MTP), el indice no lista pesos MTP separados.
+El modelo base MiniMax-M3 es un transformer MoE de 60 capas: las capas densas 0–2 permanecen intactas y las capas 3–59 conservan un experto compartido más enrutamiento sigmoide *top-four*. Cada capa dispersa del checkpoint podado mantiene entre 89 y 111 de sus 128 expertos enrutados, según `reap_adaptive_retained_experts_by_layer` en `config.json`. Se conservan la atención dispersa, las normalizaciones y los *embeddings*. Los pesos de router y el sesgo se recortaron sin renormalizarlos.
 
-La seleccion de expertos combino pesos del router con magnitudes de activacion usando REAP (arXiv:2510.13999). El conjunto de calibracion es privado y consta de 975 filas en 13 grupos por longitud y tarea, incluyendo redaccion, resumenes, revision adversarial, abstenccion y transcripciones largas. El serializador trabajo shard a shard con un buffer de shard mas un tensor en memoria. La conversion base a BF16 no tiene revision upstream fijada documentada; los hashes y recuentos estan en `reap_prune_provenance.json`, y el plan de corte se identifica con el hash `2e71105f68e30c81073623dc613448c24e94c06356d82414b9db86a78dd020c8`.
+La poda sigue el método REAP: se combinan pesos de router con magnitudes de activación usando un conjunto de calibración privado de 975 filas en 13 grupos por longitud y tarea (redacción, resúmenes, revisión adversarial, abstención y transcripciones largas, con peso extra para redacción y recuentos mínimos para proteger capas con pocas observaciones). El estudio original no encontró un umbral seguro de poda y halló poca similitud entre pesos de expertos; exploró cortes en el rango 0,16–0,25. El serializador reescribió un *shard* cada vez, con un búfer de shard más un tensor en memoria.
 
-No hubo entrenamiento de reparacion: el autor indica que el run de recuperacion propuesto no cabia en la memoria de entrenamiento disponible y que las pruebas de KL y fidelidad no se completaron. La torre de vision y el proyector del modelo base estan ausentes.
+Este checkpoint **no fue reparado con entrenamiento posterior**: la ejecución de recuperación propuesta no cabía en la memoria de entrenamiento disponible. No consta RLHF ni DPO posterior. Aunque la configuración menciona predicción multi-token (MTP), el índice no lista pesos MTP separados. La conversión base a BF16 no tiene *pin* de revisión *upstream* registrado; los hashes y recuentos están en `reap_prune_provenance.json`.
+
+Sobre la carga: el repositorio incluye tokenizador, plantilla de chat y `modeling_minimax_m3_vl_split.py`, que depende de las clases nativas MiniMax M3 VL de Transformers (documentación de la versión 5.12.0). Un cargador debe fijar la anchura de cada capa desde `reap_adaptive_retained_experts_by_layer` antes de construir los expertos; el módulo incluido usa una anchura global de 111 salvo adaptación. `trust_remote_code=True` por sí solo no realiza ese paso y no se suministra un cargador independiente.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multiturno en ingles (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento orientado a tareas juridicas: redaccion de documentos, resumenes, revision adversarial y abstenccion, segun las tareas usadas en la calibracion.
-- Soporte declarado de tool calling / function calling via plantilla de chat del autor.
-- Pensamiento multi-paso y modo de razonamiento compatible con las etiquetas think del modelo base (el checkpoint hereda la configuracion de M3, aunque sin pesos MTP separados).
-- Capacidades multilingues: no disponible (solo se declara ingles).
-- Capacidades de vision: no disponibles (torre de vision y proyector eliminados).
+- Generación de texto en inglés con formato conversacional (plantilla de chat incluida).
+- Razonamiento sobre documentos legales largos, orientado a redacción, resúmenes, revisión adversarial y abstención según el esquema de calibración declarado.
+- Capacidad de enrutamiento disperso *top-four* con experto compartido en las capas 3–59.
+- Compatible con cuantización 4-bit NF4 mediante bitsandbytes, con construcción de máscaras dispersas cuando sea necesario.
+- No incluye torre de visión ni proyector: sin capacidades multimodales en este checkpoint.
+- No se declara soporte de *tool calling*, agentes ni razonamiento multi-paso.
+- Sin capacidades conocidas de audio, *thinking mode* ni idiomas distintos del inglés.
 
 ## Casos de uso
 
-- Investigacion sobre tecnicas de poda de modelos MoE: este checkpoint sirve como referencia reproducible de un corte REAP a 0,22 en 57 capas, con plan de corte, semilla y hashes documentados, para comparar estrategias de poda en modelos grandes.
-- Redaccion juridica asistida en entornos de investigacion: el modelo puede generar borradores en ingles a partir de transcripciones o hechos, pero cualquier respuesta debe ser revisada por un abogado que verifique cada fuente.
-- Resumen de expedientes y transcripciones largas: el calibrado incluyo transcripciones largas y grupos por longitud; el uso adecuado es generar borradores de resumen que luego se contrastan manualmente.
-- Revision adversarial de documentos: generar contraargumentos y detectar puntos debiles en borradores, tratando siempre la salida como hipotesis, no como conclusion.
-- Abstenccion y senalizacion de evidencia faltante: el modelo fue calibrado en tareas de abstenccion, aunque el autor advierte expresamente de que puede no senalar la falta de pruebas; conviene usar validaciones externas de citacion.
-- Pruebas de cuantizacion 4-bit NF4 sobre un MoE de gran tamano: el formato de expertos separados permite experimentar con bitsandbytes y con mascaras dispersas, y validar paridad frente al BF16 en tareas sin componente juridica.
-- Evaluacion universitaria o de laboratorio sobre riesgos de poda sin reparacion: comparar las respuestas del checkpoint frente al M3 original en KL, fidelidad de citas y alucinacion, tal como el autor dejo pendiente.
+- Investigación reproducible en poda de MoE: el checkpoint sirve para reproducir el corte mediante el plan con hash y `reap_prune_provenance.json`, comparando el comportamiento del modelo frente a MiniMax-M3 con el mismo cargador y la misma semilla.
+- Estudio de degradación por poda: usar el corte 0,22 y (si se dispone) el 0,25 publicado dos días después, comparando ambos frente al base en tareas de redacción y resúmenes, con evaluación humana o con jueces externos.
+- Experimentos de cuantización: cargar dos versiones (BF16 y 4-bit NF4 con bitsandbytes) y medir la pérdida de fidelidad factual en documentos largos, dado que el propio autor validó la equivalencia de reenvío solo en BF16 frente a expertos empaquetados.
+- Evaluación de riesgos de abstención: el conjunto de calibración incluía grupos de abstención; el modelo puede probarse para medir su tasa de señalar evidencia ausente en transcripciones y contratos largos.
+- Pruebas de infraestructura de despliegue a gran escala: sirve para validar pipelines de carga por *shards* de safetensors, gestión de memoria con expertos separados y perfilado de ancho variable por capa.
+- Línea base negativa en investigación legal: como el autor no publica benchmarks legales, el checkpoint es útil para construir conjuntos de evaluación propios que testen alucinación, pérdida de hechos y errores de fuente antes de plantear cualquier uso práctico.
+
+No está autorizado su uso en producción, asesoramiento legal ni presentaciones sin revisión, según la propia model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no hay puntuaciones de benchmarks juridicos para este checkpoint y que las comprobaciones de KL y fidelidad en held-out nunca se completaron. La unica comprobacion publicada es de paridad de forward y de enrutado top-k frente a expertos empaquetados en BF16, que no dice nada sobre precision juridica.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente: "No legal benchmark scores are published for this checkpoint". Tampoco hay comprobaciones completadas de KL en *held-out* ni de fidelidad. La única validación declarada es que la comparación de reenvío en BF16 contra expertos empaquetados dio resultados idénticos y enrutamiento *top-k* equivalente, lo que no informa sobre precisión legal.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: el repo ocupa 624,6 GiB de datos indexados, de modo que la inferencia en BF16 exige un conjunto multi-GPU de al menos unos 700 GB efectivos contando cache KV y activaciones; no cabe en una unica GPU comercial.
-- En 4-bit NF4 con bitsandbytes el peso rondaria los 160-170 GB, todavia fuera de GPUs individuales; harian falta al menos 4 x H100 80 GB o 8 x A100 80 GB.
-- GPUs recomendadas: H100 80 GB o A100 80 GB en configuraciones de 8 nodos por instancia, o B200/H200 para menor numero de dispositivos; esta estimacion es orientativa y no la publica el autor.
-- Consumer GPU: no es viable. No cabe en RTX 4090 (24 GB) ni en ninguna GPU de consumo, incluso en cuantizaciones de 4 bits.
-- Opciones de despliegue: transformers con `trust_remote_code=True`, el modulo incluido `modeling_minimax_m3_vl_split.py` y las clases MiniMax M3 VL de Transformers v5.12.0; vLLM, TGI, llama.cpp y Ollama no estan declarados como compatibles en la informacion disponible.
-- Latencia y throughput: no disponibles.
-- Carga: es obligatorio fijar la anchura de expertos por capa desde `reap_adaptive_retained_experts_by_layer` en `config.json` antes de construir los expertos; el modulo incluido usa una anchura global de 111 y `trust_remote_code=True` por si solo no realiza ese paso. No hay loader independiente incluido.
+- En BF16, los pesos ocupan 671 GB (625 GiB); el repositorio completo son 670,6 GB en 126 *shards*.
+- Inferencia en BF16 requiere un nodo multi-GPU: al menos 8 GPU con 80 GB de VRAM (H100/A100) solo para pesos, más caché KV y activaciones, lo que hace insuficiente un nodo de 640 GB en BF16.
+- Con cuantización 4-bit NF4 (bitsandbytes) el peso estimado baja aproximadamente a unos 170–175 GB, lo que cabe en un nodo de 4 GPU de 80 GB con margen limitado para caché KV.
+- No cabe en GPUs de consumo: una RTX 4090 (24 GB) ni siquiera aproxima el espacio necesario ni en 4-bit.
+- Opciones de despliegue: no hay GGUF ni soporte documentado en llama.cpp; el repositorio declara compatibilidad con `endpoints_compatible` en el Hub y se apoya en Transformers nativo (classes MiniMax M3 VL) más `trust_remote_code`. No se documenta despliegue con vLLM, TGI ni Ollama.
+- Latencia y *throughput*: no disponibles. No se publican cifras de rendimiento ni tiempos de carga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MiniMax-M3 Legal REAP 0.22 | 335.000 M (aprox.) | no disponible (base: 23.000 M) | no disponible | minimax-community | Checkpoint podado, `SERIALIZED_UNVERIFIED`, sin benchmarks |
-| MiniMaxAI/MiniMax-M3 (base) | 428.000 M (aprox.) | 23.000 M (aprox.) | no disponible | minimax-community | Modelo original con vision, seguro y capacitado |
-| Otros prunes legales REAP de PLI Labs | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MiniMax-M3 Legal REAP 0.22 | ~335B (inventario Hub); activos no disponibles | No disponible | MiniMax Community | Hugging Face, BF16, sin GGUF | Solo texto, sin torre de visión, sin reparación posterior |
+| MiniMax-M3 (base) | ~428B, ~23B activos | No disponible | MiniMax Community | Hugging Face | Modelo de partida; incluye capacidad VL |
+| MiniMax-M3 Legal REAP 0.25 | No disponible | No disponible | MiniMax Community | Hugging Face | 25 GB menor, publicado dos días después; sin comparación publicada |
+| Línea base de prunes REAP en Qwen | No disponible | No disponible | No disponible | Colección de PLI Labs | Incluye una variante ejecutable con llama.cpp según el autor |
 
-No se identifican modelos comparables adicionales en la informacion proporcionada; la referencia natural es el M3 base del que deriva.
+No hay resultados de benchmarks publicados que permitan comparar rendimiento entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- El checkpoint no ha pasado entrenamiento de reparacion tras la poda y su estado es `SERIALIZED_UNVERIFIED`; las respuestas fluidas pueden perder hechos, atribuir mal las fuentes o no senalar la falta de evidencia.
-- No hay puntuaciones de benchmarks juridicos ni comprobaciones de KL y fidelidad en held-out; la paridad de la que habla el autor solo cubre el forward en BF16 frente a expertos empaquetados.
-- Uso prohibido segun el autor: produccion, consejo juridico o presentaciones sin revision. Cualquier evaluacion debe hacerse con abogado revisando cada fuente en documentos largos.
-- Licencia MiniMax Community: los productos y servicios comerciales requieren atribucion destacada y una notificacion unica a MiniMax, o autorizacion previa por escrito si los ingresos anuales superan 20 millones de dolares. Hay que conservar los avisos de copyright y permisos.
-- Solo ingles; no se declara cobertura de otros idiomas, en particular espanol.
-- Sin torre de vision ni proyector: no hay entrada multimodal.
-- Sin pesos MTP separados pese a que la configuracion mencione prediccion multi-token.
-- Los pesos del router se recortaron sin renormalizar, lo que puede alterar la distribucion de enrutado respecto al modelo base.
-- La carga exige un paso previo de anchura adaptativa por capa; sin el, el modulo incluido construye expertos con anchura 111 y fallara o dara resultados incorrectos.
-- La conversion base a BF16 no tiene revision upstream fijada documentada.
-- La calibracion es privada y solo se describe de forma generica; no se pueden reproducir los resultados de poda.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- El fichero `reap_prune_status.json` marca el estado como `SERIALIZED_UNVERIFIED`: el serializado no está verificado.
+- Fluenten las respuestas no garantiza corrección: "Fluent answers can lose facts, misstate sources or fail to flag missing evidence". Es un riesgo explícito de alucinación y de errores de fuente.
+- La model card prohíbe el uso en producción, en asesoramiento legal y en presentaciones sin revisión ("Do not use this model for production, advice or unchecked filings").
+- No se completaron las comprobaciones de KL en *held-out* ni de fidelidad; la ejecución de recuperación con entrenamiento posterior no cabía en memoria.
+- Licencia: MiniMax Community License. Los productos y servicios comerciales requieren atribución prominente y aviso único a MiniMax; si los ingresos anuales superan 20 millones de dólares, se requiere autorización escrita previa.
+- La poda no garantiza degradación acotada: el estudio original no estableció un umbral seguro y halló poca similitud entre pesos de expertos.
+- Los pesos de router y sesgo se recortaron sin renormalizar, lo que puede alterar calibración de enrutamiento.
+- Limitación de idioma: solo inglés.
+- Carga delicada: requiere fijar la anchura por capa desde `config.json` antes de construir expertos y depender de las clases nativas de Transformers 5.12.0; no hay cargador independiente.
+- La conversión base a BF16 carece de *pin* de revisión *upstream*.
+- Los *shards* de safetensors son 126 y el repositorio ocupa 670,6 GB; descargar y servir requiere planificación de almacenamiento.
+- El nombre del modelo (0.22) indica la fracción eliminada, no una versión ni una puntuación; el 0.25 es un corte distinto sin comparativa publicada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ProprietaryLegal/minimax-m3-legal-reap-0.22
 - Licencia: https://huggingface.co/ProprietaryLegal/minimax-m3-legal-reap-0.22/blob/main/LICENSE
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-M3
-- Documentacion de MiniMax M3 VL en Transformers v5.12.0: https://huggingface.co/docs/transformers/v5.12.0/en/model_doc/minimax_m3_vl
-- Documentacion REAP en GitHub: https://github.com/ProprietaryLegal/pli-labs/tree/main/reaps
-- Paper REAP: https://arxiv.org/abs/2510.13999
+- Checkpoint 0.25: https://huggingface.co/ProprietaryLegal/minimax-m3-legal-reap-0.25
+- Colección de prunes legales: https://huggingface.co/collections/ProprietaryLegal/legal-reap-prunes-minimax-and-qwen-6adb78fc5dfb6f3e251dccfa
 - PLI Labs: https://proprietarylegal.ai/labs.html
 - Proprietary Legal Intelligence: https://proprietarylegal.ai
-- Contacto del autor: nick@proprietarylegal.com
+- Documentación REAP en GitHub: https://github.com/ProprietaryLegal/pli-labs/tree/main/reaps
+- Artículo REAP: https://arxiv.org/abs/2510.13999
+- Transformers MiniMax M3 VL: https://huggingface.co/docs/transformers/v5.12.0/en/model_doc/minimax_m3_vl
+- Contacto: nick@proprietarylegal.com

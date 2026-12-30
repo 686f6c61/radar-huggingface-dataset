@@ -2,84 +2,118 @@
 
 ## Resumen
 
-Mellum2.1-12B-A2.5B-Thinking-GGUF es una cuantizacion en formato GGUF del modelo JetBrains/Mellum2.1-12B-A2.5B-Thinking, publicada por el usuario ggufvault en Hugging Face el 24 de diciembre de 2026. Se trata de un modelo de generacion de texto conversacional con arquitectura Mixture of Experts (MoE), a juzgar por la nomenclatura "12B-A2.5B" y el campo de parametros activos implicito: 12.149.923.072 parametros totales, con aproximadamente 2.500 millones activos por token segun la convencion del nombre. La variante "Thinking" sugiere que el modelo esta entrenado para razonamiento explicito mediante etiquetas think.
+Mellum2.1-12B-A2.5B-Thinking-GGUF es la conversión a formato GGUF del modelo JetBrains/Mellum2.1-12B-A2.5B-Thinking, publicada por ggufvault. Se trata de un modelo de lenguaje de arquitectura MoE (12.149.923.072 parámetros totales y 2,5 mil millones activos según la nomenclatura del nombre) orientado a generación de texto con modo de razonamiento explícito (thinking) y capacitado para uso de herramientas. Su ventana de contexto alcanza los 131.072 tokens.
 
-El modelo base procede de JetBrains, lo que vincula la familia Mellum al ecosistema de herramientas de desarrollo de JetBrains. La relevancia practica de esta publicacion radica en ofrecer pesos cuantizados con tecnica imatrix, compatibles con endpoints de inferencia y con la libreria transformers, lo que facilita el despliegue en entornos locales y servidores con menos recursos que los necesarios para los pesos completos. El repositorio ocupa 34.9 GB y acumula 782 descargas en sus primeros dos dias de publicacion.
+El problema que resuelve es doble: por un lado, ofrece un modelo de razonamiento y agentes de tamaño medio; por otro, esta publicación pone a disposición cuantizaciones estáticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, listas para ejecutarse en Ollama, llama.cpp, LM Studio, Jan y Open WebUI sin necesidad de GPU de centro de datos.
 
-Los metadatos disponibles son escasos (model card practicamente vacia, sin detalles de arquitectura, entrenamiento ni benchmarks), por lo que esta ficha documenta explicitamente los datos ausentes. El modelo esta etiquetado como solo ingles y bajo licencia Apache 2.0.
+Es relevante ahora porque la línea Mellum2.1 de JetBrains incorpora mejoras notables frente a Mellum2 en tareas agénticas y de código (por ejemplo, SWE-bench Verified pasa de 2,0 a 47,0 según los datos del modelo base). Esta versión GGUF permite evaluar esas capacidades en local, con licencia Apache 2.0 y soporte de plantilla ChatML con etiquetas think.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) inferida por la nomenclatura 12B-A2.5B; detalles internos no disponibles |
-| Parametros totales | 12.149.923.072 (~12,15 mil millones) |
-| Parametros activos | ~2.5 mil millones segun la nomenclatura del nombre (dato no confirmado en la model card) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con tecnica imatrix; niveles concretos no disponibles |
+| Arquitectura | MellumForCausalLM (MoE; 12,15B totales, 2,5B activos segun denominacion) |
+| Parametros totales | 12.149.923.072 |
+| Parametros activos | Aproximadamente 2,5B (indicado en el nombre del modelo; no disponible como metadato explicito) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); iQuants ponderados con iMatrix (IQ4_NL, IQ4_XS, IQ3_M, etc.) en repositorio separado |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 34.9 GB); libreria declarada en el Hub: transformers |
+| Formato de pesos | GGUF (llama.cpp); repo tambien etiquetado con libreria transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no permite detallar la arquitectura interna. Por la nomenclatura "12B-A2.5B" se deduce un diseno Mixture of Experts con aproximadamente 12.150 millones de parametros totales y unos 2.500 millones activos por token, patron habitual en modelos dispersos de ultima generacion. La etiqueta "Thinking" indica capacitacion o configuracion para generar razonamiento explicito con etiquetas think antes de la respuesta final, aunque no se aportan detalles sobre si el modo de razonamiento es opcional o permanente.
+El modelo base es un transformer de mezcla de expertos (MoE) implementado en la clase MellumForCausalLM, con 12,15 mil millones de parametros totales y unos 2,5 mil millones activos. La model card no detalla el numero de expertos, el regimen de enrutamiento ni la composicion del dataset de preentrenamiento, por lo que esos datos no estan disponibles. La ventana de contexto es de 128K tokens (131.072) y la plantilla de chat es ChatML ("Qwen / Thinking-Ready"), preparada para etiquetas think y para tool calling con bloques `<tool_call>` en JSON. Los tokens de parada son `<|im_end|>` y `<|im_start|>`.
 
-No hay datos sobre el numero de tokens de entrenamiento, composicion del dataset, uso de RLHF, DPO u otra alineacion, ni sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etc.). La cuantizacion GGUF publicada emplea la tecnica imatrix (matrices de importancia) para minimizar la perdida de calidad al comprimir los pesos, un metodo estandar para modelos MoE en el ecosistema llama.cpp. El autor del modelo base es JetBrains; el publicador de esta cuantizacion es el usuario ggufvault.
+La informacion disponible no documenta el volumen de tokens de entrenamiento, la presencia de RLHF/DPO ni innovaciones tecnicas concretas del modelo base. Si se detalla el proceso de cuantizacion: conversion estatica K-Quant con llama.cpp sobre un corpus de calibracion propio de ggufvault (GGUFVault v6 Hybrid: bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca), pensado para cubrir chat multi-turno, tool calling, razonamiento matematico y codigo. Ademas existe una version iQuant ponderada con iMatrix en el repositorio ggufvault/Mellum2.1-12B-A2.5B-Thinking-i1-GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte multirronda (etiqueta "conversational").
-- Razonamiento explicito mediante etiquetas think, heredado de la variante Thinking del modelo base.
-- Ejecucion compatible con endpoints de inferencia (etiqueta "endpoints_compatible").
-- Capacidad desconocida de tool calling / function calling: no disponible.
-- Capacidad desconocida de agentes y razonamiento multipaso: no disponible, aunque el modo razonamiento podria habilitarlo parcialmente.
-- Capacidades de codigo y matematicas: no documentadas, pese al origen JetBrains del modelo base.
-- Capacidades de vision o audio: no disponibles.
-- Multilingue: no, solo ingles segun los metadatos.
+- Generacion de texto conversacional multi-turno con plantilla ChatML.
+- Modo de razonamiento explicito (etiquetas think) propio de la variante Thinking.
+- Generacion y comprension de codigo, con resultados altos en HumanEval+, MBPP+ y LiveCodeBench v6 segun el modelo base.
+- Razonamiento matematico avanzado (AIME 25/26, GSM-Plus).
+- Tool calling / function calling con formato JSON en bloques `<tool_call>`.
+- Uso en agentes y razonamiento multi-paso (SWE-bench, Terminal-Bench, SWE-bench Pro, BFCL v4, WorkBench, ToolHop).
+- Seguimiento de instrucciones complejas (IFEval 90,6 en el modelo base).
+- Capacidades de conocimiento general (MMLU-Redux, GPQA Diamond, MixEval-Hard).
+- Contexto largo de hasta 131.072 tokens.
+- Multilingue: solo ingles declarado.
+- No se documentan capacidades de vision, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Asistente conversacional en ingles: el modelo gestiona dialogos multirronda encadenados gracias a su naturaleza conversacional, aunque sin contexto documentado se desconoce el limite real de turnos razonables.
-- Razonamiento y resolucion de problemas paso a paso: el modo Thinking genera cadenas de razonamiento observables antes de responder, util para tareas de analisis de problemas complejos.
-- Prototipado local en estaciones de trabajo con GPU de consumo: la cuantizacion GGUF permite ejecutar un modelo MoE de 12B con menor huella de memoria que los pesos completos.
-- Despliegue en servidores sin GPU de datacenter: la compatibilidad con endpoints y con llama.cpp facilita servir el modelo en CPU o GPU modestas con llama-server y un cliente compatible con la API de OpenAI.
-- Evaluacion y pruebas de cuantizaciones: util para investigadores que quieren comparar la calidad del modelo con imatrix frente a los pesos completos en un formato portable.
-- Generacion de texto batch en pipelines de datos en ingles: ejecucion embebida con transformers sobre GGUF para tareas de clasificacion, resumen o reescritura off-line.
+- Asistente de codigo en local: con 12,15B parametros totales y 2,5B activos, cabe en GPUs de consumo en cuantizaciones Q4_K_M o Q6_K, lo que permite autocompletado y generacion de funciones dentro de IDEs sin enviar codigo a la nube.
+- Agentes de resolucion de incidencias de software: el modelo base obtiene 47,0 en SWE-bench Verified y 28,0 en SWE-bench Pro, por lo que es adecuado como motor de agentes que leen repositorios, editan archivos y ejecutan pruebas en un bucle controlado.
+- Automatizacion de tareas de terminal: su rendimiento en Terminal-Bench 2.1 (17,4) lo hace util para agentes que operan en entornos de linea de comandos con herramientas restringidas.
+- Integracion con herramientas y APIs: el tool calling en formato JSON y BFCL v4 (62,3) permiten construir pipelines que consulten bases de datos o servicios externos a traves de function calling.
+- Atencion al cliente automatizada en ingles: la ventana de 131.072 tokens permite mantener conversaciones largas con historial extenso, documentacion de producto y trazas de herramientas dentro del mismo contexto.
+- Analisis de documentacion tecnica y de codigo extensa: el contexto de 128K permite cargar ficheros completos o conjuntos de documentacion para preguntas y extraccion estructurada.
+- Razonamiento matematico asistido: AIME 25/26 (83,3) y GSM-Plus (88,3) lo hacen apropiado para tutoria o verificacion de pasos, activando el modo thinking cuando se requiere una cadena de razonamiento.
+- Evaluacion y prototipado de modelos: por su licencia Apache 2.0 y su distribucion en GGUF, es apto para pruebas internas de comparacion de cuantizaciones (Q4_K_M frente a Q8_0) en tareas propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados corresponden al modelo base (copiados de JetBrains/Mellum2.1-12B-A2.5B-Thinking) y no estan medidos sobre estas cuantizaciones GGUF concretas.
+
+| Benchmark | Mellum2.1 Thinking | Mellum2 Thinking | Gemma 4 (E4B) | Qwen3.5 (9B) |
+|---|---:|---:|---:|---:|
+| LiveCodeBench v6 (pass@1) | 82,0 | 69,4 | 69,4 | 75,4 |
+| HumanEval+ (pass@1) | 91,5 | 90,9 | 89,1 | 89,6 |
+| MBPP+ (pass@1) | 79,4 | 75,4 | 70,9 | 69,8 |
+| AIME 25/26 (exact match) | 83,3 | 60,1 | 45,0 | 86,7 |
+| GSM-Plus (exact match) | 88,3 | 87,1 | 87,4 | 91,4 |
+| SWE-bench Verified (resolved) | 47,0 | 2,0 | 23,0 | 50,0 |
+| Terminal-Bench 2.1 (resolved) | 17,4 | 0,6 | 3,4 | 21,7 |
+| SWE-bench Pro (resolved) | 28,0 | 0,0 | 4,0 | 38,0 |
+| BFCL v4 (accuracy) | 62,3 | 49,6 | 52,5 | 58,5 |
+| WorkBench (task completion) | 44,6 | 45,1 | 46,1 | 39,7 |
+| ToolHop (accuracy) | 49,1 | 46,7 | 39,9 | 52,0 |
+| IFEval (accuracy) | 90,6 | 79,5 | 90,8 | 92,4 |
+| GPQA Diamond | 64,6 | 51,0 | 53,1 | 77,8 |
+| MMLU-Redux | 87,8 | 86,0 | 84,9 | 89,5 |
+| MixEval-Hard | 46,4 | 41,6 | 41,4 | 50,3 |
+| XSTest | 88,8 | 91,2 | 95,2 | 95,6 |
+| HarmBench (menor es mejor) | 8,5 | 21,5 | 38,1 | 6,6 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se especifican niveles de cuantizacion concretos. Como referencia orientativa generica, un GGUF de un modelo MoE de ~12B suele requerir entre 7 y 25 GB segun el nivel (Q4 a Q8/f16), pero estos valores no estan confirmados para este repositorio.
-- GPU recomendadas: no disponibles. Un modelo MoE de ~2.5B activos puede ejecutarse con buen throughput en GPU de consumo si la cuantizacion elegida cabe en memoria.
-- GPU de consumo: probablemente si, pero sin niveles de cuantizacion documentados no puede confirmarse ninguna tarjeta concreta.
-- Opciones de despliegue: llama.cpp, llama-server (endpoints), Ollama (con importacion manual del GGUF), y transformers con soporte GGUF; vLLM y TGI no estan confirmados para este repositorio.
-- Latencia y throughput: no disponibles.
+- Repositorio de 34,9 GB en total, que incluye todas las variantes de cuantizacion publicadas (Q8_0, Q6_K, Q5_K_M, Q4_K_M); para inferencia solo se descarga un fichero.
+- VRAM estimada para inferencia: alrededor de 13 GB en Q8_0, aproximadamente 10 GB en Q6_K y del orden de 7-8 GB en Q4_K_M (estimacion a partir del numero de parametros; no figura en la model card).
+- GPU recomendadas: A100, H100 o L40S para maximizar throughput y contexto largo; RTX 4090 o L4 para Q6_K/Q8_0 en uso profesional.
+- Compatibilidad con GPU de consumo: si, cabe en GPUs con 8-12 GB de VRAM en Q4_K_M o Q5_K_M; con 16-24 GB se puede usar Q6_K y Q8_0.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todos citados en la model card). El repositorio esta etiquetado como endpoints_compatible; no se menciona vLLM ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible.
+- Con texturas largas cercanas a 131.072 tokens, la memoria de estado KV se anade a la de pesos; conviene dimensionar en funcion de la longitud real de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento destacado (modelo base) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mellum2.1-12B-A2.5B-Thinking-GGUF | 12,15B totales, ~2.5B activos (nomenclatura) | No disponible | Apache 2.0 | GGUF en HF | Cuantizacion imatrix del modelo JetBrains |
-| JetBrains/Mellum2.1-12B-A2.5B-Thinking | 12,15B totales, ~2.5B activos (nomenclatura) | No disponible | Apache 2.0 | Pesos completos en HF | Modelo base sin cuantizar |
-| No disponibles | - | - | - | - | No se conocen alternativas comparables en la informacion proporcionada |
+| Mellum2.1-12B-A2.5B-Thinking | 12,15B totales / ~2,5B activos (MoE) | 131.072 | LiveCodeBench v6 82,0; SWE-bench Verified 47,0; IFEval 90,6 | Apache 2.0 | HF (base y GGUF de terceros) |
+| Mellum2-12B-A2.5B-Thinking | 12B clase MoE | no disponible | LiveCodeBench v6 69,4; SWE-bench Verified 2,0; IFEval 79,5 | no disponible | HF |
+| Gemma 4 (E4B) | no disponible | no disponible | LiveCodeBench v6 69,4; SWE-bench Verified 23,0; IFEval 90,8 | no disponible | no disponible |
+| Qwen3.5 (9B) | 9B clase | no disponible | LiveCodeBench v6 75,4; SWE-bench Verified 50,0; IFEval 92,4 | no disponible | no disponible |
+
+Los datos de los modelos comparados provienen de la tabla publicada en la model card del modelo base; no se dispone de informacion de licencia ni de formato GGUF para esos competidores en el material consultado.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: faltan contexto, datos de entrenamiento, benchmarks y guia de uso, lo que impide validar el rendimiento del modelo de forma objetiva.
-- Solo ingles: no soporta castellano ni otros idiomas segun los metadatos.
-- Riesgo de alucinacion: desconocido pero esperable en modelos conversacionales sin datos de alineacion documentados.
-- Sesgos: no documentados.
-- La cuantizacion GGUF introduce perdida de precision respecto a los pesos completos; el impacto concreto de imatrix en este modelo no ha sido medido.
-- Licencia Apache 2.0: permite uso comercial y modificaciones, sin restrictiones conocidas mas alla de la atribucion y avisos estandar.
-- Origen no oficial: la cuantizacion la publica un tercero (ggufvault), no JetBrains, por lo que la integridad de los pesos depende de esa fuente.
-- El modo Thinking puede incrementar la longitud de las respuestas y el coste de inferencia; no se especifica si puede desactivarse.
+- Idiomas: solo ingles (`en`) declarado; no hay evidencia de calidad en castellano ni en otros idiomas.
+- La variante Thinking puede generar cadenas de razonamiento largas antes de la respuesta, con mayor coste de tokens y latencia; conviene limitar la longitud de salida en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; la model card reporta 8,5 en HarmBench, pero no hay datos de fiabilidad factual.
+- Los benchmarks publicados corresponden al modelo base (BF16, presumiblemente), no a las cuantizaciones Q8_0/Q6_K/Q5_K_M/Q4_K_M; la calidad real de cada fichero GGUF no esta medida en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar los terminos del modelo base en JetBrains/Mellum2.1-12B-A2.5B-Thinking.
+- La informacion no documenta sesgos conocidos, datos de entrenamiento ni politicas de seguridad del modelo original.
+- Para tareas cercanas a los 131.072 tokens, la memoria KV puede superar los requisitos de pesos, especialmente en cuantizaciones altas.
+- El repositorio no especifica version de llama.cpp minima ni parametros de muestreo recomendados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Mellum2.1-12B-A2.5B-Thinking-GGUF
+- Hugging Face: https://huggingface.co/ggufvault/Mellum2.1-12B-A2.5B-Thinking-GGUF
 - Modelo base: https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking
-- No se dispone de otros enlaces (papers, blogs, demos) en la informacion proporcionada.
+- Linaje base: https://huggingface.co/JetBrains/Mellum2-12B-A2.5B-Base
+- Repositorio iQuant (iMatrix): https://huggingface.co/ggufvault/Mellum2.1-12B-A2.5B-Thinking-i1-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Imagen de benchmarks del modelo base: https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking/resolve/main/mellum21_summary.png

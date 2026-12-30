@@ -2,106 +2,103 @@
 
 ## Resumen
 
-LOOPED-ABLITERATED-QWEN4-35B-SC117-IQ4-XS-STRATA es un paquete de inferencia local para Windows que combina pesos GGUF modificados de Qwen4-35B-A3B con un adaptador de inferencia recurrente denominado Strata Loop. Los pesos provienen de la version "abliterated" publicada por SC117, que aplica un transplante de tensores (P3) para reducir el comportamiento de rechazo aprendido del modelo base Qwen/Qwen4-35B-A3B. Encima, el adaptador Strata permite ejecutar las capas centrales del modelo en varios pases (T=1, T=2 y T=3), ademas de decodificacion especulativa con pesos MTP.
+LOOPED-ABLITERATED-QWEN4-35B-SC117-IQ4-XS-STRATA es un paquete de inferencia local para Windows construido sobre el modelo Qwen4-35B-A3B en su versión "abliterated" de SC117, cuantizada en UD-IQ4_XS y adaptada para el runtime Strata 0.2.45. Lo publica el usuario sebast242 y combina tres piezas ajenas entre sí: los pesos abliterated de SC117 (que eliminan comportamientos de rechazo mediante un trasplante de tensores), el adaptador Strata Loop (que ejecuta de forma recurrente las capas centrales del modelo) y un kit de instalación que prepara los ficheros, instala el motor CUDA 13 y genera un perfil de conexión local.
 
-El modelo subyacente es un Qwen4 de 35B parametros con arquitectura MoE de 3B parametros activos (A3B), cuantizado en UD-IQ4_XS y distribuido en dos shards GGUF que suman 32,0 GB (29,8 GiB). El autor del repositorio, sebast242, publica tambien un kit de instalacion (ShaetherLm 1.7.0 / Strata 0.2.42) que automatiza la descarga, la verificacion SHA-256 y la configuracion de un servidor local compatible con API OpenAI en `http://127.0.0.1:8194/v1`.
+El modelo base es Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos. Esta ficha cubre la variante cuantizada en GGUF de dos shards (32,0 GB en total) que se sirve a través de una API local compatible con OpenAI en el puerto 8194.
 
-Es relevante porque documenta una via concreta para ejecutar un MoE de 35B en una GPU de consumo de 16 GB (RTX 5070 Ti) con ventana de 134.144 tokens, a costa de velocidad: el autor reporta 150,2 tok/s en modo x1, 82,4 tok/s en x2 y 58,1 tok/s en x3. No obstante, el repositorio de Hugging Face tiene 0 GB de contenido y 0 descargas en el momento de la consulta, por lo que la disponibilidad efectiva de los pesos debe verificarse.
+Su relevancia práctica es acotada pero concreta: permite ejecutar un modelo MoE de 35B en una GPU de consumo de 16 GB (por ejemplo, una RTX 5070 Ti) con soporte de contexto superior a 120.000 tokens, decodificación especulativa y un modo de bucle recurrente que multiplica el cómputo por capas sin recargar los pesos. No es un modelo nuevo entrenado, sino una distribución empaquetada para un escenario muy específico: inferencia local en Windows con CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (Qwen4-35B-A3B) con adaptador de inferencia recurrente Strata Loop |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | 134.144 tokens (segun benchmarks del autor) |
-| Tipos de cuantizacion | UD-IQ4_XS (GGUF, dos shards de 32,0 GB / 29,8 GiB en total) |
+| Arquitectura | Transformer MoE (base Qwen4-35B-A3B), con bucle recurrente opcional sobre las capas centrales mediante el adaptador Strata Loop |
+| Parametros totales | 35B (heredados de Qwen4-35B-A3B) |
+| Parametros activos | 3B (heredados de Qwen4-35B-A3B) |
+| Longitud de contexto | 121.856 tokens configurados; benchmarks ejecutados con ventana de 138.240 tokens |
+| Tipos de cuantizacion | UD-IQ4_XS (única publicada en esta variante) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (UD-IQ4_XS); pesos MTP adicionales para decodificacion especulativa |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Repositorio | 0,0 GB, 0 descargas, 3 likes (a fecha de consulta) |
-| Fecha de creacion | 2026-12-09 |
-| Ultima actualizacion | 2026-12-26 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (dos shards, 32,0 GB / 29,8 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token. Sobre el se aplica la modificacion "abliterated" de SC117, que segun la auditoria del propio autor afecta a 78 tensores modificados y 834 sin cambios mediante un transplante de tensores P3 orientado a suprimir la conducta de rechazo aprendida. SC117 reporta un KLD macro de 0,040446 para la cuantizacion UD-IQ4_XS frente a la cuantizacion oficial equivalente; son mediciones del proveedor, no una evaluacion independiente del conjunto Strata Loop.
+El modelo hereda la arquitectura de Qwen4-35B-A3B: un transformer con mezcla de expertos de 35B totales y 3B activos. La capa adicional que introduce esta distribución es el adaptador Strata Loop, que aplica inferencia recurrente sobre las capas nucleares del modelo con tres pasadas (T=3) por defecto, además de modos ×2 y ×1 nativos. Se acompaña de borrador especulativo (speculative drafting) con pesos MTP actualizados de la revisión fijada del modelo; el instalador v1.3 exige un mínimo de `--spec 2` en modo ×1 nativo.
 
-La capa adicional es Strata Loop: un adaptador de inferencia que reutiliza repetidamente las capas centrales del modelo en tres pases (T=3) por defecto, con modos x2 y x1 nativos alternativos. El kit incorpora pesos MTP actualizados de la revision fijada del modelo para decodificacion especulativa; en el modo x1 nativo el instalador v1.3 fuerza un minimo de `--spec 2`. Con el motor q4-lite 0.1.94, el prefill por capas (layer-major) es automatico para IQ4. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO para el modelo base.
+Los pesos han sido modificados por SC117 mediante su método de trasplante de tensores P3 orientado a eliminar la conducta aprendida de rechazo ("abliteration"). Su auditoría reporta 78 tensores modificados y 834 sin cambios, con una KLD macroscópica de 0,040446 frente a la cuantización oficial correspondiente en UD-IQ4_XS. Esos datos son mediciones del autor upstream, no una evaluación independiente del conjunto Loop.
+
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto con el modelo Qwen4-35B-A3B (ruta solo texto segun la model card).
-- Inferencia recurrente configurable: 1, 2 o 3 pases sobre las capas centrales.
-- Decodificacion especulativa con pesos MTP (minimo `--spec 2` en x1 nativo).
-- Servidor local con API compatible con OpenAI en `http://127.0.0.1:8194/v1`, modelo `qwen4-35b-a3b-aether-abliterated-ud-iq4_xs`.
-- Reduccion del comportamiento de rechazo mediante el transplante de tensores P3 de SC117 (no garantizada en todos los casos).
-- Contexto largo de hasta 134.144 tokens reportado por el autor.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito; el kit usa la ruta solo texto.
+- Generación de texto en el "camino Qwen4 solo texto" del runtime Strata (esta distribución no expone capacidades multimodales).
+- Razonamiento y generación de código heredados del modelo base Qwen4-35B-A3B, sujetos a la degradación introducida por la cuantización IQ4_XS y la abliteración.
+- Ejecución en modo de pasada única (×1), doble (×2) y triple (×3) mediante el adaptador Loop, con mayor profundidad de cómputo en las capas centrales.
+- Decodificación especulativa con pesos MTP incluidos en el kit (mínimo `--spec 2` en modo ×1).
+- Servidor local compatible con la API OpenAI en `http://127.0.0.1:8194/v1`, consumible por cualquier cliente que hable ese protocolo.
+- Ventana de contexto configurable superior a 120.000 tokens, con verificación de GPU realizada a 12.699 tokens sin caché y contexto configurado de 121.856.
+- No se documenta soporte de tool calling, visión, audio ni modo de razonamiento explícito con etiquetas think.
 
 ## Casos de uso
 
-- Generacion de texto local en Windows con GPU de consumo: el paquete esta disenado para correr en una RTX 5070 Ti de 16 GB con 32 GB de RAM, gestionando un MoE de 35B cuantizado en IQ4_XS.
-- Procesamiento de documentos extensos: la ventana de 134.144 tokens permite analizar libros tecnicos, expedientes o bases de codigo completas en una sola pasada, a costa de mayor uso de RAM (20,8 a 22,7 GiB segun los pases).
-- Integracion en herramientas cliente compatibles con API OpenAI: el servidor en `127.0.0.1:8194/v1` permite conectar clientes propios o asistentes como ShaetherLm sin infraestructura adicional.
-- Experimentacion con inferencia recurrente: los modos x1, x2 y x3 permiten estudiar la relacion entre profundidad efectiva, calidad y throughput (150,2 / 82,4 / 58,1 tok/s en las cifras del autor).
-- Evaluacion de "abliteration" en contexto de investigacion: el repositorio documenta 78 tensores modificados y un KLD de 0,040446, lo que sirve como referencia para estudiar el efecto de la supresion de rechazo sobre la distribucion de salida.
-- Asistencia de redaccion o codigo en un entorno aislado de la red: el kit funciona con un directorio local de modelos y un servidor en loopback, adecuado para entornos con restricciones de conexion externa.
-- Prototipado con decodificacion especulativa: los pesos MTP incluidos permiten probar configuraciones de drafting frente a generacion autoregresiva convencional.
+- Inferencia local en estación de trabajo Windows: el kit permite desplegar un MoE de 35B en una GPU de 16 GB sin salir del entorno local, algo útil cuando los datos no pueden enviarse a servicios en la nube.
+- Análisis de documentos largos: con más de 120.000 tokens de contexto configurados, el modelo puede cargar contratos, informes técnicos o repositorios completos en una sola ventana.
+- Generación de código asistida en un IDE local: el servidor compatible con OpenAI permite conectarlo a clientes de completado y chat sin depender de API externas.
+- Experimentación con decodificación especulativa y bucle recurrente: la combinación de pesos MTP y adaptador Loop permite medir el equilibrio entre velocidad (129,7 tok/s en ×1) y profundidad de cómputo (×2 y ×3) sobre hardware de consumo.
+- Evaluación de técnicas de abliteración: investigadores pueden comparar el comportamiento de los pesos SC117 frente a la cuantización oficial usando la métrica KLD reportada como referencia.
+- Sustitución de API local en prototipos: al exponer el mismo contrato que OpenAI en el puerto 8194, cualquier aplicación existente puede redirigirse al servidor local cambiando la URL base y el identificador de modelo.
+- Despliegue offline en entornos con CUDA 13: el instalador comprueba los hashes SHA-256 de los ficheros descargados, lo que aporta trazabilidad en entornos sin acceso a Hugging Face.
 
 ## Benchmarks y rendimiento
 
-| Modo | Lectura (tok/s) | Generacion (tok/s) | RAM (GiB) |
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor publica mediciones de inferencia propias:
+
+| Pasadas | Lectura (tok/s) | Generación (tok/s) | RAM (GiB) |
 |---|---:|---:|---:|
-| x1 | 935 | 150,2 | 20,8 |
-| x2 | 529 | 82,4 | 21,8 |
-| x3 | 371 | 58,1 | 22,7 |
+| ×1 | 6.006,3 | 129,7 | 23,4 |
+| ×2 | 4.053,5 | 90,9 | 24,6 |
 
-Condiciones declaradas: RTX 5070 Ti (16 GB VRAM), 32 GB de RAM, Windows, motor Strata 0.1.89, ventana de contexto de 134.144 tokens y cuantizacion IQ4_XS.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Entorno de medida: RTX 5070 Ti (16 GB VRAM), 32 GB de RAM, Windows, Strata 0.2.45, motor 0.1.97, modo XHigh y ventana de contexto de 138.240 tokens. No se proporcionan datos para el modo ×3. El autor indica que la verificación de GPU con el motor 0.1.97 se realizó con 12.699 tokens sin caché en ×1 y ×3, y que el plan de lanzamiento ×2 se verificó pero no garantiza estabilidad en ventana completa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el autor valida el paquete en una RTX 5070 Ti de 16 GB VRAM, por lo que 16 GB es el requisito practico minimo confirmado.
-- RAM del sistema: 32 GB reportados como necesarios; consumo medido entre 20,8 GiB (x1) y 22,7 GiB (x3).
-- GPU recomendadas: RTX 5070 Ti validada; se requiere GPU NVIDIA con controlador compatible con CUDA 13.
-- Cabe en GPU de consumo: si, en una RTX 5070 Ti de 16 GB segun las pruebas del autor; no hay datos para otras GPU de consumo.
-- Almacenamiento: alrededor de 65 GB libres en SSD para una instalacion nueva; los dos shards GGUF ocupan 32,0 GB / 29,8 GiB.
-- Opciones de despliegue: Strata 0.2.42 (Control 0.1.94, motor CUDA 13 q4-lite 0.1.94) mediante el kit de Windows v1.3, o el cliente ShaetherLm 1.7.0. El kit expone una API compatible con OpenAI en loopback.
-- Latencia y throughput: 150,2 tok/s de generacion en x1, 82,4 tok/s en x2 y 58,1 tok/s en x3; lectura de 935, 529 y 371 tok/s respectivamente.
-- Sistema operativo: Windows de 64 bits (el kit es especifico de Windows).
+- VRAM: el modelo en UD-IQ4_XS son dos shards GGUF de 32,0 GB en total; en la configuración medida se usa una GPU de 16 GB VRAM junto con 32 GB de RAM del sistema (consumo de 23,4–24,6 GiB de RAM). La memoria compartida entre VRAM y RAM es necesaria.
+- GPU: se ha probado una RTX 5070 Ti de 16 GB. Requiere controlador compatible con CUDA 13. No se documentan pruebas en A100, H100 ni RTX 4090.
+- Almacenamiento: alrededor de 65 GB libres en SSD para una instalación nueva, incluyendo peso, motor, adaptador y ficheros preparados.
+- Sistema operativo: Windows de 64 bits; el kit está diseñado específicamente para ese entorno, aunque el servidor admite clientes externos.
+- Despliegue: motor Strata 0.2.45 (Control 0.1.97 y motor CUDA 13 q4-lite 0.1.97) mediante `INSTALL.cmd` y `START.cmd`, o bien a través de la aplicación ShaetherLm 1.8.0. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI para esta distribución concreta.
+- Rendimiento: hasta 129,7 tok/s de generación y 6.006,3 tok/s de lectura en modo ×1; 90,9 tok/s de generación en modo ×2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Qwen4-35B-A3B abliterated + Strata Loop) | 35B totales / 3B activos | 134.144 tokens (segun autor) | 150,2 tok/s en x1 en RTX 5070 Ti | apache-2.0 | Repositorio HF con 0 GB y 0 descargas; kit en GitHub |
-| Qwen/Qwen4-35B-A3B (modelo base oficial) | 35B totales / 3B activos | no disponible en la informacion | no disponible en la informacion | apache-2.0 | Publico en Hugging Face |
-| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B totales / 3B activos | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Publico en Hugging Face |
+| LOOPED-ABLITERATED-QWEN4-35B-SC117-IQ4-XS-STRATA | 35B totales / 3B activos | 121.856 tokens configurados | GGUF UD-IQ4_XS | Apache 2.0 | Abliterado + bucle Strata, solo Windows/CUDA 13 |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | safetensors (repositorio oficial) | Apache 2.0 | Modelo base sin abliterar ni empaquetar |
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B totales / 3B activos | no disponible | GGUF UD-IQ4_XS | no disponible | Pesos abliterated sin adaptador Loop |
 
-Comparativa de terceros no disponible en la informacion proporcionada.
+La comparación con otros modelos de la misma categoría fuera del ecosistema Qwen4 no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face ocupa 0,0 GB y registra 0 descargas: los pesos no parecen estar alojados ahi y deben obtenerse via el kit de GitHub o el repositorio de SC117.
-- Las cifras de calidad y el KLD de 0,040446 son mediciones de SC117 (proveedor del transplante), no una evaluacion independiente del conjunto Strata Loop; el propio autor advierte que no establecen que todas las capacidades permanezcan intactas.
-- La abliteracion reduce el rechazo de forma no determinista: el autor indica que no garantiza que todas las peticiones eviten el rechazo, y esto conlleva riesgo de producir contenido inapropiado.
-- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad, por lo que debe tratarse como no cuantificado.
-- Idiomas soportados no disponibles: no se documenta cobertura multilingue ni calidad por idioma.
-- El kit es exclusivo de Windows de 64 bits y requiere CUDA 13; no hay ruta documentada para Linux, macOS ni CPU.
-- La decodificacion especulativa impone `--spec 2` como minimo en modo x1 nativo; la validacion completa de rendimiento IQ4 en T2 esta pendiente segun el autor.
-- La licencia apache-2.0 se declara en el repositorio, pero las condiciones de los pesos modificados y del adaptador Strata no se detallan; conviene revisar la licencia del kit en GitHub antes de uso comercial.
-- El espacio requerido (unos 65 GB de SSD) y la RAM (32 GB) limitan el despliegue en equipos de gama media.
+- La abliteración no garantiza que el modelo deje de rechazar peticiones: el propio autor advierte de que los datos de KLD no establecen que todas las capacidades permanezcan intactas ni que toda solicitud evite un rechazo.
+- La cuantización UD-IQ4_XS degrada la precisión respecto a los pesos originales; la KLD macroscópica reportada es de 0,040446.
+- La estabilidad en ventana completa no está garantizada en el modo ×2: solo se verificó el plan de lanzamiento.
+- El kit es específico de Windows de 64 bits y CUDA 13; no se documenta soporte en Linux ni en GPU no NVIDIA.
+- Requiere unos 65 GB de SSD libres y al menos 32 GB de RAM del sistema en la configuración probada, además de una GPU de 16 GB.
+- El tamaño del repositorio en Hugging Face es de 0,0 GB, por lo que los pesos no están alojados en esta página y deben descargarse mediante el instalador y sus enlaces de GitHub.
+- No se documentan idiomas soportados ni el comportamiento multilingüe tras la cuantización y la abliteración.
+- Las únicas mediciones de rendimiento disponibles son las publicadas por el autor en su propio hardware; no hay evaluación independiente.
+- No se especifica si el adaptador Loop o el motor Strata modifican los términos de la licencia Apache 2.0 del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sebast242/LOOPED-ABLITERATED-QWEN4-35B-SC117-IQ4-XS-STRATA
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision fuente de SC117: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/tree/a12118c9f9bdc8eb20f02122acd881a3762b2abe
-- Kit de Windows v1.3 (release ShaetherLm 1.7.0): https://github.com/sebast242-creator/ShaetherLm/releases/tag/1.7.0
-- SHA-256 del ZIP del kit: https://github.com/sebast242-creator/ShaetherLm/releases/download/1.7.0/ShaetherLm_Strata_Qwen4-35B-A3B-abliterated-UD-IQ4_XS_LOOPED_Windows_Kit_v1.3.zip.sha
-- Guia del kit para Windows: https://github.com/sebast242-creator/Qwen4-35B-A3B-Abliterated-UD-IQ4_XS-for-Strata-on-Windows
-- Space de ShaetherLm: https://huggingface.co/spaces/sebast242/ShaetherLm
+- [Página del modelo en Hugging Face](https://huggingface.co/sebast242/LOOPED-ABLITERATED-QWEN4-35B-SC117-IQ4-XS-STRATA)
+- [Modelo base Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Revisión fuente de SC117 con el método y los resultados](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/tree/a12118c9f9bdc8eb20f02122acd881a3762b2abe)
+- [Release de ShaetherLm 1.8.0 en GitHub](https://github.com/sebast242-creator/ShaetherLm/releases/tag/1.8.0)
+- [SHA-256 del kit de Windows v1.3](https://github.com/sebast242-creator/ShaetherLm/releases/download/1.8.0/ShaetherLm_Strata_Qwen4-35B-A3B-abliterated-UD-IQ4_XS_LOOPED_Windows_Kit_v1.3.zip.sha)
+- [Guía del kit de Windows para Strata](https://github.com/sebast242-creator/Qwen4-35B-A3B-Abliterated-UD-IQ4_XS-for-Strata-on-Windows)
+- [Demo de ShaetherLm en Hugging Face Spaces](https://huggingface.co/spaces/sebast242/ShaetherLm)
+- [Benchmark ×1 en formato imagen](https://raw.githubusercontent.com/sebast242-creator/ShaetherLm/efc831f056f4915bf6d13d5b8f6a9a26da0674de/benchmarks/qwen4-35b/iq4-xs-x1.png)
+- [Benchmark ×2 en formato imagen](https://raw.githubusercontent.com/sebast242-creator/ShaetherLm/efc831f056f4915bf6d13d5b8f6a9a26da0674de/benchmarks/qwen4-35b/iq4-xs-x2.png)

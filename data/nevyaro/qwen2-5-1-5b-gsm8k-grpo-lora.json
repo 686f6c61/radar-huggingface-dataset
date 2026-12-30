@@ -5,7 +5,7 @@
   "author": "Nevyaro",
   "url": "https://huggingface.co/Nevyaro/qwen2.5-1.5b-gsm8k-grpo-lora",
   "created_at": "2026-12-27T21:24:48.000Z",
-  "updated_at": "2026-12-27T21:24:55.000Z",
+  "updated_at": "2026-12-30T03:38:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 26,
   "trending_score": 0,
   "parameters": null,

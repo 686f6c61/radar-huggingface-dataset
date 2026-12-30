@@ -2,88 +2,99 @@
 
 ## Resumen
 
-SLT-AI/Phi-3.5-MoE-0.8B-A0.2B-Working-Smart-FT-GGUF es la version cuantizada en formato GGUF de un modelo de lenguaje compacto con arquitectura de mezcla de expertos (MoE) desarrollado por SLT-AI. El modelo cuenta con aproximadamente 802 millones de parametros totales, de los cuales se activan unos 200 millones por token mediante el enrutado top-2 sobre 8 expertos, lo que reduce el coste computacional de inferencia frente a un modelo denso equivalente.
+SLT-0.8B-0.2B-MOE (publicado bajo el identificador SLT-AI/Phi-3.5-MoE-0.8B-A0.2B-Working-Smart-FT-GGUF) es un modelo de lenguaje de arquitectura MoE de tipo phimoe, desarrollado por SLT-AI, con aproximadamente 0,8 mil millones de parámetros totales y unos 0,2 mil millones activos (2 de 8 expertos por token). Es la versión cuantizada a GGUF con matriz de importancia (imatrix) del modelo base SLT-AI/SLT-0.8B-0.2B-MOE-safetensors, en su revisión `f85ba529` del 30 de diciembre de 2026.
 
-El modelo deriva de SLT-AI/SLT-0.8B-0.2B-MOE-safetensors y esta orientado a generacion de texto en ingles y ruso. Su relevancia radica en que combina una huella de memoria muy reducida con un esquema MoE que permite desplegarlo en hardware de consumo, algo poco habitual en modelos con arquitectura de este tipo.
+El modelo está orientado a generación de texto conversacional en ruso e inglés y a su despliegue en entornos con recursos muy limitados: sus cuantizaciones de equilibrio calidad/tamaño (Q4_K_M con 516 MiB e IQ4_XS con 439 MiB) caben en CPU o en GPU de consumo. Es relevante ahora porque ilustra dos tendencias simultáneas: modelos MoE de menos de 1.000 millones de parámetros y un ecosistema de cuantización que exige correcciones específicas en llama.cpp para que la arquitectura phimoe se ejecute de forma fiel.
 
-La ficha se centra en el repositorio GGUF (9.244 descargas en el Hub al momento de la consulta), pero se incluyen los datos de arquitectura que el autor publica para la version en safetensors, que son los unicos disponibles en la informacion proporcionada.
+La ficha describe específicamente el repositorio GGUF (descargas registradas en la plataforma: 11.689; 1 like en el momento de la consulta), con cuantizaciones desde IQ1_S hasta Q8_0, además de F16, BF16 y F32.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE tipo Phimoe (`PhimoeForCausalLM`), transformer decoder-only |
-| Parametros totales | 802.543.616 (~0,8B) |
-| Parametros activos | ~0,2B por token (top-2 de 8 expertos) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF (variantes de cuantizacion no especificadas en la informacion proporcionada) |
-| Idiomas soportados | Ingles (en) y ruso (ru) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio); safetensors (modelo base en bfloat16) |
-
-Datos arquitectonicos adicionales publicados por el autor para la version en safetensors: 4 capas (`num_hidden_layers`), hidden size de 2048, intermediate size de 3200, 16 cabezas de atencion y 4 cabezas KV (GQA), 8 expertos locales con top-k = 2 y vocabulario de 32.064 tokens.
+| Arquitectura | MoE tipo phimoe (4 capas, hidden size 2048, GQA 16/4, 8 expertos, top-2 por token) |
+| Parámetros totales | Aproximadamente 0,8B |
+| Parámetros activos | Aproximadamente 0,2B |
+| Longitud de contexto | No disponible (las mediciones de perplejidad usan contexto de 512 tokens) |
+| Tipos de cuantización | GGUF: F32, BF16, F16, IQ1_S, IQ1_M, TQ1_0, TQ2_0, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, IQ4_XS, Q4_K_M, Q8_0 (todas las cuantizadas con imatrix; la model card también cita el rango completo IQ1_S a Q8_0) |
+| Idiomas soportados | Ruso y inglés |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos basada en `PhimoeForCausalLM`, con atencion de tipo Grouped-Query Attention (16 cabezas de consulta y 4 de clave/valor). Solo dispone de 4 capas con un hidden size de 2048, lo que da lugar a su tamano reducido de ~0,8B de parametros totales. El enrutamiento selecciona 2 de los 8 expertos locales por token, lo que mantiene el coste de inferencia en ~0,2B de parametros activos.
+El modelo sigue la arquitectura phimoe con mezcla de expertos: 4 capas, dimensión oculta de 2048, atención con GQA 16/4 y enrutamiento que activa 2 de 8 expertos por token, lo que da aproximadamente 0,2B parámetros activos sobre 0,8B totales. La model card detalla tres discrepancias detectadas entre la implementación de phimoe en llama.cpp (comprobada en el commit `2342220`, del 29 de diciembre de 2026) y la referencia de `transformers`: uso de RMSNorm en lugar de LayerNorm con bias; enrutamiento softmax con normalización top-2 en lugar de sparsemixer; y un factor de escala RoPE (`attn_factor`) de 1,190238 calculado por fórmula longrope frente a `short_mscale = long_mscale = 1,243163` configurado en el modelo. La tercera se corrige en los metadatos GGUF; las dos primeras requieren aplicar el parche `slt-phimoe-llama.cpp.patch` y recompilar llama.cpp.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de fases de RLHF, DPO o ajuste por instrucciones. El sufijo "Working-Smart-FT" del repositorio sugiere un ajuste fino adicional sobre el modelo base SLT-0.8B-0.2B-MOE-safetensors, aunque el procedimiento concreto no esta documentado en la informacion disponible. Tampoco se han detallado innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus ni si se empleó RLHF o DPO. Las cuantizaciones se generaron con imatrix calculada sobre un corpus de calibración ampliado, y la model card recomienda Q4_K_M (516 MiB) o IQ4_XS (439 MiB) como mejor equilibrio entre tamaño y calidad. El identificador del repositorio incluye el término "Working-Smart-FT", pero no se documenta el procedimiento de ajuste fino en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles y ruso.
-- Razonamiento basico y conversacion multi-turno segun el formato de prompt documentado (`<|user|>` / `<|end|>` / `<|assistant|>`).
-- Enrutado MoE con activacion top-2 sobre 8 expertos por token.
-- Soporte de inferencia en `bfloat16` via Transformers con `trust_remote_code=True`.
-- Distribucion en formato GGUF para motores de inferencia compatibles.
-- Soporte de tool calling, function calling, agentes, vision, audio o modo thinking: no documentado en la informacion proporcionada.
-
-No se han documentado capacidades especificas de generacion de codigo, matematicas o multimodalidad en la informacion disponible.
+- Generación de texto conversacional multilingüe en ruso e inglés.
+- Razonamiento y respuesta a instrucciones dentro de las limitaciones propias de un modelo de 0,2B parámetros activos.
+- Plantilla de chat propia: `<|user|>\n...<|end|>\n<|assistant|>\n`, con token de fin `<|end|>` (id 32007) y sin token BOS.
+- Cuantizaciones escalonadas desde 2,87 bits por peso (IQ1_S) hasta 32 bits (F32), pensadas para ajustarse a cualquier presupuesto de memoria.
+- Compatible con endpoints (etiqueta `endpoints_compatible`) y con el pipeline de text-generation de transformers.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado rapido de chatbots bilingues (ingles/ruso): con ~0,2B activos por token y presencia en formato GGUF, el modelo se puede ejecutar en portatiles o estaciones modestas para validar prompts y flujos de conversacion antes de migrar a modelos mayores.
-- Inferencia en el borde o en local: al caber en memoria de GPU de consumo, es adecuado para aplicaciones de escritorio, asistentes offline o entornos sin acceso a la nube.
-- Generacion de texto corto en aplicaciones de bajo presupuesto: tareas de resumen, reformulacion o completado en ingles y ruso con baja latencia gracias al esquema MoE.
-- Experimentacion academica con MoE: el reducido tamano de 4 capas y 8 expertos permite estudiar el comportamiento del enrutado top-2 y experimentar con ajuste fino en hardware limitado.
-- Prototipos de atencion al cliente en ruso: la licencia Apache 2.0 permite desplegar el modelo en pruebas internas con la ventana de contexto que el autor no especifica.
-- Educacion y formacion: demostraciones de inferencia con llama.cpp, Ollama o similares para explicar el funcionamiento de un MoE en un caso real y ligero.
+- Asistente conversacional en ruso para entornos sin GPU: con Q4_K_M (516 MiB) el modelo funciona en CPU con llama.cpp, adecuado para chat local, pruebas de concepto y herramientas de escritorio con requisitos de memoria mínimos.
+- Prototipado de aplicaciones MoE a escala reducida: sirve para estudiar enrutamiento de expertos, efectos de la cuantización imatrix y su impacto en la perplejidad sin necesidad de infraestructura de centro de datos.
+- Evaluación de infraestructura de inferencia con cuantizaciones extremas: permite comparar IQ1_S (2,87 bits/peso, PPL 45,52 en ruso) frente a IQ2_M (PPL 36,06) y decidir el punto de equilibrio en dispositivos con límites estrictos de memoria.
+- Investigación sobre parches en llama.cpp: el modelo y el parche `slt-phimoe-llama.cpp.patch` constituyen un banco de pruebas reproducible para validar la fidelidad de la implementación phimoe frente a `transformers`.
+- Generación de texto en inglés y ruso en aplicaciones con privacidad local: al ejecutarse en modelo GGUF de tamaño reducido, los datos no salen del equipo, lo que encaja en flujos de trabajo con datos sensibles.
+- Calibración y cuantización de modelos MoE: los archivos F16/BF16/F32 (1.531,8 y 3.062,3 MiB) y los datos de perplejidad publicados sirven como material de referencia para reproducir procesos de cuantización con imatrix.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No hay benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí aporta perplejidad en ruso medida con `llama-perplexity` (compilación parcheada) sobre un texto retenido de la Wikipedia en ruso, con contexto de 512 tokens:
+
+| Cuantización | Bits/peso | Tamaño (MiB) | PPL (ru) | Δ frente a F16 | Valoración |
+|---|---:|---:|---:|---:|---|
+| F16 | 16,01 | 1531,8 | 33,66 ± 0,70 | 0,00 | máximo calidad |
+| BF16 | 16,01 | 1531,8 | 33,67 ± 0,70 | +0,01 | máximo calidad |
+| F32 | 32,01 | 3062,3 | 33,65 ± 0,70 | -0,01 | referencia |
+| IQ2_M | 3,48 | 332,5 | 36,06 ± 0,74 | +2,40 | pérdidas pequeñas |
+| Q3_K_M | 4,34 | 415,3 | 34,36 | no disponible | uso general |
+| IQ1_S | 2,87 | 274,1 | 45,52 ± 0,91 | +11,86 | pérdidas fuertes |
+| TQ1_0 | 3,14 | 300,0 | 1311,38 ± 20,29 | +1277,73 | no usar (basura) |
+| TQ2_0 | 3,35 | 320,3 | 1313,47 ± 20,30 | +1279,81 | no usar (basura) |
+
+El resto de variantes (IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S) no tienen PPL medida en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para la version en bfloat16 (~1,6 GB de pesos) en torno a 2-3 GB; para variantes GGUF de 4 u 8 bits, aproximadamente 0,5-1 GB de pesos.
-- GPU recomendadas: cualquier GPU de consumo con al menos 4 GB de VRAM es suficiente para la cuantizacion mas baja; para bfloat16 se recomienda RTX 3060 o superior.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas como RTX 3050/3060, GTX 1660 Super o incluso en Apple Silicon con RAM unificada.
-- Opciones de despliegue: llama.cpp, Ollama, y otros motores compatibles con GGUF; la version safetensors se ejecuta con Transformers (requiere `trust_remote_code=True`). vLLM y TGI no aparecen documentados en la informacion disponible para este modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada según el archivo: desde 274 MiB (IQ1_S) y 439 MiB (IQ4_XS) hasta 516 MiB (Q4_K_M); 1.531,8 MiB para F16/BF16 y 3.062,3 MiB para F32, más el overhead de la ventana de contexto.
+- Al ser un MoE con 0,2B parámetros activos y pesos de unos cientos de MiB en cuantizaciones de 4 bits, cabe en cualquier GPU de consumo (por ejemplo, RTX 2060 o superiores) y también en CPU; no se requiere A100 ni H100.
+- Opciones de despliegue: llama.cpp (obligatoriamente con el parche `slt-phimoe-llama.cpp.patch`), `llama-cli` con `-st`, y conversión a partir de los safetensors del modelo base; la etiqueta `endpoints_compatible` indica compatibilidad con endpoints. No se menciona compatibilidad con vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles. Los únicos datos de rendimiento son las cifras de perplejidad indicadas arriba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SLT-0.8B-A0.2B-MOE (GGUF) | ~0,8B totales / ~0,2B activos | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face |
-| Phi-3.5-MoE-Instruct | 41,9B totales / ~6,6B activos | 128K | Varios benchmarks publicados | MIT | Hugging Face |
-| Qwen1.5-MoE-A2.7B | 14,3B totales / ~2,7B activos | 32K | Varios benchmarks publicados | Apache 2.0 | Hugging Face |
-| Mixtral 8x7B | 46,7B totales / ~12,9B activos | 32K | Varios benchmarks publicados | Apache 2.0 | Hugging Face |
+No se dispone de datos comparativos de terceros en la información proporcionada. Como referencia interna del propio repositorio, las alternativas reales son otras cuantizaciones del mismo modelo:
 
-Nota: los modelos comparativos se citan como referencia de categoria por arquitectura MoE de codigo abierto; los datos de contexto y rendimiento de los mismos no se han verificado en la informacion proporcionada para esta ficha. El modelo SLT-AI no tiene benchmarks publicados que permitan comparaciones cuantitativas.
+| Alternativa | Parámetros activos | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SLT-0.8B-0.2B-MOE F16 | aprox. 0,2B | no disponible | PPL ru 33,66 | Apache-2.0 | GGUF en el mismo repositorio |
+| SLT-0.8B-0.2B-MOE Q4_K_M | aprox. 0,2B | no disponible | no disponible | Apache-2.0 | GGUF, 516 MiB |
+| SLT-0.8B-0.2B-MOE IQ2_M | aprox. 0,2B | no disponible | PPL ru 36,06 | Apache-2.0 | GGUF, 332,5 MiB |
+| SLT-0.8B-0.2B-MOE TQ1_0 | aprox. 0,2B | no disponible | PPL ru 1311,38 | Apache-2.0 | no recomendado |
+
+Comparativas frente a modelos de otros desarrolladores: no disponible.
 
 ## Limitaciones y advertencias
 
-- Sin benchmarks publicados: no es posible evaluar su calidad frente a otros modelos sin pruebas propias.
-- Idiomas limitados a ingles y ruso; no se documenta soporte para otras lenguas como el castellano.
-- La longitud de contexto no esta especificada en la informacion proporcionada, lo que complica el diseno de aplicaciones que dependan de ventanas largas.
-- El repo GGUF ocupa 111,3 GB, desproporcionado para un modelo de ~0,8B de parametros, lo que sugiere la inclusion de multiples variantes de cuantizacion o artefactos no documentados; conviene revisar los ficheros antes de descargarlo.
-- El requisito `trust_remote_code=True` implica ejecutar codigo del autor, con el consiguiente riesgo de seguridad en produccion.
-- No hay informacion sobre datos de entrenamiento, sesgos o procesos de alineacion; los sesgos desconocidos son un riesgo.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la ausencia de benchmarks y de documentacion sobre el ajuste fino "Working-Smart-FT" desaconseja su uso en produccion sin evaluacion previa.
-- Riesgo de alucinacion inherente a un modelo de 0,2B activos; se recomienda validar las salidas en aplicaciones criticas.
+- llama.cpp estándar produce logits incorrectos con esta arquitectura: sin el parche `slt-phimoe-llama.cpp.patch` (por las discrepancias en LayerNorm y en el enrutamiento sparsemixer) el texto generado resulta incoherente.
+- Las cuantizaciones TQ1_0 y TQ2_0 se describen en la propia model card como "no usar" por su perplejidad superior a 1.300 en ruso.
+- IQ1_S presenta pérdidas fuertes (Δ +11,86 de PPL frente a F16) y solo se recomienda bajo límites estrictos de memoria; IQ2_M es el mínimo razonable con pérdidas pequeñas.
+- Con 0,2B parámetros activos, la capacidad de razonamiento, la precisión factual y la resistencia a la alucinación son bajas en comparación con modelos de escala mayor; no se recomienda para tareas críticas sin verificación humana.
+- Cobertura lingüística limitada a ruso e inglés; no hay datos sobre otros idiomas.
+- La longitud de contexto no está documentada; las mediciones publicadas se hicieron con 512 tokens, por lo que no hay garantías sobre ventanas más largas.
+- La licencia Apache-2.0 permite uso comercial y modificación, pero no se detallan restricciones adicionales ni condiciones sobre el modelo base.
+- No hay datos de sesgos ni de evaluaciones de seguridad en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/SLT-AI/Phi-3.5-MoE-0.8B-A0.2B-Working-Smart-FT-GGUF
-- Modelo base en safetensors: https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-safetensors
+- Repositorio GGUF: https://huggingface.co/SLT-AI/Phi-3.5-MoE-0.8B-A0.2B-Working-Smart-FT-GGUF
+- Modelo base (safetensors): https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-safetensors
+- Parche de llama.cpp: `slt-phimoe-llama.cpp.patch` (archivo dentro del repositorio GGUF)

@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/SlayLiq-1.7B",
+  "renamed_at": "2026-12-30T06:29:53.317Z",
   "benchmarks": [],
   "sources": []
 }

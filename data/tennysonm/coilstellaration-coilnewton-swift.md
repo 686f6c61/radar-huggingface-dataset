@@ -2,103 +2,106 @@
 
 ## Resumen
 
-CoilNewton-Swift es un optimizador desplegado como grafo ONNX (unrolled, sin nodos `Loop` ni `Scan`) para el diseño de bobinas de stellarator dentro del marco CoilStellaration. Lo publica el usuario TennysonM bajo licencia MIT y se apoya en el dataset `proxima-fusion/coilstellaration`. No es un modelo de lenguaje ni una red de una sola pasada: combina una red pequeña que propone un conjunto de bobinas, clasificadores que deciden qué diseños requieren verificación adicional y pasos de mínimos cuadrados que corrigen las bobinas de los demás.
+CoilNewton-Swift es un modelo ONNX especializado en el diseno de bobinas para reactores de fusion stellarator, desarrollado por TennysonM y publicado bajo licencia MIT. Formalmente no es una red neuronal en sentido clasico: es un "optimizador dentro del grafo" (in-graph optimizer) desplegado, sin bucles ni operadores Loop/Scan, que combina una pequena red neuronal con clasificadores auxiliares y pasos de minimos cuadrados ejecutados dentro del propio grafo ONNX.
 
-Su relevancia radica en la eficiencia: es el sucesor rápido de CoilNewton-Lite, con una precisión aproximadamente igual en la mitad del tiempo (ratio medido de 0,51 ± 0,01 frente a CoilNewton-Lite en `fixed_shape` y 0,52 ± 0,015 en `variable_shape`, con medias de 1,65 y 1,83 ms por diseño en un Intel i5-13420H). Un único archivo ONNX de 7,17 MiB cubre tanto la pista `fixed_shape` como `variable_shape`, con 4.703.383 valores almacenados según el recuento del leaderboard.
+El modelo parte de una red con arquitectura CoilLean-L (una capa de entrada para la frontera del plasma, los requisitos y la forma, seguida de cuatro bloques residuales por bobina) con pesos promediados de CoilLean-L y CoilNewton-Lite, cuantizados en 8 bits en sus ocho matrices grandes. La red propone un conjunto de bobinas, clasificadores pequenos deciden que propuestas requieren verificacion adicional y, solo en esos casos, el grafo aplica pasos de minimos cuadrados (hasta cuatro pasos baratos y hasta seis pasos exactos) para corregir las bobinas.
+
+Es relevante porque supone una mejora de velocidad respecto a su predecesor CoilNewton-Lite: segun el autor, alcanza una precision equivalente en aproximadamente dos tercios del tiempo en la maquina del leaderboard, con un unico fichero ONNX de 7,17 MiB que sirve tanto para las modalidades fixed_shape como variable_shape. Sus cifras declaradas son 4.703.383 valores almacenados segun el conteo del leaderboard.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red residual (forma de CoilLean-L: capa de entrada para frontera, requisitos y forma, más cuatro bloques residuales por bobina) con clasificadores auxiliares y capa de optimizador con pasos de mínimos cuadrados; grafo ONNX unrolled sin `Loop` ni `Scan` |
-| Parametros totales | 4.703.383 valores almacenados (recuento del leaderboard) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; no es un modelo de lenguaje) |
-| Tipos de cuantizacion | Ocho matrices grandes almacenadas en 8 bits con bloques de 128 valores; tablas del solver almacenadas en su forma más económica y expandidas al cargar |
-| Idiomas soportados | no disponible |
+| Arquitectura | Grafo ONNX unrolled: red neuronal tipo CoilLean-L (capa de entrada + 4 bloques residuales por bobina) + clasificadores auxiliares + optimizador de minimos cuadrados en grafo |
+| Parametros totales | 4.703.383 valores almacenados (segun el conteo del leaderboard) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje; entrada estructurada: frontera del plasma, requisitos y forma) |
+| Tipos de cuantizacion | Matrices grandes almacenadas en 8 bits con bloques de 128 valores; tablas del solver en su forma mas compacta, expandidas al cargar el fichero |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (archivo único de 7,17 MiB) |
+| Formato de pesos | ONNX (fichero unico de 7,17 MiB) |
+
+Datos adicionales: SHA-256 `01b5fffa7a91bd9524bbc5521fb32adc1e870d008f32b08202414697bf013c9c`; nodos ejecutados por diseno: aproximadamente 80 sin verificacion, aproximadamente 230 con una verificacion, aproximadamente 500 con un paso.
 
 ## Arquitectura y entrenamiento
 
-El grafo tiene cinco etapas. Primero, una pasada de una red con la forma de CoilLean-L cuyos pesos son la media de las redes de CoilLean-L y CoilNewton-Lite, con las ocho matrices grandes en 8 bits (bloques de 128 valores); después solo se reajustó la última capa sobre 33.000 entradas generadas a partir de fronteras de `train`, con los cuatro límites linealizados alrededor de las bobinas de la red de 8 bits. En solitario, esta red cumple los cuatro requisitos en el 73 % de las filas de desarrollo retenidas. Segundo, un clasificador de 256 unidades ocultas lee el último estado oculto y los cuatro requisitos para estimar si las bobinas ya son factibles; se entrenó con 500.018 entradas generadas con etiquetas exactas y hay un límite por forma de bobina. El 51,3 % de las filas más seguras salen sin ninguna comprobación.
+El modelo es un optimizador desplegado dentro de un grafo ONNX sin bucles ni operadores Scan: ejecuta como maximo cuatro pasos baratos y como maximo seis pasos exactos, y despues devuelve el resultado que tenga. La primera etapa es una red en la forma de CoilLean-L: una capa de entrada que recibe la frontera, los requisitos y la forma, y cuatro bloques residuales por bobina. Los pesos de esta red son el promedio de las redes de CoilLean-L y CoilNewton-Lite; las ocho matrices grandes se guardan en 8 bits (bloques de 128 valores) y solo su ultima capa se reajusto despues, sobre 33.000 entradas generadas a partir de fronteras de train, linealizando los cuatro limites alrededor de las bobinas de la propia red cuantizada. Por si sola, esta red cumple los cuatro requisitos en el 73 % de las filas de desarrollo reservadas.
 
-Las etapas restantes aplican verificación y corrección. La comprobación («look») suma el campo de cada bobina sobre sus propios objetivos (ventana de planos alrededor y rejilla gruesa para el resto del toro), lo pliega en medio período y lo interpola en un mapa fino comparado con la normal a la superficie; distancias entre bobinas vecinas, al plasma y curvatura se obtienen de puntos a lo largo de las bobinas. Esos valores tienen una precisión de en torno al 1 % (el 99 % de los diseños dentro de 4 a 6 % para el campo), por lo que todo límite cercano (3,5 % distancia entre bobinas, 2 % distancia al plasma, 10 % campo) se mide de nuevo con fórmulas exactas. El paso económico se repite hasta cuatro veces: una fila lineal por cada máximo del error de campo, por los puntos más cercanos de bobinas vecinas y de bobina-plasma, y por los puntos más curvados, más las filas recordadas de pasos anteriores; el movimiento mínimo (21 modos de Fourier por coordenada) que satisface todas las filas se obtiene de cinco pequeños sistemas lineales en variables duales. Tras dos pasos, un clasificador de 10 entradas (entrenado con 184.389 filas generadas y filas de fronteras de `train`) puede dejar salir un diseño sin nueva comprobación.
+A continuacion, un clasificador pequeno (256 unidades ocultas) lee el ultimo estado oculto de la primera red junto con los cuatro requisitos y estima si las bobinas ya son factibles; se entreno con 500.018 entradas generadas con etiquetas exactas y tiene un limite por forma de bobina. El 51 % de los disenos mas seguros salen del grafo sin verificacion adicional. Los demas pasan por una etapa de "look" (error de campo sumado sobre los objetivos de cada bobina, distancias entre bobinas vecinas y al plasma, curvatura), con precision aproximada del 1 %, y una re-verificacion con formulas exactas cuando un limite esta cerca (3,5 % para distancia entre bobinas, 2 % para distancia al plasma, 10 % para el campo). Despues se aplican hasta cuatro pasos baratos de minimos cuadrados en 21 modos de Fourier por coordenada, resueltos con cinco sistemas lineales pequenos en variables duales; tras los dos primeros pasos, otro clasificador pequeno (10 entradas, entrenado con 184.389 filas generadas y filas de fronteras de train) puede liberar el diseno sin nueva verificacion. La etapa exacta (2-3 % de los disenos restantes) reutiliza la verificacion y el paso de CoilNewton-Lite hasta seis veces. Si algun paso produce numeros inutilizables, se devuelven las bobinas de la propia red.
 
-La etapa exacta, para el 2 a 3 % de diseños todavía abiertos, reutiliza la comprobación y el paso de CoilNewton-Lite hasta seis veces, abandonando antes si la violación restante es demasiado grande para los pasos disponibles. Si algún paso produce números inutilizables, se devuelven las bobinas de la red y las corrientes se mantienen siempre como las de la red. El entrenamiento usó solo el split `train` de CoilStellaration: 12.314 fronteras de `train` más entradas generadas a partir de ellas (una frontera de `train` más 0,4 a 1,1 veces la diferencia de dos de sus vecinas de `train` más cercanas, o una mezcla de fronteras de `train`, con requisitos rediseñados). El solver no tiene parte entrenada. Se reservaron 702 fronteras de `train` (8.032 filas) para desarrollo y la evaluación final usó 382 fronteras de test (4.395 filas) puntuadas una sola vez.
+Datos de entrenamiento: unicamente el split `train` del dataset `proxima-fusion/coilstellaration` (12.314 fronteras de train, mas entradas generadas por interpolacion entre vecinos y requisitos muestreados de nuevo). El solver no tiene partes entrenables. El reparto de salidas declarado es: 51,3 % solo red, 21,1 % una verificacion, 16,8 % un paso, 5,8 % dos pasos, 2,2 % tres pasos y 2,7 % etapa exacta, con 29 disenos no factibles en total.
 
 ## Capacidades
 
-- Diseño y ajuste de bobinas de stellarator mediante una propuesta de red, clasificación de factibilidad y pasos de mínimos cuadrados.
-- Soporte de las pistas `fixed_shape` y `variable_shape` con un único archivo ONNX.
-- Evaluación en grafo de los cuatro requisitos de la tarea CoilStellaration con siempre exacta para diseños en el límite.
-- Control adaptativo del coste: ~80 nodos ejecutados para un diseño sin comprobación, ~230 con una comprobación y ~500 con un paso.
-- Verificación de campo magnético sobre objetivos por bobina, distancias entre bobinas y al plasma, y curvatura.
-- No es un modelo de lenguaje: no hay generación de texto, código, tool calling, agentes ni capacidades multilingües.
+- Diseno de conjuntos de bobinas para reactores de fusion tipo stellarator a partir de la frontera del plasma y requisitos dados.
+- Satisfaccion de cuatro requisitos de factibilidad por diseno (error de campo, distancia entre bobinas vecinas, distancia al plasma y curvatura).
+- Soporte de dos modalidades con un unico fichero ONNX: `fixed_shape` y `variable_shape`.
+- Verificacion selectiva: clasificadores internos deciden que propuestas necesitan comprobacion, evitando coste computacional innecesario.
+- Refinamiento mediante pasos de minimos cuadrados integrados en el grafo (hasta cuatro pasos baratos y hasta seis exactos).
+- Inferencia autocontenida en ONNX Runtime, sin dependencias de Python especificas del modelo mas alla del fichero ONNX.
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni capacidades multilingues: es un modelo de dominio especifico para fisica de plasmas y diseno de bobinas.
 
 ## Casos de uso
 
-- Exploración de diseños de stellarators en un bucle de optimización: la red puede proponer conjuntos de bobinas y solo las propuestas que el clasificador marca como dudosas atraviesan la comprobación, lo que acelera el cribado de miles de fronteras.
-- Evaluación por lotes en CPU: con ~1,65 a 1,83 ms por diseño y un ONNX de 7,17 MiB, cabe puntuar grandes conjuntos de fronteras en portátiles sin GPU.
-- Filtrado previo a un solucionador exacto: el 51,3 % de filas sale solo con la red, el 21,1 % con una comprobación y el 2,7 % llega a la etapa exacta, reservando el cómputo costoso para los casos difíciles.
-- Integración en pipelines de CI o cuadernos mediante onnxruntime: el grafo unrolled sin `Loop` ni `Scan` se ejecuta con los runtimes estándar y produce un único artefacto verificable por SHA-256.
-- Estudio de sensibilidad de requisitos: como los requisitos entran como entrada de la red, se pueden variar los límites de campo y distancias para mapear regiones factibles de una frontera dada.
-- Reutilización de arquitectura: la red base (forma CoilLean-L) y los clasificadores pueden servir como referencia para entrenar variantes sobre otros conjuntos del dataset `proxima-fusion/coilstellaration`.
+- Optimizacion de bobinas en pipelines de diseno de stellarators: el modelo recibe la frontera del plasma y los requisitos, y devuelve un conjunto de bobinas factible en milisegundos (1,65-1,83 ms en el portatil del autor, 1,70-1,96 ms en la maquina del leaderboard), lo que permite explorar miles de configuraciones en un barrido de diseno.
+- Busqueda masiva de candidatos en investigacion: con 4,4 millones de valores y un fichero de 7,17 MiB, puede ejecutarse en bucle sobre conjuntos grandes de fronteras sin GPU, filtrando rapidamente disenos candidatos antes de pasar a simulaciones de mayor fidelidad.
+- Integracion en herramientas de simulacion existentes: al ser un fichero ONNX unico, se puede cargar desde ONNX Runtime en C++, Python o cualquier runtime compatible, y servir resultados dentro de un flujo de diseno ya establecido.
+- Seleccion de disenos factibles en produccion de reactores: la etapa exacta integrada (hasta seis pasos) garantiza que los disenos que salen del grafo cumplan los cuatro limites, con una tasa declarada del 99,54 % en fixed_shape y 99,34 % en variable_shape sobre filas reservadas.
+- Comparativa de modalidades de diseno: el mismo fichero sirve para `fixed_shape` y `variable_shape`, lo que simplifica la evaluacion de ambos regímenes en un unico pipeline sin reentrenar ni cambiar de modelo.
+- Prototipado rapido en portatiles y equipos sin GPU: con tiempos de 1,6-1,9 ms por inferencia en CPU (Intel i5-13420H, onnxruntime 1.31.1), es adecuado para iteracion local y docencia sobre optimizacion de bobinas.
+- Generacion de datos sinteticos etiquetados para entrenar modelos mayores: el modelo produce conjuntos de bobinas factibles que pueden servir como datos de entrenamiento o validacion para redes mas grandes de diseno de stellarators.
 
 ## Benchmarks y rendimiento
 
-Resultados locales del autor sobre fronteras de `train` retenidas (no oficiales), puntuados con las cuatro métricas del benchmark en doble precisión sobre los equilibrios almacenados:
+El autor no publica resultados de benchmarks estandar de IA (MMLU, HumanEval, GSM8K), pero si resultados propios sobre fronteras de `train` reservadas (no oficiales):
 
-| Conjunto | loose | medium | tight | all | CoilNewton-Lite en las mismas filas |
+| Conjunto de filas | loose | medium | tight | all | CoilNewton-Lite en las mismas filas |
 |---|---|---|---|---|---|
 | `fixed_shape` (1.509 filas) | 99,48 % | 99,52 % | 99,61 % | 99,54 % | 99,80 % |
 | `variable_shape` (4.395 filas) | 99,67 % | 99,13 % | 99,21 % | 99,34 % | 99,41 % |
 
-Diseños incorrectos: 29 en CoilNewton-Swift y 26 en CoilNewton-Lite (equivalentes dentro del error). Solo en `fixed_shape` el modelo ha sido ligeramente menos preciso que CoilNewton-Lite en los tres conjuntos retenidos disponibles: 33 frente a 20 incorrectos de 5.547. Con el código de evaluación del benchmark sobre 540 filas aleatorias de todas las fronteras de test del autor (90 por pista y estrato): 539 factibles, puntuación media 0,99996.
+Errores totales declarados: 29 disenos incorrectos con CoilNewton-Swift frente a 26 con CoilNewton-Lite, diferencia dentro del margen de error. En `fixed_shape` concretamente, el autor indica que ha sido ligeramente menos preciso que CoilNewton-Lite en los tres conjuntos de filas reservadas (33 frente a 20 incorrectos de 5.547).
 
-Distribución de salidas y filas infactibles:
+Evaluacion con el codigo oficial del benchmark sobre 540 filas aleatorias de todas las fronteras de test (90 por modalidad y estrato): 539 factibles, puntuacion media 0,99996.
 
-| Salida | solo red | una comprobación | 1 paso | 2 pasos | 3 pasos | etapa exacta |
-|---|---|---|---|---|---|---|
-| proporción de filas | 51,3 % | 21,1 % | 16,8 % | 5,8 % | 2,2 % | 2,7 % |
-| filas infactibles | 3 | 0 | 6 | 2 | 3 | 15 |
-
-Tiempos relativos frente a CoilNewton-Lite (Intel i5-13420H, onnxruntime 1.31.1, 6 rondas con procesos nuevos): `fixed_shape` 0,51 ± 0,01 con 8 o 4 hilos; `variable_shape` 0,52 ± 0,015 con 8 hilos y 0,51 ± 0,01 con 4 hilos; medias absolutas de 1,65 y 1,83 ms. El leaderboard mide en su propia máquina.
+Tiempos comparados con CoilNewton-Lite (portatil Intel i5-13420H, onnxruntime 1.31.1, 6 rondas con procesos nuevos): 0,51 ± 0,01 ms con 8 o 4 hilos para `fixed_shape`, 0,52 ± 0,015 ms con 8 hilos y 0,51 ± 0,01 ms con 4 hilos para `variable_shape`, con medias de 1,65 y 1,83 ms respectivamente. En la maquina del leaderboard: precision estricta del 99,13 % a 1,70 ms (`fixed_shape`) y 99,11 % a 1,96 ms (`variable_shape`), frente a 99,28 % a 2,56 ms y 98,90 % a 3,01 ms de CoilNewton-Lite, es decir, 0,66 y 0,65 de su tiempo. En esa maquina, las llamadas mas cortas tardan 0,36 ms frente a 0,30 ms de CoilNewton-Lite.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible; el artefacto es un ONNX de 7,17 MiB (4.703.383 valores almacenados) y funciona en CPU sin GPU.
-- GPU recomendadas: no disponible; el autor mide en una CPU Intel i5-13420H con onnxruntime 1.31.1.
-- Cabe en cualquier GPU de consumo (y en equipos sin GPU) por tamaño del archivo; no se aportan cifras de rendimiento en aceleradores.
-- Opciones de despliegue: onnxruntime (versión probada 1.31.1); otros runtimes ONNX no se mencionan en la información disponible.
-- Latencia y throughput: 1,65 ms de media en `fixed_shape` y 1,83 ms en `variable_shape`, con escalado casi lineal de 8 a 4 hilos (ratio 0,51-0,52 frente a CoilNewton-Lite).
+- VRAM estimada: no disponible al ser un modelo de dominio ejecutable en CPU; el fichero ONNX ocupa 7,17 MiB y los valores almacenados son 4,7 millones, por lo que el uso de memoria es minimo incluso con tablas expandidas al cargar.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. No se especifican GPU concretas en la informacion disponible.
+- Compatibilidad con consumer GPU: si, cabe en cualquier GPU consumer e incluso en CPU sin GPU dedicada.
+- Opciones de despliegue: ONNX Runtime (version 1.31.1 en las pruebas del autor); soporta ejecucion con 4 u 8 hilos en CPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput estimados: 1,65-1,83 ms de media en portatil Intel i5-13420H; 1,70-1,96 ms en la maquina del leaderboard. El numero de nodos ejecutados por diseno varia entre aproximadamente 80 (sin verificacion), 230 (con una verificacion) y 500 (con un paso), lo que explica la variabilidad de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Valores almacenados | Resultado local (all) | Velocidad frente a CoilNewton-Lite | Licencia | Disponibilidad |
+| Modelo | Parametros almacenados | Modalidades | Precision anunciada | Tiempo/latencia | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| CoilNewton-Swift | optimizador en grafo ONNX | 4.703.383 | 99,54 % (`fixed_shape`) / 99,34 % (`variable_shape`) | 0,51-0,52 | MIT | Hugging Face, repo de 0,0 GB |
-| CoilNewton | versión de máxima factibilidad | no disponible | no disponible | no disponible | no disponible | Hugging Face (referencia del autor) |
-| CoilNewton-Lite | optimizador predecesor | no disponible | 99,80 % / 99,41 % | 1,00 (referencia) | no disponible | Hugging Face |
-| CoilLean-L | red base (propuesta) | no disponible | 73 % de cumplimiento en solitario en desarrollo | no disponible | no disponible | Hugging Face |
+| CoilNewton-Swift (este modelo) | 4.703.383 | fixed_shape y variable_shape | 99,54 % / 99,34 % (local); 99,13 % / 99,11 % (leaderboard) | 0,66-0,65x del tiempo de Lite | MIT | Hugging Face |
+| CoilNewton-Lite | No disponible | fixed_shape y variable_shape | 99,80 % / 99,41 % (local); 99,28 % / 98,90 % (leaderboard) | Referencia 1x | No disponible en esta ficha | Hugging Face |
+| CoilNewton | No disponible | No disponible | Recomendado por el autor cuando todo diseno debe ser factible | No disponible | No disponible en esta ficha | Hugging Face |
+| CoilLean-L | No disponible | No disponible | Red base cuyos pesos promedian esta version | No disponible | No disponible en esta ficha | Hugging Face |
 
-El autor recomienda CoilNewton cuando todos los diseños deben ser factibles, y CoilNewton-Swift cuando importa el tiempo con precisión equivalente.
+Nota: CoilNewton-Lite es el predecesor directo del que CoilNewton-Swift hereda parte de los pesos de red; CoilNewton y CoilLean-L son modelos del mismo autor con los que este comparte arquitectura base, pero los datos concretos de parametros, licencias y rendimiento de esos modelos no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo monolítico: es un optimizador con clasificadores y pasos iterativos acotados (máximo cuatro pasos económicos y seis exactos); si no converge, devuelve las bobinas de la red.
-- En `fixed_shape` es algo menos preciso que CoilNewton-Lite (33 frente a 20 diseños incorrectos de 5.547 filas retenidas).
-- El 2,7 % de filas llegan a la etapa exacta y concentran 15 de los 29 diseños incorrectos.
-- Las comprobaciones aproximadas tienen precisión de ~1 % (4 a 6 % en el 99 % de diseños para el campo); los límites cercanos se remedian con fórmulas exactas, pero siguen existiendo márgenes residuales.
-- Los clasificadores y la red se entrenaron exclusivamente con el split `train` de CoilStellaration y con datos generados a partir de él; no hay evidencia de generalización fuera de esa distribución.
-- Los resultados presentados son locales y no oficiales; la evaluación del leaderboard se hace en otra máquina y no se han publicado resultados oficiales en la información disponible.
-- Licencia MIT: sin restricciones conocidas para uso comercial; la información no incluye advertencias adicionales sobre sesgos ni alucinación por no ser un modelo de lenguaje.
-- Pipelines e idiomas no disponibles: el repositorio no declara pipeline y el tamaño ocupado es 0,0 GB pese a declarar un archivo de 7,17 MiB, lo que conviene verificar antes de consumirlo.
+- Dominio muy restringido: el modelo solo genera bobinas a partir de fronteras de plasma y requisitos; no es un modelo de lenguaje generico ni admite otras tareas.
+- Sesgo respecto a los datos de entrenamiento: entrenado exclusivamente con el split `train` de CoilStellaration y entradas generadas por interpolacion entre vecinos; su comportamiento fuera de la distribucion de esas fronteras no esta documentado.
+- Riesgo de disenos no factibles: se declararon 29 disenos incorrectos en las evaluaciones locales; el autor indica que en `fixed_shape` ha sido ligeramente menos preciso que CoilNewton-Lite (33 frente a 20 incorrectos de 5.547).
+- Las metricas publicadas son locales y no oficiales, salvo la evaluacion de 540 filas con codigo oficial (539 factibles, puntuacion media 0,99996); conviene reproducir la validacion en el entorno propio antes de usarlo en produccion.
+- La ventaja de velocidad se reduce en la maquina del leaderboard (0,65-0,66x) respecto al portatil del autor (0,51-0,52x), y las llamadas mas cortas son mas lentas alli que en CoilNewton-Lite (0,36 ms frente a 0,30 ms).
+- La cuantizacion a 8 bits de las ocho matrices grandes puede introducir pequenas perdidas de precision; el autor reajusto la ultima capa para compensarlas, pero no detalla el impacto en todos los regimenes.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; aun asi, el dataset de entrenamiento (`proxima-fusion/coilstellaration`) tiene sus propios terminos que deben verificarse por separado.
+- No se dispone de informacion sobre idiomas, seguridad, sesgos sociales ni otros aspectos propios de modelos de lenguaje, que no son aplicables a este modelo de dominio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TennysonM/coilstellaration-coilnewton-swift
-- CoilNewton-Lite: https://huggingface.co/TennysonM/coilstellaration-coilnewton-lite
-- CoilNewton: https://huggingface.co/TennysonM/coilstellaration-coilnewton
-- CoilLean-L: https://huggingface.co/TennysonM/coilstellaration-coillean-l
-- Dataset: `proxima-fusion/coilstellaration` (sin URL directa en la información disponible)
+- Predecesor CoilNewton-Lite: https://huggingface.co/TennysonM/coilstellaration-coilnewton-lite
+- Modelo CoilNewton: https://huggingface.co/TennysonM/coilstellaration-coilnewton
+- Red base CoilLean-L: https://huggingface.co/TennysonM/coilstellaration-coillean-l
+- Dataset: https://huggingface.co/datasets/proxima-fusion/coilstellaration
+- Leaderboard de CoilStellaration: no disponible en la informacion proporcionada
+- Paper, blog o demo: no disponibles en la informacion proporcionada

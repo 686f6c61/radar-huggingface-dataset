@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit",
   "created_at": "2026-12-04T03:10:03.000Z",
-  "updated_at": "2026-12-28T10:44:12.000Z",
+  "updated_at": "2026-12-30T03:39:51.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -46,5 +46,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Bitcoin Lightning Network Nodes Chart - Bitcoin Visuals",
+      "url": "https://bitcoinvisuals.com/ln-nodes",
+      "snippet": "Jan 15, 2018 · Historical and current statistics on nodes with and without channels on the bitcoin lightning network."
+    },
+    {
+      "title": "Lightning Network - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Lightning_Network",
+      "snippet": "The Lightning Network (LN) is a payment protocol built on the bitcoin blockchain. [1] It is intended to enable fast transactions among …"
+    },
+    {
+      "title": "Lightning Network Node Setup: 12 Steps, 90 Min [2026]",
+      "url": "https://shattered.io/lightning-network-node-setup-2026/",
+      "snippet": "Dec 22, 2026 · Lightning node software has kept shipping security fixes through 2026: Lightning Labs announced LND v0.22-beta on …"
+    },
+    {
+      "title": "Explaining Lightning Nodes - lightspark.com",
+      "url": "https://www.lightspark.com/knowledge/explaining-lightning-nodes",
+      "snippet": "Aug 12, 2024 · Lightning Nodes possess essential features that enable the Lightning Network to function efficiently: Decentralization: …"
+    },
+    {
+      "title": "GitHub - lightningnetwork/lnd: Lightning Network Daemon ⚡️",
+      "url": "https://github.com/lightningnetwork/lnd",
+      "snippet": "Lightning Network Daemon The Lightning Network Daemon (lnd) - is a complete implementation of a Lightning Network node. lnd …"
+    }
+  ]
 }

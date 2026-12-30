@@ -2,86 +2,92 @@
 
 ## Resumen
 
-PPO agent for Pixelcopter-PLE-v0 es un agente de aprendizaje por refuerzo entrenado con el algoritmo Proximal Policy Optimization (PPO) sobre el entorno Pixelcopter-PLE-v0, un videojuego 2D de la suite PLE (PyGame Learning Environment). El modelo lo publica el usuario nailab3051181 y se enmarca en la Unidad 4 del curso Deep RL Course (deep-rl-class), por lo que su proposito es formativo y demostrativo mas que de produccion.
+`nailab3051181/ppo-Pixelcopter-PLE-v0` es un agente de aprendizaje por refuerzo entrenado con el algoritmo PPO (Proximal Policy Optimization) sobre el entorno `Pixelcopter-PLE-v0`, un juego 2D de tipo arcade incluido en la librería `ple` (PyGame Learning Environment). Lo publica el usuario `nailab3051181` como parte de la Unidad 4 del Deep RL Course (`deep-rl-class`), un curso abierto de refuerzo profundo que guía al estudiante en la implementación y el entrenamiento de algoritmos con `stable-baselines3`.
 
-El artefacto se distribuye como un modelo de stable-baselines3, la libreria de referencia en Python para algoritmos de RL, y no como un modelo de lenguaje: no tiene pesos de transformer, ni tokenizador, ni ventana de contexto. Su relevancia es acotada: sirve como ejemplo reproducible de un pipeline de entrenamiento PPO para quien estudia RL profundo, pero no es una pieza reutilizable fuera de su entorno de entrenamiento.
+No es un modelo de lenguaje sino una política neuronal que mapea observaciones del entorno (fotogramas del juego) a acciones discretas. Su relevancia es fundamentalmente didáctica: sirve como referencia de un entrenamiento PPO completo, reproducible y verificable en un entorno ligero que se ejecuta en CPU. El repositorio ocupa 0.0 GB, lo que indica que los pesos son pequeños y aptos para ejecución local sin GPU.
+
+Por el momento cuenta con 34 descargas, 0 likes y ninguna licencia declarada, lo que limita su uso más allá de la experimentación personal o educativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica neuronal de RL (PPO, stable-baselines3); arquitectura exacta no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | no disponible |
-| Formato de pesos | artefacto de stable-baselines3 (no se detalla el formato exacto en la informacion disponible) |
+| Arquitectura | Política neuronal de aprendizaje por refuerzo (PPO) sobre observaciones del entorno; detalles de capas no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (agente de RL episódico; horizonte del entorno Pixelcopter-PLE-v0) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (no es un modelo de lenguaje) |
+| Licencia | No disponible |
+| Formato de pesos | Pesos de `stable-baselines3` (formato propio de SB3, típicamente `.zip`); no disponible el detalle exacto |
 
 ## Arquitectura y entrenamiento
 
-El agente se entrena con PPO (Proximal Policy Optimization), un algoritmo de policy gradient con recorte de la funcion objetivo que limita la magnitud de las actualizaciones de politica. La implementacion procede de stable-baselines3, que en PPO suele combinar una red de politica y una red de valor, aunque la model card no detalla el numero de capas, el tamano de las capas ocultas ni la funcion de activacion empleada.
+El agente se entrena con PPO, un algoritmo de gradiente de política con recorte de la ratio de probabilidades (*clipped surrogate objective*) y una política estocástica. La implementación se apoya en `stable-baselines3`, y las etiquetas del repositorio mencionan también `sb3-contrib`, `reinforce` y `custom-implementation`, lo que sugiere que el autor pudo combinar implementaciones propias con las de la librería. No se detalla la arquitectura de la red (número de capas, neuronas, función de activación ni si la entrada se procesa con una CNN), por lo que esos datos quedan como no disponibles.
 
-El entorno de entrenamiento es Pixelcopter-PLE-v0, un juego de Pixar-like donde un helicoptero debe esquivar obstaculos en un tunel vertical. La model card no indica el numero de pasos de entrenamiento, la composicion de los datos de experiencia, ni si se aplico alguna tecnica adicional como normalizacion de recompensas o curriculum. El tag custom-implementation sugiere que el pipeline se modifico respecto a la configuracion por defecto de stable-baselines3, pero no se especifica en que.
+El entrenamiento se realizó en el entorno `Pixelcopter-PLE-v0`, un juego donde el agente controla un helicóptero en un túnel con obstáculos. La model card no especifica el número de pasos de entrenamiento, el tamaño del *rollout*, la tasa de aprendizaje ni la composición exacta del buffer, y tampoco menciona técnicas adicionales como reward shaping, currículum o ajuste de hiperparámetros. No hay evidencia de RLHF ni de datos supervisados, ya que se trata de un agente de RL puro.
 
 ## Capacidades
 
-- Control de politica en el entorno Pixelcopter-PLE-v0: el agente produce acciones discretas a partir de observaciones del entorno.
-- Aprendizaje por refuerzo con PPO: entrenamiento estable con recorte de ratio de probabilidad.
-- Integracion con stable-baselines3: se carga con las utilidades habituales de la libreria (load, predict).
-- No soporta generacion de texto, codigo, matematicas ni vision.
-- No soporta tool calling ni function calling.
-- No soporta agentes multi-paso fuera del bucle de interaccion con el entorno.
-- No tiene capacidades multilingues ni modo de razonamiento explicito.
+- Control de política en el entorno `Pixelcopter-PLE-v0`: selecciona acciones discretas a partir de observaciones del juego.
+- Entrenamiento reproducible con `stable-baselines3`: los pesos pueden cargarse con la API estándar de SB3 para evaluación o continuación del entrenamiento.
+- Evaluación con métricas de recompensa: la model card reporta recompensa media y desviación estándar sobre 10 episodios.
+- Compatible con el ecosistema `deep-rl-class`: pensado para completar la Unidad 4 del curso.
+- No dispone de tool calling, uso de agentes, capacidades multilingües ni modos de razonamiento extendido (etiquetas think), al no ser un modelo de lenguaje.
+- No soporta visión general más allá de las observaciones del propio entorno, ni audio, ni generación de texto.
 
 ## Casos de uso
 
-- Docencia y aprendizaje de RL profundo: el agente sirve como referencia funcional de la Unidad 4 del Deep RL Course para comparar una implementacion propia de PPO con la de stable-baselines3.
-- Reproduccion de experimentos: permite verificar que un pipeline de entrenamiento PPO alcanza recompensa media positiva en Pixelcopter-PLE-v0 antes de escalar a entornos mas complejos.
-- Evaluacion de hiperparametros: al ser un entorno ligero, se puede usar como banco de pruebas para estudiar el efecto de learning rate, clip range o numero de pasos por actualizacion.
-- Baseline para comparativas: sirve como punto de partida frente a otros algoritmos (A2C, DQN, SAC) en el mismo entorno.
-- Demostracion de carga de modelos en stable-baselines3: util para validar que un entorno de ejecucion (Python, dependencias de SB3 y PLE) esta correctamente configurado.
-- Analisis de varianza en evaluacion: con una recompensa media de 37,10 y desviacion tipica de 22,24, el agente es un caso practico para discutir la necesidad de multiples episodios de evaluacion.
+- Aprendizaje educativo de PPO: el agente sirve como ejemplo funcional para que estudiantes del Deep RL Course comparen su propia implementación con una política entrenada y reproduzcan la evaluación sobre 10 episodios.
+- Evaluación comparativa de hiperparámetros: cargando los pesos con `stable-baselines3`, un desarrollador puede medir cómo varía la recompensa media al cambiar el número de episodios o las semillas, y contrastarlo con su propia política.
+- Docencia en entornos ligeros: `Pixelcopter-PLE-v0` se ejecuta en CPU, por lo que el agente puede usarse en aulas o talleres sin GPU para demostrar el bucle de entrenamiento y evaluación.
+- Integración en pipelines de experimentación: el repositorio puede servir como referencia base en un *sweep* de PPO donde se ajusten `n_steps`, `learning_rate` o `clip_range` y se compare frente a este punto de partida.
+- Prototipado de agentes de control en 2D: sirve como plantilla para portar la misma receta PPO a otros entornos PLE o a juegos propios.
+- Pruebas de carga de modelos SB3: útil para verificar que un entorno de despliegue (por ejemplo, un servicio local que cargue `.zip` de SB3) funciona correctamente antes de probar políticas más grandes o entrenadas en entornos más costosos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados):
+Los únicos datos declarados por el autor proceden del `model-index` de la model card (no verificados):
 
-| Algoritmo | Entorno | Metrica | Valor |
+| Métrica | Valor | Entorno | Episodios |
 |---|---|---|---|
-| PPO | Pixelcopter-PLE-v0 | mean reward | 37,10 +/- 22,24 |
-| PPO | Pixelcopter-PLE-v0 | mean - std | 14,86 |
+| Mean reward | 37.10 ± 22.24 | Pixelcopter-PLE-v0 | 10 |
+| Mean - std | 14.86 | Pixelcopter-PLE-v0 | 10 |
 
-La evaluacion se realizo sobre 10 episodios. No se han publicado resultados de benchmarks adicionales ni comparativas con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repo es de 0,0 GB, lo que sugiere un artefacto muy pequeno, probablemente inferior a unos pocos MB.
-- GPU recomendadas: no se requiere GPU para inferencia; el entorno Pixelcopter-PLE-v0 es ligero y funciona en CPU.
-- Cabe en cualquier GPU consumer y en CPU; no hay requisitos especificos documentados.
-- Opciones de despliegue: carga mediante stable-baselines3 en Python, con las dependencias de PLE (pygame, gym) instaladas.
-- Latencia y throughput estimados: no disponibles; dependen del bucle de simulacion del entorno mas que del modelo.
+- VRAM estimada: práctica para inferencia en CPU; al ser un agente de RL de tamaño reducido y repo de 0.0 GB, no requiere memoria de GPU dedicada. El detalle de parámetros no está disponible.
+- GPU recomendadas: ninguna necesaria. Funciona en CPU; cualquier GPU consumer (por ejemplo, RTX 3060, RTX 4090) es más que suficiente si se quiere acelerar el entrenamiento.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer y también en CPU.
+- Opciones de despliegue: inferencia con `stable-baselines3` (carga del `.zip` y `model.predict`); entrenamiento con SB3. No aplican vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles. En el entorno PLE, la latencia está dominada por el renderizado y la ejecución del propio juego, no por la red.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros agentes entrenados en Pixelcopter-PLE-v0 ni resultados comparativos con A2C, DQN u otros algoritmos en el mismo entorno.
+No se dispone de datos sobre modelos comparables publicados por el mismo autor ni de referencias a agentes PPO equivalentes en `Pixelcopter-PLE-v0`.
+
+| Modelo | Algoritmo | Entorno | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| nailab3051181/ppo-Pixelcopter-PLE-v0 | PPO (SB3) | Pixelcopter-PLE-v0 | No aplica | Mean reward 37.10 ± 22.24 (10 episodios, no verificado) | No disponible | Hugging Face (34 descargas) |
+| Alternativas | No disponibles | No disponibles | No aplica | No disponibles | No disponibles | No disponibles |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser un agente de RL sobre un entorno sintetico, no hay sesgos de lenguaje, pero si puede presentar politicas sobreajustadas al entorno de entrenamiento.
-- Riesgo de alucinacion: no aplica en el sentido habitual; el agente no genera texto.
-- Limitaciones de contexto o idioma: no aplica; el agente no procesa lenguaje.
-- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede asumir uso comercial sin consultar al autor.
-- La recompensa media de 37,10 con desviacion tipica de 22,24 indica alta varianza entre episodios; el valor mean - std de 14,86 sugiere un rendimiento conservador.
-- Los resultados del model-index estan marcados como no verificados.
-- El modelo solo es valido para el entorno Pixelcopter-PLE-v0; no se ha documentado capacidad de generalizacion a otros entornos.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de uso comunitario ni mantenimiento.
-- No se especifica la version de stable-baselines3 ni de PLE usadas en el entrenamiento, lo que puede afectar a la reproducibilidad.
+- Resultado de evaluación no verificado: el `model-index` marca `verified: false` y la muestra es de solo 10 episodios, con una desviación estándar (22.24) muy alta respecto a la media (37.10), lo que indica gran varianza y poca fiabilidad estadística.
+- Sin licencia declarada: no se puede asumir permiso para uso comercial; por defecto, los derechos quedan reservados al autor.
+- Entorno específico: la política está especializada en `Pixelcopter-PLE-v0` y no generaliza a otros entornos sin reentrenamiento o ajuste fino.
+- Sesgos: no aplica en el sentido habitual, pero la política puede reproducir los sesgos del entorno y de la semilla de entrenamiento usada.
+- Riesgo de alucinación: no aplica, al no ser un modelo generativo de lenguaje.
+- Idiomas: no aplica.
+- Uso comercial: no recomendado sin una licencia explícita.
+- Hiperparámetros no documentados: la model card no recoge los detalles del entrenamiento (número de pasos, hiperparámetros, semilla), lo que dificulta la reproducibilidad exacta.
+- Aviso para producción: el agente está pensado como material didáctico; para producción conviene reentrenar con más episodios y validar con un protocolo de evaluación más robusto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nailab3051181/ppo-Pixelcopter-PLE-v0
-- Repositorio del curso Deep RL Course (referenciado en los tags): no disponible en la informacion proporcionada
-- Documentacion de stable-baselines3: no disponible en la informacion proporcionada
-- Documentacion de PLE (PyGame Learning Environment): no disponible en la informacion proporcionada
+- Repositorio del Deep RL Course: https://github.com/huggingface/deep-rl-class
+- Documentación de Stable Baselines3: https://stable-baselines3.readthedocs.io/
+- Documentación de PyGame Learning Environment (PLE): https://pygame-learning-environment.readthedocs.io/

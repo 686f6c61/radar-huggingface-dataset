@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Qwen3-30B-A3B-ZeroLattice es una cuantización de bajo bit depth del modelo Qwen/Qwen3-30B-A3B-Instruct-2507 (MoE de 30B parámetros totales y 3B activos creado por Alibaba) desarrollada por EncodexLabs mediante su técnica propietaria ZeroLattice, basada en codificación de retículo con doble cuantización (LDLQ + H4) y preservación de activaciones dispersas. El objetivo es demostrar que esta técnica de compresión transfiere correctamente desde modelos híbridos GDP+DSA a arquitecturas estándar de atención densa con MoE, reduciendo el peso de un modelo que originalmente ocupa 61,07 GB en BF16 a tan solo 8,63–10,70 GB (2,06–2,63 bpw) para ejecutarse en una única GPU.
+Qwen3-30B-A3B-ZeroLattice es un repositorio de EncodexLabs asociado al modelo base Qwen/Qwen3-30B-A3B-Instruct-2507. No contiene pesos del modelo: aloja recetas de cuantizacion verificadas (qwen3_30b_recipes.json) y una prueba de fidelidad de distribucion que demuestra que el motor de cuantizacion ZeroLattice transfiere correctamente a arquitecturas MoE con atencion densa como Qwen3-30B-A3B, despues de haber sido validado en modelos hibridos SSM/MoE.
 
-La relevancia práctica del lanzamiento es que la variante Flagship (10,70 GB) conserva 68 de las 82 tareas de la suite interna de regresión del autor, a solo una tarea del Q4_K_M de llama.cpp (69/82) y dos del BF16 original (70/82), mientras reduce el tamaño en un 42% respecto al Q4_K_M (18,56 GB). Además, la variante Sub9 (8,63 GB) obtiene 65/82, superando en 5 tareas al UD-IQ1_S de llama.cpp (60/82) con 0,42 GB menos. El modelo se distribuye en formato safetensors con la librería `zerolattice` y está orientado a despliegue en GPU de consumo como la RTX 5090.
+El interes del proyecto reside en que consigue comprimir un MoE de 30.000 millones de parametros totales por debajo de la mitad de la huella de Q4_K_M (8,63 GB frente a 18,56 GB) con una divergencia KL frente al profesor BF16 de 0,1751, un 4,03 veces menor que UD-IQ1_S de llama.cpp, y una tasa de acierto Top-1 del 90,6 %. Ademas, el motor esta escrito en C++20 sin dependencias de PyTorch y apunta a GPUs Blackwell (sm_120a, RTX 5090), con soporte de cache KV en 2 bits y ejecucion en una sola GPU.
 
-## Especificaciones técnicas
+El modelo base Qwen3-30B-A3B-Instruct-2507 sigue una arquitectura MoE con 30.000 millones de parametros totales y 3.000 millones activos. El repositorio se publica bajo licencia MITNC-1.0 con opcion comercial dual Apache-2.0, y esta pensado para desarrolladores que quieran reproducir la cuantizacion o integrar el runtime ZeroLattice, no para servir directamente el modelo.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE de atención densa con transformer (48 capas, 128 expertos, top-8) — heredada de Qwen3-30B-A3B-Instruct-2507 |
-| Parámetros totales | 30B (no disponible desglose exacto tras cuantización) |
-| Parámetros activos | 3B (no disponible desglose exacto) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Lattice coding con doble cuantización LDLQ+H4; Sub9 (`e8_2b`, 2,06 bpw) y Flagship (`TriaPrima`, 2,63 bpw) |
+| Arquitectura | MoE con atencion densa (modelo base Qwen3-30B-A3B-Instruct-2507); motor de cuantizacion ZeroLattice en C++20 sin PyTorch |
+| Parametros totales | 30.000 millones (modelo base Qwen3-30B-A3B) |
+| Parametros activos | 3.000 millones (modelo base Qwen3-30B-A3B) |
+| Longitud de contexto | no disponible (la model card no especifica la ventana del modelo base) |
+| Tipos de cuantizacion | MoE a 2,0625 bpw (e8_2b) en receta Sub9; 2,6338 bpw (TriaPrima: e8_2b + nvfp4) en receta Flagship; cache KV 2 bits (S5b_CausalSnap_50_20_K8V4); curacion LDLQ+H4; adaptive_top_p 0,9 |
 | Idiomas soportados | no disponible |
-| Licencia | MITNC-1.0 (MIT No-Claude License); Apache-2.0 / comercial bajo solicitud |
-| Formato de pesos | safetensors (librería `zerolattice`) |
+| Licencia | MITNC-1.0 (other) con licencia comercial dual Apache-2.0 |
+| Formato de pesos | no disponible: el repositorio no contiene shards de pesos, solo recetas JSON y documentacion; el runtime objetivo usa safetensors segun la referencia a los pesos de otro modelo del ecosistema |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del Qwen3-30B-A3B-Instruct-2507, un transformer MoE de 48 capas con 128 expertos y enrutamiento top-8, que emplea atención densa estándar y 30B parámetros totales con 3B activos. Sobre esa base, EncodexLabs aplica ZeroLattice, una técnica de cuantización de retículo que combina codificación de retículo E8 en 2 bits (`e8_2b`) o `TriaPrima` con doble cuantización LDLQ y transformación Hadamard H4, todo con preservación explícita de activaciones dispersas. El autor no publica el detalle completo del dataset de calibración ni el número de tokens usados en la cuantización; la receta por capa está en `recipes/qwen3_30b_recipes.json` del repositorio de código.
+El modelo base Qwen3-30B-A3B-Instruct-2507 es un transformer MoE con atencion densa estandar, 30.000 millones de parametros totales y 3.000 millones activos por token. La aportacion de este repositorio no es el entrenamiento del modelo, sino el proceso de cuantizacion posterior. ZeroLattice aplica una combinacion de formatos de bajo bit: e8_2b para la receta Sub9 (2,0625 bits por peso en las capas MoE) y TriaPrima, que mezcla e8_2b con nvfp4, para la receta Flagship (2,6338 bpw). La curacion se realiza con LDLQ+H4, un metodo de compensacion de error por capas, y la cache KV se comprime a 2 bits con el esquema S5b_CausalSnap_50_20_K8V4.
 
-No se ha realizado fine-tuning ni alineamiento nuevo sobre el modelo base: se trata de un proceso de post-entrenamiento puramente de compresión. La innovación técnica principal es la Transferencia cross-arquitectura: ZeroLattice había sido validado antes sobre modelos híbridos GDP+DSA y este lanzamiento demuestra que funciona también con atención densa MoE. El autor compara la técnica con llama.cpp (Q4_K_M e UD-IQ1_S) sobre una suite interna de 82 tareas.
+La innovacion tecnica del proyecto es el motor de ejecucion: un runtime en C++20 sin PyTorch, especifico para arquitecturas Blackwell (sm_120a), con capa de adaptacion de modelo documentada en docs/MODEL_ADAPTATION_GUIDE.md que ocupa aproximadamente el 10 % del codigo. Segun la model card, esta capa permite portar el motor desde modelos hibridos SSM/MoE a MoE con atencion densa como Qwen3. Los numeros de rendimiento de las recetas Qwen3 se midieron con el runner de referencia inicial en Python/Triton, antes de portar el runtime C++20. No se detallan datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto en inglés (idiomas detallados no disponibles).
-- Razonamiento y matemáticas: la suite de evaluación cubre 25 tareas de matemáticas y 20 de lógica.
-- Generación de código: 25 tareas evaluadas en la suite de código.
-- Recuperación de información en contexto largo: la suite mide needle-in-a-haystack (12 tareas).
-- Soporte de tool calling y function calling: heredado de Qwen3-30B-A3B-Instruct-2507 (no documentado explícitamente en la model card de la cuantización).
-- Razonamiento multi-paso y uso como agente: heredado del modelo base.
-- Capacidad de instrucciones: sí, dado que la base es la variante Instruct-2507, pero no se detalla el protocolo de plantilla de chat.
+- Generacion de texto y razonamiento, heredados del modelo base Qwen3-30B-A3B-Instruct-2507.
+- Ejecucion en una sola GPU con cuantizacion MoE de 2 a 2,6 bits por peso y cache KV de 2 bits.
+- Inferencia con el runtime ZeroLattice en C++20 para arquitecturas Blackwell (sm_120a), sin dependencias de PyTorch.
+- Reproducibilidad de la cuantizacion mediante recetas JSON versionadas (qwen3_30b_recipes.json) y archivo llms.txt orientado a agentes de codigo.
+- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada; dependen del modelo base y no se documentan en esta model card.
+- Capacidades de vision y audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia de un MoE de 30B en una GPU de consumo: con 8,63–10,70 GB de pesos, el modelo cabe en una RTX 5090 (32 GB) dejando 20+ GB disponibles para contexto KV y batch, algo inviable con el BF16 original (61,07 GB).
-- Prototipado y experimentación local con modelos MoE grandes: investigadores que quieran estudiar el comportamiento de un MoE Qwen3 de 30B sin recurrir a clústeres pueden cargar la variante Flagship en una sola GPU.
-- Evaluación comparativa de métodos de cuantización: la suite de 82 tareas y los JSON por tarea permiten reproducir experimentos frente a llama.cpp Q4_K_M / UD-IQ1_S.
-- Desarrollo de aplicaciones con razonamiento y código: 21/25 en código y 23/25 en matemáticas en Flagship permiten usar el modelo para asistencia de programación y resolución de problemas matemáticos de dificultad media.
-- RAG con contexto largo: 11/12 en needle-in-a-haystack valida el esquema para retrieval augmentado en documentación extensa aunque no se publique la ventana máxima oficial.
-- Distilación y generación sintética: el modelo puede usarse como "teacher" comprimido para generar respuestas etiquetadas a coste mucho menor que un BF16 de 61 GB.
-- Pipelines agenticos con múltiples herramientas: la base Qwen3-30B-Instruct-2507 soporta function calling, por lo que la variante cuantizada puede usarse en flujos de agente si el coste de la cuantización agresiva es aceptable.
-- Investigación sobre preservación de activaciones dispersas en MoE: distribución específica para validar hipótesis sobre compresión por retículo de modelos con atención densa.
+- Despliegue de un MoE de 30.000 millones de parametros en una unica RTX 5090: las recetas Sub9 (8,63 GB) y Flagship (10,70 GB) caben en la memoria de una GPU consumer Blackwell, algo inviable con el BF16 de 61,07 GB o con Q4_K_M de 18,56 GB en ese presupuesto.
+- Evaluacion de motores de cuantizacion: el repositorio incluye una comparativa medida contra llama.cpp (Q4_K_M y UD-IQ1_S) con metricas de lastKL, Top-1 y regresion sobre una suite interna de 82 items, util para decidir que runtime adoptar.
+- Integracion en pipelines de agentes de codigo: el archivo llms.txt y las recetas JSON permiten que agentes automatizados consuman los numeros, licencias y URLs del proyecto sin interpretar la model card.
+- Investigacion sobre curacion de cuantizacion: la combinacion LDLQ+H4 y los formatos e8_2b y TriaPrima (e8_2b + nvfp4) se pueden reproducir sobre otros MoE con atencion densa siguiendo la guia de adaptacion.
+- Portabilidad de runtime sin PyTorch: el motor C++20 permite desplegar inferencia en entornos donde no se admite la pila de Python ni PyTorch, con un coste de integracion documentado de aproximadamente el 10 % en forma de capa de adaptacion de modelo.
+- Servido con cache KV reducida: el esquema S5b_CausalSnap_50_20_K8V4 de 2 bits esta pensado para escenarios de contexto largo donde la cache KV domina el consumo de VRAM; la ventana exacta soportada no esta documentada.
 
 ## Benchmarks y rendimiento
 
-Resultados internos del autor sobre una suite de 82 tareas (16/82 con solapamiento dev revelado, no es un benchmark externo ciego):
+| Sistema (Qwen3-30B-A3B-Instruct-2507) | Huella (GB) | MoE bpw | lastKL | Top-1 | Regresion /82* | Throughput (tok/s) |
+|---|---:|---:|---:|---:|---:|---:|
+| BF16 Teacher (offload en 2 niveles) | 61,07 | 16,00 | 0,0000 | 100,0 % | 70/82* | 1,4 |
+| llama.cpp Q4_K_M (-fa on) | 18,56 | no disponible | 0,0306 | 93,8 % | 69/82* | 348,8 |
+| llama.cpp UD-IQ1_S (-fa on) | 9,05 | no disponible | 0,7055 | 62,5 % | 60/82* | 349,1 |
+| ZeroLattice Sub9 (e8_2b, LDLQ+H4) | 8,63 | 2,06 | 0,1751 | 90,6 % | 65/82* | 98,8 (Python/Triton) |
+| ZeroLattice Flagship (TriaPrima, LDLQ+H4) | 10,70 | 2,63 | 0,1794 | 87,5 % | 68/82* | 86,0 (Python/Triton) |
 
-| Sistema | GB | MoE bpw | /82 | Código | Matemáticas | Lógica | Needle | lastKL | tok/s | MiB NVSMI |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| BF16 Teacher (offload 2 niveles) | 61,07 | 16,00 | 70/82 | 22/25 | 24/25 | 13/20 | 11/12 | 0,0000 | 1,4 | 27.939 |
-| llama.cpp Q4_K_M (-fa on) | 18,56 | -- | 69/82 | 21/25 | 24/25 | 13/20 | 11/12 | 0,0306 | 348,8 | 23.346 |
-| llama.cpp UD-IQ1_S (-fa on) | 9,05 | -- | 60/82 | 17/25 | 22/25 | 12/20 | 9/12 | 0,7055 | 349,1 | 14.314 |
-| ZeroLattice Sub9 (e8_2b, LDLQ+H4) | 8,63 | 2,06 | 65/82 | 19/25 | 23/25 | 12/20 | 11/12 | 0,1751 | 98,8 | 21.791 |
-| ZeroLattice Flagship (TriaPrima, LDLQ+H4) | 10,70 | 2,63 | 68/82 | 21/25 | 23/25 | 13/20 | 11/12 | 0,1794 | 86,0 | 23.919 |
-
-Observación clave: Flagship iguala a Q4_K_M en código (21/25), lógica (13/20) y needle (11/12), y pierde una sola tarea en matemáticas (23 vs 24); Sub9 mantiene needle en 11/12 y solo cae a 9/12 en UD-IQ1_S. El throughput es, sin embargo, 3–4 veces menor que llama.cpp (86–99 vs 349 tok/s) por usar kernels Python/Triton.
+Aviso metodologico de la model card: la columna /82* corresponde a una suite interna de desarrollo y regresion con 16/82 de solapamiento de desarrollo, no a un leaderboard externo ciego. lastKL y Top-1 son mediciones de fidelidad de distribucion profesor-alumno contra el BF16. Los datos de throughput de las recetas ZeroLattice Qwen3 proceden del runner de referencia Python/Triton, antes de portar el runtime C++20 sm_120a.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 8,63 GB (Sub9) y 10,70 GB (Flagship) en pesos, más el overhead de contexto KV (el MiB pico medido con nvidia-smi fue de 21.791 MiB para Sub9 y 23.919 MiB para Flagship, es decir ~24 GB).
-- GPU recomendadas: el autor etiqueta explícitamente `rtx-5090`; la huella medida (~24 GB) encaja en GPUs con 24 GB o más, como RTX 3090, RTX 4090, RTX 5090, A6000, A100 40/80 GB, H100.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) o RTX 5090 (32 GB), quedando margen limitado en el 4090 por la ventana de contexto.
-- Opciones de despliegue: únicamente la librería `zerolattice` del propio autor (`pip install -e .` desde el repo). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~86 tok/s (Flagship) y ~98,8 tok/s (Sub9) en el hardware de pruebas del autor (nvidia-smi reportado); llama.cpp Q4_K_M obtiene ~348,8 tok/s en el mismo entorno.
+- Huella de pesos de las recetas: 8,63 GB (Sub9) y 10,70 GB (Flagship), frente a 18,56 GB de Q4_K_M y 61,07 GB del BF16.
+- GPU objetivo del runtime: Blackwell con capacidad de calculo sm_120a; la RTX 5090 es la tarjeta citada en las etiquetas del repositorio para ejecucion en una sola GPU.
+- VRAM total estimada: no disponible de forma explicita; a la huella de pesos hay que anadir la cache KV de 2 bits, cuyo tamano depende de la longitud de contexto, no documentada en esta model card.
+- Cabe en GPU consumer: si, segun la propia model card, en una RTX 5090; no se confirma compatibilidad con generaciones anteriores (Ampere o Ada) ni con otras consumer.
+- Opciones de despliegue: runtime ZeroLattice en C++20 (sin PyTorch) para sm_120a; runner de referencia Python/Triton para las recetas Qwen3. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para estas recetas.
+- Rendimiento observado: 98,8 tok/s con Sub9 y 86,0 tok/s con Flagship en el runner Python/Triton; frente a 348,8 tok/s en Q4_K_M y 349,1 tok/s en UD-IQ1_S con llama.cpp, y 1,4 tok/s del BF16 con offload en dos niveles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | GB en disco | Rendimiento en suite 82 | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Qwen3-30B-A3B-Instruct-2507 BF16 | MoE 30B/3B A (referencia) | 61,07 | 70/82 | Qwen (heredada) | Hugging Face |
-| llama.cpp Q4_K_M (sobre el mismo base) | Cuantización uniforme 4-bit | 18,56 | 69/82 | MIT / llama.cpp | Universal (llama.cpp) |
-| llama.cpp UD-IQ1_S | Cuantización 1-bit mixta | 9,05 | 60/82 | MIT / llama.cpp | Universal (llama.cpp) |
-| ZeroLattice Sub9 (este) | Lattice 2,06 bpw | 8,63 | 65/82 | MITNC-1.0 | Hugging Face + repo |
-| ZeroLattice Flagship (este) | Lattice 2,63 bpw | 10,70 | 68/82 | MITNC-1.0 | Hugging Face + repo |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ZeroLattice Qwen3-30B-A3B (recetas) | 30B totales / 3B activos | no disponible | lastKL 0,1751-0,1794; Top-1 87,5-90,6 %; 65-68/82* | MITNC-1.0 + comercial Apache-2.0 | Solo recetas, sin pesos |
+| llama.cpp Q4_K_M del mismo base | 30B totales / 3B activos | no disponible | lastKL 0,0306; Top-1 93,8 %; 69/82* | licencia de Qwen3 (no disponible en esta informacion) | Pesos GGUF ampliamente disponibles |
+| llama.cpp UD-IQ1_S del mismo base | 30B totales / 3B activos | no disponible | lastKL 0,7055; Top-1 62,5 %; 60/82* | licencia de Qwen3 (no disponible en esta informacion) | Pesos GGUF ampliamente disponibles |
+| BF16 Teacher | 30B totales / 3B activos | no disponible | lastKL 0,0000; Top-1 100 %; 70/82* | licencia de Qwen3 (no disponible en esta informacion) | Pesos completos |
 
-Frente a llama.cpp Q4_K_M, Flagship es 7,86 GB más pequeño (42% menos) perdiendo una tarea; frente a UD-IQ1_S, Sub9 es 0,42 GB más pequeño y gana 5 tareas. En cambio, el throughput es 3–4 veces inferior y ZeroLattice exige instalar la librería propia en lugar de usar un runtime estándar.
+La comparativa con otros MoE de tamano similar ajenos a Qwen3-30B-A3B no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluación se realiza sobre una suite interna de 82 tareas con 16/82 de solapamiento dev revelado; no es un benchmark externo ciego y no hay datos de MMLU, HumanEval, GSM8K u otros benchmarks públicos.
-- Throughput mucho menor que llama.cpp (86–99 vs ~349 tok/s) por los kernels Python/Triton.
-- No se documenta la longitud de contexto oficial tras la cuantización, ni la degradación por encima de cierta longitud de secuencia.
-- No se documentan idiomas soportados más allá de la herencia del base Qwen3, que es multilingüe pero no verificada aquí.
-- Licencia MITNC-1.0 ("MIT No-Claude License"): el uso comercial en condiciones Apache-2.0 requiere solicitud explícita al autor (`chafik.moucharaf@encodex.ai`); conviene revisar el `LICENSE` en GitHub antes de producción.
-- La model card referencia un paper aún no publicado: `arxiv:26XX.XXXXX` y DOI Zenodo aparecen como placeholders (`TODO`).
-- El modelo depende de la librería `zerolattice` del autor, lo que supone un riesgo de mantenimiento y de compatibilidad si el proyecto cesa.
-- La cuantización a 2,06–2,63 bpw reduce sustancialmente la fidelidad con respecto al BF16 (lastKL 0,175–0,179 vs 0,03 del Q4_K_M), lo que puede manifestarse en tareas fuera de la suite evaluada (especialmente razonamiento largo y degradación en contextos extensos).
-- Repo de 0,0 GB declarado en Hugging Face en el momento de redactar: no se puede verificar la integridad de los pesos descargados actualmente.
-- Riesgo de alucinación no cuantificado en la información disponible; el usuario debe aplicar sus propios controles de verificación.
+- El repositorio no contiene pesos: es un paquete de recetas y pruebas, por lo que no se puede servir el modelo descargando unicamente este repositorio.
+- La suite /82* no es un benchmark externo ciego y tiene 16/82 de solapamiento de desarrollo, de modo que sus cifras no equivalen a una evaluacion independiente.
+- Los datos de throughput de las recetas Qwen3 provienen del runner Python/Triton previo, no del runtime C++20 sm_120a; no hay cifras finales de produccion.
+- El runtime esta orientado a sm_120a (Blackwell); no se documenta compatibilidad con otras arquitecturas de GPU.
+- lastKL de 0,1751 frente a 0,0306 de Q4_K_M implica una degradacion medible de la distribucion respecto al profesor en las recetas de menor huella.
+- La licencia MITNC-1.0 es una licencia propia distinta de MIT y requiere revisar el texto de LICENSE y COMMERCIAL_LICENSE.md antes de uso comercial.
+- Los idiomas soportados no estan documentados en la model card del repositorio, y la longitud de contexto tampoco.
+- En la model card aparecen enlaces con nombres de repositorio distintos al ID del espacio (por ejemplo, Qwen3-30B-A3B-Instruct-2507-ZeroLattice), un detalle a comprobar antes de automatizar descargas.
+- No se detalla el metodo de entrenamiento del modelo base ni sus sesgos, por lo que las advertencias habituales de Qwen3-30B-A3B-Instruct-2507 aplican sin datos especificos aqui.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EncodexLabs/Qwen3-30B-A3B-ZeroLattice
-- Repositorio de código: https://github.com/EncodexLabs/ZeroLattice
-- Licencia: https://github.com/EncodexLabs/ZeroLattice/blob/main/LICENSE
-- Dataset de benchmarks: https://huggingface.co/datasets/EncodexLabs/ZeroLattice-Benchmarks
-- Sitio del proyecto: https://encodex.ai/zerolattice
+- Repositorio en Hugging Face: https://huggingface.co/EncodexLabs/Qwen3-30B-A3B-ZeroLattice
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
-- Paper: placeholder `arxiv:26XX.XXXXX` (no publicado en el momento de redactar)
-- DOI Zenodo: no disponible (marcado como TODO por el autor)
+- GitHub del proyecto: https://github.com/EncodexLabs/ZeroLattice
+- Licencia: https://github.com/EncodexLabs/ZeroLattice/blob/main/LICENSE
+- Licencia comercial: https://github.com/EncodexLabs/ZeroLattice/blob/main/COMMERCIAL_LICENSE.md
+- Guia de adaptacion de modelos: https://github.com/EncodexLabs/ZeroLattice/blob/main/docs/MODEL_ADAPTATION_GUIDE.md
+- Paper en PDF: https://github.com/EncodexLabs/ZeroLattice/blob/main/paper/ZeroLattice_Paper.pdf
+- arXiv: https://arxiv.org/abs/2612.23892
+- DOI: https://doi.org/10.5281/zenodo.25685994

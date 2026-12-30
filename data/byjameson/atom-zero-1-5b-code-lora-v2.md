@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Atom Zero 1.5B Code LoRA v2 es un adaptador LoRA de rango 32 sobre el modelo base byjameson/atom-zero-1.5b, entrenado especificamente para la reparacion determinista de ficheros Python. Lo desarrolla el usuario independiente byjameson y se publica bajo licencia Apache 2.0. No es un modelo de codigo generalista: es un adaptador pequeno y acotado a una tarea concreta, la de recibir un fichero Python con errores y devolver una version corregida que pase las pruebas de pytest en un sandbox.
+Atom Zero 1.5B Code LoRA v2 (4.4.0) es un adaptador LoRA de rango 32 sobre el modelo base byjameson/atom-zero-1.5b, orientado especificamente a la reparacion de ficheros Python mediante un prompt deterministico de formato "file-fix". Lo publica el usuario byjameson en Hugging Face bajo licencia Apache 2.0 y es la version 4.4.0 de su linea de adaptadores, con 1.200 pasos de entrenamiento y aproximadamente 36,9 millones de parametros entrenables sobre un modelo de 1.580 millones.
 
-El adaptador se libera como parte de la version 4.4.0 del proyecto Atom Zero, un pipeline que combina generacion de parches con ejecucion real de tests para validar cada correccion. El modelo base tiene 1.58B parametros y el adaptador anade 36,9 millones de parametros entrenables (un 2,34% del total), lo que lo situa en la categoria de modelos ligeros desplegables en hardware de consumo.
+El adaptador no pretende ser un modelo general de programacion: sus resultados se miden sobre tareas MBPP retenidas, con ejecucion real de pytest en sandbox y una sola tentativa por tarea. En la evaluacion, el seed 23 (el incluido en este release) obtiene 12/30 en OOD-A (MBPP 11-40) y 13/28 en OOD-B limpio (MBPP 41-70 excluyendo dos tareas contaminadas), frente a 9/30 y 10/28 del baseline 4.3.0.
 
-Su relevancia actual reside en el enfoque de evaluacion: los resultados se miden contra tareas held-out de MBPP con ejecucion real de pytest, incluyendo una auditoria de contaminacion que elimina dos tareas (49 y 67) cuyas soluciones exactas aparecian en el corpus de entrenamiento. Es un ejemplo de evaluacion rigurosa y reproducible en el ambito de los modelos de codigo pequenos, con resultados modestos pero verificables.
+Resulta relevante ahora porque propone un metodo reproducible de evaluacion con tasa de exito verificada por ejecucion de tests (no por coincidencia difusa), publica auditoria de contaminacion de datos y compara contra un control Qwen2.5-Coder-1.5B. Su tamano (adaptador de 0,2 GB) facilita integrarlo en pipelines existentes sin reentrenar el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 32, alpha 64) sobre transformer decoder-only (modelo base atom-zero-1.5b) |
-| Parametros totales | 1,58B (modelo base) + 36.929.536 parametros entrenables del adaptador (2,34%) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenamiento con secuencia de 512 tokens) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors, base en float16 segun el ejemplo de uso) |
-| Idiomas soportados | no disponible (orientado a codigo Python) |
+| Arquitectura | LoRA (PEFT) sobre transformer causal de 1.5B (modelo base Atom Zero 1.5B) |
+| Parametros totales | 1,58B en el modelo base; 36.929.536 parametros entrenables en el adaptador (2,34 %) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (generacion de hasta 512 tokens documentada) |
+| Tipos de cuantizacion | No disponible (uso documentado con torch_dtype="float16") |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); el modelo base se carga por separado |
+| Formato de pesos | Safetensors (adaptador PEFT); requiere el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 64 aplicado sobre el modelo base atom-zero-1.5b, un transformer decoder-only de 1,58B parametros. El entrenamiento consta de 1.200 pasos con longitud de secuencia de 512 tokens y semilla 23. Los parametros entrenables suman 36.929.536, lo que representa un 2,34% del total del modelo.
+El modelo es un adaptador LoRA de rango 32 con alpha 64, entrenado 1.200 pasos con longitud de secuencia 512 y seed 23, sobre un modelo de lenguaje causal de 1.58B de parametros. El entrenamiento cubre 21.849 filas: aproximadamente 20,1k filas Python de CodeFeedback, 732 filas de "file-fix" derivadas de MBPP (IDs 101-974) y 1.417 filas de reparacion por mutacion. El autor declara que no se incluyeron tareas OOD de MBPP 11-40, 41-70 ni 71-100.
 
-El dataset de entrenamiento contiene 21.849 filas: aproximadamente 20.100 filas de CodeFeedback en Python, 732 filas de reparacion de ficheros MBPP (IDs de entrenamiento 101-974) y 1.417 filas de reparacion de mutaciones. El autor declara explicitamente que no se incluyeron filas de las particiones OOD de MBPP 11-40, 41-70 ni 71-100, y documenta una auditoria de contaminacion que detecto las soluciones exactas de las tareas 49 y 67 en el corpus, por lo que estas se excluyen de la columna "clean" de resultados. El prompt de entrenamiento es una forma determinista de reparacion de ficheros ("file-fix prompt") definida en el repositorio Atom Zero.
+No se menciona uso de RLHF ni DPO; el proceso es fine-tuning supervisado. La innovacion practica del release es el protocolo de evaluacion: prompt deterministico (`--policy pipeline`), generacion acotada a 512 tokens, escritura del fichero devuelto y ejecucion de pytest dentro de un sandbox antes de contar un acierto, ademas de una auditoria de contaminacion publicada que excluye del recuento las tareas 49 y 67 por coincidencia exacta con el corpus de entrenamiento.
 
 ## Capacidades
 
-- Reparacion de ficheros Python: recibe un fichero con errores y devuelve una version corregida, con un maximo de 512 tokens de generacion.
-- Generacion de codigo acotada a la tarea de file-fix; no esta pensado como modelo de codigo generalista.
-- Soporte de tool calling: no disponible como capacidad nativa; el pipeline del proyecto ejecuta pytest sobre la salida como paso externo de validacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible; la evaluacion es de un solo intento, sin bucle de auto-reparacion.
-- Capacidades multilingues: no disponible; el entrenamiento se centra en Python.
-- Capacidad especial: integracion con un pipeline determinista de reparacion y validacion mediante tests reales en sandbox.
+- Reparacion de ficheros Python completos a partir de fallos de tests y un prompt de formato "file-fix" deterministico.
+- Generacion de codigo Python dentro de una sola respuesta de hasta 512 tokens.
+- Cumplimiento de un formato de prompt estricto (`--policy pipeline`).
+- Capacidad de tool gate: el release pasa el gate de herramientas documentado.
+- No es un modelo general de programacion ni de conversacion abierta; no hay capacidades documentadas de vision, audio, razonamiento multi-paso o agentes.
+- No hay evidencia documentada de soporte multilingue distinto de Python/codigo de soporte.
 
 ## Casos de uso
 
-- Reparacion automatica de ficheros Python en integracion continua: el adaptador puede insertarse en un pipeline que, ante un test fallido, genere un parche del fichero afectado y lo valide ejecutando pytest antes de aceptarlo, aprovechando que el modelo fue entrenado con esa forma de prompt.
-- Correccion de mutaciones en pruebas de mutacion: las 1.417 filas de reparacion de mutaciones del entrenamiento lo hacen adecuado para restaurar comportamiento correcto tras introducir mutaciones controladas en el codigo.
-- Asistente de correccion en el editor: con generaciones de hasta 512 tokens, encaja en la correccion de funciones o ficheros individuales de tamano pequeno dentro del flujo de desarrollo.
-- Filtrado previo en pipelines de datos: puede usarse para reparar ejemplos de codigo defectuoso en corpus de entrenamiento antes de su validacion con tests.
-- Evaluacion comparativa de modelos pequenos de codigo: sirve como referencia reproducible en experimentos sobre MBPP con ejecucion real de tests y auditoria de contaminacion.
-- Despliegue en hardware de consumo: al ser un adaptador de 0,2 GB sobre un modelo de 1,58B, permite prototipar reparacion de codigo en estaciones de trabajo sin GPU de datacenter.
+- Reparacion automatizada de ficheros en CI: tras un fallo de pytest, se envia el fichero y el error con el prompt file-fix, se recibe el fichero corregido y se reejecuta la suite; el adaptador disena su salida para ese bucle.
+- Mantenimiento de tests de regresion: util para corregir funciones pequenas que fallan en suites existentes, con el limite de 512 tokens por generacion.
+- Integracion en un bucle de auto-reparacion interno: aunque la evaluacion publicada es de una sola tentativa, el adaptador puede componerse con un orquestador que reintente y valide con pytest.
+- Prototipado en entornos con GPU de baja VRAM: el adaptador de 0,2 GB calza sobre un base 1.5B en FP16, por lo que se puede ejecutar en tarjetas consumer sin cuantizacion adicional documentada.
+- Investigacion sobre evaluacion sin fugas: sirve como caso de estudio de evaluacion OOD con auditoria de contaminacion y gate de 10/28.
+- Comparativa controlada contra Qwen2.5-Coder-1.5B sobre MBPP OOD-A, como referencia para metodologias de fine-tuning con LoRA de rango bajo.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor sobre tareas held-out de MBPP con prompt determinista `--policy pipeline` y pytest real en sandbox. OOD-A corresponde a MBPP 11-40; OOD-B a MBPP 41-70, con columna "clean" que excluye las tareas 49 y 67 por contaminacion detectada.
+Resultados publicados en la model card sobre tareas MBPP retenidas, prompt deterministico y ejecucion real de pytest en sandbox:
 
-| Semilla | OOD-A 11-40 | OOD-B bruto 41-70 | OOD-B clean | fresh 6 | tool gate |
+| Semilla | OOD-A (MBPP 11-40) | OOD-B raw (41-70) | OOD-B limpio | Fresh 6 | Tool gate |
 |---|---:|---:|---:|---:|---|
 | 13 | 11/30 | 14/30 | 13/28 | 5/6 | pass |
 | 17 | 6/30 | 19/30 | 18/28 | 4/6 | pass |
 | 23 (este adaptador) | 12/30 | 15/30 | 13/28 | 5/6 | pass |
 
-Referencias del autor: la linea base 4.3.0 obtiene OOD-A 9/30, OOD-B clean 10/28 y fresh 4/6; un control Qwen2.5-Coder-1.5B obtiene 8/30 en la misma particion OOD-A. La puerta de liberacion exige 3 de 3 semillas en o por encima del umbral congelado de 10/28 clean.
+Notas: la columna "limpio" excluye las tareas 49 y 67, contaminadas en el corpus de entrenamiento. El baseline 4.3.0 obtuvo OOD-A 9/30, OOD-B limpio 10/28 y Fresh 4/6. Un control Qwen2.5-Coder-1.5B obtiene 8/30 en el mismo split OOD-A. El gate de release exige 3/3 semillas >= 10/28, que se cumple.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 0,2 GB; el modelo base de 1,58B en float16 requiere aproximadamente 3,2 GB de VRAM para los pesos, mas overhead de activaciones y cache KV.
-- GPU recomendadas: cualquier GPU con 6-8 GB o mas de VRAM; A100, H100 y RTX 4090 son sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores con al menos 6-8 GB de VRAM.
-- Opciones de despliegue: transformers con PEFT (metodo documentado por el autor); vLLM, llama.cpp, Ollama o TGI requeririan fusionar el adaptador con el modelo base, extremo no documentado en la informacion disponible.
+- Modelo base de 1.58B en FP16: aproximadamente 3,2 GB de VRAM para pesos (por calculo a partir del numero de parametros; el autor no publica requisitos).
+- Adaptador LoRA: 0,2 GB en disco.
+- GPU consumer: cabe en tarjetas de 8 GB o superiores en FP16; no hay datos publicados de cuantizacion (GGUF, 4-bit).
+- Despliegue: transformers + peft (unico metodo documentado). vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador.
 - Latencia y throughput: no disponibles.
+- La evaluacion se ejecuta en un sandbox con pytest; presupuesto de generacion de 512 tokens por tentativa.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento OOD-A | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Atom Zero 1.5B Code LoRA v2 | 1,58B + LoRA 36,9M | no disponible | 12/30 | Apache 2.0 | Hugging Face |
-| Atom Zero 1.5B Code LoRA 4.3.0 (linea base) | 1,58B + LoRA | no disponible | 9/30 | Apache 2.0 | Hugging Face (via repo del autor) |
-| Qwen2.5-Coder-1.5B (control) | 1,5B | no disponible | 8/30 | Apache 2.0 | Hugging Face |
-
-La comparacion se limita a la particion OOD-A de MBPP reportada por el autor; no hay datos de benchmarks generales (MMLU, HumanEval, GSM8K) para este adaptador en la informacion disponible.
+|---|---|---|---|---|---|
+| Atom Zero 1.5B Code LoRA v2 (este) | 1,58B + 36,9M LoRA | no disponible | 12/30 | Apache 2.0 | Hugging Face + GitHub |
+| Atom Zero 1.5B Code LoRA 4.3.0 | 1,58B + LoRA | no disponible | 9/30 | Apache 2.0 | GitHub release 4.3.0 |
+| Qwen2.5-Coder-1.5B (control) | 1,5B | no disponible en esta ficha | 8/30 | no disponible en esta ficha | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Resultados pequenos y especificos de benchmark: 12/30 en OOD-A y 13/28 en OOD-B clean, con alta varianza entre semillas (de 6/30 a 12/30 en OOD-A).
-- Alcance limitado: 1,5B parametros y generaciones de 512 tokens; los programas multi-fichero quedan fuera de alcance.
-- Evaluacion de un solo intento, sin bucle de auto-reparacion en las cifras publicadas.
-- Contaminacion conocida: las tareas 49 y 67 de MBPP tenian soluciones exactas en el corpus de entrenamiento; solo la columna "clean" es representativa.
-- El autor declara explicitamente que no hay afirmacion de ASI/RSI ni evidencia de auto-mejora recursiva.
-- Riesgo de alucinacion en codigo generado: el propio pipeline del autor exige ejecutar pytest antes de contar un exito, practica recomendable en produccion.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base byjameson/atom-zero-1.5b, cuyos terminos deben verificarse por separado.
-- Idiomas soportados no documentados; el entrenamiento se centra en Python.
+- Rendimiento modesto y especifico del benchmark: 13/28 en OOD-B limpio y 12/30 en OOD-A.
+- Alcance: 1.5B de parametros y generaciones de 512 tokens; programas multi-fichero quedan fuera de ambito.
+- Evaluacion de una sola tentativa; no hay bucle de auto-reparacion en las cifras publicadas.
+- Todo codigo generado se ejecuta contra tests antes de contar acierto, por lo que las cifras incluyen comprobacion, pero la distribucion en uso real debe asumirse con incertidumbre.
+- Riesgo de alucinacion de APIs o razonamiento incorrecto no cuantificado; no hay evaluacion de seguridad ni de sesgos.
+- No hay idioma distinto de Python documentado; los idiomas naturales soportados no estan disponibles, y el adaptador fue entrenado con prompts deterministas en ingles (por los datos citados).
+- Licencia Apache 2.0 en el adaptador: permite uso comercial; verificar la licencia del modelo base antes de produccion.
+- No existe ningun respaldo de recuperacion recursiva ni claim de mejora general de capacidades; el autor lo declara explicitamente.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/byjameson/atom-zero-1.5b-code-lora-v2
+- Modelo en Hugging Face: https://huggingface.co/byjameson/atom-zero-1.5b-code-lora-v2
 - Modelo base: https://huggingface.co/byjameson/atom-zero-1.5b
-- Release de GitHub v4.4.0: https://github.com/byjameson/atom-zero/releases/tag/v4.4.0
-- Paquete PyPI 4.4.0: https://pypi.org/project/atomzero/4.4.0/
-- Auditoria de contaminacion OOD: https://github.com/byjameson/atom-zero/blob/main/docs/OOD_CONTAMINATION.md
+- Release GitHub v4.4.0: https://github.com/byjameson/atom-zero/releases/tag/v4.4.0
+- Paquete PyPI: https://pypi.org/project/atomzero/4.4.0/
+- Auditoria de contaminacion: https://github.com/byjameson/atom-zero/blob/main/docs/OOD_CONTAMINATION.md
 - Resultados OOD: https://github.com/byjameson/atom-zero/blob/main/docs/OOD_B.md
+- Apoyo de computo: https://www.hessian.ai/ y https://lium.io/

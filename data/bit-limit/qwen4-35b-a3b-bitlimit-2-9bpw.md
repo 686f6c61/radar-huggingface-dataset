@@ -2,98 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-BitLimit-2.9bpw es una cuantizacion de segunda generacion del modelo Qwen4-35B-A3B, desarrollado originalmente por Qwen, publicada por el proyecto bit-limit. Se trata de una version comprimida a una precision efectiva de 2,9 bits por peso (bpw) que mantiene el comportamiento multimodal y agentico del modelo original, con una perdida muy contenida respecto a las versiones FP8 y NVFP4 del mismo modelo.
+Qwen4-35B-A3B-BitLimit-2.9bpw es una version cuantizada a 2,9 bits por peso (bpw) del modelo multimodal Qwen4-35B-A3B de Qwen, publicada por el usuario bit-limit el 27 de diciembre de 2026. El modelo original es un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, ventana de contexto de 256K, vision multimodal, razonamiento y tool calling. La cuantizacion reduce el nucleo transformer a 11,70 GiB en GPU, con un total de repositorio de 15,18 GiB, frente a los mas de 55 GiB del modelo base en BF16.
 
-El original es un transformer MoE (mixture of experts) de 35.000 millones de parametros totales y 3.000 millones activos, con 40 capas, 256 expertos por capa y una ventana de contexto de 262.144 tokens. El modelo resuelve el problema del despliegue en GPU de modelos MoE grandes y multimodales: al comprimir el cuerpo del transformer a 11,70 GiB, el modelo completo en VRAM baja a 15,18 GiB, lo que permite ejecutarlo en GPU consumer de gama alta con 24 GB.
+La relevancia practica de esta release es que hace viable ejecutar un modelo multimodal MoE de 35B en una unica GPU consumer de gama alta (por ejemplo, una RTX 4090 D de 48 GB) manteniendo, segun el autor, una capacidad cercana a FP8. La clave tecnica es que la tabla PLE de n-gramas del modelo base (38,15 GiB, en BF16) no se duplica ni se copia al repositorio: el plugin de inferencia la transmite dinamicamente desde el repositorio original hacia RAM del host o NVMe, con 0 GiB de VRAM.
 
-Es relevante porque el repositorio separa la tabla de embeddings PLE de n-gramas de 38,15 GiB, que permanece en CPU o NVMe sin consumir VRAM, y porque la inferencia se hace mediante un plugin out-of-tree de vLLM (`bitlimit-inference`) sin fork, con soporte de parsers de razonamiento y tool calling. El modelo conserva vision, reasoning y llamadas a herramientas, orientado a flujos agenticos y de escritorio.
+La ficha se basa exclusivamente en los metadatos de Hugging Face y la model card proporcionada; no se dispone de benchmarks publicados comparativos ni de documentacion adicional del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (40 capas, 256 expertos por capa) con viT multimodal y tabla PLE de embeddings n-gramas separable |
-| Parametros totales | 35B (metadatos del Hub: 5.029.804.755 parametros en pesos completos del repo cuantizado) |
-| Parametros activos | 3B |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | BitLimit a ~2,9 bpw (pesos cuantizados); embeddings, lm_head, norms, gates, HyperConn y ViT en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (mezcla de expertos), multimodal (image-text-to-text), con tabla PLE de n-gramas en el host |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B); metadatos del Hub reflejan 5.029.804.755 parametros de pesos completos en los shards cuantizados |
+| Parametros activos | 3B (modelo base) |
+| Longitud de contexto | 256K tokens |
+| Tipos de cuantizacion | BitLimit a 2,9 bpw (nucleo transformer: MoE 10,80 GiB + denso 0,90 GiB); embeddings, LM head, normas y encoder de vision en BF16 |
+| Idiomas soportados | No disponible (metadatos sin idiomas declarados) |
 | Licencia | Apache 2.0 (heredada de Qwen/Qwen4-35B-A3B) |
-| Formato de pesos | safetensors, libreria vllm |
+| Formato de pesos | Safetensors; libreria de inferencia vLLM con plugin BitLimit |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es un transformer MoE con 40 capas y 256 expertos por capa, con 35B de parametros totales y 3B activos. Segun la model card, incorpora una tabla PLE de embeddings n-gramas de 38,15 GiB que el autor del modelo original mantiene como componente de host (CPU RAM o NVMe) y que en este repositorio no se duplica: el plugin `bitlimit-inference` la monta en tiempo de carga desde el repositorio base `Qwen/Qwen4-35B-A3B` o desde una ruta local (`BITLIMIT_PLE_DIR`), con 0 GiB de VRAM.
+El modelo es una cuantizacion del Qwen4-35B-A3B original. El modelo base emplea una arquitectura de mezcla de expertos con 35B de parametros totales y 3B activos por token, mas un encoder de vision para el procesamiento de imagenes en la misma pipeline image-text-to-text. La cuantizacion BitLimit comprime el nucleo transformer a 2,9 bits por peso, separando el almacenamiento en tres bloques: MoE cuantizado (10,80 GiB), capa densa cuantizada (0,90 GiB) y componentes en BF16 sin cuantizar (embeddings, LM head, normas y encoder de vision, 3,48 GiB), todos en VRAM.
 
-La cuantizacion se reparte en dos bloques: los expertos enrutados de las 40 capas (256 expertos por capa) ocupan 10,80 GiB a ~2,9 bpw y las proyecciones densas (249 capas) ocupan 0,90 GiB, sumando 11,70 GiB de nucleo transformer cuantizado. El resto en BF16 suma 2,65 GiB (embeddings, lm_head, norms, gates, HyperConn) y 0,83 GiB del encoder de vision, para un total de 15,18 GiB en GPU. La model card no documenta el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO ni uso de decodificacion especulativa), por lo que esos datos no estan disponibles en la informacion proporcionada.
+Una particularidad del modelo base es la tabla PLE de n-gramas de 38,15 GiB en BF16, que en esta release no se almacena en el repositorio: el plugin bitlimit-vllm la transmite desde Qwen/Qwen4-35B-A3B (o desde un directorio local `--ple-dir`) hacia RAM del host o NVMe. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base se entreno con RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y modo de razonamiento configurable (`reasoning_effort=high` en los ajustes de evaluacion, con etiquetas think).
-- Capacidades multimodales de imagen y texto a texto (pipeline `image-text-to-text`) mediante el encoder de vision.
-- Tool calling y function calling con parser `qwen4` y seleccion automatica de herramienta (`--enable-auto-tool-choice`).
-- Flujos agenticos y razonamiento multi-paso, evaluados en benchmarks de agentes de escritorio y tareas de desarrollo.
-- Generacion de codigo y tareas SWE, segun los benchmarks DeepSWE y WorkBuddy incluidos por el autor.
-- Ventana de 262.144 tokens para conversaciones y documentos largos.
-- Capacidades multilingues no detalladas en la model card (idiomas no disponibles).
+- Generacion de texto y razonamiento de varios pasos, segun el modelo base.
+- Procesamiento multimodal image-text-to-text: encoder de vision incluido en BF16 dentro de los pesos.
+- Tool calling y function calling, segun la descripcion del modelo base.
+- Capacidades de agente y razonamiento multi-paso.
+- Ventana de contexto de 256K tokens, adecuada para conversaciones largas y documentos extensos.
+- Capacidades multilingues: no disponibles en metadatos; no declaradas por el autor.
+- El cuantizador BitLimit conserva supuestamente una capacidad "cercana a FP8", sin datos publicados de comparativa.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 262.144 tokens de contexto el modelo mantiene historiales multi-turno largos y puede invocar funciones de consulta de pedidos mediante el parser de tool calling de Qwen4.
-- Generacion de codigo en produccion: soporta tool calling y se integra en pipelines de CI/CD como servidor vLLM, con 15,18 GiB de VRAM, lo que permite desplegarlo en una GPU 24 GB por replica.
-- Agentes de escritorio y automatizacion OS: el modelo obtiene 34,89% en OSWorld-V2.1, por encima de la version FP8 (30,28%), lo que justifica su uso en tareas de control de interfaz.
-- Asistentes sobre documentos extensos: su ventana de 256K tokens permite pasar contratos, informes o bases de codigo completas sin trocear en RAG.
-- Analisis de imagenes con razonamiento: el pipeline image-text-to-text y el ViT en BF16 permiten describir capturas, diagramas o interfaces y razonar sobre ellas.
-- Despliegue en hardware limitado: al necesitar 15,18 GiB de VRAM mas la tabla PLE en CPU/NVMe, es viable en una unica RTX 4090 o RTX 5090 con `disk_offload` para equipos con poca RAM.
-- Evaluacion offline de agentes en entornos controlados: los parsers `qwen4` y `reasoning_parser` permiten forzar seleccion automatica de herramientas y comparar trazas de razonamiento.
+- Atencion al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con capturas de pantalla o imagenes del usuario gracias al encoder de vision y a la ventana de 256K tokens, manteniendo el historial completo en el contexto.
+- Analisis de documentos extensos: con 256K de contexto y el nucleo MoE activando solo 3B por token, se puede procesar informes de decenas de miles de tokens en una sola GPU consumer, resumiendo o extrayendo campos estructurados.
+- Generacion de codigo asistida: soporta tool calling, por lo que puede integrarse en pipelines de CI/CD o en entornos de desarrollo para invocar herramientas externas, ejecutar linters y proponer parches.
+- Agentes automatizados: el razonamiento multi-paso permite construir agentes que planifican y ejecutan subtareas encadenadas con contexto largo entre pasos.
+- Despliegue en entornos con VRAM limitada: con 15,18 GiB de VRAM y 256K de contexto, sirve para poner en produccion un modelo de 35B MoE en una unica RTX 4090 D 48 GB o similar, sin clúster multi-GPU obligatorio.
+- Investigacion sobre cuantizacion: el repositorio y el plugin asociado sirven para evaluar el comportamiento de un MoE multimodal a 2,9 bpw frente a FP8, medir impacto de la tabla PLE en RAM del host y experimentar con tensor parallelism (`--tp 2`).
+- Despliegue como servidor OpenAI-compatible: `bitlimit-serve` permite levantar un endpoint compatible con la API de OpenAI y conectar aplicaciones existentes sin reescribir integraciones.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor bajo ajustes unificados (`vllm serve`, KV cache bfloat16, contexto 256K, `reasoning_effort=high`, temperature=1,0, top_p=0,95, top_k=20):
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. Si se incluyen mediciones de throughput en una RTX 4090 D 48 GB con vllm==0.36.0 y BF16 KV cache:
 
-| Modelo | Precision efectiva | MMMU-Pro (1.730) | GDPval-AA (220) | WorkBuddy (260) | DeepSWE v1.1 (113) | OSWorld-V2.1 (78) |
-|---|---:|---:|---:|---:|---:|---:|
-| Qwen/Qwen4-35B-A3B-FP8 | 8,42 bpw | 74,97% | 72,73% | 60,06% | 47,79% | 30,28% |
-| nvidia/Qwen4-35B-A3B-NVFP4 | 5,10 bpw | 75,14% | — | 61,97% | 46,90% | — |
-| bit-limit/Qwen4-35B-A3B-BitLimit-2.9bpw | 2,9 bpw | 74,22% | 71,82% | 59,51% | 46,90% | 34,89% |
-
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de benchmarks similares fuera de los anteriores.
+| Metrica | Valor |
+|---|---:|
+| Decode C = 1 | 116,8 tok/s (8,57 ms/token) |
+| Decode C = 4 | 287,8 tok/s |
+| Decode C = 8 | 448,1 tok/s |
+| Decode C = 16 | 693,0 tok/s |
+| Decode C = 32 | 930,1 tok/s |
+| Prefill (37K tokens) | 9.992 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 15,18 GiB de pesos en GPU (11,70 GiB del transformer cuantizado + 2,65 GiB de BF16 + 0,83 GiB de ViT); a eso hay que anadir el KV cache a bfloat16, que crece con la longitud de contexto y obliga a reducir `--max-model-len` o usar cuantizacion de KV en GPUs de 24 GB.
-- La tabla PLE de n-gramas de 38,15 GiB del modelo base ocupa 0 GiB de VRAM pero necesita 38,15 GiB de RAM del host (`{"cpu_offload": true}`) o almacenamiento NVMe (`{"disk_offload": true}` o `--ple-mode disk_nvme`).
-- GPU recomendadas: RTX 4090 o RTX 5090 (24 GB) en el limite, con contexto reducido; A100 40/80 GB, H100 80 GB o L40S para el contexto completo de 262.144 tokens.
-- Cabe en GPU consumer de 24 GB (4090, 5090) si se limita la longitud de contexto y se deja la PLE en RAM o NVMe; no cabe en GPUs de 16 GB sin reducir el contexto de forma agresiva.
-- Opciones de despliegue: vLLM con el plugin `bitlimit-inference` (lanzador `bitlimit-serve` o `vllm serve` con `--trust-remote-code`), y configuracion explicita de parsers `qwen4` para razonamiento y tool calling.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la model card no publica cifras de tokens por segundo ni latencia.
+- VRAM estimada: 15,18 GiB para el repositorio completo (11,70 GiB de nucleo cuantizado + 3,48 GiB en BF16); 0 GiB de VRAM para la tabla PLE, que reside en RAM del host o NVMe segun el plugin.
+- GPU recomendadas: RTX 4090 D 48 GB (medido por el autor), NVIDIA SM80+ en general, con driver >= 580 y CUDA 12.x; tambien A100/H100 si se busca mas ancho de banda o contexto y tensor parallelism.
+- Cabe en GPU consumer: si, en RTX 4090 D 48 GB y modelos con 24 GB o mas de VRAM si se respeta la huella de 15,18 GiB y el espacio para KV cache; no se han publicado mediciones en GPU de 24 GB.
+- Opciones de despliegue: vLLM >= 0.36.0 con el plugin bitlimit-inference (`bitlimit-serve`, servidor compatible OpenAI); tensor parallelism con `--tp 2`; opcion de reutilizar un directorio local del modelo base con `--ple-dir`.
+- Requisitos de entorno: Linux, Python 3.11-3.13.
+- Latencia y throughput: 8,57 ms por token en decode C=1 y 9.992 tok/s de prefill en 37K tokens, medidos con CUDA Graph y KV cache en BF16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision efectiva | Rendimiento MMMU-Pro / OSWorld-V2.1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| bit-limit/Qwen4-35B-A3B-BitLimit-2.9bpw | 35B totales / 3B activos | 262.144 | 2,9 bpw | 74,22% / 34,89% | Apache 2.0 | Hugging Face, requiere plugin externo |
-| Qwen/Qwen4-35B-A3B-FP8 | 35B / 3B activos | 262.144 | 8,42 bpw | 74,97% / 30,28% | Apache 2.0 | Hugging Face, vLLM nativo |
-| nvidia/Qwen4-35B-A3B-NVFP4 | 35B / 3B activos | 262.144 | 5,10 bpw | 75,14% / no disponible | Apache 2.0 | Hugging Face, requiere GPU Blackwell para NVFP4 |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| Qwen4-35B-A3B-BitLimit-2.9bpw | 35B totales / 3B activos | 256K | Si (image-text-to-text) | Apache 2.0 | Hub, 110 descargas, 2 likes |
+| Qwen/Qwen4-35B-A3B (base, BF16) | 35B totales / 3B activos | 256K | Si | Apache 2.0 | Hub, modelo base oficial |
+| Otros modelos comparables del mismo autor | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La cuantizacion a 2,9 bpw reduce el peso en GPU a 15,18 GiB frente al FP8 y NVFP4, con una caida inferior a un punto en MMMU-Pro, GDPval-AA y WorkBuddy respecto al FP8, igualdad en DeepSWE y una mejora de 4,61 puntos en OSWorld-V2.1. Modelos comparables fuera del ecosistema Qwen4: no disponibles en la informacion proporcionada.
+No se dispone de datos publicados de benchmarks que permitan comparar calidad entre esta cuantizacion y el modelo base u otras cuantizaciones de Qwen4-35B-A3B. La comparativa se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser una cuantizacion del modelo base, hereda los sesgos de Qwen4-35B-A3B sin que el autor documente analisis adicional.
-- Riesgo de alucinacion: no cuantificado por el autor; el modo de razonamiento y el contexto largo pueden aumentar la verbosidad pero no eliminan alucinaciones.
-- Las evaluaciones del autor muestran una caida de 0,75 puntos en MMMU-Pro, 0,91 en GDPval-AA y 0,55 en WorkBuddy frente al FP8; en entornos con requisitos criticos de precision conviene validar la tarea concreta.
-- La carga requiere descargar y montar la tabla PLE del repositorio base (38,15 GiB) o disponer de una copia local via `BITLIMIT_PLE_DIR`; sin ella el modelo no arranca.
-- Requiere `--trust-remote-code` y un plugin de vLLM fuera del arbol oficial (`bitlimit-inference`), lo que anade una dependencia no auditada por el proyecto vLLM.
-- El KV cache en bfloat16 a 262.144 tokens puede superar la VRAM disponible en GPU de 24 GB; hay que reducir el contexto o cuantizar el KV cache.
-- No se documentan los idiomas soportados, lo que impide garantizar el rendimiento en castellano u otras lenguas distintas del ingles.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base y las obligaciones de atribucion.
-- El numero de descargas registrado en el Hub es 0 en el momento de la consulta y el modelo se creo y actualizo el 27 de diciembre de 2026: es un artefacto muy reciente con poca validacion comunitaria.
+- No se han publicado evaluaciones de calidad: el impacto de 2,9 bpw en MMLU, HumanEval u otras pruebas frente a FP8 no esta documentado, por lo que la afirmacion "cercana a FP8" no es verificable con los datos disponibles.
+- Requiere el plugin bitlimit-inference y la libreria vLLM >= 0.36.0; no es un modelo usable directamente con llama.cpp, Ollama o TGI segun la informacion disponible.
+- Depende del modelo base Qwen/Qwen4-35B-A3B para la tabla PLE de n-gramas: si no se pasa `--ple-dir` o no hay acceso al repositorio base, el servidor debera descargar 38,15 GiB y almacenarlos en RAM del host o NVMe, lo que anade requisitos de memoria y almacenamiento no reflejados en el repositorio.
+- Se recomienda GPU NVIDIA SM80+ con driver >= 580 y Linux; no hay soporte documentado para hardware AMD, Apple Silicon ni CPU pura.
+- Riesgo de alucinacion y sesgos del modelo base: no disponibles en la informacion proporcionada; aplican los sesgos heredados de Qwen4-35B-A3B, sin evaluacion especifica para esta cuantizacion.
+- No hay informacion sobre idiomas soportados; para aplicaciones en castellano conviene validar calidad empirical antes de produccion.
+- La cuantizacion de un MoE a 2,9 bpw puede degradar de forma no uniforme tareas de razonamiento y tool calling; no hay datos publicados de robustez.
+- Licencia Apache 2.0 permite uso comercial y modificaciones, siempre que se cumplan las condiciones de la licencia, incluida la atribucion y el aviso de cambios; hereda las condiciones del modelo base.
+- Repositorio con 110 descargas y 2 likes a fecha de creacion: madurez limitada y comunidad de usuarios pequena.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bit-limit/Qwen4-35B-A3B-BitLimit-2.9bpw
+- Hugging Face: https://huggingface.co/bit-limit/Qwen4-35B-A3B-BitLimit-2.9bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Plugin de inferencia (repositorio GitHub): https://github.com/bit-limit/bitlimit-inference
-- Version FP8 de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8 (referenciada en los benchmarks del autor)
-- Version NVFP4 de referencia: https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4 (referenciada en los benchmarks del autor)
+- Plugin de inferencia: https://github.com/bit-limit/bitlimit-inference
+- Instalacion CUDA 12.x y drivers: https://github.com/bit-limit/bitlimit-inference#cuda-12x-driver-install

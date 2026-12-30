@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Huihui-gemma-4-12B-coder-fable5-composer2.5-v1-abliterated-GGUF",
   "created_at": "2026-12-27T12:36:20.000Z",
-  "updated_at": "2026-12-28T19:39:02.000Z",
+  "updated_at": "2026-12-29T21:15:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -40,7 +40,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 734,
+  "downloads_30d": 856,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

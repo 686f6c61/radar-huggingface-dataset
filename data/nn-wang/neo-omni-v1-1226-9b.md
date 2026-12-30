@@ -2,79 +2,83 @@
 
 ## Resumen
 
-Neo-Omni-v1-1226-9B es un modelo multimodal nativo de tipo omni-modal desarrollado por nn-wang (BeierLab) que procesa y comprende audio, imagen, video y texto en una unica secuencia de tokens. A diferencia de los enfoques modulares que encadenan encoders de audio y vision preentrenados por separado, este modelo interleava parches visuales, segmentos de audio y palabras en una linea temporal compartida que procesa un unico backbone transformer.
+NEO-Omni-9B es un modelo omni-modal nativo desarrollado por el equipo BeierLab (autor en Hugging Face: nn-wang) que procesa audio, imagen, vídeo y texto dentro de un unico backbone, sin encoders separados de audio ni de vision. En lugar de encadenar un encoder visual y otro de audio a un modelo de lenguaje, el modelo proyecta parches visuales, segmentos de audio y tokens de texto sobre una misma secuencia de tokens mediante capas de embedding ligeras. El checkpoint publicado tiene 10.267.704.192 parametros en pesos BF16 en formato Safetensors (tamano del repositorio: 20,5 GB).
 
-Con 10.267 millones de parametros en el repositorio (etiquetado comercialmente como 9B) y un tamano de repositorio de 20,5 GB en BF16, el checkpoint obtiene una media de 59,68 sobre 11 benchmarks de audio y audio-video, por delante de Gemma 4 12B Unified (51,34) y NEO-Omni-2B (56,26), aunque por detras de Qwen3-Omni-30B-A3B (63,26) y MiniCPM-o 4.5 (62,24). Su principal innovacion es el uso de RoPE nativo con posiciones temporales compartidas entre el fotograma de video y el sonido que suena en ese instante.
+El modelo se presenta junto al articulo arXiv 2612.46057, "From Pixels to Sounds – Towards Native Omni-Modal Understanding", y tiene un hermano menor de 2B en el mismo hub. Su interes principal reside en la alineacion temporal audiovisual: la Native RoPE asigna a un fotograma de video y al sonido que suena en ese instante la misma posicion temporal, ademas de conservar la posicion espacial de los parches dentro del fotograma, lo que permite asociar un sonido con lo que se ve en pantalla. Segun la model card, promedia 59,70 en diez benchmarks de audio y audio-video, frente a 50,12 de Gemma 4 12B Unified y 61,61 de Qwen3-Omni-30B-A3B.
 
-Es relevante porque demuestra que un backbone unico sin encoders especificos de modalidad puede igualar o superar a arquitecturas con encoders dedicados en tareas de comprension audio-visual, y porque su tamano de 10.000 millones de parametros lo situa en un punto de equilibrio entre capacidad y requisitos de hardware.
+La ficha se redacta con la informacion disponible en el Hub y en la model card; el modelo no declara licencia, idiomas soportados, longitud de contexto ni requisitos de hardware en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer unico con proyeccion nativa de parches visuales, audio y texto a una secuencia comun; RoPE nativo con posiciones temporales compartidas |
-| Parametros totales | 10.267.704.192 (10,27 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (el procesamiento de video usa 1 fotograma por segundo con un maximo de 256 fotogramas) |
-| Tipos de cuantizacion | no disponible en la model card (solo se distribuyen pesos en BF16; cuantizaciones de terceros como GGUF o AWQ no documentadas) |
+| Arquitectura | Transformer omni-modal nativo con backbone unico sin encoders separados de audio ni vision; Native RoPE temporal-espacial |
+| Parametros totales | 10.267.704.192 (checkpoint 9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (BF16), con configuracion, tokenizer y plantilla de chat en formato Hugging Face |
+| Formato de pesos | Safetensors (BF16), mas configuracion, tokenizer y chat template |
+| Modelo de salida | Texto |
+| Entradas | Audio, imagen, video y texto |
+| Entrada de video | 1 fotograma por segundo por defecto, maximo 256 fotogramas |
+| Dependencias de ejecucion | Python 3.12, GPU CUDA con soporte BF16, FFmpeg 6 o superior para video |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura intercala segmentos de audio y parches visuales sobre una linea temporal comun que se concatena con tokens de texto en una unica secuencia de entrada. Capas de embedding ligeras proyectan cada modalidad al espacio de tokens del backbone, sin encoders de audio ni de vision preentrenados independientes. El componente clave es el RoPE nativo: asigna la misma posicion temporal a un fotograma de video y al sonido que ocurre simultaneamente, y a la vez conserva las posiciones espaciales de los parches dentro de cada fotograma. Esto permite al modelo relacionar un sonido tanto con el momento en que ocurre como con lo que se ve en pantalla, lo que resulta especialmente util en tareas de comprension audio-video conjunta.
+El modelo evita la arquitectura habitual de encoders encadenados: capas de embedding ligeras mapean parches visuales, audio y palabras a una unica secuencia de tokens que procesa un solo backbone. La innovacion central es la Native RoPE, que asigna la misma posicion temporal a un fotograma de video y al sonido que suena en ese momento, conservando a la vez la posicion espacial de cada parche dentro del fotograma. Con ello, el modelo puede vincular un evento sonoro con su instante y con lo visible en pantalla dentro de una misma representacion secuencial.
 
-En cuanto al entrenamiento, la model card no especifica el numero de tokens, la composicion del dataset, ni si se aplicaron etapas de RLHF, DPO o instruction tuning especifico. Tampoco indica la longitud de contexto nativa ni la cantidad de capas y cabezas de atencion del backbone. El pipeline declarado en el Hub es audio-text-to-text, si bien el modelo admite tambien image-text-to-text y video-text-to-text. Solo existe un checkpoint de 9B recogido en este repositorio; el proyecto publica ademas una variante de 2B en el mismo autor.
+No se han detallado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o aprendizaje por refuerzo. Tampoco se describen mecanismos adicionales como decodificacion especulativa o atencion lineal. El autor publica el articulo tecnicamente complementario en arXiv 2612.46057, donde probablemente se detallen estos aspectos, pero no se dispone de su contenido.
 
 ## Capacidades
 
-- Generacion de texto condicionada por audio, imagen o video con subtitulos.
-- Comprension de audio general y discriminativa en tareas ligeras (MMAU, MMAR, MMSU), con maxima de 75,50 en MMAU.
-- Comprension de video y audio-video conjunto: descripcion de escenas con sonido, preguntas sobre el ambiente o los eventos en la grabacion.
-- Reconocimiento de sonidos ambientales y posible reconocimiento del habla en la modalidad audio-text.
-- Razonamiento multi-paso implicito en benchmarks de audio-video como WorldSense y Daily-Omni.
-- Multilingue: no disponible la lista de idiomas; la evaluacion se centra en benchmarks en ingles.
-- Soporte de tool calling y function calling: no documentado en la model card.
-- Soporte de agentes y thinking mode: no documentado; no se mencionan etiquetas think ni modos extendidos de razonamiento.
-- Capacidad de ventana temporal compartida entre video y audio via RoPE nativo.
+- Comprension de audio: preguntas y respuestas sobre contenido sonoro, con evaluacion en MMAU, MMAU-Pro, MMAR y MMSU.
+- Comprension de audio-video conjunta: razonamiento sobre la relacion entre imagen en movimiento y banda sonora, con evaluacion en Daily-Omni, Video-Holmes, WorldSense, JointAVBench, OmniVideoBench y MER-UniBench.
+- Comprension de imagen y texto (tareas image-text-to-text), segun el pipeline y los tags del repositorio.
+- Generacion de respuestas en texto a partir de entradas multimodales; el modelo no genera audio, imagen ni video.
+- Alineacion temporal de eventos sonoros con fotogramas de video gracias a la Native RoPE.
+- Entrada de video con muestreo configurable a 1 fotograma por segundo y tope de 256 fotogramas.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling, function calling y agentes multi-paso: no disponible.
+- Modos de razonamiento extendido o modo "thinking": no disponible.
 
 ## Casos de uso
 
-- Analisis de reuniones y transcripciones con contexto audiovisual: el modelo puede recibir la pista de video y el audio de la llamada para resumir, identificar speakers y localizar quien dijo que en que momento, gracias a las posiciones temporales compartidas de RoPE.
-- Monitorizacion de medios y television: deteccion de eventos en video (sirenas, gritos, musica) y descripcion de lo que ocurre en pantalla cuando aparece ese sonido, util para archivo audiovisual y etiquetado automatico.
-- Accesibilidad y subtitulado enriquecido: generacion de descripciones para personas sordas a partir de audio y video, anotando sonidos ambientales y su localizacion temporal.
-- Video analitica profesional: generacion de metadatos semiautomaticos sobre clips con banda sonora, con opciones de ajuste del ratio de fotogramas para balancear precision temporal y coste computacional.
-- Asistentes de analisis de audio forense: clasificacion de ruidos y eventos en grabaciones prolongadas, apoyandose en su rendimiento en MMAR (56,80) y MER-UniBench (73,15).
-- Evaluacion de contenido corto: analisis de clips con dialogo, musica y accion simultaneos para moderacion y recomendacion, explotando los 256 fotogramas maximos de la ventana de video.
-- Investigacion academica en modelos omni-modales: comparacion de una arquitectura sin encoders dedicados frente a enfoques encoders + LLM, con resultados reproducibles en 11 benchmarks publicados.
+- Analisis de reuniones grabadas: el modelo recibe el video y la pista de audio conjunto y responde preguntas sobre quien habla, en que minuto y que se muestra en pantalla en ese instante, aprovechando la correspondencia temporal entre fotograma y sonido de la Native RoPE.
+- Indexado y busqueda de contenido audiovisual: en un pipeline por lotes se extraen 1 fotograma por segundo (hasta 256) y se generan descripciones textuales con referencias a eventos sonoros, utiles para alimentar un motor de busqueda interno.
+- Moderacion de contenido multimedia: combinacion de video y audio en una unica inferencia para detectar escenas con sonidos o dialogos problematicos, con la ventaja de no necesitar dos modelos encadenados y dos pasos de alineacion temporal.
+- Atencion al cliente sobre grabaciones: transcripcion y analisis de llamadas o videos de usuario en un solo paso, generando resumenes con referencias al momento exacto del audio.
+- Evaluacion automatica de accesibilidad: generar descripciones de video con pistas auditivas relevantes para subtitulados descriptivos y avisos sonoros.
+- Investigacion en modelos omni-modales: el checkpoint de 9B y el articulo asociado sirven de base para experimentos de ablacion sobre representacion temporal compartida en audio y video, con una alternativa ligera (2B) para pruebas rapidas.
+- Prototipos de asistencia a la conduccion o a la inspeccion industrial en video: consultas sobre sonidos anomalos y lo que se ve en el fotograma en el momento en que aparecen, siempre que se respeten los limites de contexto (no disponibles).
 
 ## Benchmarks y rendimiento
 
-La model card publica un promedio general y 11 benchmarks de audio y audio-video. Los resultados comparan con NEO-Omni-2B, Gemma 4 12B Unified, Qwen3-Omni-30B-A3B y MiniCPM-o 4.5. Los datos proceden de la documentacion del proyecto y secciones oficiales del repositorio; los evaluadores pueden obtener puntuaciones distintas si usan evaluacion automatica estricta.
+Resultados agregados de la model card sobre diez benchmarks de audio y audio-video con el mismo peso:
 
-| Modelo | Audio (5) | Audio-video (6) | Promedio general (11) |
-|---|---|---|---|
-| Neo-Omni-9B (este checkpoint) | 61,61 | 58,08 | 59,68 |
-| Neo-Omni-2B | 56,33 | 56,20 | 56,26 |
-| Gemma 4 12B Unified | 57,33 | 46,35 | 51,34 |
-| Qwen3-Omni-30B-A3B | 70,78 | 57,00 | 63,26 |
-| MiniCPM-o 4.5 | 63,61 | 61,09 | 62,24 |
+| Modelo | Audio (4) | Audio-video (6) | Global (10) |
+| :--- | ---: | ---: | ---: |
+| NEO-Omni-9B | 62,14 | 58,08 | 59,70 |
+| NEO-Omni-2B | 58,17 | 56,20 | 56,99 |
+| Gemma 4 12B Unified | 55,79 | 46,35 | 50,12 |
+| Qwen3-Omni-30B-A3B | 68,53 | 57,00 | 61,61 |
+| MiniCPM-o 4.5 | 58,32 | 61,09 | 59,98 |
+| Qwen2.5-Omni-7B | 59,63 | 49,66 | 53,65 |
 
-Audio understanding:
+Desglose de audio:
 
-| Benchmark | Neo-Omni-2B | Neo-Omni-9B |
-|---|---|---|
+| Benchmark | NEO-Omni-2B | NEO-Omni-9B |
+| :--- | ---: | ---: |
 | MMAU | 73,40 | 75,50 |
 | MMAU-Pro | 52,08 | 56,27 |
 | MMAR | 52,80 | 56,80 |
 | MMSU | 54,38 | 59,98 |
-| Big Bench Audio (speech-to-text) | 49,00 | 59,50 |
 
-Audio-video understanding:
+Desglose de audio-video:
 
-| Benchmark | Neo-Omni-2B | Neo-Omni-9B |
-|---|---|---|
+| Benchmark | NEO-Omni-2B | NEO-Omni-9B |
+| :--- | ---: | ---: |
 | Daily-Omni | 70,68 | 73,18 |
 | Video-Holmes | 56,23 | 56,61 |
 | WorldSense | 45,62 | 45,68 |
@@ -82,46 +86,51 @@ Audio-video understanding:
 | OmniVideoBench | 36,20 | 37,60 |
 | MER-UniBench | 71,57 | 73,15 |
 
-Nota: Big Bench Audio, MER-UniBench y las preguntas abiertas y de seguimiento de instrucciones de MMAU-Pro requieren un juez externo; las puntuaciones automaticas estrictas pueden diferir de los valores revisados publicados.
+El autor indica que el 9B supera a Gemma 4 12B Unified en los diez benchmarks por una media de 9,58 puntos y a Qwen3-Omni-30B-A3B en 4 de los 6 de audio-video. Advierte ademas que MER-UniBench y las preguntas abiertas y de seguimiento de instrucciones de MMAU-Pro requieren evaluacion separada, y que las puntuaciones automaticas estrictas pueden diferir de los resultados revisados. No se publican resultados de benchmarks de texto puro (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- En BF16 los pesos ocupan aproximadamente 20,5 GB, por lo que la inferencia requiere al menos 24 GB de VRAM para el modelo en si, y del orden de 32-48 GB para la ventana de contexto mas larga y las proyecciones de audio y video.
-- GPUs recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB o similares con soporte de BF16. Poder trabajar en A100 40 GB si se limita la longitud de contexto y el numero de fotogramas.
-- Consumer GPU: con BF16 no cabe en GPUs de 24 GB como RTX 4090 o RTX 3090 sin tiled inference u offloading; con cuantizacion a 8 bits o 4 bits (no oficial) entraria tentativamente en esas tarjetas, pero el proyecto no publica cuantizaciones.
-- Despliegue: el proyecto proporciona su propio runtime `neo_omni` (Python 3.12, GPU CUDA con BF16, FFmpeg 6+ en PATH para el tratamiento de video). No se documentan vLLM, llama.cpp, Ollama ni TGI compatibles de manera oficial para este checkpoint.
-- Latencia y throughput: no disponibles en la model card.
+- Checkpoint de pesos: 10.267.704.192 parametros en BF16, es decir, unos 20,5 GB solo de pesos en el repositorio.
+- VRAM estimada para inferencia en BF16: no disponible de forma explicita; por el tamano de pesos se necesitan al menos ~21 GB solo para cargar el modelo, a lo que hay que sumar cache KV, estado del tokenizer multimodal y activaciones, sin cuantizaciones alternativas publicadas.
+- GPU recomendadas: no indicadas por el autor. Las GPU que pueden alojar 20,5 GB de pesos mas sobrecoste son, entre otras, A100 40/80 GB, H100, L40S, RTX A6000 (48 GB) y, con margen mas ajustado, RTX 4090 (24 GB) solo si la carga y las activaciones caben en esos 24 GB.
+- Consumer GPU: no confirmado. Cabe tecnicamente en tarjetas de 24 GB con margen pequeno; no cabe en tarjetas de 16 GB o menos sin cuantizacion, y no se publican pesos cuantizados en la informacion disponible.
+- Opciones de despliegue: el autor recomienda su runtime `neo_omni` del repositorio de GitHub (Python 3.12, CUDA con BF16, FFmpeg 6 o superior para video). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Restricciones de video: 1 fotograma por segundo por defecto, hasta 256 fotogramas, lo que fija un coste foreseeable segun la duracion del clip.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Audio (5) | Audio-video (6) | Promedio general | Licencia |
+| Modelo | Parametros | Contexto | Global medio (10 benchmarks) | Audio-video (6) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Neo-Omni-9B | 10,27 mil millones | no disponible | 61,61 | 58,08 | 59,68 | no disponible |
-| Neo-Omni-2B | ~2 mil millones | no disponible | 56,33 | 56,20 | 56,26 | no disponible |
-| Gemma 4 12B Unified | 12 mil millones | no disponible | 57,33 | 46,35 | 51,34 | no disponible en esta ficha |
-| Qwen3-Omni-30B-A3B | 30 mil millones (MoE) | no disponible | 70,78 | 57,00 | 63,26 | no disponible en esta ficha |
-| MiniCPM-o 4.5 | no disponible | no disponible | 63,61 | 61,09 | 62,24 | no disponible en esta ficha |
+| NEO-Omni-9B | 10.267.704.192 | no disponible | 59,70 | 58,08 | no disponible | Hugging Face (nn-wang/Neo-Omni-v1-1226-9B) |
+| NEO-Omni-2B | no disponible (2B) | no disponible | 56,99 | 56,20 | no disponible | Hugging Face (nn-wang/Neo-Omni-v1-1226-2B) |
+| Qwen3-Omni-30B-A3B | 30B (A3B) | no disponible | 61,61 | 57,00 | no disponible en la info | no disponible en la info |
+| Gemma 4 12B Unified | 12B | no disponible | 50,12 | 46,35 | no disponible en la info | no disponible en la info |
+| MiniCPM-o 4.5 | no disponible | no disponible | 59,98 | 61,09 | no disponible | no disponible en la info |
+| Qwen2.5-Omni-7B | 7B | no disponible | 53,65 | 49,66 | no disponible en la info | no disponible en la info |
 
-A igualdad de dimensiones (Gemma 4 12B Unified) Neo-Omni-9B gana 8,34 puntos en el promedio, con una diferencia especialmente marcada en audio-video (58,08 frente a 46,35). Frente a los dos modelos mas grandes del conjunto (MiniCPM-o 4.5 y Qwen3-Omni-30B-A3B) la desventaja es de 2,56 y 3,58 puntos respectivamente; en audio puro, la diferencia con Qwen3-Omni alcanza 9,17 puntos. La eleccion practica depende del presupuesto de VRAM: Qwen3-Omni-30B-A3B, siendo MoE, puede ser mas compacto en activacion pero significativamente mayor en memoria de pesos.
+Nota: las cifras de comparativas proceden de la model card del autor; los datos de licencia, contexto y disponibilidad de los modelos alternativos no se han verificado en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada en la ficha del Hub; el autor no declara terminos de uso comercial, por lo es imprescindible contactar con el repositorio antes de un uso productivo.
-- Idiomas no declarados; la evaluacion publicada es fundamentalmente en ingles, por lo que el rendimiento en espanol u otros idiomas no esta contrastado.
-- Riesgo de alucinacion no cuantificado; los resultados de audio-video son moderados (WorldSense 45,68, OmniVideoBench 37,60) y sugieren margen de mejora en tareas abiertas de razonamiento audiovisual.
-- En algunas tareas abiertas (MMAU-Pro abierto, MER-UniBench, Big Bench Audio) la puntuacion depende de un juez externo; las cifras revisadas por el proyecto pueden no reproducirse con evaluacion automatica estricta.
-- La ejecucion depende de un runtime propio: sin integracion documentada en vLLM, llama.cpp, Ollama o TGI, lo que complica despliegues de alto rendimiento en produccion.
-- La model card describe el video por defecto a 1 fotograma por segundo con un maximo de 256 fotogramas; eventos visuales de duracion inferior a un segundo pueden quedar sin muestrear.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: el modelo es un lanzamiento reciente sin comunidad documentada ni informes de uso independiente.
-- Los pesos BF16 ocupan aproximadamente 20,5 GB, lo que excluye de facto su distribucion en entornos con poca VRAM a no ser que se disponga de una cuantizacion de terceros validada.
+- Licencia no declarada: el repositorio no indica licencia en la informacion disponible, por lo que no se puede confirmar el uso comercial ni las condiciones de redistribucion. Es una advertencia critica para produccion.
+- Idiomas: no se indica que idiomas soporta el modelo; el benchmark cubre tareas de audio y audio-video, no necesariamente texto multilingue.
+- Longitud de contexto: no disponible; el limite de 256 fotogramas de video y 1 fotograma por segundo acota de facto clips de unos cuatro minutos como maximo.
+- Riesgo de alucinacion: no existe una evaluacion publica de fiabilidad textual; en tareas abiertas como MMAU-Pro y MER-UniBench el propio autor aclara que las puntuaciones automaticas pueden diferir de las revisadas.
+- Puntajes mas bajos en comprension de audio-video abierta: OmniVideoBench (37,60) y WorldSense (45,68) son los puntos mas debiles del desglose; conviene no asumir exactitud alta en tareas de razonamiento audiovisual complejo.
+- Equipo pequeno y modelo reciente: 39 descargas y 1 like en el Hub a 30 de diciembre de 2026, con una licencia sin declarar, lo que indica bajo acompanamiento comunitario y falta de senales de mantenimiento prolongado.
+- Dependencia del runtime propio: el autor recomienda su loader `neo_omni`; usarlo con ecosistemas estandar (vLLM, TGI, llama.cpp) no esta documentado y puede requerir trabajo de adaptacion.
+- Capacidades no documentadas: tool calling, agentes multi-paso, modo de razonamiento extendido y generacion de audio o imagen no se mencionan; no deben asumirse.
+- Requisitos de sistema estrictos: Python 3.12, CUDA con BF16 y FFmpeg 6+ para video; un entorno sin FFmpeg no procesa video.
+- Sesgos: no hay datos sobre sesgos en la informacion disponible; la evaluacion se limita a benchmarks academicos de audio y video.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nn-wang/Neo-Omni-v1-1226-9B
-- Variante 2B: https://huggingface.co/nn-wang/Neo-Omni-v1-1226-2B
-- Repositorio de codigo: https://github.com/BeierLab/NEO-Omni
-- Pagina del proyecto (proximamente): https://beierlab.github.io/Neo-Omni/
+- Checkpoint 2B: https://huggingface.co/nn-wang/Neo-Omni-v1-1226-2B
+- Articulo arXiv: https://arxiv.org/abs/2612.46057
+- Repositorio GitHub: https://github.com/BeierLab/NEO-Omni
+- Pagina del proyecto: https://beierlab.github.io/NEO-Omni/
+- Demo en vivo (9B): https://beierlab.github.io/NEO-Omni/#demo
 - Guia de inferencia: https://github.com/BeierLab/NEO-Omni/blob/main/INFERENCE.md
-- Resultados publicados en el README: https://github.com/BeierLab/NEO-Omni/blob/c0d3062e134b280cda4f9bf24c75bcbecdf54e9b/README.md#results
 - Guia de evaluacion: https://github.com/BeierLab/NEO-Omni/blob/main/benchmarks/README.md
-- Paper/cita sugerida: Wang, Ningning et al., "From Pixels to Sounds -- Towards Native Omni-Modal Understanding", URL en el repositorio anterior.

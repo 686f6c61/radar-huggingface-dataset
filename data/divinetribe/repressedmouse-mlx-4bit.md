@@ -2,109 +2,88 @@
 
 ## Resumen
 
-RepressedMouse-MLX-4bit es una conversion a formato MLX del modelo multimodal `Eas00000n/RepressedMouse`, publicada por el usuario `divinetribe` (Matt Macosko). Se trata de una version cuantizada a 4 bits (group size 64) pensada para ejecutarse en Macs con Apple Silicon mediante la libreria `mlx-vlm`, manteniendo la torre de vision intacta para conservar las capacidades de comprension de imagen.
+RepressedMouse-MLX-4bit es una conversion cuantizada a 4 bits del modelo multimodal Eas00000n/RepressedMouse, realizada por divinetribe para su ejecucion en Macs con Apple Silicon mediante la libreria mlx-vlm. El modelo original tiene 12.000 millones de parametros y una arquitectura Gemma4UnifiedForConditionalGeneration (gemma4_unified) orientada a tareas de imagen-texto-a-texto, es decir, entrada conjunta de imagenes y texto con salida conversacional.
 
-El modelo base emplea la arquitectura `Gemma4UnifiedForConditionalGeneration` (identificador `gemma4_unified`), con 12.000 millones de parametros y pipeline `image-text-to-text`. El repositorio ocupa 6,8 GB repartidos en 2 shards y 1335 tensores, lo que lo situa en el rango de modelos que pueden cargarse en equipos con 16 GB o mas de memoria unificada.
+La cuantizacion a 4 bits con group size 64 reduce el peso total del repositorio a 6,8 GB repartidos en dos shards y 1335 tensores, manteniendo la torre de vision intacta para no degradar la percepcion visual. El objetivo es permitir inferencia multimodal local en equipos con memoria unificada limitada: el autor indica un minimo de 16 GB de memoria unificada en un Mac con M1 o posterior.
 
-Su relevancia practica radica en ofrecer una alternativa ejecutable localmente en Apple Silicon para tareas de vision-lenguaje, con metricas verificadas por el autor en un M5 de 128 GB (91,4 tokens/s en texto, 69,6 tokens/s con imagen y pico de 7,6 GB de memoria). La licencia Apache 2.0 y la disponibilidad de una build GGUF paralela lo hacen interesante para evaluaciones en desarrollo e investigacion.
+El modelo es relevante ahora porque ocupa un nicho concreto: inferencia local multimodal en Apple Silicon con un formato nativo MLX, alternativa a las builds GGUF para Windows, Linux y GPUs NVIDIA o AMD. La licencia Apache 2.0 facilita el uso comercial, aunque no hay datos publicados sobre composicion del dataset de entrenamiento, idiomas soportados ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Gemma4UnifiedForConditionalGeneration` (`gemma4_unified`), multimodal vision-lenguaje |
-| Parametros totales | 12.000 millones (segun model card; recuento sin verificar) |
-| Parametros activos | no disponible |
+| Arquitectura | Gemma4UnifiedForConditionalGeneration (gemma4_unified), multimodal con torre de vision |
+| Parametros totales | 12,0 B |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit, group size 64 (esta build); build GGUF separada en `divinetribe/RepressedMouse-GGUF` |
+| Tipos de cuantizacion | 4 bits (group size 64); safetensors en formato MLX |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (1335 tensores, 6,8 GB en 2 shards) |
-| Libreria de inferencia | mlx-vlm (mlx 0.33.0, mlx-vlm 0.8.6, mlx-lm 0.32.3.dev26, transformers 5.24.1) |
-| Pipeline | image-text-to-text |
-| Modelo base | `Eas00000n/RepressedMouse` |
+| Formato de pesos | safetensors (MLX), 1335 tensores, 6,8 GB en 2 shards |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura `gemma4_unified` bajo la clase `Gemma4UnifiedForConditionalGeneration`, con una torre de vision acoplada a un modelo de lenguaje de tipo transformer. En esta conversion a MLX, la torre de vision se mantiene sin cuantizar, mientras que el resto de pesos se comprime a 4 bits con group size 64. El resultado son 1335 tensores distribuidos en 2 shards de 6,8 GB totales, lo que reduce la huella de memoria del modelo base de 12.000 millones de parametros sin sacrificar las representaciones visuales.
+El modelo deriva de Eas00000n/RepressedMouse, con arquitectura `Gemma4UnifiedForConditionalGeneration` (clase `gemma4_unified`) y 12.000 millones de parametros. Es un modelo multimodal de tipo vision-language: la model card menciona explicitamente que la torre de vision se mantiene intacta durante la cuantizacion, lo que indica un diseno con encoder visual separado acoplado a un decoder de lenguaje. El tag `qwen` aparece en los metadatos del repositorio, aunque no hay documentacion que precise el componente del tokenizador o del backbone de lenguaje.
 
-La model card no ofrece informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base paso por fases de RLHF, DPO o similares. Tampoco se documentan innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, MoE, etc.). La conversion se realizo con `mlx 0.33.0`, `mlx-vlm 0.8.6`, `mlx-lm 0.32.3.dev26+g3c5fda5c2` y `transformers 5.24.1`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares. Tampoco hay detalles sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion lineal. La conversion se realizo con mlx 0.33.0, mlx-vlm 0.8.6, mlx-lm 0.32.3.dev26+g3c5fda5c2, transformers 5.24.1 y huggingface_hub 1.33.0.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de razonamiento aritmetico basico (verificado: responde correctamente a "17 x 23" con "391").
-- Comprension de imagen (image-text-to-text): describir objetos, colores y texto presente en una imagen.
-- Capacidad multimodal con soporte de entrada simultanea de texto e imagen en la misma conversacion.
-- Uso en modo solo texto pasando `num_images=0` y sin argumento `image=`.
-- Compatible con plantillas de chat mediante `apply_chat_template` de `mlx-vlm`.
-- No se documenta en la informacion disponible soporte de tool calling, function calling, modo razonamiento explicito, audio ni video.
+- Generacion de texto conversacional y respuesta a preguntas sobre imagenes (pipeline image-text-to-text).
+- Razonamiento aritmetico basico: el autor muestra una prueba con "17 * 23" resuelta correctamente con decodificacion greedy.
+- Descripcion de imagenes: identificacion de formas, colores y texto presente en una imagen de prueba (circulo rojo, cuadrado azul, texto "MLX 42").
+- Uso en modo solo texto mediante `num_images=0` y sin argumento `image=`.
+- Soporte de chat template a traves de `apply_chat_template` de mlx-vlm.
+- Ejecucion local en Apple Silicon (M1 o posterior) con memoria unificada.
+- No hay evidencia en la informacion proporcionada de soporte de tool calling, function calling, agentes, razonamiento multi-paso, audio ni modos de pensamiento avanzados.
 
 ## Casos de uso
 
-- Descripcion y catalogacion de imagenes en local: el modelo puede generar descripciones cortas y precisas de contenido visual (formas, colores, texto incrustado) sin salir del Mac, adecuado para prototipos de gestion de activos visuales hacia desarrolladores.
-- Prototipado de asistentes conversacionales multimodales: con `apply_chat_template` y la API de `mlx-vlm`, se puede montar un chat de escritorio que acepte imagenes adjuntas y texto, ejecutandose en equipos de 16 GB o mas.
-- Evaluacion en investigacion sobre Apple Silicon: permite experimentar con un modelo de 12B cuantizado a 4 bits a 91,4 tokens/s en texto y 69,6 tokens/s con imagen, util para comparar tecnicas de cuantizacion MLX frente a GGUF.
-- Extraccion de texto de imagenes (OCR ligero): el caso de prueba con "MLX 42" demuestra capacidad basica de lectura de texto en imagenes, aplicable a capturas, carteles y diagramas simples.
-- Educacion y demostraciones locales: al caber en memoria unificada de 16 GB con pico de 7,6 GB, sirve para talleres o demos donde no hay conectividad externa.
-- Generacion de respuestas a partir de preguntas sobre una imagen en pipelines de accesibilidad: descripciones verbales de contenido visual para prototipar asistentes de lectura de pantalla en aplicaciones Mac.
-- Comparacion de cuantizaciones: junto a la build GGUF (`divinetribe/RepressedMouse-GGUF`), permite contrastar calidad y latencia en dos formatos de empaquetado distintos en el mismo modelo base.
+- Asistente local de analisis de imagenes en Mac: el modelo permite describir el contenido de capturas de pantalla, fotos o diagramas directamente en el equipo, sin enviar datos a la nube, gracias a su ejecucion nativa con mlx-vlm y a la torre de vision intacta.
+- Prototipado rapido de pipelines multimodal en Apple Silicon: un desarrollador puede cargar el modelo con unas pocas lineas de Python (`load`, `generate`) y validar flujos de imagen-mas-texto en local antes de mover el sistema a produccion.
+- Automatizacion de tareas de documentacion visual: extraer texto y descripcion de imagenes de un repositorio o carpeta para generar resumenes o indices, aprovechando el soporte de entrada de imagen junto con prompts de texto.
+- Chat conversacional local con soporte opcional de imagen: utilizado dentro de LM Studio en Mac con motor MLX, permite conversaciones de varios turnos con contexto visual sin depender de APIs externas.
+- Evaluacion de cuantizacion en investigacion: comparar el comportamiento del modelo base Eas00000n/RepressedMouse con la variante 4-bit para medir el impacto de la cuantizacion en tareas de descripcion visual y aritmetica.
+- Integracion en aplicaciones de escritorio para Mac: cualquier app que use mlx-vlm como backend puede incorporar el modelo para funciones de vision por computadora con latencia medida de 69,6 tokens/s con imagen y 91,4 tokens/s en texto.
+- Pruebas de razonamiento aritmetico auxiliar en asistentes locales: el modelo resuelve operaciones simples como "17 * 23" en un solo paso, adecuado para validaciones rapidas de calculos en conversaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
-
-El autor reporta pruebas manuales ejecutadas en un MacBook Pro M5 con 128 GB de memoria unificada, decodificacion greedy y respuestas sin editar:
-
-| Prueba | Resultado |
-|---|---|
-| Aritmetica ("17 x 23", solo numero) | 391 (correcto) |
-| Vision (imagen con circulo rojo, cuadrado azul y texto "MLX 42") | Descripcion correcta de formas, colores y texto |
-| Velocidad en modo texto | 91,4 tokens/s |
-| Velocidad con imagen | 69,6 tokens/s |
-| Memoria pico | 7,6 GB |
+No se han publicado resultados de benchmarks en la informacion disponible. La unica medicion documentada es la prueba manual del autor en un MacBook Pro M5 con 128 GB de memoria unificada, decodificacion greedy: 91,4 tokens/s en modo texto, 69,6 tokens/s con imagen y 7,6 GB de memoria pico. Las respuestas de esas pruebas (391 para 17*23; descripcion correcta de circulo rojo, cuadrado azul y texto "MLX 42") se presentan como verificaciones cualitativas, no como benchmarks estandarizados.
 
 ## Requisitos de hardware
 
-- Memoria unificada: dispositivo Apple Silicon (M1 o posterior) con 16 GB o mas; el propio autor especifica este minimo en la model card.
-- Memoria pico medida: 7,6 GB en un M5 de 128 GB (entorno de prueba de referencia).
-- Tamano del repositorio: 6,8 GB en 2 shards safetensors.
-- Compatibilidad con GPU de consumo: si, en equipos Mac con Apple Silicon de 16 GB o mas; no aplica a GPUs Nvidia, AMD ni entornos Linux/Windows en esta build (se recomienda la build GGUF en su lugar).
-- Opciones de despliegue: `mlx-vlm` (Python) y LM Studio en Mac con motor MLX.
-- Latencia/throughput: 91,4 tokens/s en texto y 69,6 tokens/s con imagen, medidos en M5 con 128 GB y decodificacion greedy.
-- Instalacion: `pip install -U mlx-vlm`; carga con `load("divinetribe/RepressedMouse-MLX-4bit")`.
+- VRAM/memoria unificada estimada: 6,8 GB de pesos en disco; el autor reporta 7,6 GB de pico en inferencia con imagen. Recomendacion del autor: al menos 16 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon M1 o posterior (el autor probo en un M5 con 128 GB). Para Windows, Linux, NVIDIA o AMD se remite a la build GGUF alternativa.
+- Cabe en GPU de consumo: si, en Macs con Apple Silicon de 16 GB o mas de memoria unificada. No esta disenado para GPUs discretas NVIDIA o AMD en este formato.
+- Opciones de despliegue: mlx-vlm (Python) y LM Studio con motor MLX en macOS; para otras plataformas, divinetribe/RepressedMouse-GGUF.
+- Latencia y throughput estimados: 91,4 tokens/s en texto y 69,6 tokens/s con imagen en el entorno de prueba referenciado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de modelos comparables en la informacion proporcionada (ni resultados de benchmarks, ni longitud de contexto, ni numero de descargas de alternativas). La unica comparacion documentada es frente a la build GGUF del mismo modelo:
-
-| Modelo | Formato | Plataformas | Tamano | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RepressedMouse-MLX-4bit | safetensors MLX, 4-bit group size 64 | Apple Silicon (macOS) | 6,8 GB en 2 shards | Apache 2.0 | Convertido (0 descargas, 0 likes) |
-| RepressedMouse-GGUF (`divinetribe/RepressedMouse-GGUF`) | GGUF | Windows, Linux, Nvidia, AMD | no disponible | Apache 2.0 | Referenciado en la model card |
-| `Eas00000n/RepressedMouse` (base) | safetensors (formato original) | Segun infraestructura del autor | no disponible | Apache 2.0 | Modelo base referenciado |
+| RepressedMouse-MLX-4bit | 12,0 B | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face (MLX) |
+| Eas00000n/RepressedMouse (base) | 12,0 B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| divinetribe/RepressedMouse-GGUF | 12,0 B | no disponible | no disponible | Apache 2.0 (heredada del base) | Hugging Face (GGUF) |
 
-Otros modelos similares de la misma categoria (vision-lenguaje de tamano medio) no se detallan en la informacion disponible.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria (multimodal de ~12 B en MLX) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Avales limitados: el modelo no tiene descargas ni likes registrados en el momento de la ficha; la unica validacion es la prueba manual del autor en dos prompts.
-- Sin benchmarks formales: no hay resultados publicados en MMLU, HumanEval, GSM8K ni en suites de vision (MMMU, DocVQA, etc.), por lo que la calidad real es incierta.
-- Tomas multilingues: no se especifican idiomas soportados en la informacion disponible; no se puede asumir buen rendimiento fuera del ingles.
-- Longitud de contexto desconocida: no se documenta la ventana de contexto, lo que impide garantizar conversaciones largas.
-- Sin documentacion de tool calling ni agentes: no se debe asumir soporte de function calling en produccion sin validacion propia.
-- Limitacion de plataforma: esta build MLX solo funciona en Apple Silicon; en entornos Windows/Linux/Nvidia/AMD hay que recurrir a la build GGUF.
-- Riesgo de alucinacion: no hay evaluaciones de factualidad ni de fidelidad a la imagen; en tareas de OCR o descripcion detallada conviene validar las salidas.
-- Sesgos: no se documentan sesgos ni evaluaciones de seguridad en la model card; los sesgos del modelo base `Eas00000n/RepressedMouse` no son verificables aqui.
-- Recuento de parametros sin verificar: la propia plataforma advierte que los parametros no estan verificados y no deben inferirse tamano de pesos ni VRAM a partir de ellos; los 12.000 millones proceden de la model card del autor.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar que la cadena de derivacion desde el modelo base mantenga las condiciones compatibles.
-- Repositorio con 0 descargas: puede indicar recien publicacion o baja adopcion; el soporte comunitario es previsiblemente minimo.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no cuantificado; no hay evaluaciones publicadas sobre fidelidad visual o textual.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no se documentan en la informacion disponible, por lo que no se puede garantizar un comportamiento multilingue ni un contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia y atribuciones del modelo base Eas00000n/RepressedMouse al redistribuir.
+- Caveats de produccion: el recuento de parametros del repositorio no ha sido verificado; no se debe inferir tamano de pesos a partir de el. No hay informacion sobre tool calling, agentes ni contextos superiores a unos pocos kilometros de tokens. El alcance de esta build es Apple Silicon con MLX: no es portable a CUDA ni a x86 sin convertir a otro formato.
+- La unica evidencia de calidad son dos pruebas manuales del autor; no hay evaluacion independiente.
+- El repositorio presenta actividad muy reciente y un numero de descargas moderado (82 al momento de la consulta), lo que reduce la madurez del despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/divinetribe/RepressedMouse-MLX-4bit
+- Hugging Face: https://huggingface.co/divinetribe/RepressedMouse-MLX-4bit
 - Modelo base: https://huggingface.co/Eas00000n/RepressedMouse
-- Build GGUF alternativa: https://huggingface.co/divinetribe/RepressedMouse-GGUF
+- Variante GGUF: https://huggingface.co/divinetribe/RepressedMouse-GGUF
 - Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
-- Libreria `mlx-vlm`: https://github.com/Blaizzy/mlx-vlm
-- Repositorio GitHub del autor (claude-code-local): https://github.com/nicedreamzapp/claude-code-local
-- Perfil GitHub del autor: https://github.com/nicedreamzapp
+- Repositorio mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Repositorio GitHub del autor: https://github.com/nicedreamzapp/claude-code-local

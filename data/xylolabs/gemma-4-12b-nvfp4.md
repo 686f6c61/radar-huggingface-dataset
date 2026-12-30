@@ -2,103 +2,110 @@
 
 ## Resumen
 
-`gemma-4-12B-NVFP4` es una version cuantizada en NVFP4 de `google/gemma-4-12B`, publicada por Xylolabs el 21 de diciembre de 2026. Se trata de un modelo multimodal de tipo image-text-to-text (con soporte nativo de audio y vision segun la model card del modelo base) que conserva la arquitectura `gemma4_unified`, disenada para funcionar sin encoders separados y ejecutarse en dispositivos locales.
+Gemma 4 12B NVFP4 es una cuantizacion en NVFP4 de los pesos de google/gemma-4-12B, publicada por Xylolabs. El modelo base es el Gemma 4 12B Unified de Google DeepMind, un modelo multimodal de arquitectura "unificada" (sin encoders externos separados) que procesa texto, imagen, video y audio y devuelve texto. Es la variante intermedia de la familia Gemma 4, que incluye los tamanos E2B, E4B, 12B, 26B A4B y 31B.
 
-El modelo base, Gemma 4 12B, forma parte de la familia Gemma 4 de Google DeepMind, disponible en cinco tamanos (E2B, E4B, 12B, 26B A4B y 31B) con variantes densas y MoE. La familia incorpora ventanas de contexto de hasta 256K tokens, soporte de mas de 140 idiomas, modos de razonamiento configurables, function calling nativo y soporte nativo del rol `system`.
+La cuantizacion de Xylolabs aplica NVFP4 (4 bits) solo a los pesos feed-forward del modelo de lenguaje (esquema W4A16); atencion, embeddings, vision, audio y todas las activaciones permanecen en BF16. El resultado son 11,71 GB de pesos con una divergencia KL media de 0,02921 respecto a BF16 y un 93,87 % de acuerdo top-1, aproximadamente la mitad de la degradacion de una cuantizacion RTN de referencia.
 
-La relevancia de esta publicacion concreta radica en la cuantizacion: pesa 11,7 GB en el repositorio y esta pensada para servirse en vLLM con una unica GPU NVIDIA H200 (o Blackwell en el caso W4A4). Segun las mediciones del autor, la cuantizacion W4A16 mantiene una divergencia KL media de 0,033 frente a la referencia BF16 en un conjunto de prueba propio, con un 93,30% de acuerdo top-1.
+Su relevancia practica es que empaqueta un modelo multimodal de 12B en unos 12 GB de pesos, lo que permite ejecutarlo en GPU de 24 GB (por ejemplo, una RTX 4090 o una DGX Spark) mediante vLLM con el backend `modelopt_fp4`, con una ventana de contexto de hasta 32.768 tokens en la configuracion documentada por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | gemma4_unified (familia Gemma 4, multimodal, encoder-free) |
-| Parametros totales | 12B segun nombre del modelo base; recuento de parametros no disponible en la ficha |
-| Parametros activos | no disponible |
-| Longitud de contexto | 256K tokens en el modelo base (en el comando de ejemplo de vLLM se sirve con `--max-model-len 32768`) |
-| Tipos de cuantizacion | NVFP4, con variantes W4A16 y W4A4 (atención en 4 bits solo en W4A4); etiquetado como 8-bit en los tags |
-| Idiomas soportados | mas de 140 idiomas segun la familia Gemma 4; lista concreta no disponible |
-| Licencia | Apache-2.0 (coherente con google/gemma-4-12B y la Gemma 4 License) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer multimodal unificada (modelo base: gemma4_unified); segun la documentacion del modelo base, la familia Gemma 4 incluye variantes Dense y Mixture-of-Experts |
+| Parametros totales | 12B (tamano nominal del modelo base; el recuento de parametros del repo no esta verificado) |
+| Parametros activos | No disponible (el autor de la cuantizacion no documenta si esta variante es MoE) |
+| Longitud de contexto | 32.768 tokens en la configuracion recomendada de vLLM; el modelo base Gemma 4 admite hasta 256K segun la documentacion de Google |
+| Tipos de cuantizacion | NVFP4, esquema W4A16: pesos feed-forward en 4 bits; atencion, embeddings, vision, audio y activaciones en BF16; cuantizacion realizada con modelopt |
+| Idiomas soportados | No disponible en la informacion del repo; la documentacion del modelo base indica soporte multilingue en mas de 140 idiomas |
+| Licencia | Apache 2.0 (coincide con google/gemma-4-12B) |
+| Formato de pesos | safetensors (3 archivos de pesos, 11,7 GB en total) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es `gemma4_unified`, la variante de la familia Gemma 4 que integra texto, imagen, video y audio de forma nativa sin encoders externos, lo que reduce el tamano de despliegue. El modelo base soporta imagenes con relacion de aspecto y resolucion variables, y audio nativo en los tamanos E2B, E4B y 12B. La familia emplea disenos densos y MoE, aunque no hay datos disponibles que confirmen cual usa concretamente el 12B ni el numero de parametros activos.
+La arquitectura subyacente es Gemma 4 Unified en configuracion de 12B. Segun la documentacion de Google, el modelo es multimodal nativo y sin encoders separados: procesa texto, imagen con soporte de relacion de aspecto y resolucion variables, video y audio, y genera texto. La familia Gemma 4 contempla variantes Dense y MoE; la tarjeta de esta cuantizacion no especifica a que variante corresponde el 12B.
 
-Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La model card del modelo base menciona modos de razonamiento configurables, mejoras en benchmarks de codigo y function calling nativo. Sobre el proceso de cuantizacion, la informacion indica que el checkpoint corresponde a `google/gemma-4-12B` (revision `1a2c772939`) y se sirve en vLLM con `--quantization modelopt_fp4`, lo que sugiere un pipeline basado en NVIDIA ModelOpt. Se recomienda actualizar `config.json` y `hf_quant_config.json` si se descargo el repositorio antes del 22 de diciembre de 2026, porque vLLM no cargaba el modelo con las versiones antiguas.
+Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se detallan en la informacion disponible; solo se cita el informe tecnico en arXiv (2607.02770). En cuanto al proceso propio de la cuantizacion, Xylolabs aplica NVFP4 solo a los pesos feed-forward del modelo de lenguaje, manteniendo atencion, embeddings, componentes de vision y audio y activaciones en BF16. La evaluacion de calidad compara contra BF16 sobre 80 bloques de WikiText-2, 39 bloques de chat y 40 bloques reservados de 512 tokens, y frente a una linea base RTN W4A16 del mismo tamano.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modos de pensamiento configurables (la model card habla de "thinking mode"; las etiquetas think concretas no se detallan).
+- Generacion de texto y razonamiento, con modos de pensamiento configurables (el modelo base usa etiquetas think internamente).
 - Comprension de imagenes con soporte de relacion de aspecto y resolucion variables.
-- Entrada de audio y video de forma nativa, sin encoders separados.
-- Codigo y agentes: mejoras en benchmarks de programacion y function calling nativo.
-- Multiples turnos conversacionales con soporte nativo del rol `system`.
-- Soporte multilingue en mas de 140 idiomas segun la familia Gemma 4.
-- Integracion directa con vLLM mediante el cargador `modelopt_fp4`.
+- Comprension de video y de audio de forma nativa (sin encoders externos), segun la documentacion del modelo base.
+- Generacion de codigo y matematicas (capacidades declaradas para la familia Gemma 4; sin evaluacion especifica en esta cuantizacion).
+- Salida exclusivamente de texto; el pipeline declarado es image-text-to-text.
+- Razonamiento multilenguaje: el modelo base soporta mas de 140 idiomas; los idiomas concretos de esta cuantizacion no estan verificados.
+- Compatible con endpoints estandar de transformers y con el backend `modelopt_fp4` de vLLM.
+- Soporte de tool calling y agentes: no documentado de forma especifica en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: con una ventana de hasta 256K tokens, el modelo puede mantener conversaciones largas e incorporar capturas de pantalla o imagenes enviadas por el usuario para resolver incidencias en una sola sesion.
-- Analisis de documentos escaneados en local: la entrada de imagen junto con el texto permite extraer informacion de facturas o formularios sin depender de servicios en la nube, algo coherente con el enfoque encoder-free y de despliegue local.
-- Asistentes de voz locales: al soportar audio de forma nativa, sirve para transcripcion y respuestas conversacionales en dispositivos de borde (laptops, estaciones de trabajo) con pesos cuantizados de 11,7 GB.
-- Agentes de programacion con function calling: para tareas multi-paso en pipelines de CI/CD donde el agente deba llamar a herramientas y examinar capturas o diagramas del error.
-- Revision de video en entornos de investigacion: la entrada de video nativa permite catalogar y describir clips sin montar un pipeline separado de deteccion de frames.
-- Razonamiento sobre corpus extensos: con 256K tokens de ventana, es util para resumir o consultar codigos legales, papers o informes tecnicos de cientos de paginas.
-- Prototipado academico y docente: la licencia Apache-2.0 y el formato safetensors facilitan su uso en aulas y laboratorios de investigacion con una GPU de servidor.
+- Asistente multimodal en escritorio: ejecutar el modelo en una GPU de 24 GB (RTX 4090 o DGX Spark) para responder preguntas sobre imagenes y audio locales con una ventana de 32K tokens, sin depender de la nube.
+- Analisis de documentos con tablas y figuras: combinar entrada de imagen y texto para extraer datos estructurados de capturas y graficos en un pipeline `image-text-to-text` gestionado por vLLM.
+- Transcripcion y resumen de audio: aprovechar la entrada de audio nativa del modelo base para resumir grabaciones o generar actas, ya que audio sigue en BF16 y conserva la precision original.
+- Atencion al cliente multi-turno: conversaciones largas de hasta 32.768 tokens con el perfil de chat evaluado (KL de 0,01694 frente a BF16), el mas favorable de los tres dominios medidos.
+- Despliegue con ahorro de VRAM: servir un modelo de 12B con solo 11,7 GB de pesos y 2,0 GB de cache para 32K de contexto, reduciendo el coste de inferencia frente a una version BF16.
+- Evaluacion e investigacion en cuantizacion: usar los scripts y los resultados publicados (BENCHMARKS.md, accuracy-by-size.csv) como referencia reproducible de calibracion NVFP4 frente a RTN.
+- Procesamiento local de video: analizar fotogramas con la entrada de video del modelo base en entornos con hardware de gama de consumo alto.
 
 ## Benchmarks y rendimiento
 
-La model card del autor publica una comparativa de divergencia KL frente a BF16 de `google/gemma-4-12B`, medida en una GPU H200 sobre 80 fragmentos de WikiText-2, 39 fragmentos sinteticos de chat y 40 fragmentos de prosa reservados, a 512 tokens.
+Calidad de la cuantizacion frente a BF16, medida en PyTorch sobre una NVIDIA DGX Spark, con bloques de 512 tokens:
 
-| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 |
+| Cuantizacion | Tamano | KL WikiText-2 | KL chat | KL reservados | KL media | Acuerdo top-1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 11,71 GB | 0,03792 | 0,02317 | 0,03841 | 0,03317 | 93,30% |
-| Xylolabs NVFP4 (W4A4) | 11,71 GB | 0,09286 | 0,06175 | 0,10161 | 0,08541 | 89,78% |
+| Xylolabs NVFP4 (W4A16) | 11,71 GB | 0,03382 | 0,01694 | 0,03688 | 0,02921 | 93,87 % |
+| RTN-baseline (W4A16) | 11,71 GB | 0,06466 | 0,04149 | 0,06658 | 0,05758 | 91,27 % |
 
-Ademas, con vLLM 0.35.0 en una H200, la perplejidad medida es 9,6 en WikiText-2 (BF16: 9,4) y 9,7 en texto reservado (BF16: 9,6). No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
+Perplejidad en vLLM 0.34.0 sobre NVIDIA DGX Spark:
+
+| Configuracion | Perplejidad WikiText-2 | Perplejidad reservados |
+|---|---:|---:|
+| Xylolabs NVFP4 | 9,6 | 9,7 |
+| BF16 | 9,4 | 9,6 |
+
+No se han publicado en la informacion disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros). Las cifras anteriores miden solo fidelidad de la cuantizacion respecto al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 11,7 GB solo de pesos; el espacio total para inferencia (KV cache y buffers) depende de la longitud de contexto. Con `--max-model-len 32768` conviene reservar margen adicional.
-- GPU recomendadas: los datos del autor se obtienen en una unica NVIDIA H200 para W4A16. La variante W4A4 requiere una GPU Blackwell (medida en PyTorch, no wara en vLLM).
-- Encaje en GPU de consumo: no hay datos de pruebas en GPU de consumo; el formato NVFP4 requiere normalmente hardware Blackwell (RTX 50xx o equivalentes) para las operaciones de 4 bits.
-- Despliegue: vLLM 0.35.0 con `--quantization modelopt_fp4 --max-model-len 32768 --max-num-batched-tokens 4096`. Otros servidores (TGI, llama.cpp, Ollama) no estan documentados para este checkpoint.
-- Latencia y throughput: no disponibles; la model card no proporciona cifras de tokens por segundo.
+- VRAM: 11,7 GB de pesos mas 2,0 GB de cache para un contexto de 32K; con los buffers de vLLM el autor recomienda planificar una GPU de 24 GB.
+- GPUs recomendadas: NVIDIA DGX Spark (probada por el autor con vLLM 0.34.0 y `--gpu-memory-utilization 0.2`); cualquier GPU NVIDIA con soporte de vLLM y al menos 24 GB de VRAM.
+- GPU de consumo: cabe en una RTX 4090 de 24 GB; las GPU de consumo con 16 GB no dejarian margen para cache y buffers con 32K de contexto.
+- Despliegue: vLLM es la opcion documentada (`--quantization modelopt_fp4`); tambien es compatible con transformers. No se mencionan conversion a GGUF ni soporte de llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/gemma-4-12B-NVFP4 | 12B (base) | 256K (32K en ejemplo vLLM) | KL medio 0,033 (W4A16); perplejidad 9,6 en WikiText-2 | Apache-2.0 | Hugging Face |
-| google/gemma-4-12B (BF16) | 12B | 256K | referencia BF16 (perplejidad 9,4 en WikiText-2) | Apache-2.0 | Hugging Face |
-| Google Gemma 4 E4B | no disponible | 128K segun la model card | no disponible | Apache-2.0 | Hugging Face |
-| Google Gemma 4 31B | 31B | 256K (modelos medianos) | no disponible | Apache-2.0 | Hugging Face |
-
-La comparativa detallada con cuantizaciones alternativas (AWQ, GPTQ, FP8) no esta disponible en la informacion proporcionada.
+| Xylolabs/gemma-4-12B-NVFP4 | 12B | 32K configurado (hasta 256K en el base) | NVFP4 + safetensors | Apache 2.0 | KL media de 0,02921 frente a BF16 |
+| google/gemma-4-12B (BF16) | 12B | Hasta 256K | safetensors BF16 | Apache 2.0 | Referencia de precision; mayor uso de VRAM que la version NVFP4 |
+| RTN-baseline W4A16 (mismo base) | 12B | No disponible | safetensors 4 bits | Apache 2.0 | Mismo tamano (11,71 GB) con peor KL (0,05758) y 91,27 % top-1 |
+| Gemma 4 26B A4B / 31B | 26B MoE / 31B | Hasta 256K | safetensors | Apache 2.0 | Otras variantes de la familia; fuera del presupuesto de 24 GB |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce divergencia respecto al modelo BF16: la variante W4A16 mantiene un 93,30% de acuerdo top-1 y la W4A4 baja al 89,78%, lo que conviene tener en cuenta en tareas sensibles a la precision.
-- W4A4 solo se ha medido en PyTorch y no en vLLM, y requiere GPU Blackwell.
-- El comando documentado sirve el modelo con contexto de 32K, aunque la familia declare hasta 256K; no esta claro si el nuevo `config.json` permite exprimir la ventana completa.
-- Si se descargo el repositorio antes del 22 de diciembre de 2026, es necesario actualizar `config.json` y `hf_quant_config.json`.
-- Sesgos concretos del modelo no documentados; los modelos de la familia Gemma suelen heredar sesgos de los datos web y del proceso de ajuste.
-- Riesgo de alucinacion habitual en modelos generativos, particularmente en tareas de extraccion de datos y agentes multi-paso.
-- La lista de idiomas y el comportamiento real fuera de los idiomas mas representados no estan detallados en la ficha.
-- Aunque la licencia es Apache-2.0, la model card del modelo base enlaza a la Gemma 4 License; conviene revisar los terminos al pie de la letra antes de un uso comercial.
+- La cuantizacion W4A16 degrada ligeramente la salida: KL media de 0,02921 y acuerdo top-1 del 93,87 % frente a BF16; no es intercambiable sin perdidas en tareas sensibles.
+- Solo los pesos feed-forward estan en 4 bits; el resto permanece en BF16, por lo que el ahorro de VRAM no es el de una cuantizacion completa a 4 bits.
+- El repositorio se reemplazo el 2026-12-29 con pesos, indice, `config.json` y `hf_quant_config.json` mas precisos; descargas anteriores estan desactualizadas.
+- La cuantizacion requiere backend `modelopt_fp4` en vLLM; otros entornos (llama.cpp, GGUF) no estan soportados en la documentacion.
+- Sesgos conocidos: no documentados en la informacion disponible; al heredar del modelo base Gemma 4, pueden presentar sesgos propios de dicho entrenamiento.
+- Riesgo de alucinacion: no evaluado de forma especifica para esta cuantizacion.
+- Idiomas: aunque el modelo base cubre mas de 140 idiomas, el autor no publica evaluacion multilingue de la version cuantizada.
+- La etiqueta apache-2.0 coincide con la del modelo base; conviene revisar la licencia de Gemma 4 publicada por Google para usos comerciales concretos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-NVFP4
+- Hugging Face de la cuantizacion: https://huggingface.co/Xylolabs/gemma-4-12B-NVFP4
 - Modelo base: https://huggingface.co/google/gemma-4-12B
-- Coleccion Gemma 4: https://huggingface.co/collections/google/gemma-4
-- GitHub de Google Gemma: https://github.com/google-gemma
+- Guia de ejecucion de Model Zoo: https://modelzoo.xylolabs.com/m/gemma-4-12b-nvfp4/
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Repositorio tensix-bfp-gptq de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Resultados brutos: https://huggingface.co/Xylolabs/gemma-4-12B-NVFP4/blob/main/BENCHMARKS.md y https://huggingface.co/Xylolabs/gemma-4-12B-NVFP4/blob/main/accuracy-by-size.csv
+- Informe tecnico de Gemma 4: https://arxiv.org/abs/2607.02770
 - Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/introducing-gemma-4-12B/
-- Documentacion oficial: https://ai.google.dev/gemma/docs/core
-- Informe tecnico (arXiv 2607.02770): https://arxiv.org/abs/2607.02770
+- Documentacion de Gemma: https://ai.google.dev/gemma/docs/core
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Pagina de Google DeepMind Gemma: https://deepmind.google/models/gemma/
-- Benchmarks del autor: https://huggingface.co/Xylolabs/gemma-4-12B-NVFP4/resolve/main/BENCHMARKS.md
-- CSV de precision: https://huggingface.co/Xylolabs/gemma-4-12B-NVFP4/resolve/main/accuracy-by-size.csv
-- Repositorio TensorIX: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Pagina de Gemma en Google DeepMind: https://deepmind.google/models/gemma/
+- Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
+- Organizacion en GitHub: https://github.com/google-gemma

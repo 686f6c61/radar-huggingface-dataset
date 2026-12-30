@@ -2,110 +2,106 @@
 
 ## Resumen
 
-GeoRefine Qwen3.8-27B TBE es una codificación de almacenamiento sin pérdida (bit-exact) de los pesos del modelo Qwen/Qwen3.8-27B, publicada por Tsotchke Corporation. No se ha entrenado ni modificado ningún peso: el bundle contiene el modelo de texto, el modelo de visión y los pesos MTP del modelo base, y el proceso de decodificación reproduce byte a byte cada tensor BF16 original. El formato propietario `georefine.tbe.serve.v1` reduce el payload de tensores de 55.562.855.904 bytes a 39.832.462.895 bytes (1,395× menos), con un tamaño total en disco de 39.856.482.250 bytes distribuidos en 20 shards de códec más manifiesto y ficheros auxiliares.
+GeoRefine TBE — Qwen3.8-27B Bit-Exact Lossless es una codificación de almacenamiento sin pérdida del modelo multimodal Qwen/Qwen3.8-27B, desarrollada por Tsotchke Corporation. No se trata de un modelo nuevo ni de un ajuste fino: los pesos son idénticos bit a bit a los del modelo base de Qwen, incluidos el modelo de texto, el modelo de visión y los pesos MTP (multi-token prediction). La única aportación es un códec de compresión propietario (formato `georefine.tbe.serve.v1`) que reduce el payload de tensores BF16 de 55,56 GB a 39,83 GB (factor 1,395×), dejando el bundle completo en 39,86 GB en disco.
 
-La relevancia de esta publicación es logística y de infraestructura: permite almacenar y transportar un modelo multimodal de 27B con un 28,3 % menos de espacio de tensores sin degradación de calidad, y ofrece un motor compatible que, según las mediciones del autor, mejora el throughput y reduce el pico de VRAM frente a la carga BF16 estándar. Es importante entender que no es un modelo cuantizado a 4 bits ni un checkpoint estándar de Hugging Face: los ficheros `shards/*.safetensors` son contenedores del códec y `transformers.from_pretrained` no puede cargar el repositorio directamente. El repositorio tiene 51 descargas y 5 likes en el momento de la consulta.
+El problema que resuelve es logístico: almacenar y distribuir un modelo de 27B en BF16 con componente de visión y cabezales MTP en menos espacio sin perder exactitud numérica, algo que las cuantizaciones tradicionales (4 bits, 8 bits) no ofrecen. Es relevante para equipos que necesitan reproducir exactamente el comportamiento del modelo original pero con menor huella de almacenamiento y, según las mediciones del autor, menor memoria pico en GPU (49,9–50,0 GB frente a 65,4–72,8 GB en BF16).
 
-## Especificaciones tecnicas
+La contrapartida es operativa: los ficheros `shards/*.safetensors` son contenedores del códec, no shards estándar de Hugging Face, por lo que `transformers.from_pretrained` no puede cargarlos directamente. Se requiere el runtime GeoRefine (`glc-loader`, `georefine-runtime`) o exportar a un checkpoint BF16 convencional.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo base Qwen3.8-27B: texto + visión + MTP); el bundle aplica un códec de compresión sin pérdida sobre los tensores |
-| Parametros totales | 27B (según el nombre del modelo base); payload BF16 de 55.562.855.904 bytes |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el autor indica que 262k de contexto no ha sido verificado para este bundle) |
-| Tipos de cuantizacion | no es cuantización: codificación sin pérdida (`georefine.tbe.serve.v1`, códec TBE); el autor indica explícitamente que no es un modelo de 4 bits |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 (códec y verificador); los pesos conservan la licencia y atribución de Qwen |
-| Formato de pesos | Contenedores de códec `shards/*.safetensors` (no son shards estándar de HF); exportador CPU a BF16 safetensors estándar |
+| Arquitectura | Modelo base Qwen3.8-27B (transformer multimodal texto+visión con pesos MTP); el bundle es una codificación sin pérdida de esos pesos, no una arquitectura nueva |
+| Parámetros totales | No disponible de forma explícita; el nombre del modelo indica 27B y el payload BF16 de referencia ocupa 55.562.855.904 bytes |
+| Parámetros activos | No aplica (no es MoE, según la información disponible) |
+| Longitud de contexto | No disponible; el autor indica que el contexto de 262k tokens no ha sido validado para este bundle |
+| Tipos de cuantización | No es cuantización: es compresión sin pérdida bit-exact (formato `georefine.tbe.serve.v1`, factor 1,395× sobre BF16) |
+| Idiomas soportados | Inglés (en), chino (zh) y multilingüe (etiquetas del repo) |
+| Licencia | Apache 2.0 (el códec y el verificador también son Apache 2.0; los pesos conservan la licencia y atribución de Qwen) |
+| Formato de pesos | Contenedores de códec `shards/*.safetensors` (20 shards) + manifiesto y sidecars; exportable a BF16 safetensors estándar (~56 GB de salida) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen/Qwen3.8-27B en la revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`, un modelo multimodal de tipo image-text-to-text con modelo de texto, modelo de visión y pesos MTP (multi-token prediction). Sobre ese checkpoint, Tsotchke Corporation aplica el códec GeoRefine TBE, que recodifica los tensores sin alterar su contenido: 1.199 de 1.199 tensores coinciden byte a byte con los del padre (492 tensores codificados y 707 tensores en bruto), y 10 de 10 sidecars (tokenizer, config, preprocesadores de visión y LICENSE del padre) también coinciden.
+El objeto publicado no entrena nada: es una transformación de almacenamiento del checkpoint Qwen/Qwen3.8-27B en la revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`. El códec GeoRefine TBE (tier Bit-Exact) codifica los tensores BF16 en un formato propio y los reconstruye byte a byte. Según la verificación del autor, 1.199 de 1.199 tensores coinciden exactamente (492 tensores codificados y 707 tensores crudos), junto con 10 de 10 sidecars (tokenizer, configuración, preprocesadores de visión y licencia del modelo padre). El payload de tensores pasa de 55,56 GB a 39,83 GB.
 
-No hubo entrenamiento, fine-tuning ni RLHF/DPO asociados a esta publicación: el autor afirma explícitamente que no se entrenó ni alteró ningún peso. La innovación técnica es el propio códec de compresión sin pérdida y su verificador independiente en CPU, que valida los 18 shards del padre contra los SHA-256 LFS publicados por Hugging Face y cada tensor decodificado contra su original. En el motor medido, los logits del códec y de BF16 coincidieron bit a bit en 711 de 711 filas probadas; la decodificación especulativa y la greedy simple coincidieron en 442 de 442 ejecuciones del códec.
+La verificación independiente (herramienta `georefine-verify` 1.1.2, ejecutada en CPU) comprobó los 18 shards del modelo padre contra los valores SHA-256 publicados por Hugging Face, los 20 shards del bundle contra el manifiesto y cada tensor decodificado contra su original. En el motor medido, los logits del códec y del BF16 coincidieron bit a bit en 711 de 711 filas de prueba. El autor aclara que esto no implica que motores de inferencia distintos produzcan logits idénticos, ya que el orden de operaciones y el redondeo BF16 pueden variar. La decodificación especulativa y la decodificación greedy simple coincidieron en 442 de 442 ejecuciones con el códec.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `image-text-to-text`, tags `text-generation` y `conversational`).
-- Comprensión de imágenes: el bundle incluye el modelo de visión y los preprocesadores del padre.
-- Capacidades multilingües con soporte declarado para inglés, chino y otros idiomas.
-- Decodificación especulativa con MTP: el autor reporta `spec_k=5` con secuencias de tokens idénticas a la decodificación greedy simple en las pruebas realizadas.
-- Inferencia comprimida con backend GeoRefine TBE compatible; el paquete `FastSession`/`FastDecoder` incluye un tune para SM120 (RTX PRO 6000 Blackwell).
-- Exportación a checkpoint BF16 estándar de Transformers mediante la herramienta CPU `georefine-export`.
-- Verificación independiente de integridad bit-exacta mediante `georefine-verify`.
-- No se declara soporte de tool calling, function calling ni agentes en la información disponible.
+- Generación de texto conversacional y multimodal (pipeline `image-text-to-text`), heredada íntegramente del modelo base Qwen3.8-27B.
+- Razonamiento y matemáticas: el autor reporta ejecuciones de decodificación sobre filas 0–49 del test de GSM8K con 128 tokens generados, lo que implica soporte del modelo para tareas aritméticas.
+- Procesamiento de imágenes: el bundle incluye el modelo de visión y los preprocesadores de imagen.
+- MTP (multi-token prediction): los pesos MTP están presentes en el bundle, lo que habilita decodificación especulativa en motores compatibles (la prueba del autor usa k=5).
+- Multilingüe: inglés, chino y etiquetas multilingües declaradas en el repo.
+- Etiquetas think: el modelo base Qwen3.8 pertenece a la familia Qwen3, pero la model card disponible no detalla el modo de razonamiento; no disponible como capacidad verificada en esta ficha.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Distribución y almacenamiento de checkpoints en infraestructura propia: el bundle reduce el payload de tensores un 28,3 % (de 55,56 GB a 39,83 GB) manteniendo exactitud bit a bit, lo que abarata el almacenamiento y la transferencia de un modelo de 27B entre nodos o entornos.
-- Inferencia multimodal en GPU de 96 GB: con el motor medido en una RTX PRO 6000 Blackwell, el pico de VRAM baja a 49,9–50,0 GB frente a 65,4–72,8 GB en BF16, lo que deja margen para lotes mayores o caché KV adicional en el mismo dispositivo.
-- Servicio de generación de texto con requisitos de throughput: el autor mide 37,84 tok/s (códec) frente a 28,29 tok/s (BF16) en decodificación autorregresiva con batch 1, y 108,6 frente a 92,65 tok/s con decodificación especulativa k=5 sobre las filas 0–49 de GSM8K.
-- Auditoría de integridad de pesos en pipelines de MLOps: el verificador CPU `georefine-verify` comprueba los 20 shards contra el manifiesto y cada tensor contra el padre, útil para certificar que un artefacto desplegado es idéntico al checkpoint upstream.
-- Reconstrucción de un checkpoint estándar para entornos sin backend GeoRefine: `georefine-export` genera 20 shards safetensors ordinarios más `model.safetensors.index.json` y copia los ficheros de modelo y procesador de Qwen, para cargar con `AutoModelForMultimodalLM.from_pretrained` en sistemas con ~56 GB de almacenamiento libre.
-- Investigación en compresión sin pérdida de pesos: el repositorio publica código Apache-2.0, wheels, checksums y recibos de ejecución (`FASTSESSION_RESULT.json`), lo que permite reproducir y comparar el códec frente a BF16 en el mismo motor.
-- Pruebas de decodificación especulativa con MTP: el bundle conserva los pesos MTP del padre, por lo que sirve para evaluar `spec_k` y comparar paridad de secuencias generadas frente a decodificación greedy.
+- Distribución reproducibles de pesos: equipos que necesitan servir exactamente el comportamiento de Qwen3.8-27B (mismos logits en el mismo motor) pueden almacenar el bundle de 39,86 GB en lugar de los ~56 GB del BF16, ahorrando cerca de 16 GB por copia en registros internos o nodos de despliegue.
+- Inferencia multimodal en servidores con GPU de 96 GB: con el backend GeoRefine TBE, el autor midió memoria pico de 49,9–50,0 GB frente a 65,4–72,8 GB en BF16 sobre una RTX PRO 6000 Blackwell, lo que deja más margen para caché KV y procesos concurrentes.
+- Decodificación especulativa con MTP: los pesos MTP incluidos permiten usar decodificación especulativa (k=5) en motores que la soportan; el autor midió 108,6 tok/s frente a 92,65 tok/s en BF16 en las mismas condiciones, útil en aplicaciones interactivas de baja latencia.
+- Archivo a largo plazo con garantía bit-exact: el verificador `georefine-verify` permite auditar de forma independiente que el bundle decodifica exactamente los shards originales, útil para cumplimiento normativo o reproducibilidad de resultados de investigación.
+- Investigación en compresión de modelos: el códec y el verificador son software Apache 2.0 en el repositorio de GitHub de Tsotchke Corporation, por lo que sirven como referencia reproducible para estudiar compresión sin pérdida de checkpoints BF16.
+- Conversión a BF16 estándar sin descargar el modelo padre: el exportador CPU incluido reconstruye un checkpoint Transformers BF16 convencional desde el bundle (requiere ~56 GB de almacenamiento de salida), útil en entornos con acceso restringido a la red.
+- Evaluación comparativa de logits entre backends: al garantizar pesos bit-exact, el bundle es un sustrato adecuado para comparar motores de inferencia (vLLM, TGI, backends propietarios) aislando el efecto de los pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información disponible. Los datos publicados son mediciones de runtime e integridad del propio bundle:
+El autor publica mediciones de rendimiento en un único RTX PRO 6000 Blackwell (96 GB, SM120), batch 1. No son resultados de benchmarks académicos estándar.
 
-| Medicion | Resultado | Ambito |
-|---|---|---|
-| Bytes de tensores BF16 | 55.562.855.904 | Payload del padre |
-| Bytes de tensores codificados | 39.832.462.895 | 1,395× menor |
-| Tamano total en disco | 39.856.482.250 bytes | 20 shards + manifiesto + sidecars |
-| Tensores verificados | 1.199/1.199 | 492 codificados + 707 en bruto, bytes exactos |
-| Sidecars verificados | 10/10 | Tokenizer, config, preprocesadores de visión, LICENSE |
-| Logits códec vs BF16 | 711/711 filas idénticas bit a bit | Motor medido |
-| Paridad especulativa vs greedy | 442/442 ejecuciones | Códec |
-| Decode autorregresivo | 37,84 vs 28,29 tok/s | Códec vs BF16, batch 1, RTX PRO 6000 Blackwell 96 GB |
-| Decode especulativo k=5 | 108,6 vs 92,65 tok/s | GSM8K filas 0–49, 128 tokens generados |
-| Pico de VRAM | 49,9–50,0 vs 65,4–72,8 GB | NVML high-water, códec vs BF16 |
-| FastSession decode | 37,880 vs 28,288 tok/s (1,339×) | Wheel con tune SM120 |
-| FastSession end to end | 32,314 vs 25,762 tok/s (1,254×) | 8 prompts fijos, paridad 8/8 |
-| `glc-serve` fused | 14,95 vs 17,50 tok/s BF16 | Ruta HTTP estándar, 5/8 textos coincidentes |
-| `glc-serve` exact | 7,99 tok/s | 8/8 textos y una imagen sintética coincidentes |
+| Medición | GeoRefine TBE | BF16 (referencia) | Alcance |
+|---|---:|---:|---|
+| Decodificación autorregresiva en el mismo motor | 37,84 tok/s | 28,29 tok/s | Batch 1, una RTX PRO 6000 Blackwell 96 GB |
+| Decodificación especulativa, k=5 | 108,6 tok/s | 92,65 tok/s | Filas 0–49 del test de GSM8K, 128 tokens generados |
+| Memoria pico en GPU | 49,9–50,0 GB | 65,4–72,8 GB | Medición NVML high-water |
+| Logits idénticos bit a bit | 711/711 filas | — | Mismo motor de inferencia |
+| Coincidencia decodificación especulativa vs. greedy | 442/442 | — | Ejecuciones con el códec |
+| Ruta HTTP `glc-serve` (8 prompts) | 14,95 tok/s (modo fused) | 17,50 tok/s | End-to-end; coincidencia de texto 5/8 en fused, 8/8 en modo exact |
+
+No se han publicados resultados de benchmarks académicos (MMLU, HumanEval, GSM8K en sentido de precisión, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el pico medido con el motor del autor es de 49,9–50,0 GB (códec) frente a 65,4–72,8 GB (BF16) en una RTX PRO 6000 Blackwell de 96 GB.
-- GPU recomendadas: RTX PRO 6000 Blackwell 96 GB es la única GPU con mediciones publicadas; el tune SM120 del wheel FastSession está específicamente optimizado para esa arquitectura.
-- Cabe en GPU de consumo: el autor indica explícitamente que el encaje en una GPU de 24 GB no ha sido establecido para este bundle. Con 27B en BF16 y sin cuantización, no es esperable que quepa en GPUs de consumo actuales.
-- Opciones de despliegue: backend GeoRefine TBE compatible (paquete `glc-serve`), wheel `FastSession`/`FastDecoder` con tune SM120, exportador CPU `georefine-export` a safetensors estándar para cargar con Transformers, y verificador CPU `georefine-verify`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 37,84 tok/s en decode autorregresivo y 108,6 tok/s con especulación k=5 en el motor medido; la ruta HTTP `glc-serve` rinde 14,95 tok/s en modo fused y 7,99 tok/s en modo exact. El rendimiento en otras GPUs no está verificado.
-- Almacenamiento: el bundle ocupa ~39,86 GB en disco; la exportación a BF16 requiere ~56 GB de salida más un shard de códec como espacio temporal.
+- VRAM estimada: el autor midió 49,9–50,0 GB de pico con el óptimo comprimido frente a 65,4–72,8 GB en BF16, en una GPU de 96 GB.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB, SM120) es la única configuración verificada. Se requiere el wheel SM120 `FastSession`/`FastDecoder` incluido.
+- ¿Cabe en GPU consumer? No establecido: el autor indica explícitamente que no se ha demostrado que quepa en una GPU de 24 GB. Por tamaño (50 GB pico) encajaría en GPUs de 64–80 GB con margen limitado, pero no hay verificación publicada.
+- Opciones de despliegue: runtime GeoRefine (`glc-loader 1.1.1`, `georefine-runtime`, actualmente `>=3.9.0` para releases Selenite), `glc-serve` HTTP, y exportación a BF16 estándar para usar con motores convencionales (vLLM, TGI, llama.cpp) a costa de volver a los requisitos de memoria BF16.
+- `transformers.from_pretrained` directo: no soportado sobre los contenedores del códec.
+- Latencia y throughput: 37,84 tok/s autorregresivo y 108,6 tok/s especulativo en la RTX PRO 6000 Blackwell; la ruta HTTP `glc-serve` rinde por debajo de BF16 (14,95 frente a 17,50 tok/s).
+- Batch > 1, contexto de 262k y coste por token: no establecidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Tipo | Tamaño en disco | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| GeoRefine Qwen3.8-27B TBE | 27B | no disponible | Códec TBE (no cargable directamente en Transformers) | Apache-2.0 / pesos Qwen | Bit-exacto frente al padre; 1,395× menos payload; motor propio con 37,84 tok/s medidos |
-| Qwen/Qwen3.8-27B (padre) | 27B | no disponible | Safetensors BF16 estándar | Licencia Qwen | Carga directa en Transformers; pico de VRAM 65,4–72,8 GB y 28,29 tok/s en el mismo motor |
-| Modelos cuantizados a 4 bits de la familia Qwen3.8-27B | 27B | no disponible | GGUF/AWQ/GPTQ (según proveedor) | Según proveedor | Menor huella de VRAM, pero con pérdida de precisión; el autor subraya que este bundle no es una cuantización |
+| Qwen3.8-27B (Qwen) | Pesos BF16 originales | ~55,6 GB de tensores (~56 GB de checkpoint) | No disponible | Apache 2.0 | Referencia bit-exacta; carga directa con `transformers` |
+| GeoRefine TBE (este modelo) | Códec sin pérdida del anterior | 39,86 GB en disco | No disponible | Apache 2.0 | Factor 1,395×; requiere runtime GeoRefine |
+| Selenite-Qwen3.8-27B-Clear | Códec sin pérdida más reciente de Tsotchke | 36,31 GB (factor 1,5307×) | No disponible | Apache 2.0 | Alternativa más pequeña y más reciente del mismo autor |
 
-No se dispone de datos de benchmarks de capacidad para comparar el rendimiento de tareas frente a alternativas; la única comparación cuantitativa publicada es la del bundle frente a su propio padre BF16 en el mismo motor.
+Las alternativas de cuantización con pérdida (GPTQ, AWQ, GGUF Q4/Q8) no son comparables en naturaleza: reducen el tamaño sacrificando exactitud numérica, mientras que este bundle busca preservarla. No hay datos públicos de benchmarks de precisión del modelo base en la información proporcionada para comparar calidad.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint estándar de Hugging Face: los ficheros `shards/*.safetensors` son contenedores del códec y `transformers.from_pretrained` no puede cargar el repositorio directamente.
-- La inferencia comprimida exige un backend GeoRefine TBE compatible; sin él, solo se puede exportar a BF16 y se pierden las ventajas de almacenamiento y memoria.
-- La exportación completa a 27B con `georefine-export` y su carga posterior en Transformers no estaba verificada en el momento de la publicación; solo se probó con un fixture sintético pequeño.
-- Las mediciones de velocidad y VRAM son específicas de un motor, un lote 1 y una RTX PRO 6000 Blackwell; no hay datos para batch mayor que 1, contexto de 262k, GPUs de 24 GB ni coste por token.
-- La ruta HTTP estándar `glc-serve` no es el motor rápido medido: en modo fused rindió 14,95 tok/s (por debajo de BF16) y solo coincidió en 5/8 textos; en modo exact coincidió en 8/8 pero a 7,99 tok/s.
-- La coincidencia bit a bit de logits está garantizada únicamente en el motor medido; distintos motores pueden diferir por orden de operaciones y redondeo BF16.
-- Los resultados rápidos en hardware distinto de SM120 no están verificados.
-- El bundle no ha sido validado como servidor de inferencia por el verificador independiente, que es solo una herramienta de comprobación en CPU.
-- No hay información sobre sesgos, riesgo de alucinación ni capacidades de tool calling más allá de lo heredado del modelo base Qwen3.8-27B, cuyos detalles no se incluyen en la información disponible.
-- La licencia Apache-2.0 cubre el códec y el verificador; el uso de los pesos está sujeto a la licencia y atribución de Qwen.
+- Riesgo de confusión con modelo : no es un modelo nuevo ni cuantizado; los pesos son idénticos a Qwen/Qwen3.8-27B. Cualquier mejora o defecto de calidad del base sigue presente.
+- Incompatibilidad con `transformers.from_pretrained`: los `shards/*.safetensors` son contenedores del códec y no shards estándar; intentar cargarlos con la API habitual fallará.
+- Dependencia de runtime propietario: la inferencia comprimida exige un backend GeoRefine TBE compatible; el wheel verificado es para SM120, lo que restringe hardware. El autor advierte de que las cifras de velocidad son específicas de su motor y de una RTX PRO 6000 Blackwell.
+- Rendimiento HTTP por debajo de BF16: la ruta `glc-serve` (fused) alcanzó 14,95 tok/s frente a 17,50 tok/s en BF16 y solo coincidió en texto en 5 de 8 prompts; no es la ruta rápida medida.
+- Sin validación para casos de producción comunes: batch > 1, contexto de 262k, GPU de 24 GB y coste por token no han sido establecidos.
+- Garantía de exactitud acotada: la coincidencia bit a bit de logits (711/711) solo se verificó en el motor medido; el autor advierte de que distintos motores difieren por orden de operaciones y redondeo BF16.
+- Exportar a BF16 estándar restaura los requisitos de memoria y almacenamiento originales (~56 GB).
+- Idiomas: solo en, zh y multilingüe declarados; no hay evaluación publicada de rendimiento por idioma en esta información.
+- Licencia: Apache 2.0, con atribución a Qwen para los pesos; el códec y el verificador también son Apache 2.0.
+- Sesgos y alucinación: no se documentan análisis específicos en esta model card; se heredan los del modelo base Qwen3.8-27B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-TBE
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio GitHub de GeoRefine: https://github.com/Tsotchke-Corporation/GeoRefine
-- Paquete `glc-loader` 1.1.1: https://pypi.org/project/glc-loader/1.1.1/
-- Paquete `georefine-verify` 1.1.2: https://pypi.org/project/georefine-verify/1.1.2/
-- Recibos de runtime FastSession: `verification/fastsession/FASTSESSION_RESULT.json` (en el repositorio del modelo)
-- Código y wheel FastSession SM120: `software/fast-sm120/README.md` (en el repositorio del modelo)
-- Paquetes de referencia Apache-2.0: `software/reference/README.md` (en el repositorio del modelo)
+- Alternativa más reciente del autor (Selenite): https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Clear
+- Repositorio del códec GeoRefine: https://github.com/Tsotchke-Corporation/GeoRefine
+- glc-loader 1.1.1 en PyPI: https://pypi.org/project/glc-loader/1.1.1/
+- georefine-verify 1.1.2 en PyPI: https://pypi.org/project/georefine-verify/1.1.2/
+- Sitio de Tsotchke Corporation: https://tsotchke.org

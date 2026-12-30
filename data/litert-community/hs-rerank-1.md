@@ -2,98 +2,87 @@
 
 ## Resumen
 
-hs-rerank-1 (LiteRT) es la conversión al formato LiteRT/TFLite del reranker multilingüe hindsight-ai/hs-rerank-1, publicada por la comunidad litert-community. Su propósito es ejecutar la reordenación de pares consulta-documento directamente en teléfonos Android, aprovechando aceleradores NPU, GPU y CPU mediante el runtime ai-edge-litert. El modelo base es un reranker tipo cross-encoder (pipeline text-ranking) que asigna una probabilidad de relevancia a cada par, y esta versión lo empaqueta en archivos .tflite con ventanas fijas de tokens.
+hs-rerank-1 en formato LiteRT es una conversión cuantizada del reranker multilingüe hindsight-ai/hs-rerank-1, publicada por la comunidad litert-community para su despliegue en dispositivos Android y en CPU de escritorio. El modelo recibe un par consulta-pasaje y devuelve un logit de relevancia que el script de referencia transforma en probabilidad; puntuaciones más altas indican mayor correspondencia semántica entre la consulta y el texto.
 
-La relevancia actual del modelo reside en su enfoque de despliegue en dispositivo: en un Galaxy S26 con Snapdragon, un par de hasta 128 tokens se procesa en 3,3 ms en NPU, 3,6 ms en GPU a FP16 y 7,1 ms en CPU. Esto lo hace adecuado para búsqueda local sobre notas o datos privados sin enviar información a la nube. El repo ocupa 1,0 GB e incluye variantes con ventanas de 128, 256, 512 y 1024 tokens, además de dos estrategias de entrada (IDs de tokens o embeddings precalculados).
+La conversión se distribuye como archivos TFLite con múltiples ventanas de contexto (desde L16 hasta L1024 tokens) y una variante principal `hs_rerank_1_multi_fp16_int8emb.tflite` de 139,7 MB que sustituye a cuatro archivos CPU anteriores (547,4 MB en total) con mejores tiempos: 2,5 ms por par de 24 tokens en un Mac M4 Max y 3,0-3,6 ms para pares de hasta 32 tokens en un Snapdragon Galaxy S26.
 
-La licencia es MIT y el modelo cubre ocho idiomas (inglés, español, francés, alemán, portugués, japonés, coreano y chino). No se dispone de datos sobre el tamaño de parámetros del modelo base en la información proporcionada; solo se conoce la dimensión de embedding de la tabla de tokens (384) y el vocabulario (256.000 entradas).
+Su relevancia actual radica en que permite recuperación en dos etapas completamente offline: combinado con el embedder hs-embed-1, filtra primero por similitud coseno y luego reordena con precisión, algo útil en aplicaciones móviles de búsqueda local, notas o documentación sin conexión.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder transformer para ranking de texto (base: hindsight-ai/hs-rerank-1), convertido a LiteRT |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventanas fijas de 128, 256, 512 y 1024 tokens por par consulta-documento (incluyendo 3 tokens especiales) |
-| Tipos de cuantizacion | FP16, INT8 (variantes `_fp16_int8emb` y `_embeds_fp16`) |
+| Arquitectura | no disponible (reranker de type cross-encoder, detalles del backbone no publicados) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | ventanas discretas de 16, 32, 64, 128, 256, 512 y 1024 tokens (consulta + pasaje + 3 tokens especiales) |
+| Tipos de cuantización | fp16 con embeddings int8 (`multi_fp16_int8emb`), formato TFLite |
 | Idiomas soportados | en, es, fr, de, pt, ja, ko, zh |
 | Licencia | MIT |
-| Formato de pesos | TFLite (LiteRT), tabla de embeddings en binario FP16 (`tok_embeddings_fp16.bin`) y tokenizer JSON |
-| Dimension de embedding | 384 |
-| Tamano del vocabulario | 256.000 |
-| Tamano del repo | 1,0 GB |
+| Formato de pesos | TFLite (LiteRT); archivo principal 139,7 MB, repo 1,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un reranker cross-encoder: recibe conjuntamente la consulta y el documento, y produce un logit que, tras aplicar sigmoide, se interpreta como probabilidad de relevancia. La conversión a LiteRT ofrece dos modos de entrada: uno que acepta `input_ids` directamente y otro que acepta `inputs_embeds` precalculados a partir de una tabla de embeddings FP16 de 256.000 × 384. Esta separación permite elegir entre menor latencia (embeddings precalculados) o menor huella de memoria (IDs con tabla externa).
+El modelo base es hindsight-ai/hs-rerank-1, un reranker de tipo cross-encoder que lee conjuntamente consulta y pasaje y produce un logit de relevancia. La versión de litert-community es una conversión cuantizada (`base_model_relation: quantized`) a LiteRT/TFLite, con un único archivo principal que cubre las ventanas de 16 a 1024 tokens y comparte tokenizador (`tokenizer.json`, basado en la librería `tokenizers` de Hugging Face).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La model card de esta conversión se centra en los detalles de despliegue y validación numérica, no en el proceso de entrenamiento. La innovación técnica destacable es la cuantización específica por acelerador: los archivos `_fp16_int8emb` están pensados para CPU y GPU a FP32, mientras que los `_embeds_fp16` se destinan a GPU a FP16 y NPU. La validación reportada mantiene las probabilidades dentro de 0,016 del modelo float32 del publicador en 8.002 pares de prueba.
+No se han publicado en la información disponible detalles sobre el número de parámetros, la composición del dataset de entrenamiento, el número de tokens vistos ni si se emplearon técnicas de ajuste como RLHF o DPO. La model card tampoco describe innovaciones arquitectónicas del backbone; la aportación de esta conversión es la compactación de pesos (fp16 + embeddings int8) y la exposición de múltiples firmas de entrada (`L16` a `L1024`) para elegir la ventana mínima que cabe en cada par, evitando padding y truncado automáticos.
 
 ## Capacidades
 
-- Reordenación de pares consulta-documento con salida de probabilidad de relevancia calibrada.
-- Procesamiento multilingüe en ocho idiomas, incluyendo español, con evaluación de ejemplo en castellano.
-- Ejecución en dispositivo Android mediante LiteRT, con aceleración en NPU, GPU y CPU.
-- Dos modos de inferencia: por IDs de tokens o por embeddings precalculados.
-- Integración con el modelo de embeddings hs-embed-1 para pipelines de búsqueda en dos fases (recuperación y reordenación).
-- Ventanas configurables de 128 a 1024 tokens para ajustar latencia y cobertura.
-- No soporta tool calling, agentes ni generación de texto: es exclusivamente un modelo de ranking.
-- No dispone de modo de razonamiento extendido ni capacidades de visión o audio.
+- Puntuación de relevancia consulta-pasaje (text-ranking) con salida en logit convertida a probabilidad.
+- Soporte multilingüe para ocho idiomas: inglés, español, francés, alemán, portugués, japonés, coreano y chino.
+- Gestión adaptativa de longitud: selecciona la ventana TFLite más pequeña que cabe (16 a 1024 tokens) y aplica padding manual.
+- Ejecución completamente offline tras la descarga.
+- Integración con el embedder hs-embed-1 para una pipeline de recuperación en dos etapas (filtrado por similitud coseno de hasta 20 pasajes y reordenación posterior).
+- API Python (`score`, `search`) y clase Kotlin (`Reranker`) para Android con LiteRT 2.5.0.
+- No se indica soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Búsqueda local en notas personales en Android: la app notes-rerank descarga hs-embed-1 y este reranker, recupera candidatos y los reordena en el dispositivo; el reranker aporta la precisión final sin salir del teléfono.
-- Asistentes de productividad offline: reordenar resultados de búsqueda sobre documentos del usuario (correos, notas, PDFs locales) con latencias de milisegundos en NPU, preservando la privacidad.
-- RAG en el borde para aplicaciones móviles: usar la variante L1024 para pares largos y reordenar los fragmentos recuperados antes de pasarlos a un LLM local o remoto.
-- Filtrado de candidatos en sistemas de recomendación de contenido textual: puntuar pares consulta-artículo en tiempo real en el dispositivo para personalizar sin backend.
-- Atención al cliente en apps móviles: priorizar respuestas de una base de conocimiento local según la consulta del usuario, con la ventana L256 como equilibrio entre cobertura y latencia.
-- Moderación o triaje de contenido multilingüe: puntuar la relevancia de mensajes frente a políticas o categorías definidas, aprovechando el soporte de ocho idiomas.
-- Evaluación de calidad de recuperación en pipelines de CI: ejecutar el reranker en CPU con la variante `_fp16_int8emb` para validar rankings en pruebas automatizadas sin GPU.
+- Búsqueda local en aplicaciones Android: integrar `Reranker` y `SearchTokenizer` en una app de notas para reordenar pasajes almacenados en el dispositivo sin conexión, con latencias de 3,0-3,6 ms por par de hasta 32 tokens en CPU de móvil.
+- Recuperación aumentada en el borde (RAG on-device): combinar hs-embed-1 para preseleccionar hasta 20 fragmentos y hs-rerank-1 para reordenarlos antes de pasarlos a un LLM local o remoto, reduciendo el ruido en el contexto.
+- Búsqueda documental offline en escritorio: usar el script `hs_search.py` sobre ficheros UTF-8 separados por líneas en blanco para consultar manuales o documentación interna en un Mac o Linux sin servicios externos.
+- Filtrado de resultados en un buscador interno multilingüe: dado que soporta ocho idiomas, puede reordenar candidatos en español, inglés, francés, alemán, portugués, japonés, coreano y chino con un único modelo.
+- Clasificación de pares pregunta-respuesta en evaluación de FAQ: puntuar pares de la base de conocimiento para detectar respuestas de baja relevancia antes de publicarlas.
+- Deduplicación y priorización de chunks en pipelines de ingestión: puntuar cada fragmento frente a una consulta representativa para ordenar o descartar secciones poco informativas.
+- Asistente de notas con búsqueda semántica: el ejemplo de la model card (consulta "When does the ferry leave?" con probabilidades 0,998706 para el pasaje correcto y 0,000058 para el irrelevante) ilustra la separación entre pasajes relevantes y ruido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible. La model card sí reporta métricas de latencia y fidelidad numérica:
-
-| Metrica | Valor |
-|---|---|
-| Latencia NPU (Galaxy S26, par de 128 tokens) | 3,3 ms |
-| Latencia GPU FP16 (Galaxy S26, par de 128 tokens) | 3,6 ms |
-| Latencia CPU (Galaxy S26, par de 128 tokens) | 7,1 ms |
-| Desviacion maxima vs. float32 (`_fp16_int8emb`, CPU y GPU FP32) | 0,016 en 8.002 pares |
-| Desviacion maxima vs. float32 (`_embeds_fp16`, Galaxy S26) | 0,008 en 1.002 pares |
+No se han publicado resultados de benchmarks en la información disponible. Solo se reportan mediciones de latencia de la conversión LiteRT: 2,5 ms por par de 24 tokens en CPU de Mac M4 Max (frente a 6,1 ms de los archivos anteriores) y 3,0-3,6 ms por par de hasta 32 tokens en CPU de Snapdragon Galaxy S26, frente a 7,1 ms y 12,6-15,2 ms de la variante antigua más pequeña según la prueba citada.
 
 ## Requisitos de hardware
 
-- Despliegue principal en teléfonos Android con runtime ai-edge-litert 2.3.0; requiere tokenizers 0.23.3 y numpy 2.5.4 para la prueba en escritorio.
-- En dispositivo: NPU (Snapdragon en Galaxy S26), GPU (FP16 o FP32 según variante) y CPU multihilo (4 hilos en el ejemplo).
-- En escritorio: ejecutable en CPU con ai-edge-litert; no se especifican requisitos de VRAM porque el modelo está orientado a TFLite y no a GPUs de servidor.
-- VRAM estimada para inferencia en GPU de escritorio: no disponible.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el runtime previsto es LiteRT.
-- Huella de almacenamiento: repo de 1,0 GB, con múltiples variantes de ventana y estrategia de entrada.
+- VRAM/RAM estimada para inferencia: el archivo principal ocupa 139,7 MB en disco; los pesos fp16 con embeddings int8 permiten ejecución en CPU sin GPU, con huella de memoria del orden de cientos de MB (no se publica cifra exacta).
+- GPU recomendadas: no disponibles; la model card indica explícitamente que las GPUs y NPUs de móvil deben usar los archivos anteriores, no el archivo principal `multi_fp16_int8emb`.
+- Cabe en hardware de consumo: sí, en CPU de portátiles (Mac M4 Max) y en CPU de móviles Android (Snapdragon Galaxy S26) con latencias de milisegundos.
+- Opciones de despliegue: LiteRT 2.5.0 (Python con `ai-edge-litert` y Android con `com.google.ai.edge.litert:litert:2.5.0`), script `hs_search.py` o clase `Reranker` en Kotlin. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2,5 ms por par de 24 tokens en CPU de Mac M4 Max (script Python, dos hilos); 3,0-3,6 ms por par de hasta 32 tokens en CPU de Galaxy S26 (clase Kotlin, cuatro hilos). No se reporta throughput agregado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de parámetros ni de benchmarks del modelo base en la información proporcionada, por lo que la comparación cuantitativa con alternativas como bge-reranker, Cohere Rerank o cross-encoders de Sentence Transformers no puede realizarse con rigor.
+| Modelo | Tipo | Contexto | Idiomas | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| litert-community/hs-rerank-1 | reranker cross-encoder LiteRT | 16-1024 tokens (ventanas) | 8 | MIT | Android, CPU LiteRT |
+| hindsight-ai/hs-rerank-1 | reranker original | no disponible | 8 | MIT | no disponible |
+| litert-community/hs-embed-1 | embedder bi-encoder LiteRT | no disponible | no disponible | no disponible | Android, CPU LiteRT |
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue en dispositivo |
-|---|---|---|---|---|
-| hs-rerank-1 (LiteRT) | no disponible | 128-1024 tokens | MIT | Sí (LiteRT, Android) |
-| Alternativas de reranking tipo cross-encoder | no disponible | no disponible | variable | generalmente no |
+No se dispone de datos de benchmarks ni de otros rerankers comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana fija por archivo: si el par supera la ventana, hay que usar una variante mayor o truncar; la model card advierte de ello con un error explícito.
-- Solo ranking: no genera texto, no soporta tool calling ni agentes; su uso está acotado a puntuar pares.
-- Sesgos del modelo base no documentados en la información disponible; al ser multilingüe, puede heredar sesgos de sus datos de entrenamiento.
-- Riesgo de alucinación no aplica en el sentido generativo, pero la calibración de probabilidades puede degradarse fuera del dominio de entrenamiento.
-- Licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base y de los datos de entrenamiento originales.
-- El rendimiento reportado se midió en hardware concreto (Galaxy S26, Pixel 11 Pro); en otros dispositivos la latencia y la fidelidad numérica pueden variar.
-- La model card indica que la velocidad "sigue optimizándose", por lo que las cifras pueden cambiar en futuras revisiones.
+- No se publican datos de entrenamiento, sesgos conocidos ni evaluaciones de calidad; el comportamiento en dominios específicos no está documentado.
+- La salida es un logit convertido a probabilidad; la calibración de esa probabilidad no está validada fuera de los ejemplos de la model card.
+- El contexto máximo real es de 1024 tokens por par (consulta + pasaje + 3 tokens especiales); pasajes más largos requieren truncado manual o fragmentación.
+- El archivo principal está optimizado para CPU; las GPUs y NPUs de móvil deben usar los archivos antiguos (la model card no detalla sus nombres dentro del README citado).
+- En Android, `SearchTokenizer` lee `tokenizer.json` desde almacenamiento privado (no desde `assets`) y tarda aproximadamente un segundo en un Pixel 11 Pro; conviene instanciarlo una sola vez.
+- Con Kotlin 2.2 es necesario añadir `-Xskip-metadata-version-check` en `freeCompilerArgs`; con Kotlin 2.3 o superior no hace falta.
+- El script Python usa dos hilos de CPU y el Reranker de Android cuatro; hay que reiniciar el proceso tras cambiar archivos de modelo.
+- Licencia MIT: permite uso comercial sin restricciones adicionales conocidas, pero mantiene la ausencia de garantías.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/hs-rerank-1
-- Modelo base: https://huggingface.co/hindsight-ai/hs-rerank-1
-- Modelo de embeddings complementario: https://huggingface.co/litert-community/hs-embed-1
-- App de ejemplo notes-rerank: https://github.com/john-rocky/LiteRT-Models/tree/main/notes-rerank
+- Modelo en Hugging Face: https://huggingface.co/litert-community/hs-rerank-1
+- Modelo base: https://huggingface.co/hindsight-ai/hs-rerank-1/tree/851aa68bc7bf7504ec6325d726093617d6056435
+- Embedder complementario: https://huggingface.co/litert-community/hs-embed-1
+- Tokenizador Android de referencia: https://github.com/john-rocky/LiteRT-Models/blob/main/notes-rerank/app/src/main/java/com/johnrocky/notesrerank/SearchTokenizer.kt

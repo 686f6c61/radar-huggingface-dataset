@@ -2,95 +2,111 @@
 
 ## Resumen
 
-Xylolabs/Qwen3.5-9B-MLX-3bit es una cuantizacion de 3 bits en formato MLX del modelo Qwen/Qwen3.5-9B, desarrollada por Xylolabs para su ejecucion en hardware de Apple Silicon mediante la libreria mlx-lm. El modelo base, de aproximadamente 9.000 millones de parametros, combina una arquitectura hibrida de Gated DeltaNet (atencion lineal) y atencion con puertas ("Gated Attention"), con torre de vision integrada y una ventana de contexto nativa de 262.144 tokens, extensible hasta 1.010.000.
+Xylolabs/Qwen3.5-9B-MLX-3bit es una cuantizacion de 3 bits en formato MLX de Qwen/Qwen3.5-9B, publicada por Xylolabs para ejecucion sobre Apple Silicon mediante `mlx-lm`. El modelo base es un transformer hibrido de 9.000 millones de parametros de Qwen, con arquitectura Gated DeltaNet combinada con atencion con compuertas y FFN, y una longitud de contexto nativa de 262.144 tokens.
 
-La relevancia de esta version reside en que comprime los pesos BF16 a una media inferior a 4,5 bits por peso (4,98 GB en disco), con un mapa de precision mixto que mantiene en 6 bits las embeddings y la cabeza LM, en BF16 las RMSNorm y aplica cuantizacion OBS/GPTQ en grupos de 64 a las proyecciones. Segun la tabla de precision publicada por el autor, la variante de 3 bits conserva un 88,67 % de acuerdo top-1 en WikiText-2 y un 87,72 % en el conjunto held-out respecto al modelo BF16.
+El objetivo de esta variante es reducir el peso en disco a unos 4,98 GB para inferencia en equipos con memoria unificada limitada, sacrificando fidelidad numerica respecto al modelo en BF16: el KL sobre WikiText-2 sube a 0,062546 y la coincidencia top-1 baja a 88,667 % (frente a 0,000573 KL y 99,05 % top-1 en la variante MLX de 8 bits). Se distribuye bajo licencia Apache 2.0.
 
-La ficha se basa unicamente en la informacion disponible del repositorio y de la model card del modelo base; los datos no publicados se marcan como "no disponible".
+La relevancia practica de esta publicacion es que permite ejecutar en local, en portatiles y equipos de sobremesa con Apple Silicon y poca memoria unificada, un modelo de la generacion Qwen3.5 con soporte de decodificacion especulativa MTP y contexto de cientos de miles de tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Gated DeltaNet (atencion lineal) + Gated Attention, con torre de vision; 32 capas con layout 8 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)) |
-| Parametros totales | 9B (modelo base; dimension oculta 4096, dimensión intermedia FFN 12288, embeddings 248.320 con padding) |
-| Parametros activos | no disponible (la documentacion menciona MoE disperso en Qwen3.5, pero no se detalla para la variante de 9B) |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 |
-| Tipos de cuantizacion | MLX 3-bit con asignacion de precision mixta: atencion y capas sensibles en 4/3 bits, proyecciones MLP en 3 bits, embeddings y LM head en 6 bits, RMSNorm en BF16; grupo de 64, OBS/GPTQ |
-| Idiomas soportados | 201 idiomas y dialectos (segun la model card del modelo base) |
+| Arquitectura | Transformer causal hibrido: Gated DeltaNet (atencion lineal) + Gated Attention + FFN, con MTP entrenado en varios pasos |
+| Parametros totales | 9B (modelo base Qwen/Qwen3.5-9B) |
+| Parametros activos | No disponible (el modelo base describe MoE disperso en su arquitectura hibrida, pero la model card no desglosa parametros activos) |
+| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 tokens |
+| Tipos de cuantizacion | 3 bits con cuantizacion afin de grupo de tamano 64 (OBS/GPTQ); mapa de precision mixta: 3-bit y 4-bit en atencion y capas sensibles, 6-bit en embeddings y LM head, RMSNorm en BF16 |
+| Idiomas soportados | 201 idiomas y dialectos segun la model card del modelo base; no se especifica lista detallada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (repo de 5,0 GB) |
+| Formato de pesos | Safetensors en formato MLX (tamano de repo 5,0 GB; pesos aproximadamente 4,98 GB) |
+
+Otros datos de configuracion del modelo base: dimension oculta 4096, 32 capas, layout `8 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN))`, embedding de 248.320 tokens, FFN con dimension intermedia 12.288, 32 cabezas lineales para V y 16 para QK en Gated DeltaNet (dimension 128), 16 cabezas Q y 4 KV en Gated Attention (dimension 256).
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-9B es un modelo de lenguaje causal con codificador de vision, entrenado en dos fases (preentrenamiento y postentrenamiento). Su bloque de 32 capas alterna tres sub-bloques de Gated DeltaNet con un sub-bloque de Gated Attention en cada uno de los ocho grupos; el Gated DeltaNet usa 32 cabezas lineales para V y 16 para QK con dimension de cabeza 128, mientras que la Gated Attention emplea 16 cabezas de Q y 4 de KV con dimension 256 y RoPE de dimension 64. La model card del modelo base menciona entrenamiento con MTP (prediccion de multiples tokens), lo que permite decodificacion especulativa, y fusion temprana de tokens multimodales para alcanzar paridad con Qwen3 en texto e igualar o superar a Qwen3-VL en tareas de vision y agentes.
+El modelo base Qwen3.5-9B combina bloques de Gated DeltaNet, un mecanismo de atencion lineal, con bloques de Gated Attention en una proporcion de 3 bloques DeltaNet por cada bloque Gated Attention dentro de cada uno de los 8 grupos del layout. El modelo es de tipo causal con codificador de vision (fusion temprana multimodal durante el preentrenamiento) y se ha entrenado con preentrenamiento multimodal mas postentrenamiento con aprendizaje por refuerzo escalado a entornos con millones de agentes. Incluye MTP (multi-token prediction) entrenado en varios pasos, lo que habilita decodificacion especulativa en servidores compatibles como `oMLX >= 0.8.6rc1`.
 
-Esta variante concreta no ha sido reentrenada: es una cuantizacion post-entrenamiento de Qwen3.5-9B (revision `c20223623576`) generada por Xylolabs con su pipeline de cuantizacion OBS/GPTQ, reconstruida el 2026-12-06. El mapa de precision reduce a 3 bits las proyecciones gate/up/down del MLP y a 4/3 bits la atencion y las capas sensibles de inicio y fin, elevando a 6 bits los token embeddings y la LM head para mitigar la degradacion en esos bloques. No se documentan los datos de entrenamiento del modelo base (numero de tokens, composicion, uso de RLHF/DPO), aunque la model card menciona escalado de RL sobre entornos de millones de agentes como parte de Qwen3.5.
+La cuantizacion de Xylolabs no es uniforme: aplica OBS/GPTQ con tamano de grupo 64 para decidir precision por capa. Las proyecciones MLP (`gate/up/down_proj`) quedan en 3 bits afines, la atencion y las capas tempranas y tardias sensibles usan una mezcla de 3 y 4 bits, los embeddings y el LM head se mantienen en 6 bits y los RMSNorm en BF16. La model card indica que los pesos de 3 bits se reconstruyeron con OBS/GPTQ el 6 de diciembre de 2026.
+
+Los datos concretos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no se detallan en la informacion disponible mas alla de la mencion general a preentrenamiento, postentrenamiento y RL escalado.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso, con etiquetas think para modo de pensamiento.
-- Capacidades de vision segun el modelo base (codificador de vision con fusion temprana).
-- Generacion de codigo y soporte de tool calling / function calling (heredado del modelo base, aunque no se detalla en la card de la cuantizacion).
-- Capacidades multilingues amplias (201 idiomas y dialectos).
-- Decodificacion especulativa MTP soportada en oMLX >= 0.8.6rc1 mediante la opcion `mtp_enabled = true`.
-- Integracion directa con mlx-lm para ejecucion en Apple Silicon.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`).
+- Razonamiento, matematicas y generacion de codigo, segun los benchmarks declarados para la familia Qwen3.5.
+- Comprension visual: el modelo base es multimodal con codificador de vision y fusion temprana, aunque esta variante cuantizada no documenta explicitamente el soporte de entradas de imagen en MLX.
+- Soporte de agentes y razonamiento multi-paso, con generalizacion obtenida mediante RL en entornos multiagente.
+- Cobertura multilingue amplia: 201 idiomas y dialectos declarados.
+- Etiquetas think para modos de razonamiento, heredadas de la familia Qwen3.5 (la model card mostrada no lo detalla).
+- Decodificacion especulativa mediante MTP, activable con `mtp_enabled = true` en `oMLX >= 0.8.6rc1`.
+- Contexto extremadamente largo: 262.144 tokens nativos y extension hasta 1.010.000 tokens.
 
 ## Casos de uso
 
-- Uso local en Mac con memoria unificada: con 4,98 GB de pesos, el modelo cabe en equipos Apple Silicon de 16 GB y permite generar texto sin depender de la nube.
-- Analisis de documentos largos: la ventana nativa de 262.144 tokens permite ingerir libros, actas o repositorios completos en una sola pasada.
-- Asistentes de codigo locales en portatiles: la cuantizacion 3-bit reduce el coste de memoria lo suficiente para integrarse en agentes de desarrollo que llaman a herramientas via MLX.
-- Prototipado de pipelines multimodales en equipos de escritorio: el codificador de vision del modelo base permite describir imagenes y extraer informacion de capturas o documentos escaneados sin servicio externo.
-- Traduccion y atencion multilingue en 201 idiomas: aplicable a chatbots regionales que requieren cobertura linguistica amplia.
-- Agentes de razonamiento con MTP: la prediccion multi-token acelera la generacion en flujos de agentes con muchas llamadas cortas.
-- Evaluacion academica reproducible: al estar cuantizado de forma determinista con OBS/GPTQ y documentarse las metricas KL, sirve para estudiar degradacion por cuantizacion en modelos hibridos.
+- Atencion al cliente automatizada: gestion de conversaciones multi-turno con historial muy extenso gracias a la ventana de 262.144 tokens nativos, sin necesidad de resumir el historial.
+- Asistente de codigo local en portatil Apple Silicon: ejecucion con `mlx_lm.generate` sobre pesos de 4,98 GB para autocompletado, explicacion de codigo y generacion de tests sin salir del equipo.
+- Analisis de documentos largos: procesamiento de contratos, informes o expedientes completos que caben en el contexto extendido hasta 1.010.000 tokens.
+- Agentes multi-paso en entornos de desarrollo: uso del modelo como planificador o ejecutor de subtareas con contexto persistente, aprovechando la formacion del modelo base en entornos de agentes.
+- Traduccion y asistentes multilingues: despliegue en entornos con usuarios de hasta 201 idiomas y dialectos, con requisitos de memoria muy bajos.
+- Prototipado de aplicaciones de IA en local sin GPU dedicada: iteracion de prompts y evaluacion cualitativa en Mac con memoria unificada limitada, dado el bajo peso del modelo.
+- Inferencia con baja latencia en servidores Apple: habilitacion de decodificacion especulativa MTP en oMLX para acelerar la generacion frente a la decodificacion autoregresiva estandar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica tabla cuantitativa de la model card es la fidelidad respecto al modelo BF16:
+La model card publica metricas de fidelidad de la cuantizacion frente al modelo Qwen3.5-9B en BF16 (evaluacion con `step=1024`), no resultados de tareas tipo MMLU o HumanEval para esta variante concreta.
 
-| Cuantizacion | Tamano (GB) | WikiText-2 KL | WikiText-2 top-1 (%) | Held-out KL | Held-out top-1 (%) | Answer check |
-|---|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 8-bit | 9,805 | 0,000573 | 99,05 | 0,000343 | 98,65 | 7/7 |
-| Xylolabs MLX 6-bit | 7,566 | 0,003068 | 97,27 | 0,002201 | 97,57 | 6/7 |
-| Xylolabs MLX 4-bit | 5,990 | 0,024386 | 92,22 | 0,027930 | 92,30 | 7/7 |
-| Xylolabs MLX 3-bit | 4,98 | 0,062546 | 88,667 | 0,082314 | 87,720 | 6/7 |
+| Variante | Tamano (GB) | WikiText-2 KL | WikiText-2 top-1 (%) | Held-out KL | Held-out top-1 (%) |
+|---|---:|---:|---:|---:|---:|
+| Xylolabs MLX 8-bit | 9,805 | 0,000573 | 99,05 | 0,000343 | 98,65 |
+| Xylolabs MLX 6-bit | 7,566 | 0,003068 | 97,27 | 0,002201 | 97,57 |
+| Xylolabs MLX 4-bit | 5,990 | 0,024386 | 92,22 | 0,027930 | 92,30 |
+| Xylolabs MLX 3-bit | 4,98 | 0,062546 | 88,667 | 0,082314 | 87,720 |
+
+La model card referencia graficas propias de KL y de coincidencia top-1 frente a tamano, y un archivo `BENCHMARKS.md` del repositorio. Los resultados de benchmarks de la familia Qwen3.5-9B en BF16 se muestran en la model card del modelo base, pero la informacion recuperada no incluye la tabla numerica completa. No se han publicado en la informacion disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) para esta variante cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: los pesos ocupan 4,98 GB; con la cache KV para 262.144 tokens la memoria adicional no esta documentada en la informacion disponible.
-- Hardware objetivo: Apple Silicon (serie M); la libreria MLX no se ejecuta en GPU NVIDIA o AMD.
-- GPU consumer: cabe en Mac con 16 GB de memoria unificada o superior; no aplica a RTX 4090, A100 o H100 porque MLX no soporta esas arquitecturas.
-- Despliegue: mlx-lm para CLI y API Python (`mlx_lm.generate`); oMLX >= 0.8.6rc1 para servidor local con decodificacion especulativa MTP.
-- Latencia y throughput: no disponible (no se publican cifras de tokens por segundo).
+- Memoria: los pesos ocupan aproximadamente 4,98 GB en disco; la model card indica que la variante de 3 bits esta pensada para uso por debajo de 4,5 bits por peso en entornos con memoria limitada. La VRAM o memoria unificada necesaria para inferencia es superior al peso de los pesos por la cache KV y los buffers de activacion; no se proporciona una cifra oficial.
+- GPU recomendadas: hardware Apple Silicon (M1/M2/M3/M4, especialmente configuraciones Pro/Max/Ultra) por el formato MLX; los pesos MLX no son compatibles con GPUs NVIDIA.
+- Encaje en hardware de consumo: si, el objetivo declarado es ejecutarlo en equipos Apple Silicon con memoria unificada limitada.
+- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`), oMLX version 0.8.6rc1 o superior con `mtp_enabled = true` para decodificacion especulativa MTP. Las referencias de la model card base a vLLM, SGLang o KTransformers aplican al modelo en formato Transformers, no a esta copia MLX.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Qwen3.5-9B-MLX-3bit | 9B | 262.144 (ext. 1.010.000) | MLX safetensors, 3-bit | Apache 2.0 | Hugging Face (1.095 descargas) |
-| Xylolabs MLX 4-bit (Qwen3.5-9B) | 9B | 262.144 | MLX, 4-bit, 5,99 GB | Apache 2.0 | Segun la tabla de la card |
-| Qwen/Qwen3.5-9B (BF16) | 9B | 262.144 | Transformers, BF16 | Apache 2.0 | Hugging Face |
-| Qwen3.5-9B en vLLM/SGLang | 9B | 262.144 | Formatos Transformers | Apache 2.0 | Requiere GPU NVIDIA u otras |
+| Modelo | Parametros | Contexto | Cuantizacion / tamano | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| Xylolabs/Qwen3.5-9B-MLX-3bit | 9B | 262.144 (ext. 1.010.000) | MLX 3-bit, 4,98 GB | Apache 2.0 | Hugging Face, MLX |
+| Xylolabs/Qwen3.5-9B-MLX-4bit | 9B | 262.144 (ext. 1.010.000) | MLX 4-bit, 5,990 GB | Apache 2.0 | Hugging Face, MLX |
+| Xylolabs/Qwen3.5-9B-MLX-6bit | 9B | 262.144 (ext. 1.010.000) | MLX 6-bit, 7,566 GB | Apache 2.0 | Hugging Face, MLX |
+| Xylolabs/Qwen3.5-9B-MLX-8bit | 9B | 262.144 (ext. 1.010.000) | MLX 8-bit, 9,805 GB | Apache 2.0 | Hugging Face, MLX |
+| Qwen/Qwen3.5-9B | 9B | 262.144 (ext. 1.010.000) | BF16 (Transformers) | Apache 2.0 | Hugging Face, Transformers, vLLM, SGLang |
 
-La variante 4-bit de la misma familia ofrece un acuerdo top-1 de 92,22 % frente al 88,667 % de la 3-bit, a cambio de 1 GB adicional en disco; elegir la 3-bit solo tiene sentido si la memoria es limitada, como indica el propio autor.
+Frente a la variante de 4 bits del mismo autor, la de 3 bits reduce el tamano un 16,8 % (de 5,990 a 4,98 GB) a cambio de empeorar la fidelidad top-1 en WikiText-2 de 92,22 % a 88,667 % y en held-out de 92,30 % a 87,720 %.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de 3 bits degrada la calidad: el acuerdo top-1 en WikiText-2 cae al 88,667 % (frente al 99,05 % en 8-bit), por lo que no es aconsejable para tareas con requisitos estrictos de precision.
-- El answer check baja a 6/7 frente a 7/7 en 8-bit y 4-bit, señal de fallos esporadicos en preguntas de control.
-- Los sesgos del modelo base no se documentan en la informacion disponible, pero persisten tras la cuantizacion.
-- Riesgo de alucinacion propio de un LLM de 9B; no se menciona alineacion adicional mas alla del modelo base.
-- Solo funciona en Apple Silicon: no es desplegable en infraestructura NVIDIA sin recurrir a la version original de Qwen.
-- La licencia Apache 2.0 del modelo base se hereda, pero no hay declaracion explicita del autor sobre soporte o garantias.
-- No se documenta la cantidad de datos de entrenamiento ni los idiomas cubiertos especificamente por esta cuantizacion.
+- Perdida de precision relevante: la cuantizacion a 3 bits degrada la coincidencia top-1 por debajo del 89 % frente al BF16; no se recomienda para tareas sensibles a exactitud numerica o de razonamiento fino.
+- La propia model card etiqueta esta variante como "for memory-limited use" y la situa por debajo de 4,5 bits por peso, es decir, como opcion de compromiso.
+- Compatibilidad restringida: los pesos estan en formato MLX y requieren Apple Silicon con `mlx-lm` u oMLX; no se pueden cargar directamente en vLLM, TGI, llama.cpp ni GPUs NVIDIA.
+- Riesgo de alucinacion: heredado del modelo base mas el introducido por la cuantizacion, sin evaluacion especifica de tasas de alucinacion publicada para esta variante.
+- Sesgos: la model card no documenta evaluaciones de sesgo ni de seguridad para esta cuantizacion.
+- Soporte de vision no verificado en la variante MLX: la model card base menciona codificador de vision, pero la card de esta cuantizacion no detalla como se cuantiza ni se ejecuta dicha parte.
+- El recuento de parametros de la ficha de Hugging Face figura como no verificado; los datos de tamano proceden de la model card.
+- Licencia Apache 2.0: permite uso comercial con atribucion y cumple las condiciones de redistribucion, pero conviene revisar los terminos del modelo base Qwen3.5-9B.
+- Los numeros de contexto extendido (hasta 1.010.000 tokens) son declaraciones del modelo base y no se han validado en esta cuantizacion de 3 bits.
+- Sin datos publicados de latencia, throughput ni consumo de memoria unificada en esta variante.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-3bit
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-3bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Variante MLX 8-bit: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-8bit
+- Variante MLX 6-bit: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-4bit
+- Guia Model Zoo: https://modelzoo.xylolabs.com/m/qwen3.5-9b-mlx-3bit/
+- Libreria ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio XylolabsInc/tensix-bfp-gptq (recursos de marca referenciados en la card): https://github.com/XylolabsInc/tensix-bfp-gptq
 - Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Chat de Qwen: https://chat.qwen.ai
-- Repositorio del pipeline de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Tabla de benchmarks del cuantizador: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-3bit/blob/main/BENCHMARKS.md
+- Qwen Chat: https://chat.qwen.ai

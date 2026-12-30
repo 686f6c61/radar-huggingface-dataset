@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored-GGUF",
   "created_at": "2026-12-19T05:06:08.000Z",
-  "updated_at": "2026-12-28T10:37:38.000Z",
+  "updated_at": "2026-12-29T17:07:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 9782,
+  "downloads_30d": 11169,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -45,7 +45,7 @@
     "gguf"
   ],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

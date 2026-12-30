@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "tarvico/sireiq",
+  "slug": "tarvico-sireiq",
+  "author": "tarvico",
+  "url": "https://huggingface.co/tarvico/sireiq",
+  "created_at": "2026-01-09T22:56:51.000Z",
+  "updated_at": "2026-12-30T05:47:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "mistral",
+    "text-generation",
+    "business",
+    "technology",
+    "assistant",
+    "conversational",
+    "AI",
+    "problem-solving",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 7,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 28966962016,
+  "storage_human": "29.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

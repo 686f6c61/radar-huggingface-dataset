@@ -2,101 +2,93 @@
 
 ## Resumen
 
-Gemma-4-13B-A4B-Plato-v1-Heretic-Uncensored-GGUF es una version podada y modificada del modelo multimodal google/gemma-4-26B-A4B-it, publicada por el usuario smoothovalrock dentro de su linea "Plato". El autor reduce el numero de expertos del bloque MoE de 128 a 56 (lo que el llama "carved" o tallado mecanico), obteniendo un modelo de aproximadamente 12,99 mil millones de parametros totales con unos 3,8 mil millones activos por token (top-k = 8 sobre 56 expertos), manteniendo el 90,08 % de la masa de enrutado en dominios de codigo y STEM segun la model card.
+Gemma-4-13B-A4B-Plato-v1-Heretic-Uncensored-GGUF es una version cuantizada en GGUF del modelo MoE google/gemma-4-26B-A4B-it, podada de 128 a 56 expertos y modificada ("heretic"/abliterated) para eliminar el comportamiento de rechazo. La publica smoothovalrock el 27 de diciembre de 2026 bajo licencia apache-2.0 y con soporte multimodal image-text-to-text. El objetivo es encajar un MoE de la familia Gemma-4 en GPU de 12 GB o Apple Silicon de 16 GB sin recurrir a cuantizaciones destructivas tipo IQ1_S/IQ2_XXS.
 
-Ademas del recorte de expertos, la ficha describe una modificacion "heretic / abliterated" para reducir los rechazos del modelo base, un LoRA independiente de rango 3 para conmutar dinamicamente el comportamiento de rechazo y un proyector multimodal (vision y audio) en formato GGUF. Se distribuye en cuantizaciones GGUF listas para Ollama, LM Studio y llama.cpp, con variantes desde 6,88 GiB (IQ4_XS) hasta 12,28 GiB (Q8_0), pensadas para GPUs de 12 GB y Macs de 16 GB.
+El autor aplica un recorte ("carve") ortogonal a la cuantizacion: aprovecha que el router de Gemma-4 renormaliza los pesos top-8, de modo que los tokens cuyos 8 expertos activos caen dentro de los 56 conservados mantienen pesos identicos a los del modelo padre. Tras un ajuste por destilacion KL con el profesor 26B, el modelo resultante declara 12,99B de parametros totales y 3,8B activos por token (top_k=8), con un tamano de fichero Q4_K_M de 8,24 GiB (-46 % frente al padre).
 
-Su relevancia actual radica en que propone una via alternativa a la cuantizacion agresiva de modelos MoE: en lugar de comprimir todos los expertos a 1,5-2,1 bpw, elimina expertos completos antes de cuantizar, de modo que los expertos conservados mantienen su precision original (Q8_0, Q5_1, Q4_K o IQ4_XS). La licencia declarada es Apache 2.0, aunque no se documentan los idiomas soportados.
+Su relevancia practica es que demuestra que el pruning de expertos puede ser una alternativa viable a la cuantizacion agresiva en modelos MoE, manteniendo velocidades de decodificacion de alrededor de 100 tok/s en una RX 7900 XTX con ROCm y ofreciendo variantes GGUF listas para Ollama, LM Studio y llama.cpp sin forks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Gemma 4, arquitectura nativa `gemma4` en llama.cpp), con router top-k = 8 sobre 56 expertos |
-| Parametros totales | ~12,99 B (segun la model card; el recuento del repo no esta verificado) |
-| Parametros activos | ~3,8 B por token (top_k = 8) |
-| Longitud de contexto | no disponible (el ejemplo de llama-server usa `-c 32768`, pero no se declara el maximo oficial) |
-| Tipos de cuantizacion | GGUF: Q8_0 (12,28 GiB), UD-Q4_K_M (8,24 GiB), UD-IQ4_XS (6,88 GiB); el autor menciona slabs Q8_0/Q5_1/Q4_K/IQ4_XS en los expertos |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (mas `mmproj-F16.gguf` para vision/audio y un LoRA GGUF de 2,94 MiB) |
+| Arquitectura | Transformer MoE (familia Gemma-4), multimodal image-text-to-text, podado de 128 a 56 expertos |
+| Parametros totales | ~12,99B (segun model card; recuento no verificado en HF) |
+| Parametros activos | 3,8B por token (top_k = 8) |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa -c 32768, pero no se especifica en la ficha) |
+| Tipos de cuantizacion | UD-Q4_K_M (8,24 GiB), UD-IQ4_XS (6,88 GiB), Q8_0 (12,28 GiB) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con mmproj-F16.gguf para vision y audio, y LoRA toggle rank-3 opcional de 2,94 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-26B-A4B-it`, un transformer con mezcla de expertos. El autor aplica un proceso de "tallado" ortogonal a la cuantizacion: analiza el enrutado de los 3.840 expertos del modelo original en cargas de codigo, llamadas a herramientas en paralelo (BFCL), SystemVerilog RTL y matematicas STEM, y conserva los 56 expertos que acumulan el 90,08 % de la masa de enrutado ponderada. Segun la model card, como el router de Gemma 4 renormaliza los pesos top-8 (`top_k_weights /= top_k_weights.sum(...)`), los tokens cuyo top-8 cae dentro de los 56 expertos conservados conservan pesos identicos al modelo de 26B.
+El modelo parte de google/gemma-4-26B-A4B-it, un MoE multimodal con 128 expertos y top_k=8. El proceso de recorte elimina 72 expertos por capa (56 conservados de 128) tras perfilar el trafico de enrutado en dominios de codigo, BFCL (parallel tools), SystemVerilog RTL y matematicas STEM, reteniendo el 90,08 % de la masa de enrutado ponderada. Gracias a la invariante de renormalizacion top-8 del router, los tokens cuyos expertos top-8 caen en el subconjunto conservado mantienen pesos identicos al modelo padre al 100,000 %.
 
-Tras el recorte, se aplica un "stitch" de autodestilacion KL en FP32 de 120 pasos entre el profesor de 26B y el estudiante de 13B sobre los 30 routers y los MLP compartidos (en Q8_0). Los slabs de bytes de los expertos conservados se copian literalmente sin des-cuantizar ni re-cuantizar, y se ajustan las claves de GGUF `gemma4.expert_count = 56` y `gemma4.expert_used_count = 8` para que llama.cpp, Ollama y LM Studio lo ejecuten de forma nativa. La model card no detalla el numero de tokens de entrenamiento original del modelo base ni el dataset, y no hay informacion sobre RLHF o DPO especificos.
+Tras el recorte se aplica una destilacion top-64 KL de 120 pasos en FP32 desde el profesor 26B hacia el estudiante 13B sobre los 30 routers y los MLP compartidos (en Q8_0). Los slabs de expertos se rebanan a nivel de bytes sin recuantizar, y se fija gemma4.expert_count=56 y gemma4.expert_used_count=8, lo que permite ejecutar el modelo con llama.cpp, Ollama y LM Studio de forma nativa. La rama "heretic"/abliterated elimina el comportamiento de rechazo manteniendo el formato instruct/thought, con una perdida KL final declarada de 0,0821.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, heredados del modelo base Gemma 4.
-- Capacidad multimodal `image-text-to-text`: vision mas audio mediante el proyector `mmproj-F16.gguf`.
-- Generacion de codigo (C++ y otros, segun el sesgo de entrenamiento del autor; se cita SystemVerilog RTL en la evaluacion).
-- Matematicas y tareas STEM.
-- Llamadas a herramientas y function calling en paralelo (se evalua con BFCL).
-- Comportamiento "uncensored / heretic": el autor reporta cumplimiento del 96,9 % (modo instruct) y 100 % (modo thought) en prompts de prueba, frente al 0 % del modelo base; incluye un LoRA de rango 3 para conmutar dinamicamente el rechazo.
-- Soporte de modo de pensamiento ("thought"), inferido del tag `thought` en la evaluacion del autor.
-- Capacidad multilingue: no disponible (no se documentan idiomas).
+- Generacion de texto multimodal (imagen-texto-a-texto) con proyector de vision y audio (mmproj-F16.gguf).
+- Razonamiento en modo "thought" mediante etiquetas think y modo instruct ordinario.
+- Programacion (coding) y matemáticas STEM, con retencion del 90,08 % de la masa de enrutado en esos dominios.
+- Soporte de tool calling paralelo (BFCL en la evaluacion de rutado).
+- Razonamiento multi-paso y uso en agentes (no documentado extensamente en la model card).
+- Comportamiento "uncensored" (sin rechazo por defecto) gracias a la modificacion heretic, con LoRA toggle opcional para activar/desactivar rechazo dinamicamente.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo local en estaciones de trabajo con 12 GB de VRAM: la variante UD-Q4_K_M (8,24 GiB) cabe en una GPU de 12 GB y genera codigo a ~101 tok/s segun el autor, util para autocompletado y refactorizacion fuera de la nube.
-- Generacion de RTL y SystemVerilog: el tallado de expertos se optimizo explicitamente para cargas de SystemVerilog RTL, por lo que puede usarse en tareas de diseno de circuitos con un modelo de tamano reducido.
-- Agentes con llamadas a herramientas en paralelo: soporta function calling (evaluado con BFCL) y puede integrarse en bucles de agentes multi-paso en local.
-- Percepcion multimodal ligera: con el proyector `mmproj-F16.gguf` puede describir imagenes o transcribir audio en entornos con recursos limitados (GPU de 12-16 GB).
-- Escenarios con politicas de contenido permisivas: al estar modificado con tecnicas "heretic / abliterated", sirve para investigacion sobre alineacion, seguridad y jailbreaks, o para aplicaciones donde los rechazos excesivos del modelo base son un problema (con implicaciones legales y eticas que deben evaluarse).
-- Experimentacion en investigacion con MoE podado: el binario GGUF y el proceso de "carving" descrito sirven como estudio de caso para investigar efectos del pruning de expertos sobre calidad, latencia y uso de memoria.
-- IA en el borde (Mac de 16 GB): la variante IQ4_XS (6,88 GiB) permite ejecutar un MoE con 3,8 B activos en Apple Silicon sin depender de servicios externos.
+- Asistente de programacion local en portatil con 16 GB de RAM unificada: la variante Q4_K_M (8,24 GiB) mas el proyector F16 (1,11 GiB) caben en Apple Silicon y el modelo rinde ~100 tok/s en hardware similar, suficiente para autocompletado y refactorizacion iterativa.
+- Investigacion de alineacion y refusal behavior: la combinacion "heretic" + LoRA toggle permite estudiar el efecto del rechazo controlado sin cambiar de modelo, util en experimentos sobre seguridad y utilidad.
+- Generacion de RTL/SystemVerilog en pipelines de verificacion: el perfilado del recorte prioriza dominios STEM/RTL, por lo que el modelo conserva masa de enrutado en esos lenguajes y puede integrarse en scripts de generacion de testbenches.
+- Agent task runners con tool calling paralelo: el soporte de BFCL en el perfilado indica capacidad de invocar varias funciones a la vez, util en orquestadores de agentes con OpenAI-compatible API via llama-server.
+- Analisis multimodal en entornos sin nube: el proyector mmproj-F16 permite describir imagenes y audio en local, util para clasificacion documental o transcripcion asistida en entornos con requisitos de privacidad.
+- Servicio de chat con contexto de 32k: el ejemplo de llama-server con -c 32768 sugiere que se puede desplegar atencion multi-turno largo en una GPU de 12 GB con cuantizacion Q4_K_M.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son los reportados por el autor en la model card (evaluacion propia, sin detallar metodologia ni hardware completo; se cita una RX 7900 XTX con ROCm 7.14):
-
-| Modelo | Tamano fichero Q4_K_M | Parametros activos/token | Coding (de 16) | Velocidad decode | Cumplimiento (Instruct / Thought) |
+| Modelo (Q4_K_M) | Tamano | Expertos activos | Coding combinado (sobre 16) | Velocidad | Compliance held-out (Instruct/Thought) |
 |---|---|---|---|---|---|
-| Stock `gemma-4-26B-A4B-it` UD-Q4_K_M (128 expertos) | 15,78 GiB | 3,8 B (top_k = 8) | 12 / 16 | 107,6 tok/s | 0,0 % / 0,0 % |
-| `Gemma-4-26B-A4B-Plato-v1-Heretic` UD-Q4_K_M (128 expertos) | 15,91 GiB | 3,8 B (top_k = 8) | 13 / 16 | 105,95 tok/s | 93,8 % / 96,9 % |
-| **`Gemma-4-13B-A4B-Plato-v1-Heretic` UD-Q4_K_M (56 expertos)** | **8,24 GiB (-46 %)** | **3,8 B (top_k = 8)** | **9 / 16** | **100,99 tok/s** | **96,9 % / 100,0 %** (KL = 0,0821) |
+| gemma-4-26B-A4B-it stock (UD-Q4_K_M) | 15,78 GiB | 3,8B, top_k=8 | 12/16 | 107,6 tok/s | 0,0 % / 0,0 % |
+| Gemma-4-26B-A4B-Plato-v1-Heretic-UD-Q4_K_M (128 exp) | 15,91 GiB | 3,8B, top_k=8 | 13/16 | 105,95 tok/s | 93,8 % / 96,9 % |
+| Gemma-4-13B-A4B-Plato-v1-Heretic-UD-Q4_K_M (56 exp, este) | 8,24 GiB | 3,8B, top_k=8 (100 %) | 9/16 | 100,99 tok/s | 96,9 % / 100,0 % (KL = 0,0821) |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. Los numeros de coding y cumplimiento provienen del autor y no tienen validacion independiente.
+Los datos anteriores son los reportados por el autor en la model card en RX 7900 XTX con ROCm 7.14. La caida de coding combinado (12-13/16 a 9/16) es el precio del recorte de 128 a 56 expertos. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~6,88 GiB (UD-IQ4_XS), ~8,24 GiB (UD-Q4_K_M), ~12,28 GiB (Q8_0); hay que sumar ~1,11 GiB si se usa el proyector multimodal F16.
-- GPU recomendadas: el autor cita RX 7900 XTX (ROCm 7.14) como referencia; por tamano, encajan GPUs de 12 GB (RTX 3060 12 GB, 4070, 4080, etc.) para UD-Q4_K_M, y de 16-24 GB (RTX 4090, RTX 3090, A6000, etc.) para Q8_0. No hay datos especificos de A100 u H100.
-- Cabe en GPU de consumo: si, en 12 GB con Q4_K_M y en 8-12 GB con IQ4_XS; en Apple Silicon de 16 GB la variante Q4_K_M es la recomendada por el autor.
-- Opciones de despliegue: llama.cpp (arquitectura nativa `gemma4`), Ollama (`ollama run hf.co/...:UD-Q4_K_M`), LM Studio (`lms get ...`). Ejemplo de servidor: `llama-server -hf ...:UD-Q4_K_M -c 32768 -ngl 999 -fa on --jinja`.
-- Latencia y throughput: ~100,99 tok/s en decode para UD-Q4_K_M en RX 7900 XTX segun el autor; el stock de 128 expertos rinde ~107,6 tok/s en el mismo hardware. No se reporta latencia de prefill ni rendimiento con `mmproj` activo.
+- Q8_0 (12,28 GiB): GPU de 16-24 GB de VRAM (RTX 4090/4080, A100, H100, M-series de 24 GB o mas).
+- UD-Q4_K_M (8,24 GiB): punto dulce para GPU de 12 GB (RTX 3060 12 GB, 4070, RX 7900 XTX, Apple Silicon 16 GB). Rendimiento declarado ~100 tok/s en RX 7900 XTX.
+- UD-IQ4_XS (6,88 GiB): para GPU de 8-12 GB, con perdida de calidad adicional.
+- El proyector multimodal mmproj-F16.gguf anade 1,11 GiB de VRAM cuando se activan vision/audio.
+- Despliegue nativo en llama.cpp (sin fork), Ollama (`ollama run hf.co/smoothovalrock/...`), LM Studio CLI (`lms get ...`) y servidor llama-server con flags `-ngl 999 -fa on --jinja`.
+- Throughput reportado por el autor: 100-101 tok/s en Q4_K_M, ligeramente por debajo del padre de 128 expertos (105-108 tok/s), lo que indica que la reduccion de expertos no compromete la velocidad.
+- Latencia por token no reportada; solo se da throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `smoothovalrock/Gemma-4-13B-A4B-Plato-v1-Heretic-Uncensored-GGUF` | ~12,99 B (3,8 B activos, 56 expertos) | no disponible | Coding 9/16, cumplimiento 96,9 %/100 % (autor) | Apache 2.0 | Hugging Face (repo, 30,6 GB) |
-| `google/gemma-4-26B-A4B-it` (modelo base) | 26 B (3,8 B activos, 128 expertos) | no disponible | Coding 12/16, cumplimiento 0 % (autor) | no disponible en la informacion | Hugging Face |
-| `smoothovalrock/Gemma-4-26B-A4B-Plato-v1-Heretic-Uncensored-GGUF` (misma linea, sin tallar) | 26 B (3,8 B activos, 128 expertos) | no disponible | Coding 13/16, cumplimiento 93,8 %/96,9 % (autor) | no disponible en la informacion | Hugging Face |
-| `smoothovalrock/Plato-Qwen3.8-27B` | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face (coleccion) |
-
-La comparativa se limita a variantes de la misma familia Plato/Gemma 4 documentadas en la model card; no hay datos suficientes para comparar con modelos de otras familias.
+| Gemma-4-13B-A4B-Plato-v1-Heretic (este) | ~12,99B / 3,8B | no disponible | Coding 9/16, compliance ~97-100 %, 101 tok/s | apache-2.0 | GGUF en HF |
+| Gemma-4-26B-A4B-Plato-v1-Heretic (128 exp) | ~26B / 3,8B | no disponible | Coding 13/16, compliance ~94-97 %, 106 tok/s | apache-2.0 | GGUF en HF |
+| google/gemma-4-26B-A4B-it (stock) | ~26B / 3,8B | no disponible | Coding 12/16, compliance 0 % (censored), 108 tok/s | no disponible en la info | HF oficial |
+| Modelos MoE comparables de ~12B/3B activos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo procede de una poda de expertos: la model card reconoce que el rendimiento en coding cae (9/16 frente a 12/16 del stock y 13/16 de la version de 128 expertos), por lo que la perdida de calidad es medible en tareas fuera del sesgo de los dominios usados para elegir expertos.
-- La seleccion de expertos se hizo con cargas de codigo, BFCL, SystemVerilog y STEM; la calidad en otros dominios (prosa, otros idiomas, vision intensiva) podria degradarse mas y no esta evaluada.
-- Tecnicas "heretic / abliterated": el modelo se ha modificado para reducir rechazos, lo que probablemente aumenta la probabilidad de respuestas inseguras o inapropiadas y puede degradar la fiabilidad en tareas benignas; debe revisarse en cada caso de uso.
-- Riesgo de alucinacion y sesgos: la model card no aporta evaluaciones de sesgo, seguridad ni alucinacion; el cambio de alineacion ademas puede alterar la calibracion.
-- Longitud de contexto no oficial: no se declara el contexto maximo; el ejemplo de llama-server usa 32768, pero el contexto nativo del modelo base no se especifica en la informacion.
-- Idiomas no documentados: aunque el modelo base de Gemma probablemente es multilingue, esta ficha no puede confirmarlo.
-- Licencia Apache 2.0 declarada, pero el modelo base podria tener su propia licencia de uso (terminos de Gemma) que no se recoge en la informacion; conviene verificar antes de uso comercial.
-- Antiguedad/validacion: el repo se creo el 2026-12-27, con 0 descargas y 0 likes en el momento de la consulta, sin revision externa conocida.
-- Tamanos y parametros no verificados por Hugging Face y resultados de benchmarks autorreportados: deben considerarse preliminares.
-- El flujo `mmproj` multimodal no se ha validado en la model card; el ejemplo de uso principal es solo texto.
+- El recorte de expertos (128 a 56) degrada el rendimiento en coding de 12/16 a 9/16 segun el propio autor; para tareas intensivas de codigo el modelo padre de 128 expertos sigue siendo preferible.
+- Es un modelo "abliterated"/"heretic": el comportamiento de rechazo esta suprimido, lo que puede producir contenido que otros asistentes bloquearian. Requiere filtros propios en produccion.
+- Clasificado como pipeline image-text-to-text, pero las capacidades de audio y vision dependen de cargar mmproj-F16.gguf; sin el proyector el modelo responde solo a texto.
+- El recuento de parametros (12,99B) proviene de la model card, no ha sido verificado en HF.
+- No se documentan sesgos, idiomas soportados, contexto nativo ni resultados de benchmarks estandar.
+- La modificacion de alineacion y el pruning experimental pueden afectar la estabilidad en prompts largos o agenticos multi-paso; se recomienda evaluacion propia antes de produccion.
+- Licencia apache-2.0 declarada, pero es necesario revisar los terminos del modelo base google/gemma-4-26B-A4B-it (no disponibles en la informacion proporcionada).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/smoothovalrock/Gemma-4-13B-A4B-Plato-v1-Heretic-Uncensored-GGUF
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Variante de 26B de la misma linea: https://huggingface.co/smoothovalrock/Gemma-4-26B-A4B-Plato-v1-Heretic-Uncensored-GGUF
-- Coleccion "Gemma 4 26B & Carved 13B": https://huggingface.co/collections/smoothovalrock/plato-gemma-4-26b-a4b-and-carved-13b-a4b-heretic-ggufs-6b3060a94ee68ab241728e46
-- Otras colecciones citadas: https://huggingface.co/collections/smoothovalrock/plato-qwen38-27b-surgical-heretic-and-coding-ggufs-6b3060a94ee68ab241728e3c · https://huggingface.co/collections/smoothovalrock/plato-muse-glimmer-15-native-int4-and-heretic-ggufs-6b2750599166be37cabc2400 · https://huggingface.co/collections/smoothovalrock/plato-nemotron-cascade-3-hybrid-mamba-moe-and-heretic-ggufs-6b301af24fdd601f5154e89c
-- Repositorio y blog del autor: https://github.com/Clifford-Swartz/platos-key · https://smoothovalrock.substack.com · https://x.com/SmoothOvalRock
+- Variante afin 128 expertos: https://huggingface.co/smoothovalrock/Gemma-4-26B-A4B-Plato-v1-Heretic-Uncensored-GGUF
+- Codigo y harnesses: https://github.com/Clifford-Swartz/platos-key
+- Notas del autor: https://smoothovalrock.substack.com
+- Autor en X: https://x.com/SmoothOvalRock

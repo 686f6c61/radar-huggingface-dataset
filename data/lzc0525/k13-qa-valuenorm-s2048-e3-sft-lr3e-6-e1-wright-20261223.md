@@ -2,109 +2,137 @@
 
 ## Resumen
 
-K13-QA-ValueNorm-S2048-E3-SFT-LR3e-6-E1-Wright-20261223 es un punto de control experimental de respuesta a preguntas (QA) multi-salto construido sobre el modelo base Qwen/Qwen3-1.7B. Lo publica el usuario lzc0525 en Hugging Face como parte de una campaña de investigación interna denominada LWM (Linear Attention / memoria lineal con grafos) cuyo objetivo es comparar variantes de entrenamiento —SFT, LoRA, atención lineal y módulos LWM de 512 y 2048 slots— sobre conjuntos de preguntas complejas que requieren razonamiento sobre varios documentos.
+K13-QA-ValueNorm-S2048-E3-SFT-LR3e-6-E1-Wright-20261223 es un punto de control derivado de Qwen/Qwen3-1.7B publicado por el usuario lzc0525 el 23 de diciembre de 2026. Forma parte de una familia de siete variantes (Base, LoRA, LA, SFT, SFT+LA, LWM y SFT+LWM) con las que el autor compara el efecto de distintos esquemas de ajuste —supervisado (SFT), LoRA, atención lineal (LA) y un mecanismo propio denominado LWM— sobre tareas de respuesta a preguntas en inglés.
 
-El problema que aborda es el de la respuesta a preguntas de múltiples saltos (HotpotQA, MuSiQue, 2WikiMultiHopQA), donde el modelo debe recuperar y encadenar evidencia dispersa en distintos pasajes. El autor evalúa cómo distintas técnicas de adaptación sobre un backbone congelado de 1,7 mil millones de parámetros afectan al rendimiento en dichos benchmarks, publicando predicciones, puntuaciones EM/F1 y configuración de entrenamiento de forma reproducible.
+El modelo de esta ficha corresponde a la variante SFT+LWM según la nomenclatura del identificador: un checkpoint completo tras una época de SFT sobre ejemplos de cadena de pensamiento de HotpotQA a una tasa de aprendizaje de 3e-6, con el módulo LWM añadido usando tasas de aprendizaje de 1e-4 para todos los módulos. Está etiquetado con el pipeline question-answering y soporta dos modos de evaluación: con párrafos (HotpotQA, MuSiQue, 2WikiMultiHopQA) y sin contexto (NQ, TriviaQA, PopQA, SimpleQA).
 
-Su relevancia es fundamentalmente metodológica: no se trata de un modelo destinado a producción, sino de un repositorio de archivo con múltiples checkpoints, manifiestos y resultados comparativos. El repositorio ocupa 141,7 GB, contiene el modelo original fijado, checkpoints de SFT y LoRA, y la campaña que da nombre al repositorio (2048 slots, tres épocas, Wright). La licencia no está especificada en la información disponible.
+Es relevante como experimento reproducible de ingeniería comparativa: ofrece tablas de exact match y F1 de tokens frente a los otros seis modelos de la familia, lo que permite aislar la contribución de cada componente sobre el mismo backbone. Es un modelo de 1.700 millones de parámetros con licencia no declarada y cero descargas en el momento de la consulta, por lo que debe tratarse como material de investigación más que como artefacto listo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con adaptaciones lineales: módulo LWM de atención lineal con grafos (512 o 2048 slots, 16 relaciones, query width 128, dos saltos de grafo, capas de inyección 8/16/24) o atención lineal clásica; backbone base Qwen3-1.7B |
-| Parametros totales | 1.700 millones (base Qwen3-1.7B); parámetros adicionales de LWM/LA no disponibles |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens (límite actual de los prompts guardados); 16.384 tokens en la evaluación histórica |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (exportación Transformers); checkpoints en .pt para campañas |
+| Arquitectura | Transformer derivado de Qwen3-1.7B con módulo LWM (linear attention) añadido; denominada «lwm» y «linear-attention» en las etiquetas |
+| Parametros totales | no disponible (el modelo base Qwen3-1.7B tiene 1.700 millones; no se declara el incremento por el módulo LWM) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el identificador menciona S2048, que sugiere ventana de 2.048 tokens, pero no se confirma en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (etiqueta «language: en») |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (etiqueta del repositorio); el checkpoint de esta variante se carga con `final.pt` y `config.json` |
+| Tamaño del repositorio | 160,5 GB |
+| Modelo base | Qwen/Qwen3-1.7B |
+| Etiquetas | question-answering, lwm, linear-attention, sft, lora, region:us |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-1.7B como backbone congelado. Sobre él se aplican distintas estrategias de adaptación entrenadas con datos de razonamiento en cadena (HotpotQA CoT): SFT con tasa de aprendizaje 3e-6, LoRA (1.412 actualizaciones, aproximadamente una pass sobre 90.388 documentos, batch global de 64, semilla 7310), atención lineal en capas 4/8/12/16/20/24, y el módulo LWM con width 2048, 512 slots, 16 relaciones, query width 128, dos saltos de grafo, capas de inyección 8/16/24, lookback de 64, Graph en factor-softmax, RMSNorm en Q/K del grafo, temperatura 0,5 y Read normalizado por residuos. La puerta de escritura y el futuro teacher están desactivados.
+Sobre el backbone Qwen3-1.7B se aplica primero un ajuste supervisado (SFT) durante una época con ejemplos de cadena de pensamiento de HotpotQA a una tasa de aprendizaje de 3e-6, y después se incorpora el componente LWM con tasas de aprendizaje de 1e-4 para todos los módulos. Las instrucciones de carga indican que se debe cargar `final.pt` junto a `config.json` con la variante SFT congelada; la variante LWM pura emplea el mismo procedimiento con el modelo Base congelado y una tasa de lectura de 3e-4. La familia incluye además una variante LA que aplica atención lineal sobre el modelo Base congelado en las capas 4, 8, 12, 16, 20 y 24, y una variante LoRA fusionada cuyo adaptador se guardó en el paso 1.412.
 
-Los métodos basados en SFT tienen una etapa adicional de entrenamiento del backbone de una época. Las ejecuciones LWM y SFT+LA actuales realizan 4.237 actualizaciones. Para la evaluación se usa una generación codiciosa con modo de razonamiento desactivado y un tope de 512 tokens, y además se comparan resultados entre motores de inferencia para verificar consistencia numérica (diferencias de probabilidad logarítmica menores de 0,002 en prefijo común y estado de prefill/decode con error absoluto menor de 4e-6).
+El entrenamiento y la evaluación se concentran en respuesta a preguntas. Las seis variantes adaptadas se entrenaron con ejemplos de cadena de pensamiento de HotpotQA y la tasa de aprendizaje del SFT + LWM se seleccionó ponderando la media de F1 sobre los conjuntos de desarrollo de HotpotQA (7.405 ejemplos), MuSiQue-Ans (2.417) y 2WikiMultiHopQA (12.576). En el modo sin contexto, cada modelo recibe la pregunta más una instrucción compartida para explicar su razonamiento y dar una respuesta final corta. No se especifica el número de tokens de entrenamiento totales ni la composición completa del dataset, y no se documenta el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-salto sobre evidence dispersa.
-- Respuesta a preguntas extractivas y de razonamiento sobre conjuntos como HotpotQA, MuSiQue y 2WikiMultiHopQA.
-- Modo de razonamiento (razonamiento y respuesta final en el prompt), con el pensamiento desactivado por defecto en la evaluación codiciosa.
-- Soporte de adaptación mediante LoRA, SFT y módulos de atención lineal con grafos.
-- Soporte multilingüe limitado al inglés.
-- Generación reproducible con evaluación comparativa de motores y verificación de integridad de predicciones.
-- Capacidades de tool calling, agentes y visión: no disponibles en la información proporcionada.
+- Respuesta a preguntas extractiva y generativa: exact match y F1 de tokens como métricas principales en HotpotQA, MuSiQue-Ans y 2WikiMultiHopQA.
+- Respuesta a preguntas sin contexto (closed-book) sobre NQ, TriviaQA, PopQA y SimpleQA.
+- Razonamiento en varios saltos dentro de un mismo ejemplo, ya que el ajuste SFT se realizó con cadenas de pensamiento de HotpotQA.
+- Producción de explicación del razonamiento más respuesta final corta bajo una instrucción compartida.
+- Capacidad multilingüe: no documentada; la model card declara únicamente inglés.
+- Tool calling, function calling y modo agente: no disponibles en la información proporcionada.
+- Visión, audio y decodificación especulativa: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación comparativa de técnicas de adaptación: el repositorio permite reproducir y comparar SFT, LoRA, atención lineal y LWM sobre el mismo backbone y los mismos conjuntos de evaluación, útil para tesis o artículos sobre eficiencia de adaptación.
-- Evaluación de QA multi-salto en entornos académicos: se puede usar el checkpoint SFT (LR 3e-6, una época) como línea base de referencia sobre HotpotQA, MuSiQue y 2WikiMultiHopQA con métricas EM y F1 públicas.
-- Reproducción de experimentos de atención lineal en modelos pequeños: el módulo LWM de 512 slots y los checkpoints de LA permiten estudiar el comportamiento de la atención lineal con grafos frente a la atención estándar en ventanas de 8.192 tokens.
-- Análisis de estabilidad de inferencia entre motores: los ficheros de verificación permiten estudiar discrepancias mínimas de selección de tokens entre implementaciones BF16, relevante para pipelines de evaluación reproducibles.
-- Estudio de arquitecturas híbridas con memoria lineal: la inclusión de capas de inyección 8/16/24 y los parámetros de grafo permiten analizar cómo la memoria lineal afecta a tareas de razonamiento de múltiples saltos.
-- Docencia y formación en ajuste fino eficiente: el repositorio documenta configuraciones de LoRA, tasa de aprendizaje, épocas y semilla, útil para ilustrar el impacto del ajuste ligero en modelos de 1,7B.
+- Evaluación comparativa de técnicas de ajuste: el repositorio ofrece las mismas métricas para siete configuraciones sobre el mismo backbone, lo que permite medir el impacto aislado de SFT, LoRA, atención lineal y LWM sin confundir variables. Es adecuado para experimentos de ablación reproducibles.
+- Respuesta a preguntas multi-salto sobre documentos: con Musa-Ans, HotpotQA y 2WikiMultiHopQA alcanza F1 de 49,22, 76,29 y 66,31 respectivamente, suficiente para prototipos de búsqueda aumentada con párrafos previos al modelo.
+- Estudio de cadenas de pensamiento en modelos pequeños: al entrenarse con ejemplos de razonamiento de HotpotQA, sirve para analizar cuánto puede ganar un modelo de 1.700 millones con datos de razonamiento explícito frente a LoRA directo.
+- Investigación sobre atención lineal en ventanas cortas: la variante LA atiende las capas 4, 8, 12, 16, 20 y 24 del backbone congelado, de modo que el reprodutor puede estudiar el compromiso entre coste de atención y exactitud en tareas de QA.
+- Punto de partida para fine-tuning adicional: al ser un checkpoint completo con safetensors y licencia no declarada, puede usarse como base experimental, siempre que se aclare el régimen legal antes de cualquier uso comercial.
+- Validación de metodologías de evaluación: las tablas incluyen casos seleccionados de los 5.000 ejemplos y advierten de sesgos de selección, por lo que resultan útiles para estudiar cómo el muestreo de casos altera la conclusión entre modelos.
 
 ## Benchmarks y rendimiento
 
-Resultados oficiales de desarrollo (%) disponibles en la model card:
+Resultados del modelo SFT + LWM (exact match / F1 de tokens, en porcentaje) comparados con las otras variantes de la misma familia. La negrita indica el mejor resultado y el subrayado el segundo mejor, según la model card.
 
-| Modelo | HotpotQA EM | HotpotQA F1 | MuSiQue EM | MuSiQue F1 | 2Wiki EM | 2Wiki F1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Base (evaluación histórica) | 15,40851 | 36,17700 | 6,61978 | 18,88614 | 14,91730 | 35,72774 |
-| Linear Attention, 1 época | 57,04254 | 70,92379 | 29,87174 | 39,78962 | 51,98791 | 60,70589 |
-| SFT, LR 3e-6, 1 época | 61,93113 | 75,92159 | 38,18784 | 48,64033 | 55,13677 | 64,55992 |
+Respuesta a preguntas con párrafos:
 
-Resultados por época de la campaña actual (%)
+| Modelo | HotpotQA | MuSiQue | 2WikiMultiHopQA |
+|---|---:|---:|---:|
+| Base | 15,41 / 36,18 | 6,62 / 18,89 | 14,92 / 35,73 |
+| LoRA | 61,04 / 74,94 | 37,53 / 46,96 | 51,26 / 60,58 |
+| LA | 57,04 / 70,92 | 29,87 / 39,79 | 51,99 / 60,71 |
+| SFT | 62,08 / 75,86 | 38,64 / 48,76 | 55,03 / 64,50 |
+| SFT + LA | 61,92 / 75,79 | 38,27 / 48,72 | 55,61 / 65,00 |
+| LWM | 62,00 / 75,89 | 36,41 / 46,48 | 57,17 / 66,40 |
+| SFT + LWM | 62,50 / 76,29 | 39,18 / 49,22 | 56,89 / 66,31 |
 
-| Método | Época | HotpotQA EM | HotpotQA F1 | MuSiQue EM | MuSiQue F1 | 2Wiki EM | 2Wiki F1 | HotpotQA NTP |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| LoRA | 1 | 61,0398 | 74,9435 | 37,5259 | 46,9648 | 51,2564 | 60,5825 | 4,483745 |
-| LoRA | 3 | 63,2681 | 77,0591 | 38,4361 | 48,5929 | 57,5143 | 66,7477 | 4,718581 |
-| LWM (512 slots) | 1 | 56,2593 | 70,1253 | 27,0997 | 36,1940 | 49,6899 | 59,2501 | 4,402775 |
-| LWM (512 slots) | 2 | 60,0675 | 73,6501 | 32,7679 | 42,2615 | 55,5741 | 65,2330 | 4,177842 |
-| LWM (512 slots) | 3 | 60,3511 | 74,3043 | 32,8093 | 42,2274 | 56,5283 | 65,9869 | 4,220559 |
-| SFT (LR 3e-6) + LWM (512 slots) | 1 | 58,4470 | 72,7967 | 31,0302 | 39,7932 | 49,8251 | 59,5781 | 4,682761 |
-| SFT (LR 3e-6) + LWM (512 slots) | 2 | 60,9048 | 74,9927 | 33,8436 | 43,9556 | 56,3136 | 65,8288 | 4,547421 |
-| SFT (LR 3e-6) + LWM (512 slots) | 3 | 61,5800 | 75,4677 | 33,8850 | 43,5253 | 57,1724 | 66,6159 | 4,506661 |
-| SFT (LR 3e-6) + LA | 1 | 61,5935 | 75,4679 | 36,9880 | 47,0341 | 55,3912 | 64,6674 | 4,272826 |
-| SFT (LR 3e-6) + LA | 2 | 62,5523 | 76,4574 | 38,7671 | 49,2379 | 55,9717 | 65,3683 | 4,069035 |
-| SFT (LR 3e-6) + LA | 3 | 61,9176 | 75,7941 | 38,2706 | 48,7221 | 55,6059 | 65,0001 | 4,346183 |
+Respuesta a preguntas sin contexto (closed-book):
 
-Los resultados del run Wright (2048 slots, puerta activa, tres épocas) no se han publicado en la información disponible. El repositorio 2Wiki omite el fichero de alias de respuestas de los autores.
+| Modelo | NQ | TriviaQA | PopQA | SimpleQA |
+|---|---:|---:|---:|---:|
+| Base | 1,52 / 8,91 | 12,87 / 24,00 | 1,48 / 8,76 | 0,99 / 5,88 |
+| LoRA | 10,64 / 17,38 | 24,26 / 31,50 | 11,77 / 15,51 | 1,53 / 6,57 |
+| LA | 4,52 / 8,52 | 13,46 / 20,51 | 7,35 / 10,47 | 0,90 / 4,97 |
+| SFT | 10,61 / 17,46 | 25,24 / 32,17 | 12,34 / 16,14 | 1,48 / 6,55 |
+| SFT + LA | 9,92 / 16,40 | 24,26 / 31,28 | 11,68 / 15,51 | 1,50 / 6,49 |
+| LWM | 7,98 / 13,45 | 20,83 / 27,71 | 9,93 / 13,82 | 1,36 / 6,34 |
+| SFT + LWM | 10,36 / 16,96 | 25,13 / 31,70 | 11,62 / 15,33 | 1,57 / 6,62 |
+
+La model card advierte de dos salvedades metodológicas: los resultados de 2WikiMultiHopQA usan las cadenas de referencia disponibles porque el fichero de alias no estaba accesible, y SimpleQA emplea las mismas métricas de cadena que el resto de benchmarks, por lo que no es directamente comparable con la precisión oficial basada en juez.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita en la model card. Para el backbone Qwen3-1.7B en bfloat16 caben aproximadamente 3,4 GB de pesos más la caché KV para contexto de 8.192 tokens (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible en la información proporcionada. El backbone de 1,7B es compatible con GPU de consumo tipo RTX 4090 o RTX 3090.
-- Compatibilidad con GPU de consumo: sí, para el backbone de 1,7B; los módulos LWM/LA adicionales y el repositorio completo de 141,7 GB requieren almacenamiento significativo.
-- Opciones de despliegue: exportación Transformers y safetensors mencionados; vLLM, llama.cpp, Ollama y TGI no están documentados en la información disponible.
+- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 3,4 GB de pesos para un modelo de 1.700 millones de parámetros, más memoria para el contexto y la caché KV; el autor no publica mediciones.
+- Cuantización: no se documentan formatos GGUF, AWQ ni GPTQ en el repositorio, de modo que no es posible confirmar una ruta de cuantización oficial.
+- GPU recomendadas: no indicadas. Por tamaño, el modelo cabe en tarjetas de consumo con 8-16 GB (por ejemplo RTX 4070 o RTX 4090) en fp16, aunque no se ofrece validación empírica.
+- Opciones de despliegue: la card solo documenta la carga manual de `final.pt` con `config.json` y el módulo correspondiente congelado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos convertidos a GGUF limita el uso directo de llama.cpp y Ollama.
 - Latencia y throughput: no disponibles.
+- Tamaño del repositorio: 160,5 GB, lo que exige espacio en disco considerable aunque el modelo sea de 1.700 millones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| K13-QA (este modelo) | 1,7B (base) + adaptadores | 8.192 tokens (16.384 en evaluación histórica) | No disponible | Hugging Face, repo público 141,7 GB |
-| Qwen/Qwen3-1.7B (base) | 1,7B | Según modelo base | Según modelo base | Hugging Face |
-| Modelos de QA multi-salto de mayor tamaño (p. ej. familias Qwen2.5/Gemma de 7B) | 7B+ | Variable | Variable | Hugging Face |
+| Modelo | Parametros | Contexto | Mejor F1 en HotpotQA | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| SFT + LWM (este) | 1.700 M aproximados | no disponible | 76,29 | no disponible | 0 descargas, 1 like |
+| LWM | 1.700 M aproximados | no disponible | 75,89 | no disponible | mismo repositorio familiar |
+| SFT | 1.700 M aproximados | no disponible | 75,86 | no disponible | mismo repositorio familiar |
+| LoRA | 1.700 M aproximados | no disponible | 74,94 | no disponible | mismo repositorio familiar |
+| Base (Qwen3-1.7B) | 1.700 M | no disponible | 36,18 | no disponible en esta card | modelo base público |
 
-No se dispone de una comparación con benchmarks publicados de estos modelos alternativos en el mismo formato EM/F1 sobre HotpotQA, MuSiQue y 2WikiMultiHopQA en la información proporcionada.
+La model card únicamente compara las siete variantes entre sí; no se han publicado comparaciones frente a otros modelos de 1.700 millones ajenos a esta familia, por lo que no hay datos de referencia externos.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no hay declaración de licencia en el repositorio, por lo que el uso comercial no está autorizado explícitamente.
-- Modelo experimental de investigación: el repositorio es un archivo de campaña con múltiples checkpoints, no un modelo listo para producción.
-- Idioma limitado al inglés; no se documenta soporte multilingüe.
-- Contexto actual de 8.192 tokens para los prompts guardados (16.384 en evaluación histórica); riesgo de recorte en entradas más largas.
-- Riesgo de alucinación inherente a modelos de 1,7B en tareas de razonamiento multi-salto; el empaquetado de respuestas se apoya en heurística de evaluación (EM/F1).
-- Ausencia de resultados publicados del run Wright (2048 slots, puerta activa) en la información disponible.
-- Verificación entre motores detectó empates BF16 en un prompt de QA con prefijo compartido de 27 tokens; las discrepancias son mínimas (log-probs dentro de 0,002, estado de prefill/decode dentro de 4e-6), pero pueden afectar a la reproducibilidad exacta.
-- El repositorio de 2Wiki omite el fichero de alias de respuestas, lo que puede infravalorar EM/F1 en ese conjunto.
-- Sin datos de cuantización, latencia ni throughput; el repositorio de 141,7 GB exige capacidad de almacenamiento considerable.
+- Licencia no declarada: sin una licencia explícita, el uso comercial, redistribución y modificación del checkpoint queda en un vacío legal que debe aclararse antes de cualquier despliegue.
+- Los datos de evaluación son exclusivamente en inglés y la card no documenta capacidades multilingües.
+- Riesgo de alucinación: en modo sin contexto, los resultados de NQ (10,36 EM), PopQA (11,62 EM) y SimpleQA (1,57 EM) son muy bajos, de modo que el modelo responde con confianza a preguntas de conocimiento cerrado que no puede sostener.
+- Sesgo de selección en los casos de estudio de 5.000 ejemplos: los casos de TriviaQA y PopQA incluyen todos los IDs donde SFT + LWM acertó y SFT falló, y el resto son muestras aleatorias, por lo que favorecen a SFT + LWM; en los conjuntos completos SFT obtiene puntuaciones superiores en ambas métricas y ambos conjuntos.
+- El fichero de alias de 2WikiMultiHopQA no estaba disponible, por lo que las puntuaciones en ese benchmark se calcularon contra las cadenas de referencia disponibles y no son directamente comparables con la práctica habitual.
+- Los resultados de SimpleQA no son comparables con la precisión oficial basada en juez, al usar las mismas métricas de cadena que el resto de benchmarks.
+- El número de parámetros totales del checkpoint con el módulo LWM añadido no está declarado, y tampoco se declara la longitud de contexto efectiva; el sufijo «S2048» del identificador es indicativo pero no está confirmado.
+- El repositorio ocupa 160,5 GB para un modelo de 1.700 millones, un tamaño anómalo que sugiere la inclusión de múltiples checkpoints y evaluaciones auxiliares; conviene revisar los ficheros antes de descargar.
+- No se documenta ningún procedimiento de alineación (RLHF, DPO) ni evaluación de seguridad, por lo que no hay garantías sobre el comportamiento en dominios sensibles.
+- Cero descargas y un único like en el momento de la consulta: es un artefacto de investigación sin validación de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lzc0525/K13-QA-ValueNorm-S2048-E3-SFT-LR3e-6-E1-Wright-20261223
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Modelo en Hugging Face: https://huggingface.co/lzc0525/K13-QA-ValueNorm-S2048-E3-SFT-LR3e-6-E1-Wright-20261223
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Repositorio de baselines: https://huggingface.co/lzc0525/LWM-QA-Baselines
+- Casos de estudio (5.000 ejemplos): https://huggingface.co/lzc0525/LWM-QA-Baselines/blob/main/evaluation/cases_5k/README.md
+- Puntuaciones completas en CSV: https://huggingface.co/lzc0525/LWM-QA-Baselines/resolve/main/evaluation/scores.csv
+- Respuestas alineadas: https://huggingface.co/lzc0525/LWM-QA-Baselines/blob/main/evaluation/README.md
+- Manifiesto: https://huggingface.co/lzc0525/LWM-QA-Baselines/blob/main/evaluation/manifest.json
+- Resultados de HotpotQA: https://huggingface.co/lzc0525/LWM-QA-Baselines/blob/main/evaluation/hotpotqa/README.md
+- Resultados de MuSiQue: https://huggingface.co/lzc0525/LWM-QA-Baselines/blob/main/evaluation/musique/README.md
+- Resultados de 2WikiMultiHopQA: https://huggingface.co/lzc0525/LWM-QA-Baselines/blob/main/evaluation/2wikimultihopqa/README.md
+- Resultados de NQ: https://huggingface.co/lzc0525/LWM-QA-Baselines/blob/main/evaluation/nq/README.md
+- Resultados de TriviaQA: https://huggingface.co/lzc0525/LWM-QA-Baselines/blob/main/evaluation/triviaqa/README.md
+- Resultados de PopQA: https://huggingface.co/lzc0525/LWM-QA-Baselines/blob/main/evaluation/popqa/README.md
+- Resultados de SimpleQA: https://huggingface.co/lzc0525/LWM-QA-Baselines/blob/main/evaluation/simpleqa/README.md
+- Pesos de la variante Base: https://huggingface.co/lzc0525/LWM-QA-Baselines/tree/main/baseline/base/model
+- Pesos de la variante LoRA: https://huggingface.co/lzc0525/LWM-QA-Baselines/tree/main/baseline/lora/model
+- Pesos de la variante LA: https://huggingface.co/lzc0525/LWM-QA-Baselines/tree/main/baseline/la/model
+- Pesos de la variante SFT: https://huggingface.co/lzc0525/LWM-QA-Baselines/tree/main/baseline/sft/model
+- Pesos de la variante SFT + LA: https://huggingface.co/lzc0525/LWM-QA-Baselines/tree/main/lwm_old/campaign_history/qa-s512-e3-runpod-20261225/train/sft_la
+- Pesos de la variante LWM: https://huggingface.co/lzc0525/LWM-QA-Baselines/tree/main/lwm_delta/lwm/model
+- Pesos de la variante SFT + LWM: https://huggingface.co/lzc0525/LWM-QA-Baselines/tree/main/lwm_delta/lwm_sft/model

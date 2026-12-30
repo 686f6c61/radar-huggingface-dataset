@@ -1,97 +1,96 @@
 # Mitzeee/Gemma-4-26B-A4B-Heretic-DynamicMoE
 
 ## Resumen
-Gemma-4-26B-A4B-Heretic-DynamicMoE es una cuantizacion GGUF de precision mixta del modelo Gemma 4 en su variante MoE de 26B de parametros totales con 4B activos (A4B), derivada del checkpoint sin censura `llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic-GGUF`. La publica el usuario Mitzeee y su objetivo es claro: hacer que un modelo MoE de 26B pueda ejecutarse en un portatil con graficos de 6 GB de VRAM y 16 GB de RAM de sistema sin degradar la calidad del backbone.
 
-La innovacion clave es un empalme de tensores por rangos HTTP que reemplaza 205 tensores siempre activos (las 30 capas de atencion y los 30 expertos compartidos) desde el checkpoint Q6_K del autor original, mientras deja los 128 expertos enrutados en Q3_K_M. El resultado es un archivo de 12,901 GiB (frente a 12,374 GiB del Q3_K_M uniforme, solo +4,3 %) que reduce la perplejidad de `llama-perplexity` un 62,3 % con `-fa off` y un 77,2 % con `-fa on`, manteniendo el throughput de decodificacion en ~32 tok/s en una RTX 4050 Laptop.
+Gemma-4-26B-A4B-Heretic-DynamicMoE es una cuantizacion GGUF de precision mixta del modelo `gemma-4-26B-A4B-it-ultra-uncensored-heretic`, una variante "heretic" (sin censura) del Gemma 4 26B con arquitectura Mixture of Experts (MoE) y aproximadamente 4B parametros activos por token. La publica el usuario Mitzeee y esta pensada para ejecutarse en portatiles con 6 GB de VRAM y 16 GB de RAM, un perfil de hardware muy restringido para un modelo de este tamano. Combina un backbone denso siempre activo en GPU a alta precision (Q6_K/Q8_0) con expertos enrutados esparcidos comprimidos a IQ2_S/IQ4_NL y residiendo en RAM.
 
-Es relevante porque demuestra que la cuantizacion uniforme es suboptima en MoE: los expertos raros dominan el tamano del archivo pero solo se activan esporadicamente, mientras el backbone se ejecuta en cada token y merece mayor precision. El pipeline declarado es image-text-to-text (soporta vision multimodal via mmproj).
+La relevancia de esta build radica en el equilibrio calidad/huella: frente a la version anterior de 12,901 GiB, reduce el archivo un 19% (hasta 10,449 GiB), baja la perplejidad de codigo de 117,30 a 99,13 (-15,5%), amplia el contexto de 16K a 24K y practicamente duplica el throughput de prefill. Segun el autor, con el motor Mantissa v2.2.1 y MTP Q8_0 alcanza 65-68 tok/s en decodificacion corta y 1.120-1.403 pp/s en prefill a 20K-23,6K de contexto sobre una RTX 4050 Laptop de 6 GB.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (Gemma 4, 26B totales / A4B); 30 capas de atencion, 128 expertos enrutados, 8 activos por token, 30 expertos compartidos |
-| Parametros totales | 25.233.142.046 (~26B segun metadatos del Hub) |
-| Parametros activos | ~4B (denominacion A4B) |
-| Longitud de contexto | 16.384 tokens documentados en la configuracion de referencia (`-c 16384`, KV en q4_0); contexto maximo del modelo base no disponible |
-| Tipos de cuantizacion | GGUF con precision mixta: Q3_K_M en los 128 expertos enrutados; Q6_K en `attn_q`, `attn_k`, `attn_v` (25 capas), `attn_output`, `ffn_gate`, `ffn_up`; Q8_0 en `ffn_down` de expertos compartidos |
+| Arquitectura | Mixture of Experts (MoE) sobre transformer: 30 capas de atencion, 128 expertos enrutados (8 activos por token) y expertos compartidos |
+| Parametros totales | ~25,23 mil millones (25.233.142.046 segun metadatos del Hub) |
+| Parametros activos | ~4 mil millones ("A4B", 8 expertos enrutados de 128 + expertos compartidos) |
+| Longitud de contexto | 24.576 tokens (24K) en esta build |
+| Tipos de cuantizacion | Backbone GPU: 176 tensores Q6_K, 30 Q8_0, 392 F32; expertos esparcidos: IQ2_S (gate_up) e IQ4_NL (down); KV cache q4_0 |
 | Idiomas soportados | No disponible |
-| Licencia | Gemma Terms of Use (pesos subyacentes); receta, benchmarks y documentacion del repo bajo MITNC-1.0 (MIT + No Claude License) |
-| Formato de pesos | GGUF (`Gemma-4-26B-A4B-Heretic-DynamicMoE-Q3KM-Q6Backbone.gguf`, 12,901 GiB) + proyector multimodal `gemma-4-26B-A4B-it-mmproj-BF16.gguf` |
-
-Otros datos del repositorio: tamano total del repo 13,9 GB, 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el 24 de diciembre de 2026, compatible con endpoints y con la libreria `llama.cpp` (version de referencia b13678).
+| Licencia | Gemma Terms of Use (pesos subyacentes); receta de mezcla y documentacion adicionales bajo MITNC-1.0 (MIT + No Claude License) |
+| Formato de pesos | GGUF (archivo `Gemma-4-26B-Heretic-Dyn-IQ2M-Q6Backbone.gguf`, 10.449 GiB) |
 
 ## Arquitectura y entrenamiento
-La arquitectura subyacente es Gemma 4 en configuracion MoE: 30 capas de atencion mas 30 bloques de expertos compartidos (siempre activos) y 128 expertos enrutados de los que se activan 8 por token. En el archivo Q3_K_M uniforme los 128 expertos enrutados ocupan 11,25 GiB, el 91 % del archivo, y residen en RAM del sistema porque solo se activan de forma esporadica; el backbone siempre activo (atencion y expertos compartidos) representa el ~9 % restante pero se ejecuta en el 100 % de los tokens.
 
-El autor aplica un empalme de tensores por HTTP byte-range tomando los tensores del checkpoint Q6_K de `llmfan46`: `attn_q.weight` pasa de Q3_K a Q6_K (+150,4 MiB), `attn_k.weight` de Q3_K a Q6_K (+59,1 MiB), `attn_v.weight` de Q4_K/Q5_K a Q6_K en 25 capas (+34,1 MiB), `attn_output.weight` de Q4_K a Q6_K (+99,3 MiB), `ffn_gate.weight` y `ffn_up.weight` de los expertos compartidos de Q3_K a Q6_K (+133,0 MiB) y `ffn_down.weight` de los expertos compartidos de Q5_0/Q5_1 a Q8_0 (+63,5 MiB). En total, 205 tensores siempre activos mejorados con un coste de +539,4 MiB (+4,3 % del archivo).
+El modelo base es Gemma 4 26B-A4B en su variante instruct `ultra-uncensored-heretic`, con arquitectura MoE de 30 capas de atencion, 128 expertos enrutados de los que se activan 8 por token y expertos compartidos densos. En el modelo original, mas del 85% del peso total reside en los expertos enrutados (`ffn_gate_up_exps` y `ffn_down_exps`), mientras que el backbone siempre activo corresponde a las 30 capas de atencion y los expertos compartidos.
 
-No hay informacion sobre los datos de entrenamiento originales de Gemma 4 ni sobre el proceso de RLHF/DPO en la informacion proporcionada. Si se conoce que el modelo base inmediato es una variante "heretic ultra-uncensored", es decir, un ajuste que elimina los rechazos de seguridad de la instruccion original; no se detalla la metodologia concreta de dicho ajuste.
+Esta build aplica una cuantizacion dinamica de precision mixta: el backbone siempre activo se mantiene a Q6_K (atencion y `ffn_gate`/`ffn_up` compartidos) y Q8_0 (`ffn_down` compartido) tomado del checkpoint Q6_K de llmfan46, mientras que los 60 tensores de expertos esparcidos se injertan desde la cuantizacion `i1-IQ2_M` de mradermacher (60 tensores a IQ2_S e IQ4_NL). Sobre el entrenamiento original de Gemma 4 y del ajuste "uncensored" no se detalla informacion en la ficha; si se documenta que el uso del MTP sidecar oficial Q8_0 (`mtp-gemma-4-26B-A4B-it.gguf`) permite decodificacion especulativa, y que el proyector multimodal `gemma-4-26B-A4B-it-mmproj-BF16.gguf` se ejecuta en CPU.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno con plantilla de chat de Gemma (soporte de `--jinja` en `llama-server`).
-- Entrada multimodal imagen-texto: el pipeline es `image-text-to-text` y requiere el proyector `gemma-4-26B-A4B-it-mmproj-BF16.gguf`.
-- Razonamiento tecnico y generacion de codigo (el corpus de evaluacion emplea Python de la biblioteca estandar y prosa tecnica).
-- Modo conversacional sin censura (variante "uncensored/heretic"): el modelo base fue ajustado para eliminar rechazos por contenido.
-- Capacidad MoE con enrutado disperso: 8 de 128 expertos activos por token, lo que habilita la estrategia de memoria propuesta (expertos en RAM, backbone en VRAM).
-- Soporte de contexto amplio mediante KV en cuantizacion `q4_0` (16K tokens configurados en la receta de referencia).
-- Compatibilidad con la API de `llama-server` y con endpoints (tag `endpoints_compatible`).
-- Tool calling y function calling: no confirmado explicitamente en la documentacion disponible.
+
+- Generacion de texto conversacional multi-turno (`pipeline_tag: image-text-to-text`, tags `conversational`).
+- Modalidad imagen-texto: admite entrada de imagenes mediante `mmproj` (el autor lo ejecuta en CPU a ~52,2 tok/s).
+- Razonamiento extendido con etiquetas think (el propio autor advierte de no activar DRY para evitar corrupcion de entidades).
+- Codigo: evaluado con perplejidad de codigo (99,13) y pruebas de instrucciones (`IF-30` 29/30, `DIALOG-10` 10/10).
+- Recuperacion en contexto largo: 5/5 pruebas needle y verificacion exacta a 23,6K.
+- Ajuste "uncensored" que reduce rechazos y filtros en dominios sensibles (asumido por la designacion heretic/uncensored).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
-- Asistentes locales en portatiles de 6 GB de VRAM: la receta documentada (`-ngl 99 -cmoe --moe-cache-mib 2900 --moe-cache-cpu-share 0.75`) ocupa 5.569 MiB de VRAM con contexto de 16K, dejando 352 MiB libres, por lo que un portatil con RTX 4050 6 GB y 16 GB de DDR5 puede servir un modelo de 26B efectivos en local.
-- Analisis de imagenes y documentos tecnicos: el emparejamiento con `--mmproj` BF16 y `--no-mmproj-offload` permite procesar capturas de pantalla, diagramas y documentacion escaneada en un flujo texto-imagen local sin enviar datos a la nube.
-- Code review y asistencia a la programacion en equipos con hardware limitado: el corpus de evaluacion lo demuestra sobre codigo Python y prosa tecnica; 32 tok/s de decodificacion en caliente lo hace usable de forma interactiva.
-- Prototipado de agentes conversacionales sin restricciones de contenido: la variante "uncensored" elimina rechazos en dominios sensibles (seguridad, redaccion de ficcion, analisis de codigo malicioso), adecuado para entornos de investigacion controlados.
-- Servicios de chat self-hosted con privacidad: la combinacion de `llama-server` con `--jinja`, penalizacion DRY y preset de muestreo (temp 0.75, top-p 0.95, min-p 0.08) proporciona un endpoint OpenAI-compatible sin salida de datos.
-- Pruebas de eficiencia MoE con memoria heterogenea: el repo documenta comandos reproducibles (`--load-mode none`, `--moe-cache-mib`, `--moe-cache-cpu-share`) utiles para investigar politicas de cache de expertos en un portatil.
-- Despliegue en entornos con poca VRAM pero RAM abundante (mini-PC, portatiles con grafica integrada): aunque la documentacion solo detalla el caso 6 GB/16 GB, el diseno de expertos en RAM es extensible a configuraciones mayores de RAM con menos VRAM.
+
+- Asistente conversacional local en portatiles de 6 GB de VRAM: al caber en 10,45 GiB con cache KV q4_0 y expertos en RAM, permite mantener un chatbot multi-turno con 24K de contexto en hardware modesto, aprovechando el cacheo en RAM y velocidades de 60+ tok/s con MTP.
+- Generacion de codigo asistida en entornos con GPU consumer: la perplejidad de codigo reducida y las pruebas IF-30 sugieren un ajuste aceptable para autocompletado y pequeño asistente de programacion local sin depender de la nube.
+- Analisis documental con imagenes: la ruta `image-text-to-text` con mmproj en CPU permite procesar capturas o PDF renderizado en una GPU de portatil, extrayendo texto o respondiendo preguntas sobre imagenes.
+- Procesamiento de contexto largo en 24K: analisis de informes, transcriptciones o ficheros de codigo extensos mediante needle 5/5 y verificacion exacta a 23,6K, util en pipelines de resumen o extraccion.
+- Escenarios con requisitos flexibles de moderacion: el ajuste "uncensored" lo hace adecuado para investigacion en seguridad, red teaming y evaluacion de sesgos sin capas de rechazo intrusivas.
+- Investigacion en inferencia eficiente: la receta de cuantizacion mixta (backbone denso en Q6_K + expertos esparcidos IQ2_S/IQ4_NL) sirve como referencia para comprimir MoE de 26B a proposito de hardware con 6 GB de VRAM.
+- Despliegue con tool calling/agentes: el tag `endpoints_compatible` y la compatibilidad con `--jinja` en `llama-server` permiten usar plantillas de chat con herramientas, aunque la ficha no confirma soporte nativo de function calling.
 
 ## Benchmarks y rendimiento
-Todos los datos provienen del autor, evaluados en una NVIDIA RTX 4050 Laptop GPU de 6 GB con 16 GB de DDR5 y `llama.cpp b13678`, sobre un corpus de 28.236 bytes (Python stdlib + prosa tecnica):
 
-| Metrica | Q3_K_M uniforme (12,374 GiB) | DynamicMoE Q6_K Backbone (12,901 GiB) | Delta |
-|---|---:|---:|---:|
-| `llama-perplexity` (`-fa off -c 512`, 4 chunks) | 104,31 ± 19,74 | 39,31 ± 6,71 | -62,3 % (2,65× menor) |
-| `llama-perplexity` (`-fa on -c 2048`, 8 chunks) | 867,44 ± 108,86 | 197,53 ± 22,42 | -77,2 % (4,39× menor) |
-| Prefill en caliente (`--load-mode none`) | 29,9 tok/s | 30,0 tok/s | Paridad |
-| Decode en caliente (`--load-mode none`, KV 16K q4_0) | 36,3 tok/s (`--moe-cache-mib 3400`) | 32,2 tok/s (`--moe-cache-mib 2850`) | -4,1 tok/s |
-| VRAM usada (ctx 16K + CPU mmproj) | 5.581 MiB (340 MiB libres) | 5.569 MiB (352 MiB libres) | +12 MiB de margen |
+El autor reporta mediciones en una RTX 4050 Laptop de 6 GB con 16 GB de DDR5 a un canal, comparando v1 y v2, y v2 con Mantissa v2.2.1:
 
-Nota del autor: los valores crudos de `llama-perplexity` sobre codigo y markdown sin tokens de turno de chat (`<|turn>`) son elevados en checkpoints Gemma-4 ajustados con instrucciones; ambos modelos se evaluaron sobre la misma secuencia de bytes tokenizada con las mismas opciones. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+| Motor y configuracion | Contexto | Decodificacion corta | Prefill / decodificacion a 20-23,6K | VRAM libre | Puertas de calidad |
+|---|---:|---:|---:|---:|---:|
+| llama.cpp b13678 (v1 12,90 GiB Q3KM-Q6) | 16K | 31,6 tok/s | 420-436 pp / 28,8 tg | 352 MiB | PPL codigo 117,30 |
+| llama.cpp b13678 (v2 10,45 GiB Dyn-IQ2M, KV q4_0) | 24K | 36,4-40,7 tok/s | 921,6 pp / 30,5 tg | 182-214 MiB | PPL codigo 99,13 (-15,5%), needle 5/5, DIALOG-10 10/10, IF-30 29/30 |
+| Mantissa v2.2.1 (v2 + MTP Q8_0 + vision en CPU) | 24K | 65,0-68,3 tok/s | 1.120-1.403 pp / 50,1-56,6 tg | 599-625 MiB | needle exacto a 23,6K, follow-up cacheado 72-77 tok/s, vision 52,2 tok/s |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: 5.569 MiB con contexto de 16K y KV q4_0 en la configuracion de referencia (GPU de 6 GB da 352 MiB libres). El archivo completo ocupa 12,901 GiB; el backbone en GPU + expertos en RAM es la estrategia recomendada.
-- GPU objetivo declarada: NVIDIA RTX 4050 Laptop 6 GB. Otras GPU no se han probado en la informacion proporcionada.
-- Memoria del sistema: 16 GB de DDR5 recomendados para alojar los 128 expertos Q3_K_M en RAM.
-- Cabe en GPU de consumo: si, en tarjetas de 6 GB con 16 GB de RAM; no existe dato para 4 GB.
-- Opciones de despliegue: `llama-server` de `llama.cpp` (comando documentado con `-ngl 99 -np 1 -cmoe --moe-cache-mib 2900 --moe-cache-cpu-share 0.75 --load-mode none -ub 1024 -b 2048 -fa on -ctk q4_0 -ctv q4_0 -c 16384` y preset de muestreo). No hay documentacion de vLLM, Ollama o TGI para este archivo.
-- Latencia/throughput estimados: prefill 30,0 tok/s y decode 32,2 tok/s en caliente en la RTX 4050; el autor advierte que `--load-mode none` casi duplica el throughput en caliente respecto a `mmap` por defecto (~32-40 tok/s frente a ~22-27 tok/s) y evita los limites de pinning de `mmap` en Windows.
-- Proyector de vision: `gemma-4-26B-A4B-it-mmproj-BF16.gguf` se ejecuta en CPU (`--no-mmproj-offload`).
+
+- VRAM: el archivo GGUF pesa 10,449 GiB, pero solo el backbone denso se ejecuta en GPU; los expertos esparcidos viven en RAM. El autor reporta 182-214 MiB de VRAM libre en llama.cpp con KV q4_0 y 599-625 MiB con Mantissa v2.2.1 sobre una GPU de 6 GB.
+- RAM: 16 GB recomendados para portatiles; se recomienda `--moe-cache-mib 2900 --moe-cache-cpu-share 0.75` y `--cache-ram 2048`.
+- GPU: validada en RTX 4050 Laptop de 6 GB; no hay datos sobre A100, H100 o RTX 4090, pero el modelo cabria sobradamente con `-ngl 99`. No cabe en consumer GPU de <4-6 GB sin offloading adicional.
+- Despliegue: `llama.cpp b13678+` (`llama-server` con `--jinja`, `--load-mode none`, `-fa on`, KV q4_0) o Mantissa v2.2.1 con MTP Q8_0 y mmproj BF16 en CPU. No hay referencias a vLLM, Ollama o TGI.
+- Latencia y throughput: segun tabla anterior (36,4-68,3 tok/s en decodificacion corta; 921,6-1.403 pp/s en prefill largo).
+- Advertencias de despliegue del autor: desactivar DRY (`--dry-multiplier 0`), usar `--load-mode none` en Windows para evitar problemas con mmap, y `MANTISSA_PIN_LIMIT_GB=4` en sistemas de 16 GB.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Perplexity (mismo corpus, -fa off) | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| DynamicMoE Q6_K Backbone (este) | 25,2B totales / ~4B activos | 16K en la receta | 39,31 | Gemma Terms + MITNC-1.0 | GGUF 12,901 GiB, 0 descargas |
-| Q3_K_M uniforme del mismo base | 25,2B totales / ~4B activos | 16K en la receta | 104,31 | Gemma Terms | GGUF 12,374 GiB |
-| `llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic-GGUF` (Q6_K) | 25,2B totales / ~4B activos | no disponible | no disponible | Gemma Terms | GGUF, tamano no indicado |
-| Otros modelos Gemma 4 A4B GGUF (base original de Google) | ~26B totales / ~4B activos | no disponible | no disponible | Gemma Terms | GGUF publico |
 
-No hay datos de benchmarks sobre MMLU u otros estandares para ninguna de las variantes.
+| Modelo | Parametros | Contexto | Formato / licencia | Rendimiento | Disponibilidad |
+|---|---|---:|---|---|---|
+| Gemma-4-26B-A4B-Heretic-DynamicMoE (este) | ~25,23B (A4B) | 24K | GGUF, Gemma Terms + MITNC-1.0 | 36,4-68,3 tok/s en RTX 4050 Laptop 6 GB; PPL codigo 99,13 | 1.562 descargas, 0 likes (30/12/2026) |
+| llmfan46/Gemma-4-26B-A4B-it-ultra-uncensored-heretic-GGUF (base Q6_K/Q8_0) | ~26B (A4B) | No disponible | GGUF, Gemma Terms | No disponible | Disponible en HF |
+| mradermacher/Gemma-4-26B-A4B-it-ultra-uncensored-heretic-i1-GGUF (IQ2_M) | ~26B (A4B) | No disponible | GGUF, Gemma Terms | No disponible | Disponible en HF |
+| Build previa v1 Q3KM-Q6Backbone (12,901 GiB) | ~25,23B (A4B) | 16K | GGUF, Gemma Terms + MITNC-1.0 | 31,6 tok/s, PPL codigo 117,30 | Reemplazada por v2 |
 
 ## Limitaciones y advertencias
-- Perplejidad elevada de base: incluso con la mejora, 39,31 ± 6,71 en `-fa off` y 197,53 ± 22,42 en `-fa on` indican que los expertos enrutados a Q3_K_M degradan significativamente la distribucion de probabilidad frente al base Q6_K; el modelo es usable pero no es indistinguible del checkpoint original.
-- Solo hay evaluacion de rendimiento en una RTX 4050 Laptop de 6 GB; no hay datos para RTX 4060/4070/4090 ni para vLLM o TensorRT-LLM.
-- Riesgo de alucinacion: no existe evaluacion factual ni de hallazgos de seguridad publicada; el ajuste "uncensored" elimina rechazos, lo que agrava el riesgo de contenido inapropiado o incorrecto en produccion.
-- La licencia subyacente es Gemma Terms of Use; el uso comercial esta sujeto a dichos terminos. La seccion MITNC-1.0 adicional prohibe explicitamente el uso en Claude (No Claude License), algo que debe revisarse si el flujo de trabajo empresarial pasa por esa herramienta.
-- Sin datos sobre idiomas soportados mas alla de la composicion de Gemma 4; no se ha verificado calidad en castellano.
-- La configuracion requiere parametros especificos de `llama.cpp`; fuera de `llama-server` con `-cmoe` y cache de expertos el rendimiento puede degradarse o ni cargar.
-- No hay veredicto de seguridad ni de sesgos; el origen del ajuste ("heretic ultra-uncensored") implica que el modelo no cumple politicas de moderacion tipicas.
-- Capturas de calidad o fine-tuning de vision no documentadas; el mmproj proveniente de `llmfan46` debe alinearse con el modelo base para que el emparejamiento sea correcto.
-- Con 0 descargas y 0 likes, no existe evidencia comunitaria de estabilidad; el autor solo verifico el archivo en un unico entorno.
+
+- Alucinacion: la cuantizacion agresiva de expertos a IQ2_S puede aumentar errores en dominios poco representados; la PPL de codigo (99,13) sigue siendo alta frente a modelos densos no comprimidos.
+- Sesgos: al derivar de un ajuste "uncensored", reduce filtros y puede emitir contenido sensible; no se documentan evaluaciones de sesgo.
+- Idioma: no se especifican idiomas soportados; Gemma 4 base es principalmente multilingue pero la cuantizacion puede degradar idiomas no ingleses.
+- Licencia: los pesos subyacentes siguen los Gemma Terms of Use, con restricciones de uso comercial y redistribucion; la receta de mezcla y documentacion adicionales se licencian bajo MITNC-1.0 (MIT + clausula "No Claude"), lo que puede suponer una restriccion no estandar.
+- Etiquetas think: el autor advierte de que activar DRY penaliza nombres y numeros repetidos dentro del bloque think y corrompe entidades.
+- Contexto: 24K es menor que el de modelos comparables que alcanzan 32K-128K; no se documenta el contexto maximo del modelo base.
+- Soporte multimodal solo en CPU sobre este hardware; el proyector mmproj BF16 consume RAM adicional.
+- Muy pocas senales de adopcion (0 likes) y build reciente (24/12/2026): no hay validacion independiente de los benchmarks reportados.
+- Caveats de despliegue en Windows: es necesario desactivar mmap (`--load-mode none`) y ajustar limites de memoria de Mantissa en equipos de 16 GB.
 
 ## Enlaces
-- Hugging Face del modelo: https://huggingface.co/Mitzeee/Gemma-4-26B-A4B-Heretic-DynamicMoE
-- Modelo base (Q6_K reparado): https://huggingface.co/llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic-GGUF
-- Documentacion y comandos en la model card del repo anterior; no se proporcionan enlaces adicionales (papers, blogs, demos) en la informacion disponible.
-- Repositorio de `llama.cpp` (herramienta de ejecucion): no se incluye enlace especifico en la informacion proporcionada.
+
+- Repositorio en Hugging Face: https://huggingface.co/Mitzeee/Gemma-4-26B-A4B-Heretic-DynamicMoE
+- Modelo base (backbone Q6_K/Q8_0): https://huggingface.co/llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic-GGUF
+- Cuantizacion de expertos (i1-IQ2_M): https://huggingface.co/mradermacher/gemma-4-26B-A4B-it-ultra-uncensored-heretic-i1-GGUF
+- Licencia del repositorio: `LICENSE` en el propio repositorio
+- Sidecars y proyector mencionados en la ficha del autor: `mtp-gemma-4-26B-A4B-it.gguf`, `gemma-4-26B-A4B-it-mmproj-BF16.gguf`

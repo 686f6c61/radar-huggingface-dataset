@@ -5,7 +5,7 @@
   "author": "mellow221",
   "url": "https://huggingface.co/mellow221/Qwen4-35B-A4B-FCC",
   "created_at": "2026-12-29T05:10:54.000Z",
-  "updated_at": "2026-12-29T23:59:33.000Z",
+  "updated_at": "2026-12-30T02:03:45.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -15,8 +15,6 @@
     "safetensors",
     "fcc",
     "fisher-cache-compression",
-    "gguf",
-    "llama.cpp",
     "qwen4",
     "moe",
     "quantization",
@@ -34,7 +32,6 @@
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
-    "gguf",
     "safetensors"
   ],
   "is_conversational": false,

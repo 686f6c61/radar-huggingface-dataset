@@ -2,90 +2,82 @@
 
 ## Resumen
 
-WAX es un modelo de accion y mundo ("world-action model") desarrollado por HorizonRobotics para aprendizaje robotic cross-embodiment. Aprende una representacion compartida del movimiento del efector final a partir de demostraciones humanas y roboticas, y despues se adapta a los controles articulares de cada robot concreto. Para ello utiliza el contexto visual para predecir como evoluciona la escena y emplea esas predicciones para guiar sus acciones.
+WAX es un modelo accion-mundo (world-action model) para aprendizaje robótico entre encarnaciones, desarrollado por HorizonRobotics. Aprende una representación compartida del movimiento del efector final a partir de demostraciones humanas y de robots, y después se adapta a los controles articulares específicos de cada robot. Utiliza el contexto visual para predecir cómo cambiará la escena y usa esas predicciones para guiar sus acciones.
 
-El modelo es relevante porque ataca uno de los cuellos de botella clasicos de la robotica basada en aprendizaje: la enorme heterogeneidad de morfologias roboticas, que obliga a reentrenar politicas para cada plataforma. Al abstraerse en el espacio del efector final y usar predicciones de cambio de escena, WAX trabaja como una politica comun con adaptacion por robot.
+El modelo se publica en formato safetensors como un checkpoint de robótica (pipeline `robotics`) orientado a tareas de manipulación. El repositorio ocupa 286,9 GB e incluye checkpoints y scripts de evaluación para seis benchmarks: RoboDojo, Bench2Dex, HandsOn, Mind2Act, DexJoCo y LocoMan.
 
-La informacion publica es escasa: el repositorio de Hugging Face ocupa 81 GB, pesa en formato safetensors, usa el pipeline `robotics` y se distribuye sin licencia ni idiomas declarados. No hay datos de parametros, contexto ni configuraciones de cuantizacion en la model card. Las unicas referencias tecnicas disponibles son el paper (arXiv:2612.06185) y los checkpoints de evaluacion para los benchmarks RoboDojo y Bench2Dex.
+Es relevante ahora porque propone una arquitectura que unifica la predicción de dinámica visual con la generación de acciones, lo que permite transferir habilidades entre distintos robots y humanos sin reentrenar desde cero. La model card no detalla parámetros, contexto ni licencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | world-action model (no disponible detalle interno) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | World-action model (predicción visual + generación de acciones); no disponible el detalle interno |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Pipeline | robotics |
-| Tamano del repositorio | 81,0 GB |
-| Benchmarks incluidos | RoboDojo, Bench2Dex |
 
 ## Arquitectura y entrenamiento
 
-WAX se presenta como un world-action model: combina la prediccion de la evolucion de la escena a partir de observaciones visuales con la generacion de acciones para el robot. La representacion de las acciones se define en el espacio del efector final, de modo que el modelo pueda aprovechar conjuntamente demostraciones humanas y roboticas (cross-embodiment) y proyectarlas despues a los controles articulares especificos del robot objetivo.
+WAX combina un modelo de mundo visual, que anticipa la evolución de la escena a partir de la observación, con un decodificador de acciones. La interfaz entre ambos es una representación compartida del movimiento del efector final aprendida de demostraciones humanas y robóticas; esa representación se mapea después a los controles articulares propios de cada robot. La model card no especifica el backbone (transformer, difusión o híbrido), el número de parámetros ni la longitud de contexto.
 
-No se dispone en la model card de informacion sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones de inferencia como decodificacion especulativa. Tampoco se indica el backbone visual ni si existe un modulo de prediccion de video separado; esos detalles deben consultarse en el paper arXiv:2612.06185.
+Tampoco se detallan la composición del dataset, el número de tokens o pasos de entrenamiento, ni el uso de RLHF o DPO. La información disponible se limita a los benchmarks evaluados (RoboDojo, Bench2Dex, HandsOn, Mind2Act, DexJoCo y LocoMan) y a la referencia al paper arXiv:2612.06185.
 
 ## Capacidades
 
-- Prediccion de cambio visual y uso de esa prediccion para guiar la accion (world-action modeling).
-- Aprendizaje cross-embodiment a partir de demostraciones humanas y roboticas.
-- Adaptacion a controles articulares de distintos robots mediante una representacion compartida en el espacio del efector final.
-- Evaluacion publicada contra los benchmarks RoboDojo y Bench2Dex con checkpoints suministrados.
-- Soporte de tool calling: no disponible.
-- Capacidades de agente o razonamiento multi-paso en lenguaje natural: no disponible.
-- Capacidades multilingues: no aplicables / no disponibles (modelo orientado a robotica, no a texto).
-- Capacidades especiales (vision, audio, etc.): vision como entrada, segun la descripcion del modelo; sin mas detalles.
+- Predicción de dinámica visual: anticipa cómo cambiará una escena a partir de contexto visual.
+- Generación de acciones para manipulación robótica, guiada por las predicciones visuales.
+- Aprendizaje entre encarnaciones: representación compartida de movimiento del efector final para humanos y robots.
+- Adaptación a controles articulares específicos de cada robot.
+- Evaluación integrada en seis benchmarks de manipulación (RoboDojo, Bench2Dex, HandsOn, Mind2Act, DexJoCo, LocoMan).
+- Soporte de tool calling, agentes, multilingüismo, thinking mode, visión generalista y audio: no disponible.
 
 ## Casos de uso
 
-- Manipulacion robotica de proposito general en laboratorio: el modelo parte de una representacion comun de movimiento del efector final, por lo que puede desplegarse en distintos brazos roboticos adaptando solo la proyeccion a los controles articulares de cada robot.
-- Transferencia desde datos humanos a robot: el aprendizaje sobre demostraciones humanas permite reutilizar teleoperacion y videos de humanos como fuente de datos para tareas de manipulacion.
-- Politica de manipulacion cero-shot o con ajuste minimo en brazos nuevos: utilidad en entornos donde cada robot requiere una politica distinta y no se dispone de grandes datasets propios.
-- Prediccion de evolucion de escena para planificacion de agarre: usar la prediccion visual de cambio de escena para decidir trayectorias antes de mover el efector final.
-- Benchmarking controlado con RoboDojo y Bench2Dex: los checkpoints publicados permiten reproducir las evaluaciones del paper y comparar configuraciones.
-- Investigacion en world-action models: base para experimentar con prediccion de video y accion conjunta en tareas de manipulacion.
-- Prototipado en laboratorio robotico de investigacion: el modelo es de reciente publicacion (diciembre de 2026) y con pocas descargas, adecuado para experimentacion mas que para produccion.
+- Manipulación robótica de propósito general: el modelo predice la evolución de la escena y genera acciones del efector final para tareas de picking, colocación y ensamblaje.
+- Transferencia entre robots: al usar una representación compartida del movimiento del efector final, permite reutilizar demostraciones de un robot o de un humano en otro robot con distinta cinemática.
+- Aprendizaje a partir de vídeo humano: aprovecha demostraciones humanas para inicializar políticas robóticas sin necesidad de teleoperación costosa.
+- Evaluación en simulación: los checkpoints específicos de RoboDojo, Bench2Dex, Mind2Act, DexJoCo y LocoMan permiten reproducir resultados en entornos simulados antes de desplegar en hardware.
+- Investigación en world models: sirve como referencia para estudiar la relación entre predicción visual y planificación de acciones en entornos manipulativos.
+- Benchmarking comparativo de políticas robóticas: los scripts de evaluación incluidos en el repositorio facilitan comparar WAX frente a otras políticas en los mismos conjuntos de tareas.
 
 ## Benchmarks y rendimiento
 
-La model card no publica cifras numericas de los benchmarks incluidas en el repositorio; solo enlaza instrucciones de descarga y evaluacion para RoboDojo y Bench2Dex. No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo enlaza a instrucciones de descarga y evaluación para RoboDojo, Bench2Dex, HandsOn, Mind2Act, DexJoCo y LocoMan, sin cifras asociadas.
 
 ## Requisitos de hardware
 
-- Repositorio: 81,0 GB de pesos en safetensors, lo que orienta a hardware de clase centro de datos.
-- VRAM estimada para inferencia: no disponible con precision; con 81 GB de checkpoints, en precision completa el modelo no cabe en GPUs consumer.
-- GPU recomendadas: no disponibles en la informacion; por tamano del repositorio, como referencia orientativa cabria esperar A100 80 GB, H100 80 GB o configuraciones multi-GPU, aunque el autor no lo indica.
-- ¿Cabe en GPU consumer (RTX 4090, etc.)?: no hay datos publicados; el tamano del repo lo hace poco probable sin cuantizacion, y no se listan formatos de cuantizacion.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI no estan documentadas en la model card. Como referencia general, llama.cpp y Ollama estan orientados a LLM y no aplican directamente a modelos roboticos; la integracion debe hacerse desde el codigo de evaluacion de RoboDojo/Bench2Dex.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible; el repositorio ocupa 286,9 GB, por lo que el checkpoint completo no cabe en GPUs de consumo.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Ejecución en GPU de consumo: no es viable con el tamaño de pesos indicado; no se indica ninguna cuantización.
+- Opciones de despliegue: no disponibles (no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son stacks típicos para modelos robóticos de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables con datos publicados en esta ficha. La categoria (world-action models para robotica cross-embodiment) es de reciente aparicion y la informacion disponible solo menciona los benchmarks RoboDojo y Bench2Dex como marcos de evaluacion, sin listar modelos rivales.
-
-| Modelo | Parametros | Contexto | Licencia | Verfügbilidad |
-|---|---|---|---|---|
-| WAX | no disponible | no disponible | no disponible | Hugging Face, 41 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible: la información proporcionada no incluye datos de parámetros, contexto, rendimiento ni licencia de WAX, ni referencias a modelos comparables.
 
 ## Limitaciones y advertencias
 
-- No hay licencia declarada en Hugging Face: el uso comercial queda en incertidumbre y debe verificarse con HorizonRobotics o en el paper antes de cualquier despliegue.
-- No se especifican idiomas ni naturaleza multimodal textual; no se debe asumir capacidad de dialogo ni de generacion de texto.
-- No se han publicado parametros, contexto ni cuantizaciones; planificar hardware esta condicionado a la informacion del paper.
-- Modelo reciente (publicado el 21 de diciembre de 2026) con solo 41 descargas y 0 likes: aun sin adopcion ni validacion extena amplia.
-- El repositorio de 81 GB pesa sobre el despliegue en entornos con recursos limitados y no se ofrece version cuantizada.
-- La ausencia de datos de entrenamiento y de evaluaciones numericas en la model card obliga a consultar el paper para cualquier afirmacion sobre sesgos, alucinacion o fiabilidad.
-- Riesgo de alucinacion en el sentido de predicciones visuales inexactas en entornos no vistos: no hay datos publicados sobre robustez fuera de distribution.
+- No se publica la licencia, por lo que no puede asumirse uso comercial sin consultar al autor.
+- No se detallan sesgos, riesgos de alucinación ni limitaciones de idioma.
+- No se especifica la arquitectura interna ni el número de parámetros, lo que dificulta estimar coste de entrenamiento e inferencia.
+- El tamaño del repositorio (286,9 GB) implica requisitos de almacenamiento y ancho de banda elevados.
+- Al ser un modelo orientado a robótica, cualquier despliegue en hardware físico requiere validación de seguridad independiente.
+- No hay cifras publicadas de benchmarks en la información disponible, por lo que no puede verificarse su rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HorizonRobotics/WAX
-- Paper (arXiv:2612.06185): https://arxiv.org/abs/2612.06185
-- Instrucciones de benchmark RoboDojo: https://huggingface.co/HorizonRobotics/WAX/blob/main/RoboDojo/README.md
-- Instrucciones de benchmark Bench2Dex: https://huggingface.co/HorizonRobotics/WAX/blob/main/Bench2Dex/README.md
+- Proyecto: https://sunzhihao18.github.io/WAX/
+- Paper: https://arxiv.org/abs/2612.06185
+- Instrucciones RoboDojo: https://huggingface.co/HorizonRobotics/WAX/blob/main/RoboDojo/README.md
+- Instrucciones Bench2Dex: https://huggingface.co/HorizonRobotics/WAX/blob/main/Bench2Dex/README.md
+- Instrucciones HandsOn: https://huggingface.co/HorizonRobotics/WAX/blob/main/HandsOn/README.md
+- Instrucciones Mind2Act: https://huggingface.co/HorizonRobotics/WAX/blob/main/Mind2Act/README.md
+- Instrucciones DexJoCo: https://huggingface.co/HorizonRobotics/WAX/blob/main/DexJoCo/README.md
+- Instrucciones LocoMan: https://huggingface.co/HorizonRobotics/WAX/blob/main/LocoMan/README.md

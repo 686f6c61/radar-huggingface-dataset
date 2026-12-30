@@ -2,113 +2,120 @@
 
 ## Resumen
 
-DSpine2 es un modelo borrador (*draft model*) para decodificación especulativa paralela asociado al modelo objetivo Qwen4-35B-A3B, publicado por Tencent bajo el identificador `tencent/Qwen4-35B-A3B-DSpine2-b8`. No es un modelo generativo autonomo: su funcion es proponer hasta 7 tokens candidatos por paso (`B = 7`, configurado como `--speculative-num-draft-tokens 8` en SGLang) que el modelo objetivo verifica, acelerando la decodificacion sin alterar la distribucion de salida del modelo grande.
+DSpine2 para Qwen4-35B-A3B es un modelo borrador (draft model) de decodificacion especulativa en paralelo desarrollado por Tencent, disenado especificamente para acelerar la inferencia del modelo objetivo Qwen/Qwen4-35B-A3B. No es un modelo de proposito general: se trata de un adaptador que propone hasta 7 tokens candidatos por paso de decodificacion (`B = 7`, equivalente a `--speculative-num-draft-tokens 8` en SGLang), que el modelo objetivo verifica despues en una sola pasada.
 
-Tecnicamente es un transformer de 5 capas con 561 millones de parametros de pesos y 2,3 GB de repositorio en formato safetensors. Su innovacion principal es que no necesita mantener una cache KV propia de borrador: lee la cache de atencion dispersa del modelo objetivo directamente y avanza los estados lineales recurrentes GDN en paralelo a lo largo de las posiciones de borrador, combinando recuperacion de contexto lejano con estados resueltos por consulta.
+Su relevancia actual radica en que la decodificacion especulativa se ha convertido en la tecnica principal para reducir la latencia de modelos MoE de gran tamano, y los borradores basados en ventana deslizante degradan su tasa de aceptacion cuando la secuencia crece por encima de 2K tokens. DSpine2 aborda ese problema con una arquitectura de doble ruta de memoria que lee directamente la cache de atencion dispersa del modelo objetivo y avanza los estados lineales recurrentes GDN en paralelo, sin asignar una cache KV propia al borrador.
 
-Su relevancia actual radica en el rendimiento: alcanza una longitud aceptada media de 4,74 (4,25 en el macro de ocho benchmarks con `T = 0`) y una aceleracion de hasta 3,15x en la decodificacion extremo a extremo dentro de SGLang, evitando la caida de aceptacion en contexto largo que afectan a los drafters de ventana deslizante mas alla de 2K tokens. El modelo se distribuye con licencia Apache 2.0 y requiere el plugin DSpine sobre SGLang 1.0.0.
+El checkpoint ocupa 2,3 GB en safetensors, declara arquitectura `Qwen4DSpine2DraftModel` de 5 capas y reutiliza las embeddings de tokens y la LM head congeladas del modelo objetivo. Se publica bajo licencia Apache 2.0 y su integracion oficial es mediante el plugin DSpine sobre SGLang 1.0.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen4DSpine2DraftModel`, transformer de 5 capas como modelo borrador para decodificacion especulativa |
-| Parametros totales | 561.003.636 |
-| Parametros activos | No aplica (el modelo usa pesos compartidos con el objetivo; no disponible el desglose de activos) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de despliegue usa `--context-length 8192`) |
-| Tipos de cuantizacion | No disponible (el ejemplo de SGLang usa `unquant`) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | `Qwen4DSpine2DraftModel` (5 capas), borrador de decodificacion especulativa paralela con doble ruta de memoria y token spine |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible como valor propio del borrador; hereda la lectura de la cache del objetivo (la configuracion de ejemplo de SGLang usa `--context-length 8192`) |
+| Tipos de cuantizacion | el ejemplo oficial usa `unquant` (sin cuantizar); no se listan otros formatos |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (tamano del repo: 2,3 GB) |
+| Modelo base | Qwen/Qwen4-35B-A3B (relacion: adapter) |
+| Tamano de bloque de borrador | `B = 7` tokens (`--speculative-num-draft-tokens 8` en SGLang) |
+| Pesos compartidos | embeddings de tokens y LM head del modelo objetivo (congeladas) |
+| Descargas / likes | 14.397 descargas, 56 likes |
+| Fecha de creacion / actualizacion | 2026-12-17 / 2026-12-29 |
 
 ## Arquitectura y entrenamiento
 
-DSpine2 introduce tres componentes tecnicos sobre un draft model de 5 capas. El primero es **Dual-Path Memory**: lee en el sitio la cache de atencion dispersa del modelo objetivo mientras avanza sus estados lineales recurrentes GDN (`mamba-radix-cache-strategy extra_buffer` en SGLang) en paralelo a todas las posiciones de borrador, lo que combina la consulta de contexto lejano con un estado resuelto por consulta sin asignar una cache KV separada al borrador. El segundo es **Token Spine**, que pasa expectativas dispersas de tokens en el espacio de embeddings nativo del objetivo antes de las capas superiores de feed-forward, permitiendo que las posiciones de borrador posteriores condicionen su prediccion a elecciones lexicas anteriores en una sola pasada paralela. El tercero es **Fused Readout**, que reutiliza los embeddings de tokens congelados y la LM head del modelo objetivo para preseleccionar candidatos en paralelo y refinar en un solo salto al predecesor, todo dentro de una CUDA Graph estatica.
+DSpine2 es un borrador de 5 capas que se acopla al modelo objetivo MoE Qwen4-35B-A3B y combina tres mecanismos. La doble ruta de memoria lee en su sitio la cache de atencion dispersa del objetivo mientras avanza en paralelo sus estados lineales recurrentes GDN (recurrent GDN linear states) a lo largo de las posiciones del borrador, de modo que empareja la consulta de contexto lejano con el estado resuelto por la consulta sin reservar una cache KV independiente para el borrador. El token spine propaga expectativas dispersas de tokens en el espacio nativo de embeddings del objetivo antes de las capas superiores de feed-forward, permitiendo que las posiciones posteriores del borrador condicionen sus elecciones lexicas dentro de una misma pasada paralela. Por ultimo, el fused readout reutiliza las embeddings de tokens y la LM head congeladas del objetivo para hacer una preseleccion paralela de candidatos y un refinamiento ligero de predecesor a un salto, todo dentro de un unico CUDA Graph estatico.
 
-En cuanto al entrenamiento, los datos disponibles indican que todos los drafters comparados en el informe (DSpark, DFlash2, DFly2 y DSpine2) se entrenaron sobre los mismos datos on-policy y con el mismo presupuesto de entrenamiento, lo que hace comparables las tablas de aceptacion. No se especifica en la informacion proporcionada el numero total de tokens empleados, la composicion del dataset, ni si se aplico RLHF, DPO u otra etapa de alineamiento. El informe tecnico de DSpine2 y la grafica de escalado de tokens de entrenamiento a gran escala sobre Qwen4-35B-A3B indican que existe un estudio de escalado, pero sus cifras concretas no aparecen en los datos facilitados.
+No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La model card si indica que todos los borradores comparados en las tablas se entrenaron con los mismos datos on-policy y el mismo presupuesto de entrenamiento, y presenta un grafico de escalado de tokens de entrenamiento a gran escala sobre Qwen4-35B-A3B.
 
 ## Capacidades
 
-- Generacion de tokens candidatos en modo borrador para decodificacion especulativa paralela con tamano de bloque `B = 7`.
-- Verificacion asistida por el modelo objetivo: reutiliza sus embeddings y LM head congelados, de modo que la calidad final depende de Qwen4-35B-A3B.
-- Aceptacion estable en contexto largo: mantiene la longitud aceptada mas alla de 2K tokens, a diferencia de los drafters de ventana deslizante.
-- Cobertura de dominios variados: codigo, SWE y agentes estructurados, matematicas y STEM, RAG y chat, segun la evaluacion SpecDiag sobre 3.000 trayectorias largas.
-- Integracion nativa con SGLang 1.0.0 mediante el algoritmo `DSPINE2` y el plugin DSpine.
-- No soporta de forma autonoma generacion, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues propias: esas capacidades corresponden al modelo objetivo Qwen4-35B-A3B y no se documentan aqui.
-- Modo de pensamiento (*thinking*), vision o audio: no disponible en la informacion proporcionada.
+- Generacion de tokens borrador en paralelo para decodificacion especulativa: hasta 7 tokens candidatos por paso (`B = 7`).
+- Lectura directa de la cache de atencion dispersa del modelo objetivo, sin cache KV propia del borrador.
+- Avance paralelo de estados lineales recurrentes GDN del objetivo a traves de las posiciones del borrador.
+- Condicionamiento entre posiciones dentro de una sola pasada paralela mediante token spine en el espacio de embeddings nativo.
+- Preseleccion de candidatos y refinamiento de predecesor a un salto con las embeddings y la LM head congeladas del objetivo.
+- Inferencia dentro de un CUDA Graph estatico, lo que reduce el overhead de lanzamiento en decodificacion.
+- Integracion con SGLang 1.0.0 a traves del plugin DSpine (`--speculative-algorithm DSPINE2`).
+- No es un modelo de chat, razonamiento ni generacion autonoma: su salida son tokens candidatos que valida el modelo objetivo.
 
 ## Casos de uso
 
-- Servicio de inferencia de Qwen4-35B-A3B en produccion con SGLang: arrancar el servidor con `--speculative-algorithm DSPINE2` y este borrador reduce la latencia de decodificacion hasta 3,15x, lo que permite atender mas peticiones con la misma GPU.
-- Atencion al cliente alto volumen: en escenarios de chat y RAG, donde DSpine2 alcanza 3,60 de longitud aceptada media en la categoria RAG & Chat de SpecDiag, la aceleracion libera presupuesto de latencia para colas concurrentes (el ejemplo recomienda `--max-running-requests 32`).
-- Agentes de codigo y pipelines de SWE: en tareas de horizonte largo, la categoria Code & SRE/MA registra 4,56 de aceptacion, la mejor de las cuatro evaluadas; resulta adecuado para bucles de agente con muchas generaciones cortas y repetitivas.
-- Asistentes matematicos y de STEM: con 3,84 de aceptacion en Math & STEM y 5,00 en MATH-500, la aceleracion beneficia a cargas interactivas donde el usuario espera respuestas de razonamiento largas.
-- Generacion de codigo en pipelines de CI/CD: el borrador comparte pesos con el objetivo y no requiere una cache KV adicional, lo que simplifica el despliegue en maquinas de integracion con memoria limitada.
-- Evaluacion comparativa de drafters: el repositorio incluye las tablas de aceptacion frente a DSpark, DFlash2 y DFly2 entrenados con el mismo presupuesto, lo que lo convierte en referencia para experimentos de decodificacion especulativa.
-- Despliegue con cache de estados recurrentes: la configuracion `--mamba-radix-cache-strategy extra_buffer` con `--max-mamba-cache-size 160` permite servir contextos de hasta 8.192 tokens con `--chunked-prefill-size 4096`.
+- Servicio de inferencia de Qwen4-35B-A3B con baja latencia: desplegar el objetivo con DSpine2 como borrador en SGLang para reducir el tiempo por token en produccion; la model card reporta hasta 3,15 veces de aceleracion de decodificacion de extremo a extremo.
+- Tareas agente de horizonte largo: los flujos de agentes con muchas llamadas a herramientas y contexto acumulado son el escenario donde la aceptacion del borrador se mantiene; el diagnostico SpecDiag mide 4,43 de longitud media aceptada en la categoria Agent & Struct.
+- Generacion de codigo y tareas SWE en pipelines de CI/CD: la categoria Code & SWE alcanza 4,56 de longitud media aceptada en SpecDiag y 4,39 en LongSWE, lo que hace viable servir completions de codigo con contexto largo.
+- Razonamiento matematico y STEM interactivo: con 3,84 en Math & STEM en SpecDiag y 4,83 en GSM8K como longitud aceptada, el borrador es adecuado para asistentes de resolucion de problemas con muchas iteraciones de decodificacion.
+- Sistemas RAG con contexto extenso: leer en su sitio la cache del objetivo evita la caida de aceptacion que sufren los borradores de ventana deslizante mas alla de 2K tokens, algo critico cuando se concatenan muchos fragmentos recuperados.
+- Evaluacion y benchmarking de tecnicas de decodificacion especulativa: el checkpoint sirve como referencia reproducible frente a MTP nativo, DFlash2, DFly2, DMTP y Nikolai/DSpark bajo el mismo presupuesto de entrenamiento on-policy.
+- Despliegue con memoria restringida en GPU unica: el borrador no asigna una cache KV separada y comparte embeddings y LM head con el objetivo, lo que reduce el presupuesto de memoria adicional frente a un borrador independiente.
 
 ## Benchmarks y rendimiento
 
-No son benchmarks de calidad del modelo generativo, sino de longitud aceptada media de los tokens de borrador en decodificacion especulativa (`B = 7`).
+Longitud media aceptada en 3.000 trayectorias de horizonte largo en SGLang (SpecDiag):
 
-Longitud aceptada por benchmark:
-
-| Modelo | GSM8K | MATH-500 | MBPP | HumanEval | MT-Bench | LongSpec | CodeSpan | LongSWE | Macro-8 (T=0 / T=1) |
-|---|---|---|---|---|---|---|---|---|---|
-| DSpark | 3,97 | 4,35 | 3,63 | 3,84 | 2,26 | 2,66 | 2,84 | 3,28 | 3,35 / 3,15 |
-| DFlash2 | 4,16 | 4,46 | 3,74 | 4,02 | 2,34 | 2,84 | 3,10 | 3,46 | 3,51 / 3,25 |
-| DFly2 | 4,54 | 4,78 | 4,10 | 4,42 | 2,55 | 3,47 | 4,11 | 4,16 | 4,02 / 3,82 |
-| **DSpine2** | **4,83** | **5,00** | **4,33** | **4,68** | **2,73** | **3,70** | **4,34** | **4,39** | **4,25 / 4,04** |
-
-Longitud aceptada media en SpecDiag (3.000 trayectorias de horizonte largo en SGLang):
-
-| Modelo | Code & SWE | Agent & Struct. | Math & STEM | RAG & Chat | Overall (greedy) | Overall (sampling) |
+| Modelo | Code & SWE | Agent & Struct. | Math & STEM | RAG & Chat | Overall (Greedy) | Overall (Sampling) |
 |---|---|---|---|---|---|---|
 | Native MTP-617 | 2,76 | 2,74 | 2,55 | 2,54 | 2,67 | 2,60 |
 | DFlash2-B | 3,65 | 3,38 | 3,17 | 2,84 | 3,05 | 2,93 |
 | DFlash2-C (`B = 15`) | 3,91 | 3,55 | 3,29 | 2,89 | 3,15 | 3,02 |
 | DMTP | 4,16 | 4,07 | 3,45 | 3,32 | 3,83 | 3,67 |
-| **DSpine2** | **4,56** | **4,43** | **3,84** | **3,60** | **4,24** | **4,14** |
+| DSpine2 | 4,56 | 4,43 | 3,84 | 3,60 | 4,24 | 4,14 |
 
-Metricas agregadas reportadas: 4,74 de longitud aceptada media en ocho benchmarks y hasta 3,15x de aceleracion de decodificacion extremo a extremo en SGLang.
+Longitud media aceptada en ocho benchmarks (`B = 7` tokens de borrador, mismo presupuesto de entrenamiento on-policy para todos los borradores):
+
+| Modelo | GSM8K | MATH-500 | MBPP | HumanEval | MT-Bench | LongSpec | CodeSpan | LongSWE | Macro-8 (`T = 0 / 1`) |
+|---|---|---|---|---|---|---|---|---|---|
+| DSpark | 3,97 | 4,35 | 3,63 | 3,84 | 2,26 | 2,66 | 2,84 | 3,28 | 3,35 / 3,15 |
+| DFlash2 | 4,16 | 4,46 | 3,74 | 4,02 | 2,34 | 2,84 | 3,10 | 3,46 | 3,51 / 3,25 |
+| DFly2 | 4,54 | 4,78 | 4,10 | 4,42 | 2,55 | 3,47 | 4,11 | 4,16 | 4,02 / 3,82 |
+| DSpine2 | 4,83 | 5,00 | 4,33 | 4,68 | 2,73 | 3,70 | 4,34 | 4,39 | 4,25 / 4,04 |
+
+Nota metodologica: estas cifras miden longitud media aceptada de tokens borrador, no calidad de la generacion final; la calidad la determina el modelo objetivo Qwen4-35B-A3B. La aceleracion maxima declarada en SGLang es de 3,15x.
 
 ## Requisitos de hardware
 
-- VRAM del borrador: el repositorio ocupa 2,3 GB en safetensors, con 561 millones de parametros; el desglose exacto de memoria en tiempo de ejecucion no esta disponible.
-- VRAM total: debe sumarse a la del modelo objetivo Qwen4-35B-A3B (MoE de 35B con 3B activos, segun su nombre); en la informacion proporcionada no se detalla el consumo combinado.
-- GPU recomendadas: no disponible en la informacion facilitada. El comando de ejemplo usa `--tp-size 1`, lo que indica que el borrador cabe en un solo dispositivo.
-- Consumer GPU: no disponible; el ejemplo deja `--mem-fraction-static 0.88` y `--max-total-tokens 32768`, parametros orientados a servidor.
-- Opciones de despliegue: SGLang 1.0.0 con el plugin DSpine (`python -m pip install -e .` desde el repositorio `Tencent/DSpine`), usando `--speculative-algorithm DSPINE2`, `--speculative-draft-model-quantization unquant`, `--mamba-radix-cache-strategy extra_buffer`, `--max-mamba-cache-size 160`, `--chunked-prefill-size 4096` y `--disable-prefill-cuda-graph`.
-- Latencia y throughput: no disponible como cifras absolutas; solo se reporta el factor de aceleracion (hasta 3,15x) frente a la decodificacion sin especulacion. La ejecucion del borrador se agrupa en una CUDA Graph estatica.
+- VRAM del borrador: no disponible como cifra oficial. El repositorio pesa 2,3 GB en safetensors y el ejemplo oficial de SGLang lo carga sin cuantizar (`--speculative-draft-model-quantization unquant`); a partir del peso en disco puede estimarse el consumo de pesos, pero la model card no publica una cifra de VRAM.
+- GPU recomendadas: no disponibles en la informacion proporcionada. La configuracion de ejemplo usa `--tp-size 1`, es decir, una sola GPU, con `--mem-fraction-static 0.88`, `--max-running-requests 32` y `--cuda-graph-max-bs-decode 32`.
+- Encaje en GPU de consumo: no se indica. El presupuesto dominante es el del modelo objetivo Qwen4-35B-A3B (35B parametros totales, MoE), no el del borrador.
+- Opciones de despliegue: SGLang 1.0.0 con el plugin DSpine (`--speculative-algorithm DSPINE2`). No se documentan rutas para vLLM, llama.cpp, Ollama ni TGI.
+- Ajustes de servidor relevantes en el ejemplo oficial: `--mamba-radix-cache-strategy extra_buffer`, `--max-mamba-cache-size 160`, `--context-length 8192`, `--max-total-tokens 32768`, `--chunked-prefill-size 4096`, `--disable-prefill-cuda-graph`, `--no-ple-offload-embedding`, `--trust-remote-code`.
+- Latencia y throughput: la model card solo reporta la aceleracion de extremo a extremo de hasta 3,15 veces en SGLang y 4,25 de longitud media aceptada en Macro-8; no se publican valores absolutos de tokens por segundo ni de latencia por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Longitud aceptada (macro-8, T=0) | Longitud aceptada (SpecDiag, greedy) | Bloque de borrador | Licencia |
+Comparativa frente a otros borradores para el mismo objetivo y con el mismo presupuesto de entrenamiento on-policy:
+
+| Modelo | Bloque de borrador | Macro-8 (`T = 0`) | Overall SpecDiag (Greedy) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DSpark | Drafter para Qwen4-35B-A3B | 3,35 | No disponible | No disponible | No disponible |
-| DFlash2 | Drafter para Qwen4-35B-A3B | 3,51 | 3,05 | `B` estandar; variante C con `B = 15` | No disponible |
-| DFly2 | Drafter para Qwen4-35B-A3B | 4,02 | No disponible | No disponible | No disponible |
-| DMTP | Drafter para Qwen4-35B-A3B | No disponible | 3,83 | No disponible | No disponible |
-| Native MTP-617 | Cabeza MTP nativa del objetivo | No disponible | 2,67 | No disponible | No disponible |
-| **DSpine2** | Drafter paralelo de 5 capas | **4,25** (4,04 con sampling) | **4,24** (4,14 con sampling) | `B = 7` | Apache 2.0 |
+| DSpine2 | `B = 7` | 4,25 | 4,24 | apache-2.0 | Hugging Face (repo tencent/Qwen4-35B-A3B-DSpine2-b8) |
+| DFly2 | `B = 7` | 4,02 | no disponible | no disponible | no disponible |
+| DFlash2-C | `B = 15` | 3,51 (DFlash2, `B = 7`) | 3,15 | no disponible | no disponible |
+| DMTP | no disponible | no disponible | 3,83 | no disponible | no disponible |
+| Native MTP-617 | no disponible | no disponible | 2,67 | no disponible | nativo en el modelo objetivo |
+
+Frente al borrador nativo MTP-617 del modelo objetivo, DSpine2 sube la longitud media aceptada de 2,67 a 4,24 en SpecDiag (ganancia de 1,57 tokens por paso). Frente a DFlash2-C, que usa un bloque de borrador mas del doble de grande (`B = 15`), DSpine2 obtiene 4,24 frente a 3,15 con `B = 7`.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no debe usarse sin Qwen4-35B-A3B ni fuera del flujo de decodificacion especulativa de SGLang; la etiqueta de la model card indica `inference: false`, por lo que no funciona como modelo autonomo de `pipeline_tag: text-generation`.
-- La etiqueta `inference: false` implica que no se puede servir directamente con los atajos del Hub ni con TGI o llama.cpp segun la documentacion disponible; requiere el plugin DSpine.
-- Dependencia de version: el ejemplo fija SGLang 1.0.0 y parametros concretos de la cache de estados recurrentes (`extra_buffer`, `max-mamba-cache-size 160`); versiones distintas pueden romper la compatibilidad, y el despliegue usa `--trust-remote-code`.
-- Sesgos conocidos: no disponible; al reutilizar embeddings y LM head del objetivo, hereda los sesgos de Qwen4-35B-A3B, no documentados aqui.
-- Riesgo de alucinacion: no disponible; al ser un verificador el modelo objetivo, el borrador no puede introducir tokens fuera de la distribucion verificada, pero la calidad final es la del objetivo.
-- Contexto: no se documenta un limite maximo propio; el ejemplo de despliegue fija 8.192 tokens, y el informe menciona explicitamente degradacion de drafters de ventana deslizante pasados los 2K tokens, pero no el techo exacto de DSpine2.
-- Idiomas: no disponibles en los metadatos.
-- Licencia Apache 2.0: permite uso comercial y modificaciones con atribucion; no se documentan restricciones adicionales en la informacion proporcionada.
-- Rendimiento: las cifras de aceptacion dependen de la carga, del limite de bloque `B = 7` y del modo de muestreo; el propio autor reporta una caida de 4,25 a 4,04 en el macro-8 al pasar de decodificacion greedy a sampling.
+- No es un modelo autonomo: `inference: false` en la model card. Requiere el modelo objetivo Qwen4-35B-A3B y el plugin DSpine; no puede usarse con la libreria `transformers` estandar ni como generador independiente.
+- Acoplamiento fuerte al framework: la unica ruta documentada es SGLang 1.0.0 con el plugin DSpine y la bandera `--speculative-algorithm DSPINE2`. No hay soporte documentado en otros servidores.
+- Acoplamiento fuerte al objetivo: solo es valido para Qwen/Qwen4-35B-A3B; sus pesos de embeddings y LM head son los del objetivo congelados, y la arquitectura depende de su cache de atencion dispersa y de sus estados GDN.
+- Las metricas publicadas miden tasa de aceptacion y aceleracion, no calidad de respuesta; no deben interpretarse como evaluaciones de MMLU, HumanEval o GSM8K del propio borrador.
+- Riesgo de alucinacion: no aplica en el sentido habitual, porque el modelo objetivo verifica todos los tokens candidatos; el unico efecto de un borrador debil es perdida de velocidad, no degradacion de la salida.
+- Idiomas soportados: no disponibles. No se puede confirmar que la tasa de aceptacion se mantenga igual en castellano que en ingles, dado que las evaluaciones publicadas son en conjuntos mayoritariamente en ingles.
+- Sesgos: no disponibles; el borrador hereda el espacio de embeddings del objetivo y no se han publicado analisis de sesgo especificos.
+- Licencia Apache 2.0 con `trust-remote-code` necesario en SGLang, lo que implica ejecutar codigo remoto del repositorio; conviene revisar el plugin DSpine antes de desplegarlo en entornos regulados.
+- Los resultados de aceleracion dependen de la carga (lotes concurrentes, longitud de contexto, prefill fragmentado) y de la configuracion de cache mamba (`--max-mamba-cache-size 160`); con otras configuraciones las cifras de hasta 3,15x pueden no reproducirse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tencent/Qwen4-35B-A3B-DSpine2-b8
-- Modelo objetivo: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Informe tecnico DSpine2 (PDF): https://raw.githubusercontent.com/Tencent/DSpine/main/asset/dspine2.pdf
-- Pagina del proyecto: https://dspine-project.github.io
-- Repositorio GitHub: https://github.com/Tencent/DSpine
-- Coleccion DSpine en Hugging Face: https://huggingface.co/collections/tencent/dspine
+- Modelo en Hugging Face: https://huggingface.co/tencent/Qwen4-35B-A3B-DSpine2-b8
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Informe tecnico (arXiv 2612.42290): https://arxiv.org/pdf/2612.42290
+- Pagina del proyecto DSpine: https://dspine-project.github.io
+- Repositorio GitHub de DSpine: https://github.com/Tencent/DSpine
+- Coleccion en Hugging Face: https://huggingface.co/collections/tencent/dspine

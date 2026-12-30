@@ -2,110 +2,111 @@
 
 ## Resumen
 
-`Qwen4-35B-A3B-ARBI-4.15bpw` es una cuantizacion de alta fidelidad del modelo Qwen4-35B-A3B, publicada por el usuario arbicity bajo el formato propietario ARBI v1 (trellis 2D L=16 con codebook `w20lloyd-tb`). Se trata de un modelo de generacion de texto con arquitectura MoE (35B parametros totales, 3B activos) y capacidades declaradas de contexto largo (hasta 128k tokens en las evaluaciones reportadas), pensado para servir en una unica GPU NVIDIA de gama workstation.
+Qwen4-35B-A3B-ARBI-4.15bpw es una cuantización de alta fidelidad del modelo Qwen4-35B-A3B, un transformer MoE de Qwen con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos (según la nomenclatura A3B). La publica el usuario arbicity bajo licencia Apache 2.0 y se distribuye en formato propietario `arbi` v1 (`trellis_2d_l16_r8`) con un peso efectivo de 4,1656 bits por peso, lo que reduce el checkpoint cuantizado a 17,77 GB.
 
-Su relevancia practica reside en el presupuesto de VRAM: el checkpoint cuantizado ocupa 20,96 GiB, lo que le permite arrancar en una GPU de 24 GB (RTX 4090, RTX 5090, A5000) donde un GGUF de 4 bits del mismo modelo (`UD-Q4_K_XL`, 28,64 GiB) no cabe. El autor reporta mejor fidelidad que EXL3 4,17 bpw y que GGUF `UD-Q3_K_XL` en todas las metricas evaluadas, y un rendimiento 2x superior frente a `llama.cpp` en prefill y throughput agregado multiusuario.
+El objetivo del modelo es el despliegue en producción de contexto largo y multiusuario sobre GPU de estación de trabajo. La cuantización permite cargar el modelo en una única GPU de 24 GB con 20,96 GiB de VRAM, frente a los 28,64 GiB de un GGUF de 4 bits (`UD-Q4_K_XL`), que no cabe en una RTX 4090 o A5000. Las tablas de Per-Layer Embedding (PLE) de Qwen4 se transmiten de forma nativa desde la RAM del host.
 
-El modelo requiere el runtime propietario `arbi-serve`; no es un GGUF ni un safetensors estandar, por lo que no es directamente desplegable en vLLM, TGI, llama.cpp u Ollama.
+Su relevancia radica en la fidelidad frente al profesor BF16 y en las tasas de prefill y decodificación declaradas por el autor: 22.192 tokens/s de prefill a 16k y 1.036 tok/s de decodificación agregada con 8 streams concurrentes de 128k sobre una RTX 5090, con compresión `tkv` de KV cache.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal GDN y Per-Layer Embedding (PLE); base Qwen4-35B-A3B |
-| Parametros totales | 35B (34,13B parametros cuantizados) |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | Hasta 128k tokens evaluados; longitud maxima oficial no disponible |
-| Tipos de cuantizacion | ARBI v1 `trellis_2d_l16_r8`, 4,1656 bpw efectivos, codebook `w20lloyd-tb`, rotacion Walsh-Hadamard de bloque 128, asignacion de tasa por capa guiada por Hessiano |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE con atención lineal GDN, PLE y cabeza MTP; cuantización trellis 2D L=16 con rotación Walsh-Hadamard de bloque 128 |
+| Parametros totales | 40.434.694.522 (metadatos del Hub); 34,13B cuantizados + capas densas protegidas |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, dato no confirmado) |
+| Longitud de contexto | 128k evaluado y servido; ventana máxima nativa no disponible |
+| Tipos de cuantizacion | arbi v1 (`trellis_2d_l16_r8`), 4,1656 bpw efectivos, libro de códigos `w20lloyd-tb` (20 bits, tail-biting, Lloyd); variante `fp4` para Blackwell |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ARBI v1 (no safetensors ni GGUF); checkpoint completo en disco con tablas PLE en RAM de host |
-| Libreria / runtime | `arbi-serve` (requerido) |
-| Descargas | 0 |
-| Fecha de publicacion | 2026-12-27 |
+| Formato de pesos | safetensors en formato arbi v1; requiere `arbi-serve` (no compatible con llama.cpp, vLLM ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion, no un entrenamiento nuevo. La arquitectura subyacente es Qwen4-35B-A3B, un transformer de mezcla de expertos con atencion lineal GDN (Gated Delta Network) y tablas Per-Layer Embedding (PLE) que, según la model card, se transmiten de forma nativa desde la RAM del host en lugar de residir integramente en VRAM. El checkpoint incluye ademas cabezas MTP (multi-token prediction) para decodificacion especulativa y torres de vision y audio del modelo base.
+El modelo base es Qwen4-35B-A3B, un transformer con mezcla de expertos que combina capas de atención lineal GDN (gated delta network) con proyecciones recurrentes y de compuerta densas, tablas PLE que se almacenan en RAM del host y una cabeza de decodificación especulativa MTP integrada en el checkpoint. La cuantización de arbicity elimina las matrices principales con un esquema trellis 2D de ventana L=16, libro de códigos Lloyd de 20 bits, búsqueda Viterbi exacta en CUDA y salida INT8 en precisión individual por MMA durante el prefill; además aplica una rotación Walsh-Hadamard por bloques de 128 y asignación de tasa por capa guiada por Hessian.
 
-El proceso de cuantizacion es una busqueda trellis 2D de longitud L=16 con codebook de ventana tail-biting de 20 bits entrenado con Lloyd, busqueda Viterbi exacta en CUDA y salida prefill INT8 de un solo MMA. Se aplica una rotacion Walsh-Hadamard por bloques de 128 y una asignacion de bits por capa guiada por la matriz Hessiana. Las capas protegidas se mantienen en precision densa: `in_proj_a` e `in_proj_b` de la atencion lineal GDN, normalizaciones, gates de router y la cabeza MTP. La precision efectiva resultante es de 4,1656 bits por peso, equivalente a 17,77 GB de pesos cuantizados.
+Se mantienen en precisión densa las proyecciones críticas `in_proj_a` e `in_proj_b` de GDN, las normalizaciones, las compuertas del router y la cabeza MTP, de modo que el coste de cuantización se concentra en las matrices de expertos. La fidelidad se mide frente al profesor BF16 con decodificación greedy determinista: 95,15 % de coincidencia Top-1 en Eval v2 y una degradación de perplejidad a 128k de +0,00038.
 
-No hay informacion sobre el corpus de entrenamiento original de Qwen4-35B-A3B, el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO; esos datos corresponden al modelo base y no se detallan en esta ficha.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del conjunto de datos ni el uso de RLHF o DPO para el modelo base.
 
 ## Capacidades
 
-- Generacion de texto con contexto largo: evaluado de forma determinista hasta 128k tokens, con deriva de perplejidad de +0,00038 respecto al profesor BF16.
-- Decodificacion especulativa: incluye cabeza MTP empaquetada, aunque los benchmarks de throughput se reportan sin drafter.
-- Soporte multimodal heredado: el checkpoint completo incluye torres de vision y audio del modelo base; el grado de soporte efectivo tras la cuantizacion no se detalla.
-- Servicio multiusuario: el rendimiento reportado incluye 8 flujos concurrentes de 128k tokens (1.036,4 tok/s agregados en una RTX 5090).
-- Compresion KV calibrada: el runtime `arbi-serve` activa por defecto compresion `tkv k4v4`, que reduce el consumo de memoria de la cache KV.
-- API compatible: expone endpoints formato OpenAI (`/v1/chat/completions`, `/v1/responses`) y Anthropic (`/v1/messages`).
-- Tool calling, function calling, modo thinking y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en pipeline `text-generation`.
+- Contexto largo efectivo: evaluación y servicio a 128k tokens con compresión de KV cache `tkv` calibrada (k4v4).
+- Razonamiento multi-paso y servir a 8 usuarios concurrentes con ventanas de 128k sobre una única GPU.
+- Decodificación especulativa mediante cabeza MTP incluida en el checkpoint.
+- Atención lineal GDN para reducir coste de prefill a contextos largos.
+- Arquitectura multimodal según el autor, con torres de visión y audio presentes en el checkpoint completo; no se detalla su estado de cuantización ni de servicio.
+- Idiomas y capacidades de tool calling o function calling: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada con historial extenso: el modelo sostiene conversaciones multi-turno de hasta 128k tokens con 276,8 tok/s por flujo en una sola RTX 5090, lo que permite ventanas de contexto muy largas sin degradar la latencia percibida.
-- Analisis de documentos largos en un solo pase: informes, expedientes o contratos de decenas de miles de tokens caben en una unica ventana de 128k, evitando pipelines de chunking y retrieval sobre documentos completos.
-- Servicio multiusuario en una workstation: 1.036,4 tok/s agregados con 8 flujos concurrentes de 128k tokens permite atender a un equipo pequeno de analistas o desarrolladores con una sola GPU de 24-32 GB.
-- Despliegue en hardware de gama prosumer: al ocupar 20,96 GiB, es viable en RTX 4090, RTX 5090 o A5000, escenario donde los GGUF de 4 bits del mismo modelo (28,64 GiB) no arrancan.
-- Sustitucion directa de APIs de chat: los endpoints compatibles con OpenAI y Anthropic permiten migrar clientes existentes sin reescribir integraciones, cambiando solo la URL base.
-- Experimentacion con cuantizacion trellis: util para investigadores que quieran medir el impacto de la cuantizacion ARBI frente a EXL3 o GGUF con metricas de fidelidad deterministas (KL, TVD, Top-1, delta de perplejidad) ya publicadas.
-- Procesamiento por lotes de resumenes y extraccion: el prefill de 22.192 tok/s a 16k y 18.929 tok/s a 128k permite procesar conciencia de prompt larga con coste de prefill reducido frente a `llama.cpp` (9.990 tok/s a 16k).
+- Atención al cliente con historial extenso: cada conversación puede mantener hasta 128k tokens de contexto con más de 1.000 tok/s agregados para 8 sesiones concurrentes, lo que permite atender varios clientes sin truncar el historial.
+- Procesamiento de documentos largos en estación de trabajo: análisis de manuales, contratos o base de código completos con 22.192 tokens/s de prefill a 16k, adecuado para resumen y extracción sobre una única GPU de 24 GB.
+- Servicio de chat multiusuario autoalojado: las APIs OpenAI y Anthropic de `arbi-serve` permiten sustituir un endpoint en la nube por inferencia local con 1.209 tok/s agregados a 16k en 8 streams.
+- Agentes de codificación con contexto largo: la ventana de 128k y la cabeza MTP reducen latencia en bucles de razonamiento multi-paso, útil para asistentes que leen repositorios completos.
+- Evaluación e investigación de cuantización: el repo publica métricas de KL, TVD, Top-1 y ΔPPL frente al profesor BF16, lo que sirve como referencia para comparar esquemas trellis frente a EXL3 y GGUF.
+- Despliegue en hardware limitado: con 20,96 GiB de VRAM entra en RTX 4090, RTX 5090 y A5000 de 24 GB, escenario habitual en laboratorios que no pueden usar A100 ni H100.
+- Aplicaciones con mezcla multimodal: el checkpoint incluye torres de visión y audio, aunque la información disponible no detalla su nivel de soporte en `arbi-serve`.
 
 ## Benchmarks y rendimiento
 
-Fidelidad frente al profesor BF16 (evaluacion greedily determinista, segun el autor):
+Fidelidad frente al profesor BF16 (decodificación greedy determinista; menor KL, TVD y ΔPPL, mayor Top-1):
 
-| Cuantizacion / motor | VRAM | KL Eval v2 ↓ | TVD Eval v2 ↓ | Top-1 Eval v2 ↑ | KL 128k ↓ | ΔPPL 128k ↓ |
+| Cuantización / motor | VRAM GPU | Eval v2 KL ↓ | Eval v2 TVD ↓ | Eval v2 Top-1 ↑ | Clean 128k KL ↓ | Clean 128k ΔPPL ↓ |
 |---|---:|---:|---:|---:|---:|---:|
-| ARBI 4,15 bpw (`arbi-serve`) — este repo | 20,96 GiB | 0,02294 | 0,04397 | 95,15% | 0,01866 | +0,00038 |
-| EXL3 4,17 bpw (`arbi-serve`) | 21,93 GiB | 0,02482 | 0,04724 | 94,76% | 0,01976 | +0,010 |
-| Unsloth `UD-Q3_K_XL` (`llama.cpp`) | 22,97 GiB | 0,03180 | 0,05406 | 93,95% | 0,02558 | no disponible |
-| Unsloth `UD-Q4_K_XL` (`llama.cpp`) | 28,64 GiB | 0,02232 | 0,04397 | 95,00% | 0,01806 | no disponible |
+| arbi 4.15 bpw (`arbi-serve`, `tkv k4v4`) | 20,96 GiB | 0,02294 | 0,04397 | 95,15 % | 0,01866 | +0,00038 |
+| EXL3 4.17 bpw (`arbi-serve`, `tkv k4v4`) | 21,93 GiB | 0,02482 | 0,04724 | 94,76 % | 0,01976 | +0,010 |
+| Unsloth `UD-Q3_K_XL` (`llama.cpp`) | 22,97 GiB | 0,03180 | 0,05406 | 93,95 % | 0,02558 | no disponible |
+| Unsloth `UD-Q4_K_XL` (`llama.cpp`) | 28,64 GiB | 0,02232 | 0,04397 | 95,00 % | 0,01806 | no disponible |
 
-Throughput en 1x RTX 5090 con `tkv k4v4` y sin drafter:
+Rendimiento en 1× RTX 5090 con `tkv k4v4` y sin drafter:
 
-| Motor / cuantizacion | Dec. corto c1 | Prefill 16k c1 | Dec. 16k c1 | Dec. 16k c8 | Prefill 128k c1 | Dec. 128k c1 | Dec. 128k c8 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `arbi-serve` ARBI 4,15 bpw | 295,5 tok/s | 22.192 tok/s | 280,9 tok/s | 1.209,2 tok/s | 18.929 tok/s | 276,8 tok/s | 1.036,4 tok/s |
-| `arbi-serve` nvfp4 Blackwell | 275,0 tok/s | 27.481 tok/s | 261,3 tok/s | 1.114,4 tok/s | 22.823 tok/s | 256,2 tok/s | 1.086,3 tok/s |
-| `llama.cpp` `UD-Q4_K_XL` | 204,5 tok/s | 9.990 tok/s | 195,2 tok/s | 609,7 tok/s | no disponible | no disponible | no disponible |
+| Motor / cuantización | short_c1 Dec | 16k_c1 Prefill / Dec | 16k_c8 Agg Dec | 128k_c1 Prefill / Dec | 128k_c8 Agg Dec |
+|---|---:|---:|---:|---:|---:|
+| `arbi-serve` (arbi 4.15 bpw) | 295,5 tok/s | 22.192 / 280,9 tok/s | 1.209,2 tok/s | 18.929 / 276,8 tok/s | 1.036,4 tok/s |
+| `arbi-serve` (arbi 4.15 bpw-fp4, Blackwell) | 275,0 tok/s | 27.481 / 261,3 tok/s | 1.114,4 tok/s | 22.823 / 256,2 tok/s | 1.086,3 tok/s |
+| `llama.cpp` (Unsloth `UD-Q4_K_XL`) | 204,5 tok/s | 9.990 / 195,2 tok/s | 609,7 tok/s | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 20,96 GiB con compresion KV `tkv k4v4` activada. Requiere ademas RAM de host suficiente para las tablas PLE del modelo, cuyo tamano no se detalla.
-- GPU recomendadas: RTX 5090 (usada en los benchmarks), RTX 4090, A5000 y cualquier GPU NVIDIA con 24 GB o mas. La variante `arbi/nvfp4` esta pensada para Blackwell.
-- Cabe en GPU de consumo: si, en modelos de 24 GB como RTX 4090 y RTX 5090. No cabe en GPUs de 16 GB ni inferiores.
-- Opciones de despliegue: exclusivamente `arbi-serve` (Docker `registry.arbicity.com/arbi-serve` o CLI con `uvx arbi-serve`). No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 295,5 tok/s en decodificacion de un solo flujo con prompt corto; 22.192 tok/s de prefill a 16k; 1.036,4 tok/s agregados con 8 flujos de 128k en una RTX 5090. No se reportan valores de latencia TTFT absoluta.
+- VRAM mínima estimada: 20,96 GiB en GPU para el checkpoint cuantizado, más RAM del host para las tablas PLE. El repo completo ocupa 63,2 GB en disco.
+- GPU compatibles: RTX 4090, RTX 5090 y A5000 de 24 GB; la variante `fp4` está orientada a arquitecturas Blackwell.
+- Configuraciones de 32 GB o más (A6000, H100, A100) permiten mayor contexto y concurrencia, aunque no se publican cifras específicas.
+- Cabe en GPU de consumo: sí, en cualquier modelo con 24 GB o más; no cabe en GPUs de 16 GB.
+- Despliegue: exclusivamente mediante `arbi-serve` (Docker o `uvx`), que expone APIs OpenAI y Anthropic en el puerto 8000. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos en 1× RTX 5090: 295,5 tok/s en decodificación de un stream corto, 22.192 tok/s de prefill a 16k, 276,8 tok/s por stream con 128k de contexto y 1.036,4 tok/s agregados en 8 streams de 128k.
 
 ## Comparativa con modelos similares
 
-| Modelo / cuantizacion | Parametros | Contexto | VRAM | Fidelidad (KL Eval v2) | Licencia | Runtime |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B ARBI 4,15 bpw (este repo) | 35B MoE / 3B activos | 128k evaluados | 20,96 GiB | 0,02294 | Apache 2.0 | `arbi-serve` |
-| Qwen4-35B-A3B EXL3 4,17 bpw | 35B MoE / 3B activos | 128k evaluados | 21,93 GiB | 0,02482 | Apache 2.0 (heredada) | `arbi-serve` |
-| Qwen4-35B-A3B Unsloth `UD-Q3_K_XL` | 35B MoE / 3B activos | no disponible | 22,97 GiB | 0,03180 | Apache 2.0 (heredada) | `llama.cpp` |
-| Qwen4-35B-A3B Unsloth `UD-Q4_K_XL` | 35B MoE / 3B activos | no disponible | 28,64 GiB | 0,02232 | Apache 2.0 (heredada) | `llama.cpp` |
+| Aspecto | arbi 4.15 bpw (este repo) | EXL3 4.17 bpw | Unsloth UD-Q3_K_XL | Unsloth UD-Q4_K_XL |
+|---|---|---|---|---|
+| Precisión efectiva | 4,1656 bpw | 4,17 bpw | ~3 bits mixto | ~4 bits mixto |
+| VRAM GPU | 20,96 GiB | 21,93 GiB | 22,97 GiB | 28,64 GiB |
+| Eval v2 Top-1 | 95,15 % | 94,76 % | 93,95 % | 95,00 % |
+| Eval v2 KL | 0,02294 | 0,02482 | 0,03180 | 0,02232 |
+| 128k ΔPPL | +0,00038 | +0,010 | no disponible | no disponible |
+| Motor | `arbi-serve` | `arbi-serve` | `llama.cpp` | `llama.cpp` |
+| Licencia | Apache 2.0 | no disponible | no disponible | no disponible |
+| Encaje en 24 GB | Sí | Sí | Sí | No |
 
-Los cuatro son cuantizaciones del mismo modelo base; la diferencia esta en el formato, la VRAM requerida y el runtime. Frente a `UD-Q4_K_XL`, este repositorio iguala la fidelidad (95,15% vs 95,00% Top-1, mismo TVD de 0,04397) usando 7,68 GiB menos de GPU.
+Frente a EXL3 4.17 bpw, el modelo de este repositorio reduce la KL un 7,6 %, el TVD un 6,9 % y usa 0,97 GiB menos de VRAM. Frente al GGUF de 4 bits, usa 7,68 GiB menos de GPU con fidelidad comparable, aunque exige un motor propietario en lugar de llama.cpp.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de `arbi-serve`: el formato ARBI v1 no es estandar y no puede cargarse en vLLM, llama.cpp, TGI, Ollama ni transformers. Si el proyecto `arbi-serve` se abandona o cambia de licencia, la portabilidad del checkpoint es nula.
-- Modelo sin traccion en la comunidad: 0 descargas y 0 me gusta en el momento de la consulta, publicado el mismo dia de la ficha. No hay validacion independiente de los numeros reportados, que proceden unicamente del autor.
-- Fidelidad autoinformada: todas las metricas de KL, TVD, Top-1 y delta de perplejidad las publica el propio autor; no hay replicacion externa disponible.
-- Idiomas no declarados: la model card no especifica cobertura linguistica ni rendimiento por idioma; cualquier uso en produccion multilingue requiere evaluacion previa.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de tasa de alucinacion; el modelo base Qwen4-35B-A3B tampoco tiene aqui datos de sesgo o toxicidad.
-- Contexto maximo oficial no confirmado: las evaluaciones llegan a 128k, pero no se indica si esa es la ventana maxima soportada o solo el punto de evaluacion.
-- Consumo de RAM de host: las tablas PLE se transmiten desde RAM, por lo que el nodo necesita memoria de sistema adicional cuyo requisito no se documenta.
-- Requirement de KV compression: el presupuesto de 20,96 GiB asume `tkv k4v4`; desactivar la compresion aumentaria la VRAM por encima de los 24 GB.
-- Licencia Apache 2.0: permite uso comercial, pero la licencia del modelo base no queda explicitamente confirmada en la informacion disponible mas alla de la declaracion del checkpoint.
+- La licencia Apache 2.0 cubre el artefacto publicado, pero los términos del modelo base Qwen4-35B-A3B y las condiciones de uso comercial de pesos derivados no se detallan en la información disponible; conviene verificarlas antes de producción.
+- Dependencia total de `arbi-serve`: no hay conversión a GGUF, safetensors estándar ni integración con vLLM, TGI o llama.cpp, lo que limita la portabilidad y el soporte de herramientas del ecosistema.
+- El formato `arbi` y el paquete `arbi-serve` son de un único autor; el soporte comunitario y la continuidad del proyecto son riesgos a evaluar.
+- Las tablas PLE se transmiten desde RAM del host, por lo que el rendimiento real depende del ancho de banda de PCIe y de la memoria del sistema, no solo de la GPU.
+- El repo tiene 76 descargas y 0 likes en el momento de la consulta, sin validación independiente de las métricas publicadas.
+- Los datos de idiomas, sesgos, alucinación, capacidades multimodales y soporte de tool calling no están documentados.
+- La variante `fp4` solo se beneficia de hardware Blackwell; en GPUs anteriores se aplica la variante estándar.
 
 ## Enlaces
 
-- [Hugging Face: arbicity/Qwen4-35B-A3B-ARBI-4.15bpw](https://huggingface.co/arbicity/Qwen4-35B-A3B-ARBI-4.15bpw)
-- [Repositorio arbi-serve](https://github.com/arbicity/arbi-serve)
-- [Repositorio turbo-attn (compresion KV calibrada)](https://github.com/arbicity/turbo-attn)
+- Modelo en Hugging Face: https://huggingface.co/arbicity/Qwen4-35B-A3B-ARBI-4.15bpw
+- Repositorio `arbi-serve`: https://github.com/arbicity/arbi-serve
+- `turbo-attn` (compresión KV `tkv`): https://github.com/arbicity/turbo-attn
+- Imagen Docker: registry.arbicity.com/arbi-serve

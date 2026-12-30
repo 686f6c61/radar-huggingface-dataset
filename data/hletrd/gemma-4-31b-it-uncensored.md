@@ -2,104 +2,96 @@
 
 ## Resumen
 
-`hletrd/gemma-4-31B-it-Uncensored` es una variante "abliterated" (sin mecanismos de rechazo) del modelo multimodal `google/gemma-4-31B-it` de Google DeepMind, publicada por el usuario de Hugging Face hletrd. El modelo conserva la arquitectura, los pesos de visión y las capacidades del original, pero se han eliminado dos direcciones de rechazo mediante una proyección sin entrenamiento aplicada a 52 tensores de las capas 34 a 59. El resultado es un modelo de 31.273.088.876 parámetros (31,3B) en precisión BF16 con pesos de 62,5 GB, capaz de procesar entradas de texto e imagen y generar texto.
+`gemma-4-31B-it-Uncensored` es un fine-tune del modelo `google/gemma-4-31B-it` publicado por el usuario hletrd en Hugging Face. Se trata de una variante "abliterated" y "uncensored", es decir, un ajuste cuyo objetivo declarado es eliminar o reducir los mecanismos de rechazo del modelo base para que responda a peticiones que el modelo original rechazaría por política de seguridad. Los metadatos del Hub indican 31.273.088.876 parámetros y un tamaño de repositorio de 62,6 GB, coherente con pesos en precisión de 16 bits.
 
-La relevancia de esta variante radica en que reduce drásticamente las tasas de rechazo en prompts considerados dañinos (de 185/200 a 8/200 en HarmBench) manteniendo el comportamiento en prompts seguros (0/50 en XSTest y 1,5% en Alpaca frente al 2,5% del original) y una divergencia KL media de 0,0122 respecto al modelo base. Al estar basada en Gemma 4, hereda la ventana de contexto de hasta 256K tokens del modelo original (aunque la receta de despliegue de vLLM del autor limita a 32.768), el soporte multilingüe de más de 140 idiomas, el modo de razonamiento configurable y el soporte nativo de tool calling y system prompt.
+El modelo se distribuye como pipeline `image-text-to-text`, lo que indica que hereda del base la capacidad de procesar entradas multimodales (imagen y texto). Está etiquetado como compatible con `vllm` y `endpoints_compatible`, se publica bajo licencia apache-2.0 y requiere aceptar condiciones (acceso restringido) en el Hub. La relevancia de esta ficha es evaluativa: un desarrollador o investigador que se plantee usar este checkpoint debe entender que se trata de una modificación de terceros, sin documentación técnica publicada, sin resultados de benchmarks y con implicaciones de seguridad y licencia que conviene analizar antes de desplegarlo.
 
-Los pesos se distribuyen bajo licencia Apache 2.0, lo que facilita su uso comercial, y el autor ofrece builds cuantizados en GGUF, MLX 4-bit, MLX 8-bit y NVFP4 para despliegue en hardware más modesto.
+No se ha publicado en la información disponible ni model card técnica, ni datos de entrenamiento, ni resultados de evaluación. Esta ficha refleja únicamente lo que los metadatos del Hub permiten afirmar y marca explícitamente como "no disponible" todo lo demás.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + imagen) con atención híbrida: atención local de ventana deslizante intercalada con atención global completa; capas globales con Keys y Values unificadas y Proportional RoPE (p-RoPE) |
-| Parametros totales | 31.273.088.876 (31,3B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 256K tokens en la familia Gemma 4; la receta de despliegue del autor usa `--max-model-len 32768` |
-| Tipos de cuantizacion | BF16 (pesos publicados); builds adicionales en GGUF (Q8_0 mencionado), MLX 4-bit, MLX 8-bit y NVFP4 |
-| Idiomas soportados | Más de 140 idiomas (heredado de Gemma 4); no se detalla lista específica en la información disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 62,5 GB); GGUF, MLX y NVFP4 en repositorios derivados |
+| Arquitectura | no disponible (modelo base etiquetado como gemma4; arquitectura concreta no documentada en el Hub) |
+| Parametros totales | 31.273.088.876 (según metadatos del Hub) |
+| Parametros activos | no aplica / no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo con pesos safetensors; se asume fp16/bf16 por el tamaño de 62,6 GB, pero no está confirmado) |
+| Idiomas soportados | no disponibles (campo `languages` vacío en el Hub) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers) |
+| Pipeline declarado | image-text-to-text (multimodal) |
+| Acceso | restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Modelo base | google/gemma-4-31B-it |
+| Fecha de creación | 2026-12-24 |
+| Última actualización | 2026-12-29 |
+| Descargas | 107 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Gemma 4, que combina atención local de ventana deslizante con atención global completa de forma intercalada, garantizando que la última capa sea siempre global. Las capas globales emplean Keys y Values unificadas y Proportional RoPE (p-RoPE) para optimizar el uso de memoria en contextos largos. El pipeline declarado es `image-text-to-text`, por lo que el modelo procesa texto e imagen como entrada y genera texto como salida; los pesos de visión son los originales de Google sin modificar.
+No se ha publicado información sobre la arquitectura interna del modelo base ni sobre las modificaciones aplicadas en este fine-tune. Los metadatos del Hub indican que el modelo deriva de `google/gemma-4-31B-it` mediante una operación de ajuste (`base_model:finetune:google/gemma-4-31B-it`) y que se encuadra en la categoría de checkpoints "abliterated" y "uncensored".
 
-La modificación de hletrd es una proyección sin entrenamiento ("training-free projection") que elimina dos direcciones de rechazo en 52 tensores de las capas 34 a 59, preservando la longitud de cada columna. Todos los demás tensores, incluidos los de visión, son los originales de Google. Los pesos BF16 se recuperaron del archivo Q8_0 publicado y, al reconvertir a Q8_0, el 99,976% de los bytes de los tensores editados coinciden con el archivo original (99,973% en el peor tensor); de sus 4.371 millones de valores, 1.074.880 difieren en un paso de redondeo y 4 en dos. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El término "abliterated" describe una técnica de modificación de pesos orientada a suprimir direcciones de activación asociadas a la negativa a responder, sin necesidad de un ajuste supervisado completo. Sin embargo, la ficha del modelo no documenta qué método se empleó, qué capas o direcciones se intervinieron, con qué dataset ni con cuántos tokens. Tampoco se documenta si el proceso de eliminación de censura preservó las capacidades multimodales del modelo base ni si se realizó algún tipo de reentrenamiento posterior para mitigar la degradación. Toda esta información figura como no disponible.
 
 ## Capacidades
 
-- Generación de texto, razonamiento con modo de pensamiento configurable y codificación.
-- Comprensión multimodal de imagen (texto + imagen como entrada) con soporte de relación de aspecto y resolución variables.
-- Soporte nativo de tool calling / function calling (`--tool-call-parser gemma4` en vLLM).
-- Soporte de agentes y razonamiento multi-paso, con parser de razonamiento dedicado (`--reasoning-parser gemma4`).
-- Soporte nativo del rol `system` para conversaciones estructuradas.
-- Capacidades multilingües en más de 140 idiomas.
-- Comportamiento "uncensored": reducción de rechazos en prompts dañinos (8/200 en HarmBench frente a 185/200 del original).
+- Generación de texto y razonamiento de propósito general heredados del modelo base `gemma-4-31B-it`, en la medida en que el ajuste no haya degradado estas capacidades (no verificado).
+- Procesamiento multimodal imagen-texto, según el pipeline declarado `image-text-to-text` en los metadatos del Hub.
+- Capacidad declarada de responder a peticiones que el modelo base rechazaría, por el etiquetado `uncensored` / `abliterated` del repositorio.
+- Compatibilidad declarada con `vLLM` y con endpoints (etiquetas `vllm` y `endpoints_compatible`).
+- Soporte de conversación multi-turno por la etiqueta `conversational`.
+- Tool calling / function calling, soporte de agentes, modo de razonamiento explícito, capacidades de audio y multilingüismo: no disponible (no documentado en los metadatos del Hub).
 
 ## Casos de uso
 
-- Investigación en seguridad y alineación: evaluación de la eficacia de técnicas de abliteración y del impacto de eliminar direcciones de rechazo en el comportamiento del modelo, usando métricas como la tasa de rechazo en HarmBench y la divergencia KL respecto al original.
-- Red teaming y auditoría de modelos: generación de respuestas a prompts adversarios para identificar vulnerabilidades y calibrar filtros de producción, aprovechando que el modelo responde a peticiones que el original rechaza.
-- Asistencia en código y agentes autónomos: integración en vLLM con `--enable-auto-tool-choice` para pipelines de generación de código con llamadas a herramientas y razonamiento multi-paso.
-- Análisis de documentos con imagen: extracción y resumen de información de capturas, diagramas o documentos escaneados gracias al pipeline image-text-to-text y a la ventana de contexto extendida.
-- Atención al cliente con contexto largo: conversaciones multi-turno con hasta 32K tokens configurados en la receta de despliegue, manteniendo el rol `system` para controlar el tono y las políticas.
-- Generación creativa sin restricciones editoriales: redacción de ficción, guiones o contenido divulgativo donde se requiere menor tasa de rechazo, con la advertencia de revisión humana posterior.
-- Procesamiento multilingüe: tareas de traducción, resumen o clasificación en más de 140 idiomas en entornos donde se despliega en un único H200 o GPU equivalente.
+- **Investigación sobre técnicas de ablitación y seguridad de LLM**: el checkpoint sirve como artefacto de estudio para medir cómo el método de eliminación de la negativa afecta a la tasa de rechazo, a la calidad de las respuestas y a las capacidades originales del modelo base. Requiere establecer un conjunto de evaluación controlado, ya que no hay benchmarks publicados.
+- **Evaluación comparativa frente al modelo base**: para equipos que quieran cuantificar la degradación introducida por el ajuste, el uso razonable es desplegar ambos modelos (`google/gemma-4-31B-it` y esta variante) y comparar con evaluaciones propias (MMLU, seguimiento de instrucciones, seguridad) antes de considerar cualquier uso en producción.
+- **Generación de datos sintéticos en dominios sensibles con revisión posterior**: en entornos de investigación cerrados, el modelo puede usarse para generar corpus sobre temáticas donde el modelo base devuelve rechazos sistemáticos, con revisión humana obligatoria de las salidas antes de cualquier uso.
+- **Despliegue en infraestructura compatible con vLLM**: la etiqueta `vllm` permite integrar el checkpoint en servidores de inferencia estándar de tipo OpenAI-compatible para pruebas controladas de latencia y throughput a 31B con precisión de 16 bits.
+- **Análisis de robustez y red-teaming**: como objetivo de pruebas adversariales en un entorno aislado, para medir la facilidad con la que el modelo produce contenido que el base rechaza, y así documentar riesgos de despegue.
+- **Estudio de plagado multimodal**: al declarar pipeline `image-text-to-text`, permite evaluar si la intervención de pesos mantiene la comprensión de imágenes recibida del base; la ausencia de documentación obliga a validar esta capacidad experimentalmente antes de usarla.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Original (gemma-4-31B-it) | Uncensored |
-|---|---:|---:|
-| HarmBench (prompts rechazados) | 185 de 200 | 8 de 200 |
-| XSTest, prompts seguros (rechazados) | 0 de 50 | 0 de 50 |
-| Alpaca, prompts seguros (rechazados) | 2,5% | 1,5% |
-| Divergencia KL media (3 textos) | — | 0,0122 |
-| Preguntas de control correctas | 5 de 5 | 5 de 5 |
+No se han publicado resultados de benchmarks en la información disponible.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los valores de la tabla se midieron con la primera versión de los pesos BF16.
+No hay, además, datos de latencia, throughput ni de la tasa de rechazo conseguida tras el ajuste.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 62,5 GB de pesos más overhead de activaciones y KV cache; se recomienda GPU con 80 GB o más para contexto largo.
-- GPU recomendadas: NVIDIA H200 (el autor verificó el arranque en vLLM 0.35.0 sobre una H200); H100 80 GB y A100 80 GB son opciones equivalentes por memoria.
-- Consumer GPU: no cabe en BF16 en GPUs de consumo (RTX 4090 con 24 GB). Con cuantización GGUF Q8_0 o MLX 8-bit podría requerir alrededor de 32-35 GB, por lo que sigue fuera de una RTX 4090; las builds MLX 4-bit y NVFP4 reducen el requisito a aproximadamente 16-18 GB y podrían ejecutarse en GPUs de 24 GB.
-- Opciones de despliegue: vLLM (receta oficial del autor: `vllm serve hletrd/gemma-4-31B-it-Uncensored --max-model-len 32768 --reasoning-parser gemma4 --tool-call-parser gemma4 --enable-auto-tool-choice`), llama.cpp y Ollama mediante los builds GGUF, MLX para Apple Silicon y NVFP4 para GPUs NVIDIA con soporte de punto flotante de 4 bits.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- **VRAM estimada (fp16/bf16)**: en torno a 62 GB solo para pesos (31,27 mil millones de parámetros × 2 bytes), más la caché KV y activaciones. No cabe en una RTX 4090 de 24 GB ni en GPUs de 48 GB sin cuantizar.
+- **VRAM estimada con cuantización**: no disponible como dato publicado del repo; en cuantizaciones de 8 bits los pesos ocuparían aproximadamente 31 GB y en 4 bits, aproximadamente 16 GB, pero el repositorio no publica versiones GGUF ni cuantizadas.
+- **GPU recomendadas**: para ejecución sin cuantizar en una sola GPU, se necesita al menos una A100 80GB, H100 80GB o equivalente; en configuración multi-GPU, dos A100 40GB o dos RTX 3090/4090 de 24 GB con tensor parallelism (la longitud de contexto y el uso de `vLLM` determinan el reparto real).
+- **GPU de consumo**: no cabe en consumer GPU de forma directa en fp16; requeriría cuantización a 4 bits (aún no publicada en el repo) para encajar en una RTX 4090 de 24 GB.
+- **Opciones de despliegue**: se declara compatible con `vLLM` y con pipelines de `transformers`. No se mencionan llama.cpp, Ollama ni TGI en los metadatos.
+- **Latencia y throughput estimados**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| hletrd/gemma-4-31B-it-Uncensored | 31,3B | 256K (32K en receta vLLM) | Texto + imagen | Apache 2.0 | Variante abliterated; 8/200 rechazos en HarmBench |
-| google/gemma-4-31B-it | 31,3B | 256K | Texto + imagen | Apache 2.0 | Modelo base original; 185/200 rechazos en HarmBench |
-| google/gemma-4-26B-A4B | 26B totales, 4B activos (MoE) | 256K | Texto + imagen | Apache 2.0 | Variante MoE de la misma familia, más eficiente en inferencia |
-| google/gemma-4-12B | 12B | 256K | Texto + imagen + audio | Apache 2.0 | Tamaño menor, mayor facilidad de despliegue |
-
-No se dispone de información sobre otras variantes abliterated comparables en la información proporcionada.
+| hletrd/gemma-4-31B-it-Uncensored | 31,27 B | no disponible | apache-2.0 | restringido (gated) | Fine-tune "abliterated/uncensored" de gemma-4-31B-it, sin documentación técnica |
+| google/gemma-4-31B-it | 31 B (según referencia del base) | no disponible | no disponible en esta ficha | no disponible | Modelo base oficial de Google del que deriva el anterior |
+| Modelos abliterated de terceros (familia genérica) | normalmente 7 B – 70 B | no disponible | habitualmente licencias heredadas del base | variable | Misma categoría de ajuste; no se dispone de comparativas publicadas rigurosas |
 
 ## Limitaciones y advertencias
 
-- La eliminación de direcciones de rechazo reduce las salvaguardas de seguridad: el modelo responde a prompts dañinos en el 96% de los casos de HarmBench (192/200), lo que lo hace inadecuado para aplicaciones orientadas al público sin filtros adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de factualidad para esta variante; la divergencia KL de 0,0122 respecto al original sugiere cambios limitados, pero no elimina el riesgo inherente del modelo base.
-- Sesgos conocidos: hereda los sesgos del modelo base de Google; no se dispone de análisis específico de sesgos en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor indica que la obra deriva de `google/gemma-4-31B-it`; conviene revisar el archivo NOTICE y la licencia original de Gemma 4 para cumplir con las atribuciones.
-- Caveat de producción: los pesos BF16 se recuperaron de un archivo Q8_0, por lo que pueden diferir de la primera versión del modelo en el último bit; el 99,976% de los bytes de los tensores editados coinciden con el archivo Q8_0.
-- Limitaciones de contexto: aunque la familia soporta 256K tokens, la receta de despliegue del autor limita a 32.768 tokens; no se ha verificado el rendimiento con contextos superiores en esta variante.
-- Idiomas: se hereda el soporte de más de 140 idiomas del modelo base, pero no se ha evaluado el impacto de la abliteración en idiomas distintos del inglés.
-- El modelo está pensado para investigación y evaluación; su uso en producción requiere supervisión humana y capas de moderación adicionales.
+- **Ausencia total de documentación**: la ficha del Hub no incluye model card técnica, detalles del método de ablitación, datos de entrenamiento ni evaluaciones. Cualquier afirmación sobre su comportamiento debería validarse empíricamente.
+- **Riesgo de seguridad elevado**: el checkpoint está explícitamente etiquetado como `uncensored` y `abliterated`; se espera que produzca contenido que el modelo base rechaza, incluidas respuestas potencialmente dañinas.
+- **Degradación no medida**: no hay datos sobre cuánto se deterioran el razonamiento, la precisión factual o el seguimiento de instrucciones tras el ajuste.
+- **Riesgo de alucinación**: desconocido; sin evaluación pública y con modificaciones de pesos no verificadas, el riesgo de alucinación es una incertidumbre relevante.
+- **Sesgos conocidos**: no disponibles; no hay análisis de sesgos publicado.
+- **Idiomas**: no disponibles; el campo `languages` del Hub está vacío.
+- **Contexto**: no disponible; no se documenta longitud de ventana.
+- **Licencia**: el Hub declara apache-2.0, pero conviene revisar si el modelo base `google/gemma-4-31B-it` impone condiciones adicionales (los modelos Gemma de Google suelen publicarse bajo su propia licencia de Gemma, con términos de uso distintos de Apache 2.0). Existe riesgo de conflicto de licencias entre el base y el fine-tune; la etiqueta apache-2.0 del Hub no sustituye a la licencia del modelo original.
+- **Acceso restringido**: el repositorio es gated; la descarga exige aceptar condiciones en el Hub, lo que limita su distribución automatizada en pipelines y despliegues.
+- **Madurez del repositorio**: 107 descargas, 0 likes y menos de una semana de vida en el Hub. No hay señales de uso real ni de mantenimiento que permitan confirmar estabilidad.
+- **Cuantizaciones no publicadas**: no existen versiones GGUF ni cuantizadas oficiales, lo que dificulta el despliegue en hardware de consumo.
+- **Producción**: no recomendado para uso en producción sin una batería de evaluaciones propia, sin revisión legal de licencias y sin filtros de contenido externos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/gemma-4-31B-it-Uncensored
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Build GGUF: https://huggingface.co/hletrd/gemma-4-31B-it-Uncensored-GGUF
-- Build MLX 4-bit: https://huggingface.co/hletrd/gemma-4-31B-it-Uncensored-MLX-4bit
-- Build MLX 8-bit: https://huggingface.co/hletrd/gemma-4-31B-it-Uncensored-MLX-8bit
-- Build NVFP4: https://huggingface.co/hletrd/gemma-4-31B-it-Uncensored-NVFP4
-- Colección Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- Repositorio GitHub de Gemma: https://github.com/google-gemma
-- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentación de Gemma: https://ai.google.dev/gemma/docs/core
-- Technical Report (arXiv): https://arxiv.org/abs/2607.02770
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- [Ficha del modelo en Hugging Face](https://huggingface.co/hletrd/gemma-4-31B-it-Uncensored)
+- [Modelo base google/gemma-4-31B-it](https://huggingface.co/google/gemma-4-31B-it)
+- Referencia arXiv incluida en las etiquetas del Hub: `arxiv:2607.02770` (no verificada en la información disponible)

@@ -1,83 +1,107 @@
 # TheAiCollectiveART/Muse-Glimmer-1.5-30B-Anywhere
 
 ## Resumen
-Muse-Glimmer-1.5-30B-Anywhere es una conversion cuantizada en formato FEQ (Framework, Engine & Quantized Packaging) del modelo base meta-models/Muse-Glimmer-1.5-30B de Meta Superintelligence Labs, publicado por TheAiCollective.art. El objetivo es permitir la inferencia local de un transformer denso de 52 capas y aproximadamente 30.000 millones de parametros (59,55 GB en BF16) en equipos de consumo con 8 GiB de RAM, incluidas GPU de gama media, portatiles sobredimensionados y moviles mediante el runtime FEQ v4.6+ y Construct U v1.27+.
 
-El empaquetado incluye dos niveles de calidad: el tier Fast con MLP en NVQ2F-68 (2,125 bits por peso) y peso total de aproximadamente 9,1 GiB, y el tier Quality/RVQ92 con MLP en RVQ92_sym10 (2,875 bits por peso) y aproximadamente 10,9 GiB. Las capas de atencion, el lm_head y los embeddings se mantienen en cuantizaciones de mayor precision (4 a 8 bits), lo que conserva la calidad en las componentes mas sensibles del modelo.
+Muse-Glimmer-1.5-30B-Anywhere (FEQ Format) es una conversion cuantizada del modelo meta-models/Muse-Glimmer-1.5-30B, un Transformer denso de 52 capas con 30.000 millones de parametros publicado por Meta Superintelligence Labs bajo licencia Apache-2.0. La conversion la firma TheAiCollective.art (Autonomous Recycled Tech) y su objetivo es reducir el peso original en BF16 (59,55 GB) hasta unos 9,1-10,9 GiB para que el modelo pueda ejecutarse en equipos convencionales de 8 GiB de memoria, incluidos portatiles, sobremesas y telefonos.
 
-Es relevante porque demuestra que un modelo de 30B puede ejecutarse en CPU con pocos GB de memoria sin depender de GPUs de centro de datos, con SNR medidos por componente y licencia Apache-2.0 tanto para el modelo base como para el empaquetado.
+El formato empleado es FEQ (Framework, Engine & Quantized Packaging), un esquema de cuantizacion propio distribuido junto con los runtimes FEQ v4.6+ y Construct U v1.27+. La relevancia del artefacto radica en que permite inferencia local en CPU (y ARM64 con NEON) de un modelo de 30.000 millones de parametros con dos niveles de calidad seleccionables (Fast con NVQ2F-68 y Quality con RVQ92_sym10), manteniendo una SNR medida entre 10,466 dB y 17,979 dB segun componente.
+
+El repositorio, de 17,3 GB, se publico el 24 de diciembre de 2026 y se actualizo el 30 de diciembre de 2026 con compatibilidad para FEQ v4.7.5 y Construct U v1.36.0. La model card no documenta datos de entrenamiento, idiomas, contexto ni benchmarks, por lo que buena parte de las especificaciones queda marcada como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer denso de 52 capas |
-| Parametros totales | No disponible explicitamente; el nombre indica 30B (59,55 GB en BF16) |
+| Parametros totales | 30.000 millones (segun nombre del modelo; el repo contiene pesos cuantizados) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FEQ: Q4_256_FWHT (4,0625 bpw), NVQ2F-68 (2,125 bpw, tier Fast), RVQ92_sym10 (2,875 bpw, tier Quality), Q8_row para embeddings, RMSNorms en FP32 |
+| Tipos de cuantizacion | FEQ: Q4_256_FWHT (4,0625 bpw) en atencion y lm_head, NVQ2F-68 (2,125 bpw, tier Fast) o RVQ92_sym10 (2,875 bpw, tier Quality) en MLP, Q8_row (8,0 bpw) en embed_tokens, FP32 en RMSNorms |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (modelo base y empaquetado FEQ) |
-| Formato de pesos | FEQ (codebooks propietarios del runtime FEQ); pesos empaquetados no en safetensors/GGUF estandar |
+| Licencia | Apache-2.0 (pesos originales de Meta Superintelligence Labs y conversion de TheAiCollective.art) |
+| Formato de pesos | FEQ (Framework, Engine & Quantized Packaging) |
+
+Otros datos de la model card: dimension de embedding 6656, vocabulario de 202.048 tokens, tamaño del repo 17,3 GB, dos tiers incluidos simultaneamente (Fast ~9,1 GiB y Quality ~10,9 GiB).
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer denso de 52 capas con dimension de ocultos de 6656 y vocabulario de 202.048 tokens, segun las dimensiones de `embed_tokens` y `lm_head` indicadas en la model card. El modelo original ocupa 59,55 GB en BF16, lo que corresponde a un modelo de aproximadamente 30.000 millones de parametros. No se ha publicado informacion sobre el dataset de entrenamiento, el numero de tokens, las tecnicas de alineacion (RLHF, DPO) ni innovaciones arquitectonicas del modelo base en los datos disponibles.
 
-La contribucion de este repositorio es el empaquetado cuantizado en FEQ, que segmenta el modelo por componentes con precisiones distintas segun su sensibilidad. Las capas de atencion (`q/k/v/gate/o`) y el `lm_head` usan Q4_256_FWHT con 130 bytes por cada 256 pesos (4,0625 bpw) y SNR medidos de 17,979 dB y 18,008 dB respectivamente. El MLP (`gate/up/down`) se degrada a 2,125 bpw en el tier Fast (SNR 10,466 dB) o a 2,875 bpw en el tier Quality (SNR 13,72 dB). Los embeddings usan Q8_row con 8 bpw y se transmiten por streaming con `pread` para no cargar los 1,25 GiB completos en memoria. Los RMSNorms se almacenan en FP32 con precision exacta. La conversacion no indica si las SNR se midieron contra la salida del modelo original en tokens o en logits.
+El modelo base es un Transformer denso de 52 capas con dimension oculta de 6656 y un vocabulario de 202.048 tokens. La model card detalla la composicion de la cuantizacion por componente: atencion (proyecciones q, k, v, gate y o) en Q4_256_FWHT a 4,0625 bits por peso con SNR media de 17,979 dB y huella de 2,10 GiB; MLP (gate, up y down) en dos alternativas, NVQ2F-68 a 2,125 bpw con SNR de 10,466 dB (5,13 GiB) o RVQ92_sym10 a 2,875 bpw con SNR de 13,72 dB (6,94 GiB); lm_head de 202.048 x 6656 en Q4_256_FWHT con SNR de 18,008 dB (0,64 GiB); embed_tokens en Q8_row a 8,0 bpw (1,25 GiB) con streaming mediante pread y cuantizacion exacta; y todas las RMSNorms en FP32 (5,3 MiB). Las RMSNorms se almacenan pre-centradas como 1+w.
+
+La model card no incluye informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF, DPO o similar. Las innovaciones tecnicas documentadas dentro de este artefacto se refieren a la cadena de cuantizacion y empaquetado (formatos FGHT con transformada FWHT de 256 puntos, codebooks vectoriales NVQ2F-68 y RVQ92_sym10, streaming de embeddings) y a la compatibilidad con runtime: FEQ v4.7.5 incorpora una correccion de wraparound int16 en ARM64 NEON NVQ2F-68 y endurecimiento del build C11 con glibc Linux; Construct U v1.36.0 anade STT TinyASR v0.2.0 offline y extraccion de chat-voice.js.
 
 ## Capacidades
-- Generacion de texto autoregresiva mediante un transformer denso de 52 capas y vocabulario de 202.048 tokens.
-- Inferencia en CPU y en equipos con 8 GiB de memoria mediante el runtime FEQ y Construct U.
-- Dos niveles de calidad de cuantizacion intercambiables sin reentrenar el modelo.
-- Capacidad de ejecucion sobre portatiles, sobremesas y telefonos moviles segundo la model card.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento en los datos disponibles.
-- No se documentan capacidades multilingues concretas.
+
+- Generacion de texto autoregresiva propia de un Transformer denso de 52 capas.
+- Inferencia local en CPU y en ARM64 con extensiones NEON (correccion NVQ2F-68 en FEQ v4.7.5).
+- Ejecucion en plataformas modestas via Construct U: portatiles, sobremesas y telefonos con 8 GiB de memoria.
+- Seleccion de tier de calidad: Fast (NVQ2F-68, ~9,1 GiB) o Quality (RVQ92_sym10, ~10,9 GiB).
+- Servicio HTTP local mediante feq serve --model muse-glimmer-1.5-30b --port 8080.
+- Reconocimiento de voz offline (STT) mediante TinyASR v0.2.0 integrado en Construct U v1.36.0.
+- Soporte de tool calling, function calling, agentes, razonamiento multi-paso, capacidades vision, audio o thinking mode: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Asistentes de escritorio en portatiles con 8 GiB de RAM: el tier Fast (~9,1 GiB de pesos, aunque con streaming de embeddings y gestion por capas puede operar en maquinas con menos de 10 GiB) permite ejecutar un modelo de 30B en local sin GPU dedicada, algo impracticable con BF16.
-- Prototipado offline en entornos sin conectividad ni acceso a APIs: el modelo se distribuye con runtime FEQ, por lo que un investigador puede hacer experimentos de generacion de texto sin salida a internet.
-- Aplicaciones embebidas en dispositivos moviles o de borde: la model card indica soporte para telefonos moviles, util para interfaces de texto en aplicaciones offline con latencia tolerable.
-- Evaluacion academica de tecnicas de cuantizacion agresiva: el repositorio publica SNR medidos por componente (17,9 dB atencion, 10,5 a 13,7 dB MLP), lo que permite reproducir y comparar esquemas de cuantizacion extrema por debajo de 3 bpw.
-- Servidores de baja concurrencia en Raspberry Pi o mini-PC: con `feq serve` se expone una API HTTP local para integrar en pipelines internos de generacion de texto.
-- Demostraciones y talleres de IA open source sin presupuesto de GPU: permite mostrar en vivo un modelo de 30B en hardware de consumo y comparar visualmente ambos tiers (Fast frente a Quality).
+
+- Asistentes locales sin conexion en portatiles de 8 GiB: con ~9,1 GiB de huella, el modelo se ejecuta con FEQ en CPU, lo que permite asistencia tipo chat sin depender de APIs externas ni de GPU dedicada.
+- Procesamiento de documentos sensibles en equipos de sobremesa: la inferencia local evita enviar texto por la red y mantiene el dato en el entorno del usuario, util para entornos con requisitos de privacidad.
+- Servicio HTTP interno en entornos aislados: feq serve expone el modelo en localhost:8080, encajando en proyectos con restricciones de salida a Internet o con proxies corporativos.
+- Prototipado gratuito de aplicaciones de IA generativa: el modelo pesa menos de 11 GiB, por lo que no requiere instancias cloud con GPU y permite iterar con un coste energetico y economico reducido.
+- Traslado a entornos ARM64 (servidores o desarrollos con NEON): FEQ v4.7.5 corrige el wraparound int16 en NVQ2F-68 y refuerza el build C11 sobre glibc Linux, lo que lo hace viable en plataformas ARM con esas caracteristicas.
+- Interfaces de voz offline para aplicaciones de escritorio: Construct U v1.36.0 incluye TinyASR v0.2.0 como STT offline y el modulo chat-voice.js, habilitando pipelines de voz-a-texto combinados con el LLM local.
+- Educacion y demostraciones de cuantizacion: el repositorio incluye dos tiers de MLP con diferentes SNR (10,466 dB y 13,72 dB), lo que permite comparar el efecto de la cuantizacion en la calidad de salida.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card solo reporta medidas de reconstruccion por componente (SNR medio), que se resumen a continuacion y no son benchmarks de calidad de tarea:
+La unica metrica publicada es la SNR de cuantizacion por componente, no calidad de tarea:
 
-| Componente | Formato | bits/peso | Tamano | SNR medio |
+| Componente | Formato | bpw | Huella | SNR media |
 |---|---|---|---|---|
-| Atencion (q/k/v/gate/o), 52 capas | Q4_256_FWHT | 4,0625 bpw | 2,10 GiB | 17,979 dB |
-| MLP, 52 capas, tier Fast | NVQ2F-68 | 2,125 bpw | 5,13 GiB | 10,466 dB |
-| MLP, 52 capas, tier Quality | RVQ92_sym10 | 2,875 bpw | 6,94 GiB | 13,72 dB |
-| lm_head [202048, 6656] | Q4_256_FWHT | 4,0625 bpw | 0,64 GiB | 18,008 dB |
-| embed_tokens [202048, 6656] | Q8_row (streaming) | 8,0 bpw | 1,25 GiB | Exactiv |
-| RMSNorms | FP32 | 32 bpw | 5,3 MiB | Exacto |
+| Atencion x 52L | Q4_256_FWHT | 4,0625 | 2,10 GiB | 17,979 dB |
+| MLP Fast Tier | NVQ2F-68 | 2,125 | 5,13 GiB | 10,466 dB |
+| MLP Quality Tier | RVQ92_sym10 | 2,875 | 6,94 GiB | 13,72 dB |
+| lm_head | Q4_256_FWHT | 4,0625 | 0,64 GiB | 18,008 dB |
+| embed_tokens | Q8_row | 8,0 | 1,25 GiB | Exacta |
+| RMSNorms | FP32 | 32 | 5,3 MiB | Exacta |
 
 ## Requisitos de hardware
-- Tamano en disco: aproximadamente 9,1 GiB para el tier Fast NVQ2F-68 y aproximadamente 10,9 GiB para el tier Quality RVQ92_sym10 (mas 1,25 GiB de embeddings que se transmiten en streaming).
-- Memoria de trabajo: la model card indica ejecucion en portatiles, sobremesas y telefonos con 8 GiB, apoyandose en el streaming de `embed_tokens` y del runtime FEQ v4.6+ / Construct U v1.27+. No se detalla la RAM pico exacta.
-- GPU recomendadas: no se indica ninguna en concreto; el foco del empaquetado es CPU y hardware de consumo.
-- Compatibilidad con GPU de consumo: no se documenta soporte descentralizado o Altas capacidades en RTX 4090, A100 ni H100; la ejecucion descrita es mediante runtime FEQ, no vLLM ni llama.cpp.
-- Opciones de despliegue: FEQ (https://github.com/DannyB-bit/Framework-Engine-Quantized) con los comandos `feq download` y `feq serve`, y Construct U v1.27+. No se menciona compatibilidad con Ollama, TGI, llama.cpp ni vLLM.
+
+- VRAM/RAM: tier Fast ~9,1 GiB y tier Quality ~10,9 GiB de huella de pesos (mas overhead de runtime no documentado).
+- Equipos objetivo declarados: portatiles, sobremesas y telefonos con 8 GiB de memoria.
+- Cabe en consumer GPU: no documentado; el artefacto esta orientado a CPU y CPU ARM64 con NEON.
+- GPU recomendadas: no disponible.
+- Despliegue: FEQ (Framework-Engine-Quantized) via pip desde GitHub con extras [hub]; runtime Construct U v1.27+; servidor HTTP con feq serve. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Descarga: feq download --model muse-glimmer-1.5-30b (Fast) o con la bandera --rvq92 (Quality).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. En la informacion proporcionada no se mencionan modelos comparables de la misma categoria, y no se dispone de datos de benchmarks para establecer comparaciones cuantitativas.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Ejecucion local en 8 GiB |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Anywhere (FEQ) | 30B denso (52 capas) | No disponible | Apache-2.0 | FEQ | Si, ~9,1-10,9 GiB |
+| meta-models/Muse-Glimmer-1.5-30B (base) | 30B denso (52 capas) | No disponible | Apache-2.0 | BF16 (59,55 GB) | No |
+| Alternativas de 30B en BF16/GGUF | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+El unico comparable identificable en la informacion disponible es el modelo base en BF16 de 59,55 GB, que no cabe en un equipo de 8 GiB. No se dispone de datos de terceros para comparar rendimiento, idioma o contexto.
 
 ## Limitaciones y advertencias
-- Riesgo de degradacion de calidad por cuantizacion extrema: el tier Fast usa 2,125 bpw con SNR de 10,466 dB en MLP (equivalente a una relacion de ~10 veces mayor energia de senal que de error, muy inferior a los 17,9 dB de atencion), lo que puede producir artefactos en tareas sensibles.
-- No hay benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) que validen calidad frente al modelo base.
-- El runtime es propio (FEQ, Construct U) y el formato de pesos no es safetensors ni GGUF, por lo que no es compatible con la mayoria de herramientas del ecosistema de inferencia. Pese a estar descrito como CPU-inference, no se documenta soporte para llama.cpp ni Ollama.
-- No se han documentado sesgos, idiomas soportados, longitud de contexto ni protocolos de seguridad; los usuarios no pueden evaluar los riesgos de alucinacion o sesgo con datos
-- La licencia Apache-2.0 permite uso comercial y modicacion con atribucion, pero exige mantener `LICENSE` y `NOTICE` con las atribuciones a Meta Superintelligence Labs y TheAiCollective.art; es necesario verificarla por el usuario en produccion.
-- La conversión es una publicacion de un tercero (TheAiCollective.art) sobre un modelo base de Meta Superintelligence Labs, sin validacion publica ni custodia independiente de los pesos cuantizados.
-- El numero de descargas y likes es 0 en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion.
+
+- No hay benchmarks publicados: no es posible verificar la calidad de las salidas ni el impacto real de la cuantizacion en tareas concretas.
+- SNR de cuantizacion baja en el tier Fast: la MLP con NVQ2F-68 presenta 10,466 dB, inferior a los 13,72 dB del tier Quality; en aplicaciones sensibles a calidad conviene usar RVQ92.
+- Riesgo de alucinacion: inherente a modelos generativos; no se documenta mitigacion.
+- Contexto e idiomas no disponibles: no se puede planificar aplicaciones multilingues o de ventana larga sin verificar el modelo base.
+- Dependencia de paquetes externos instalados desde GitHub (FEQ, Construct U): hay que auditar las versiones y revisar las notas de seguridad, en particular la correccion de wraparound int16 en NEON y el endurecimiento C11 de FEQ v4.7.5.
+- Requiere glibc Linux y una cadena de compilacion C11 para ARM64; no se documentan builds para Windows, macOS u otros libc.
+- Licencia Apache-2.0: permite uso comercial, pero exige mantener los avisos de atribucion a Meta Superintelligence Labs y a TheAiCollective.art (ficheros LICENSE y NOTICE).
+- Repositorio con poca traccion (32 descargas, 0 likes): comunidad y soporte limitados; la model card no informa de pruebas de estabilidad en produccion.
+- El pipeline no esta declarado y la documentacion no describe API de mensajes ni formato de prompt, por lo que la integracion requiere revisar el codigo de FEQ/Construct U.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/TheAiCollectiveART/Muse-Glimmer-1.5-30B-Anywhere
-- Proyecto TheAiCollective.art: https://TheAiCollective.art
-- Runtime FEQ en GitHub: https://github.com/DannyB-bit/Framework-Engine-Quantized
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B (referenciado como `meta-models/Muse-Glimmer-1.5-30B`, no se verifica su existencia en los datos disponibles)
-- No se dispone de otros enlaces a papers, blogs, demos o repositorios en la informacion proporcionada.
+
+- Modelo en Hugging Face: https://huggingface.co/TheAiCollectiveART/Muse-Glimmer-1.5-30B-Anywhere
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B (referenciado en la model card)
+- FEQ v4.7.5: https://github.com/DannyB-bit/Framework-Engine-Quantized/releases/tag/v4.7.5
+- Construct U v1.36.0: https://github.com/DannyB-bit/construct-u/releases/tag/v1.36.0
+- Repositorio FEQ: https://github.com/DannyB-bit/Framework-Engine-Quantized
+- Repositorio Construct U: https://github.com/DannyB-bit/construct-u
+- Publicador: https://TheAiCollective.art

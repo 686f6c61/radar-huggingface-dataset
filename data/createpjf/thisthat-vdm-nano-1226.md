@@ -2,122 +2,105 @@
 
 ## Resumen
 
-ThisThat-VDM-Nano-1226 es un modelo de reconocimiento automático del habla (ASR) en dispositivo desarrollado por ThisThat, derivado de CohereLabs/cohere-transcribe-2.0-nano (456 millones de parametros). Su propuesta diferencial es combinar en una sola pasada dos capacidades que tradicionalmente requieren modelos o etapas separadas: transcripcion de alta precision en ingles y chino con cambio de codigo (code-switching), y emision de "Voice Decisions" acusticas en etiquetas `meta` (tono del hablante, hesitacion, sarcasmo, ruido de fondo y accion dictado o comando), sin una segunda llamada a un LLM.
+ThisThat-VDM-Nano-1226 es un modelo de reconocimiento automatico del habla (ASR) de 456 millones de parametros desarrollado por ThisThat sobre la base de CohereLabs/cohere-transcribe-2.0-nano. A diferencia de un ASR convencional, se presenta como un "Voice Decision Model" (VDM): en una sola pasada en el dispositivo emite la transcripcion y, ademas, metadatos acusticos de decision codificados en etiquetas meta (tono, dubitacion, sarcasmo, ruido de fondo y accion de dictado frente a comando).
 
-La arquitectura es un encoder-decoder de reconocimiento del habla con vocabulario ampliado de 16.384 a 19.200 tokens (2.816 tokens CJK anadidos) y un adaptador LoRA BF16 con activacion por modo, de forma que en modo ingles puro el adaptador bilingue se desactiva por completo para evitar interferencias entre idiomas. Se distribuye en dos formatos optimizados para Apple Silicon: un bundle MLX W8A16 de 0,52 GB y paquetes CoreML INT8 por bloques de 64 de aproximadamente 458-461 MB para la Neural Engine.
+El modelo esta pensado para ejecucion local en Apple Silicon, con exportaciones a MLX (W8A16) y CoreML para Apple Neural Engine, y cubre ingles puro, mandarin y cambio de codigo chino-ingles manteniendo un vocabulario nativo unico de 16.384 tokens. Su interes actual reside en que demuestra que un modelo por debajo de 500 millones de parametros puede igualar o superar a bases mayores en WER publico (3,51 % frente a 3,73 % de la base en los suites publicos de Artificial Analysis) con latencias de decenas de milisegundos, algo relevante para dictado y asistentes de voz sin nube.
 
-Su relevancia actual radica en el despliegue edge en Mac, iPhone e iPad: la model card reporta una latencia mediana de 47 ms en un Apple M4 Max para modo ingles y 36 ms para code-switching CN-EN, con 0 caracteres CJK filtrados en modo ingles puro. La licencia Apache 2.0 facilita su integracion comercial. El repositorio no registra descargas ni likes en el momento de la consulta.
+La ficha se basa exclusivamente en los metadatos y la model card publicados en el Hub; no hay informacion adicional verificada sobre el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder ASR (derivado de CohereLabs/cohere-transcribe-2.0-nano) con LoRA BF16 mode-gated |
-| Parametros totales | 456 M (0,46 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio de 15 s mencionada en la evaluacion CoreML del encoder) |
-| Tipos de cuantizacion | MLX W8A16; CoreML INT8 per-block-64 (MLProgram) |
-| Idiomas soportados | Ingles (en) y chino mandarin (zh), con cambio de codigo CN-EN |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (`model_mlx.safetensors`) y CoreML `.mlpackage` |
-| Tamano en disco | 0,52 GB (MLX W8A16); 458,1 MB (CoreML ANE en) / 461,1 MB (CoreML ANE bilingual_vdm) |
-| Vocabulario | 16.384 tokens (modo ingles); 19.200 tokens (modo bilingue, con 2.816 tokens CJK) |
-| Libreria | mlx |
-| Modelo base | CohereLabs/cohere-transcribe-2.0-nano |
-| Pipeline | automatic-speech-recognition |
+| Arquitectura | no disponible (modelo derivado de CohereLabs/cohere-transcribe-2.0-nano, con adaptador bilingue y VDM; arquitectura interna no detallada) |
+| Parametros totales | 455.985.527 (aprox. 456 M) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (ventana de audio de referencia en la verificacion CoreML: 15 s) |
+| Tipos de cuantizacion | MLX W8A16; CoreML INT8 por bloque de 64 (MLProgram) |
+| Idiomas soportados | en, zh (incluye cambio de codigo chino-ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), CoreML (.mlpackage / MLProgram) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone de 456 M de parametros de Cohere 2.0 Nano y aplica dos mejoras ortogonales. Primero, un backbone de ingles puro destilado con cuatro profesores heterogeneos: se minaron 185 horas (61.124 clips) de habla inglesa de dominio dificil procedentes de Earnings21 (excluyendo llamadas de desarrollo), People's Speech, AMI sdm/ihm, EdAcc y LibriSpeech train-other-500, mas 84 horas de reproduccion limpia. Esos clips se etiquetaron con los tres profesores mejor clasificados de la leaderboard de pesos abiertos de Artificial Analysis (SOV-Transcribe-1 de 26,6 B, Mistral Voxtral-Small de 24 B y NVIDIA Nemotron-3.5-Transcribe de 30 B-A4B) y se filtraron por consenso mayoritario 2-de-3 y 3-de-3. La destilacion se realizo con Forward-KL a nivel de token en linea (`T=1.5`) desde Cohere 2.0 (2,1 B) con el mismo vocabulario, junto con BatchNorm1d congelado, SpecAugment suave y una mezcla de pesos WiSE-FT de tres componentes (0,25 Base + 0,50 Stage4 + 0,25 Stage3d).
+La model card no describe la arquitectura interna del backbone, mas alla de indicar que deriva de CohereLabs/cohere-transcribe-2.0-nano (456 M) y que se conserva el vocabulario nativo de 16.384 tokens. El autor describe dos mejoras ortogonales aplicadas sobre esa base.
 
-Segundo, se amplio el vocabulario base de 16.384 a 19.200 tokens anadiendo 2.816 tokens CJK de alta frecuencia, y se entreno un adaptador LoRA BF16 con activacion por modo para cambio de codigo mandarin-ingles y emision en una sola pasada de etiquetas `meta` con la forma `tone=...;hes=...;sarc=...;bg=...;act=...`. En modo ingles puro el adaptador bilingue se desactiva completamente, lo que elimina la interferencia entre lenguas y garantiza cero fugas de caracteres CJK en la salida. No se informa de datos sobre uso de RLHF o DPO en la model card. Para Apple Neural Engine se exportan paquetes CoreML INT8 con paridad exacta de texto respecto al bundle MLX W8A16.
+La primera es un backbone de ingles puro destilado de cuatro profesores: se minaron 185 h (61.124 clips) de voz inglesa dificil de 8 dominios abiertos (Earnings21 excluyendo llamadas de desarrollo, People's Speech, AMI sdm/ihm, EdAcc, LibriSpeech train-other-500) mas 84 h de replay limpio. Las etiquetas se generaron con tres profesores heterogeneos (SOV-Transcribe-1 26.6B, Mistral Voxtral-Small 24B y NVIDIA Nemotron-3.5-Transcribe 30B-A4B) y se filtraron por consenso 2-de-3 / 3-de-3, con destilacion Forward-KL a nivel de token (T=1.5) desde Cohere 2.0 (2.1B), BatchNorm1d congelado, SpecAugment suave y un Model Soup WiSE-FT de tres vias (0.25 Base + 0.50 Stage4 + 0.25 Stage3d).
+
+La segunda es un adaptador bilingue y VDM con compuerta de modo (R5 Sequence-KD + Forward-KL en linea): mantiene congelados el backbone de ingles y los 16.384 embeddings base para preservar la generalizacion byte-level del chino, y destila voz leida y formal en mandarin (WenetSpeech-S puntuado con Cohere 2.0 2.1B, mas FLEURS zh), cambio de codigo CN-EN (ASCEND) y decisiones de voz en una sola pasada con el formato `tone=...;hes=...;sarc=...;bg=...;act=...`.
 
 ## Capacidades
 
-- Transcripcion de ingles puro con alta precision en dominios dificiles (financiero, conversacional, acento variado).
-- Transcripcion bilingue mandarin-ingles con cambio de codigo dentro de una misma frase, mediante extension de vocabulario y adaptador mode-gated.
-- Emision en una sola pasada de decisiones de voz acusticas en etiquetas `meta`: tono del hablante, hesitacion, sarcasmo, ruido de fondo y accion (dictado frente a comando).
-- Deteccion de intencion dictado/comando directamente desde el audio, sin una segunda llamada a un LLM.
-- Clasificacion y transcripcion en dispositivos Apple Silicon mediante MLX y CoreML Neural Engine.
-- No se mencionan capacidades de tool calling, agentes multi-paso, vision ni audio generativo.
+- Reconocimiento automatico del habla en ingles con supresion de fugas de caracteres CJK en modo ingles puro (la model card reporta 0 fugas en los suites evaluados).
+- ASR en mandarin y cambio de codigo chino-ingles con un unico vocabulario de 16.384 tokens, sin expansion de vocabulario.
+- Decisiones de voz acusticas en una sola pasada: tono del hablante, dubitacion, sarcasmo, ruido de fondo y accion (dictado frente a comando), emitidas como etiquetas meta.
+- Dos modos de salida: "Rich" (con metadatos) y "Clean" (solo transcripcion).
+- Ejecucion en dispositivo en Apple Silicon via MLX y CoreML para Neural Engine.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision ni audio generativo.
 
 ## Casos de uso
 
-- Dictado por voz en apps de escritorio macOS y iOS: el modelo ofrece latencia mediana de 34-47 ms en M4 Max y una huella de 0,46-0,52 GB, adecuado para interfaces de dictado siempre disponibles sin conexion a la nube.
-- Asistentes de voz bilingues CN-EN: usuarios que alternan mandarin e ingles en una misma frase pueden obtener transcripcion unica a traves del modo `bilingual_vdm`, con 12,29 % MER en CAiRE/ASCEND-373.
-- Enrutamiento local entre dictado y comando: la etiqueta `act` de `meta` permite decidir en el propio dispositivo si una frase es texto para insertar o una orden a ejecutar, evitando llamar a un LLM auxiliar y la latencia extra que ello implica.
-- Analisis de tono en atencion al cliente: las etiquetas `tone` y `sarc` se obtienen junto con la transcripcion y permiten priorizar llamadas o abrir revisaciones humanas sin un modelo adicional de clasificacion.
-- Transcripcion offline en dispositivos sin conectividad o con requisitos de privacidad: todo el pipeline cabe en la Neural Engine de un iPhone o iPad con paquetes CoreML de 458-461 MB.
-- Accesibilidad y subtitulado en tiempo real: la latencia de 83 ms para chino y 36-100 ms en el resto de modos permite subtitulado en directo en reuniones o contenido multimedia.
-- Investigacion y desarrollo de modelos VDM: el repo incluye el motor MLX (`vdm_nano_mlx.py`) y un JSON de benchmark en M4 Max, lo que facilita reproducir evaluaciones y servir como base para nuevos adaptadores.
+- Dictado en dispositivo en macOS/iOS: el modelo emite transcripcion y etiquetas meta en decenas de milisegundos (mediana de 0,025-0,079 s en M4 Max), adecuado para captura de voz continua sin conexion a la nube.
+- Asistentes de voz con enrutado de intencion: la etiqueta de accion distingue dictado de comando en la misma pasada, evitando una segunda llamada a un LLM para clasificar la intencion.
+- Transcripcion bilingue chino-ingles en soporte al cliente: el manejo de cambio de codigo (MER 12,63 % en ASCEND-373) permite transcribir conversaciones donde el hablante alterna idiomas.
+- Analisis de calidad de llamadas: las etiquetas de dubitacion, sarcasmo y ruido de fondo permiten segmentar y priorizar grabaciones para revision humana sin postprocesado adicional.
+- Subtitulado y notas de reuniones: con latencias de 0,025-0,05 s por fragmento y tamanos de 0,46-0,51 GB, es viable en portatiles Apple para transcripcion en tiempo real de reuniones en ingles o chino.
+- Procesado por lotes en el borde: 0,46 GB de peso CoreML permiten desplegar el modelo en dispositivos con Neural Engine para tareas de transcripcion offline en entornos sin conectividad.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor, medidos localmente en Apple M4 Max con el bundle MLX W8A16 de 0,52 GB.
+Los datos proceden de mediciones del autor en Apple M4 Max con el paquete MLX W8A16 (0,51 GB).
 
-| Conjunto | Metrica | ThisThat-VDM-Nano-1226 | Base Cohere 2.0 Nano | Latencia mediana (M4 Max) |
+| Suite | Metrica | ThisThat-VDM-Nano-1226 | Base Cohere 2.0 Nano | Latencia mediana (M4 Max) |
 |---|---|---|---|---|
-| VoxPopuli-Cleaned-AA (628) | WER | 1,68 % | 1,88 % | No disponible |
-| Earnings22-Cleaned-AA (6 llamadas) | WER | 5,35 % | 5,58 % | No disponible |
-| AA Public Avg (50/50) | WER | 3,51 % | 3,73 % | 47 ms |
-| AA-WER v2.2 estimado | WER | 2,72 % | 2,95 % | No disponible |
-| CAiRE/ASCEND-373 (CN-EN public) | MER / Precision | 12,29 % / 87,71 % | No disponible | 36 ms |
-| FLEURS zh (120) | CER / Precision | 8,65 % / 91,35 % | No disponible | 83 ms |
-| FLEURS en (120) | WER / Precision | 5,91 % / 94,09 % | No disponible | 44 ms |
-| LibriSpeech test-clean (120) | WER / Precision | 2,25 % / 97,75 % | No disponible | 34 ms |
-| Golden-100 Voice Decision | VDM compuesto / Action / parse `meta` | 84,97 / 94 % / 100 % | No disponible | 100 ms (Rich) / 55 ms (Clean) |
+| VoxPopuli-Cleaned-AA (628) | WER | 1,68 % | 1,88 % | no disponible |
+| Earnings22-Cleaned-AA (6 llamadas) | WER | 5,35 % | 5,58 % | no disponible |
+| Media publica AA (50/50) | WER | 3,51 % | 3,73 % | 0,047 s (modelo) / 0,048 s (base) |
+| AA-WER v2.2 estimado (calibrado sobre el 50 % publico) | WER | 2,72 % (estimado) | 2,95 % (estimado) | no disponible |
+| Google FLEURS zh (120) | CER / precision | 5,92 % / 94,08 % | no disponible | 0,079 s |
+| CAiRE/ASCEND-373 | MER / precision | 12,63 % / 87,37 % | no disponible | 0,036 s |
+| Common Voice 17 zh-CN (400, ciego) | CER / precision | 12,86 % / 87,14 % | no disponible | 0,059 s |
+| Common Voice 17 en (400, ciego) | WER / CER | 6,73 % / 3,54 % | no disponible | 0,025 s |
+| Google FLEURS en (120) | WER / precision | 5,91 % / 94,09 % | no disponible | 0,045 s |
+| LibriSpeech test-clean (120) | WER / precision | 2,25 % / 97,75 % | no disponible | 0,035 s |
 
-| Modelo de referencia (Artificial Analysis oficial) | AA-WER v2.2 |
-|---|---|
-| Parakeet TDT 0.6B V3 (NVIDIA) | 4,5 % |
-| Whisper Large v3 Turbo (OpenAI) | 4,5 % |
-| ThisThat-VDM-Nano-1226 (estimado) | 2,72 % |
+Referencias externas citadas por el autor (valores oficiales de Artificial Analysis, no medidos por el autor): Parakeet TDT 0.6B V3 con 4,5 % AA-WER y Whisper Large v3 Turbo con 4,5 % AA-WER.
 
-Advertencia: el AA-WER v2.2 estimado se calibra con el 50 % publico de los conjuntos de Artificial Analysis y excluye el conjunto privado AA-AgentTalk (50 %), por lo que no equivale a la metrica oficial.
+Evaluacion VDM (Golden-100): compuesto VDM 82,49; precision bilingue 82,83 %; accion 89 %; parseo de etiquetas meta 100 % con 0 fugas en modo limpio; latencia mediana 0,094 s (Rich) y 0,052 s (Clean).
 
-CoreML Apple Neural Engine (M4 Max, INT8 per-block-64):
-
-| Paquete CoreML ANE | Tamano | Latencia encoder (ventana 15 s) | Latencia decoder | Paridad frente a MLX W8A16 |
-|---|---|---|---|---|
-| coreml-ane/en (16.384 vocab) | 458,1 MB | 31,9 ms | 4,86 ms/token | 100 % exacta |
-| coreml-ane/bilingual_vdm (19.200 vocab) | 461,1 MB | 31,8 ms | 4,13 ms/token | 100 % exacta |
+Verificacion CoreML en Neural Engine (M4 Max): paquete en de 458,1 MB con latencia de encoder 31,9 ms (ventana de 15 s) y 4,86 ms/token en decoder; paquete bilingual_vdm de 458,1 MB con 31,3 ms de encoder y 3,65 ms/token, con coincidencia exacta de texto frente a MLX W8A16 (100 % exacta en modo limpio y metadatos Rich verificados).
 
 ## Requisitos de hardware
 
-- Huella de memoria: 0,52 GB en MLX W8A16 y 458-461 MB en paquetes CoreML INT8, por lo que cabe en cualquier dispositivo Apple con requiere 2 GB de RAM libre o mas.
-- GPU y aceleradores recomendados: Apple Silicon M1 o superior para MLX; Apple Neural Engine en iPhone, iPad y Mac con macOS 15 o iOS 18 para CoreML.
-- En consumer GPU de Apple: si, el bundle MLX de 0,52 GB cabe en cualquier Mac con chip M1 o posterior, incluidos MacBook Air de 8 GB de RAM unificada. No se describe soporte para GPU NVIDIA ni AMD.
-- Opciones de despliegue: MLX (`vdm_nano_mlx.py`, `model_mlx.safetensors`) y CoreML `.mlpackage` (programa ML compilado para Neural Engine). No se menciona vLLM, llama.cpp, Ollama, TGI ni runners alternativos.
-- Latencia: 34 ms (LibriSpeech), 36 ms (ASCEND), 44 ms (FLEURS en), 47 ms (AA Public ingles), 83 ms (FLEURS zh) y 55-100 ms para Rich/Clean Voice Decision sobre M4 Max. No se publica throughput en tokens por segundo.
+- VRAM/memoria: aproximadamente 0,46-0,51 GB de pesos en las cuantizaciones publicadas (CoreML INT8 y MLX W8A16); la memoria total de trabajo no se documenta.
+- GPU/SoC recomendados: Apple M4 Max es la plataforma de referencia de las mediciones del autor; el paquete CoreML apunta a Apple Neural Engine y los tags del repositorio incluyen apple-silicon y apple-neural-engine.
+- GPU de consumo: no hay datos publicados sobre ejecucion en RTX 4090, A100, H100 u otras GPUs no Apple.
+- Opciones de despliegue: MLX (libreria del repo) y CoreML para Neural Engine; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: medianas de 0,025-0,094 s por fragmento en M4 Max segun tarea, con encoder CoreML de ~31 ms por ventana de 15 s y decoder de 3,65-4,86 ms/token. El throughput agregado no se publica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano en disco | Idiomas | AA-WER v2.2 estimado/reportado | Licencia | Despliegue local Apple |
-|---|---|---|---|---|---|---|
-| ThisThat-VDM-Nano-1226 | 0,46 B | 0,52 GB (MLX) / 461 MB (CoreML) | en, zh (con code-switching) | 2,72 % (estimado) | Apache 2.0 | Si, MLX y CoreML ANE |
-| Cohere 2.0 Nano (modelo base) | 0,46 B | No disponible | en | 3,73 % (AA Public Avg) | No disponible en la model card | No disponible |
-| Parakeet TDT 0.6B V3 (NVIDIA) | 0,60 B | No disponible | en | 4,5 % | No disponible | No disponible |
-| Whisper Large v3 Turbo (OpenAI) | 0,81 B | No disponible | multilingue amplio | 4,5 % | No disponible | Si, pero sin bundle nativo Apple Silicon en este repo |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ThisThat-VDM-Nano-1226 | 456 M | no disponible (ventana audio 15 s en verificacion) | AA publica 3,51 % WER; FLEURS zh 5,92 % CER | apache-2.0 | Hugging Face (MLX y CoreML) |
+| CohereLabs/cohere-transcribe-2.0-nano | 456 M | no disponible | AA publica 3,73 % WER | no disponible en la informacion | Hugging Face |
+| Parakeet TDT 0.6B V3 (NVIDIA) | 600 M | no disponible | 4,5 % AA-WER (valor oficial de AA citado por el autor) | no disponible en la informacion | no disponible |
+| Whisper Large v3 Turbo (OpenAI) | 810 M | no disponible | 4,5 % AA-WER (valor oficial de AA citado por el autor) | no disponible en la informacion | no disponible |
+
+Las cifras de Parakeet y Whisper proceden de la comparativa de la model card y corresponden a la metrica completa AA-WER v2.2, mientras que el 3,51 % de ThisThat es la media de los suites publicos (50 % de la evaluacion); el autor estima 2,72 % al calibrar el AA-WER v2.2. No son directamente equiparables.
 
 ## Limitaciones y advertencias
 
-- Solo cubre ingles y chino mandarin; otras lenguas no se declaran soportadas.
-- La capacidad de code-switching se limita al par CN-EN; otros pares bilingues no estan contemplados.
-- El AA-WER v2.2 de 2,72 % es estimado a partir del 50 % publico de Artificial Analysis y no proviene del conjunto privado AA-AgentTalk, por lo que puede no ser directamente comparable con las cifras oficiales de otros modelos.
-- Los benchmarks del base Cohere 2.0 Nano y de los modelos de referencia se citan desde la model card; no se ha verificado de forma independiente la reproducibilidad de todas las cifras.
-- No se documentan sesgos conocidos, pero como sistema ASR hereda sesgos de los datos y profesores usados en la destilacion (Earnings21, AMI, LibriSpeech, etc.), que estan sesgados hacia dominios academicos y financieros en ingles.
-- Al ser un modelo de reconocimiento del habla, no genera texto libre ni razona; las etiquetas `meta` son clasificaciones acusticas y pueden fallar en audio ruidoso o con solapamiento de hablantes.
-- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia publica de uso en produccion ni de mantenimiento continuado.
-- Aunque la licencia es Apache 2.0, la model card no detalla obligaciones adicionales derivadas del modelo base CohereLabs/cohere-transcribe-2.0-nano; conviene revisar dicha licencia antes de uso comercial.
-- Soportado unicamente en Apple Silicon; no hay informacion sobre soporte en Linux, Windows, GPU NVIDIA/AMD ni sobre cuantizaciones distintas a W8A16 e INT8.
-- El tamano de ventana de audio observado es de 15 s en la evaluacion CoreML del encoder; audios mas largos requeriran segmentacion por parte de la aplicacion.
+- Sesgos: no se documentan analisis de sesgos en la informacion disponible.
+- Alucinacion: no se publican tasas de alucinacion; en ASR de vocabulario abierto el riesgo existe especialmente con audio ruidoso (la etiqueta de fondo sugiere que el modelo puede detectarlo, pero no lo corrige).
+- Idiomas: solo se declaran en y zh; no hay soporte documentado para otros idiomas.
+- Evaluacion: parte de los resultados son estimaciones ("Est. AA-WER v2.2") calibradas sobre el 50 % publico de Artificial Analysis, no sobre la suite privada completa; las comparaciones con Parakeet y Whisper usan metricas distintas.
+- Hardware: las mediciones y los formatos publicados estan orientados a Apple Silicon (MLX/CoreML); no hay datos de rendimiento en GPU convencionales ni evidencias de despliegue en servidores Linux.
+- Licencia: apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base CohereLabs/cohere-transcribe-2.0-nano antes de producción, ya que su licencia no se detalla en la informacion disponible.
+- Madurez: el repositorio tiene 123 descargas y 0 likes en el momento de la consulta, con creacion el 2026-12-27; se trata de un artefacto muy reciente y poco validado por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/createpjf/ThisThat-VDM-Nano-1226
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Conjunto de evaluacion CAiRE/ASCEND-373: https://huggingface.co/datasets/CAiRE/ASCEND
-- Artificial Analysis (referencia para AA-WER v2.2, VoxPopuli-Cleaned-AA y Earnings22-Cleaned-AA): https://artificialanalysis.ai/
-- Repositorio del proyecto ThisThat: no disponible en la informacion proporcionada
-- Articulo o blog del autor sobre el modelo: no disponible en la informacion proporcionada
-- Demo publica: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/createpjf/ThisThat-VDM-Nano-1226
+- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano (referenciado en los metadatos)
+- No se encontraron otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

@@ -2,92 +2,109 @@
 
 ## Resumen
 
-UCE Gemma es un codificador de conceptos universal (Universal Concept Encoder, UCE) construido sobre el modelo de embeddings `google/embeddinggemma-2`. Lo desarrolla Kenny Peng (con Jon Kleinberg y Nikhil Garg) y se publica bajo licencia Apache 2.0. Su funcion no es generar texto, sino proyectar cualquier documento de texto en un vector binario disperso sobre un diccionario fijo de 62.311 conceptos etiquetados en lenguaje natural (por ejemplo, "Healthcare and medical topics" o "Graph coloring and chromatic properties").
+UCE Gemma es un codificador de conceptos universales (Universal Concept Encoder, UCE) desarrollado por Kenny Peng, Jon Kleinberg y Nikhil Garg, publicado bajo el identificador klpeng/uce-gemma. Se construye sobre el modelo base google/embeddinggemma-2 y transforma texto no estructurado en vectores binarios dispersos sobre un espacio de 62.311 conceptos, cada uno con una etiqueta en lenguaje natural (por ejemplo, "Healthcare and medical topics" o "Graph coloring and chromatic properties").
 
-El modelo resuelve un problema concreto de analisis de datos: convertir corpus no estructurados (tweets, articulos, resenas) en conjuntos de datos estructurados y anotados con conceptos interpretables, sin necesidad de definir taxonomias a mano ni de entrenar un clasificador por etiqueta. Cada documento se representa mediante una matriz CSR de SciPy con 62.311 columnas y como maximo 128 entradas no nulas por fila, lo que permite calcular prevalencias de conceptos y recuperar ejemplos con puntuacion alta de forma directa.
+El problema que resuelve es la conversion de corpus heterogeneos en conjuntos de datos estructurados y anotados con conceptos sin necesidad de entrenar clasificadores especificos por tarea. Cada documento se representa como una matriz CSR dispersa de 62.311 columnas con un maximo de 128 entradas no nulas por fila: el codificador ordena los conceptos por logit, conserva los 128 mejores y marca como activo un concepto cuando su puntuacion sigmoid supera estrictamente el umbral 0,92278.
 
-Es relevante ahora porque combina un encoder de embeddings moderno con una capa de interpretabilidad: en lugar de embeddings densos opacos, devuelve etiquetas semanticas legibles y puntuaciones calibradas por umbral, lo que facilita auditoria, analisis exploratorio y construccion de pipelines de anotacion automatica. El repositorio ocupa 1,0 GB y acumula 65 descargas y 29 likes en Hugging Face.
+El modelo es relevante por su enfoque de interpretabilidad: los conceptos tienen etiquetas legibles y las puntuaciones permiten analisis agregados como la prevalencia de un concepto en un corpus. El repositorio ocupa 1,0 GB en formato safetensors, acumula 594 descargas y 57 likes, y se distribuye con licencia Apache 2.0. La model card no publica arquitectura interna, numero de parametros ni longitud de contexto; esos datos figuran como no disponibles en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de embeddings (base `google/embeddinggemma-2`) con proyeccion a diccionario de conceptos disperso |
+| Arquitectura | no disponible (modelo derivado de google/embeddinggemma-2; etiqueta uce_gemma) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (la model card no declara idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,0 GB, con `requirements.txt` y codigo del paquete `uce_gemma`) |
-| Dimension de salida | 62.311 conceptos, maximo 128 entradas no nulas por documento |
-| Umbral de activacion | sigmoide estrictamente superior a 0,92278 |
+| Formato de pesos | safetensors |
+| Dimension de salida | 62.311 conceptos |
+| Esparsidad de salida | maximo 128 entradas no nulas por documento |
+| Umbral de activacion | 0,92278 sobre la sigmoid (estricto) |
+| Tamano del repositorio | 1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-UCE Gemma reutiliza EmbeddingGemma 2 como backbone para obtener representaciones de texto y las proyecta sobre un diccionario de 62.311 conceptos con etiquetas en lenguaje natural. El encoder puntua cada concepto mediante un logit, conserva los 128 mejores y marca como activo aquel cuyo score sigmoide supera estrictamente el umbral 0,92278. La salida por defecto (`model.encode(texts)`) es binaria; con `binary=False` se obtienen los scores continuos en una matriz CSR de SciPy.
+La model card no detalla la arquitectura interna del codificador ni el proceso de entrenamiento: no se indica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO o ajuste supervisado. Lo que si se documenta es el formato de la salida: cada texto se proyecta en un espacio de 62.311 conceptos con etiquetas en lenguaje natural, y el modelo conserva los 128 conceptos con mayor logit antes de aplicar la sigmoid y el umbral de 0,92278.
 
-No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card si documenta que cada entrada del diccionario incluye una etiqueta corta (`label`), una discusion (`discussion`) y una categoria (por ejemplo, `semantic`), lo que permite filtrar conceptos por tipo. El ejemplo de la model card utiliza un muestreo de 1.000 tweets del dataset `Jacobvs/PoliticalTweets` para ilustrar el analisis de prevalencias.
+El comportamiento de inferencia esta documentado en la API de Python del paquete uce_gemma: `UCEGemma.from_pretrained(".", device=device)` carga el modelo, `model.encode(texts, binary=False, batch_size=16)` devuelve puntuaciones continuas y `model.encode(texts)` devuelve decisiones binarias. La salida es una matriz CSR de SciPy donde cada fila corresponde a un texto y la columna i referencia `model.concept_dict[i]`. El modelo usa CUDA si esta disponible y, en caso contrario, CPU, con inferencia en CPU que puede tardar varios minutos segun la model card. Las puntuaciones no estan calibradas y pueden variar cerca del umbral.
 
 ## Capacidades
 
-- Proyeccion de texto a un vector binario disperso sobre 62.311 conceptos etiquetados.
-- Anotacion automatica de documentos con conceptos semanticos interpretables en lenguaje natural.
-- Calculo de prevalencia de conceptos sobre un corpus (fraccion de documentos por encima del umbral).
-- Recuperacion de ejemplos con mayor puntuacion por concepto, con scores continuos cuando se solicita `binary=False`.
-- Filtrado de conceptos por categoria (por ejemplo, `semantic`) mediante `model.concept_dict`.
-- Inferencia en GPU CUDA cuando esta disponible y en CPU en caso contrario.
-- Procesamiento por lotes (`batch_size`, por ejemplo 16).
-- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Codificacion de texto en vectores binarios dispersos sobre 62.311 conceptos con etiquetas naturales.
+- Anotacion automatica de corpus sin entrenamiento de clasificadores por tarea.
+- Analisis de prevalencia de conceptos: fraccion de documentos cuyo score supera el umbral.
+- Recuperacion de ejemplos por concepto con puntuaciones ordenadas.
+- Filtrado por categoria de concepto (la model card muestra el filtro `category == "semantic"`).
+- Soporte de lotes (`batch_size`) para procesar listas de documentos.
+- Ejecucion en CUDA o CPU sin cambios de codigo.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Analisis de opinion politica en redes sociales: codificar un corpus de tweets con `model.encode(texts, binary=False, batch_size=16)` y calcular la prevalencia de conceptos como "Government and public-policy discourse" o "Legislation and laws" para medir la agenda tematica de un periodo.
-- Monitorizacion de discurso publico en sanidad: usar el concepto "Healthcare and medical topics" (ID 26) para cuantificar la proporcion de mensajes sobre salud y recuperar los tres ejemplos con mayor score como muestra cualitativa.
-- Construccion de datasets etiquetados para entrenamiento supervisado: aplicar el encoder a un corpus no estructurado y exportar la matriz CSR como etiquetas multietiqueta, evitando anotacion manual.
-- Auditoria y analisis de contenido en plataformas: filtrar documentos por conceptos sensibles (por ejemplo, "Military and armed forces" o "Promotional announcements and calls to action") para revision humana priorizada.
-- Investigacion en ciencias sociales computacionales: comparar la distribucion de conceptos entre subconjuntos de documentos (por fuente, fecha o autor) usando las prevalencias calculadas sobre la matriz dispersa.
-- Sistemas de recuperacion tematica: indexar documentos por sus conceptos activos y recuperar todos los textos asociados a un concepto concreto por encima del umbral, con scores ordenables.
-- Exploracion de taxonomias: inspeccionar `model.concept_dict` para descubrir que conceptos existen y como se distribuyen en un dominio antes de disenar un estudio.
+- Analisis de opinion publica en redes sociales: codificando un corpus de tweets politicos (el ejemplo de la model card usa 1.000 tweets de PoliticalTweets) se obtienen prevalencias por concepto como "Twitter and its use" (32,4 %) o "Government and public-policy discourse" (28,2 %) sin etiquetado manual.
+- Auditoria y exploracion de grandes corpus documentales: la salida dispersa (maximo 128 conceptos activos por documento) permite almacenar anotaciones compactas y filtrar por conceptos concretos.
+- Construccion de conjuntos de datos estructurados para entrenamiento posterior: los conceptos activos sirven como etiquetas debiles o caracteristicas para modelos descendentes.
+- Revision de contenido tematico: conceptos como "Healthcare and medical topics" (ID 26) o "Legislation and laws" (ID 412) permiten localizar pasajes relevantes con sus ejemplos mejor puntuados.
+- Investigacion en interpretabilidad: cada dimension tiene una etiqueta legible, lo que facilita analizar que temas dominan una coleccion y comparar subconjuntos.
+- Sistemas de recomendacion o enrutado por tema: la representacion binaria dispersa se puede usar como clave de indexado para recuperar documentos afinados a un concepto.
+- Analisis de discurso legislativo o politico: conceptos como "Military and armed forces" (ID 9) o "Senates and their roles" (ID 472) permiten segmentar intervenciones por tematica.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card incluye ejemplos cualitativos sobre 1.000 tweets, no metricas comparativas. A modo de referencia de salida, documenta las siguientes prevalencias sobre esa muestra:
+
+| ID | Concepto | Tweets | Prevalencia |
+|---:|---|---:|---:|
+| 1587 | Twitter and its use | 324 | 32,4 % |
+| 20133 | Government and public-policy discourse | 282 | 28,2 % |
+| 24 | Political and legislative content, especially legislators and parties | 188 | 18,8 % |
+| 29 | United States / American references | 78 | 7,8 % |
+| 1987 | Expressions and mentions of thanks or gratitude | 78 | 7,8 % |
+| 9 | Military and armed forces | 74 | 7,4 % |
+| 4262 | Promotional announcements and calls to action | 73 | 7,3 % |
+| 412 | Legislation and laws | 64 | 6,4 % |
+| 42 | Money and monetary matters | 63 | 6,3 % |
+| 472 | Senates and their roles | 62 | 6,2 % |
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio pesa 1,0 GB en safetensors, por lo que el modelo cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no se especifican; la model card solo indica que usa CUDA si esta disponible.
-- Cabe en GPU de consumo: si, dado el tamano de 1,0 GB del repositorio (no se detalla el modelo concreto de GPU).
-- Opciones de despliegue: paquete Python `uce_gemma` con `UCEGemma.from_pretrained(".", device=device)`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card advierte que la inferencia en CPU puede tardar varios minutos para el ejemplo de 1.000 tweets.
-- Dependencias: `requirements.txt` del repositorio, mas `pandas` y `pyarrow` para el ejemplo.
+- VRAM estimada: no disponible en la model card. El repositorio ocupa 1,0 GB, lo que da un orden de magnitud del peso en memoria; la model card indica que se puede solicitar una T4 GPU en el cuaderno de Colab.
+- GPU recomendadas: la model card menciona una T4 para el cuaderno de inicio rapido y recomienda CUDA como dispositivo preferente.
+- Ejecucion en CPU: soportada, con la advertencia de que la inferencia puede tardar varios minutos.
+- Opciones de despliegue: paquete Python propio `uce_gemma` con PyTorch; la model card no menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card solo indica `batch_size=16` en el ejemplo de codificacion.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia estructural, el modelo se apoya en `google/embeddinggemma-2`, pero no se ofrecen metricas comparativas frente a otros encoders de conceptos o clasificadores multietiqueta.
+No se dispone en la informacion proporcionada de modelos comparables en la misma categoria (codificadores de conceptos universales sobre EmbeddingGemma). Se indica como no disponible.
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UCE Gemma | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (`klpeng/uce-gemma`) |
-| `google/embeddinggemma-2` (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas UCE | no disponible | no disponible | no disponible | no disponible | no disponible |
+| klpeng/uce-gemma | no disponible | no disponible | no publicado | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los scores no estan calibrados y pueden variar cerca del umbral 0,92278, segun advierte la model card.
-- Solo se conservan los 128 conceptos con mayor logit por documento; conceptos relevantes fuera de ese top 128 no apareceran aunque su score fuese alto.
-- El umbral 0,92278 es un valor fijo del ejemplo; no se documenta si es optimo para otros dominios o idiomas.
-- No hay informacion sobre sesgos conocidos ni sobre el rendimiento en idiomas distintos del ingles.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la asignacion de conceptos cerca del umbral.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `google/embeddinggemma-2` puede tener condiciones propias que no se detallan en la informacion disponible.
-- El ejemplo de la model card se basa en un corpus de tweets politicos en ingles; no se garantiza el comportamiento en otros dominios.
-- La inferencia en CPU puede tardar varios minutos para 1.000 documentos, lo que limita su uso en pipelines de baja latencia sin GPU.
+- Sesgos conocidos: no documentados por el autor; al codificar corpus reales como tweets politicos, los conceptos reflejan la distribucion del corpus de ejemplo.
+- Riesgo de alucinacion: el modelo no genera texto libre, sino puntuaciones de conceptos; el riesgo se traslada a falsos positivos o negativos en la activacion de conceptos.
+- Umbral no calibrado: la model card advierte de que las puntuaciones no estan calibradas y pueden variar cerca del cutoff 0,92278.
+- Cobertura limitada a 128 conceptos por documento: un texto que active mas conceptos relevantes solo conservara los 128 con mayor logit.
+- Idiomas: la model card no declara idiomas soportados; el ejemplo usa textos en ingles, por lo que el comportamiento multilingue no esta verificado.
+- Contexto: la longitud de contexto no esta documentada.
+- Versionado del paquete: la model card incluye una comprobacion explicita `assert scores.shape[1] == 62311` con el comentario "Check the package revision", lo que indica dependencia entre la version del paquete y las dimensiones del modelo.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base google/embeddinggemma-2 y la de los datos de ejemplo (PoliticalTweets) por separado.
+- Ejecucion en CPU lenta: la propia model card advierte de varios minutos de latencia para el ejemplo de 1.000 textos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/klpeng/uce-gemma
+- Modelo en Hugging Face: https://huggingface.co/klpeng/uce-gemma
 - Pagina del proyecto UCE: https://kennypeng.me/uce
+- Cuaderno de inicio rapido (Colab): https://colab.research.google.com/github/kennylpeng/UCE/blob/main/notebooks/quickstart.ipynb
+- Repositorio GitHub del proyecto: https://github.com/kennylpeng/UCE
+- Modelo base: google/embeddinggemma-2
 - Dataset de ejemplo PoliticalTweets: https://huggingface.co/datasets/Jacobvs/PoliticalTweets
-- Modelo base: https://huggingface.co/google/embeddinggemma-2

@@ -2,93 +2,99 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-GeoRefine-C20-GGUF es una cuantizacion GGUF de precision mixta, de caracter experimental, derivada del modelo base Qwen/Qwen3.6-35B-A3B y de la variante sin censura ericpandev/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-bf16. La publica Tsotchke-Corporation como candidata a inspeccion y evaluacion, con un total de 34.660.610.688 parametros y un archivo de pesos de 19.998.783.936 bytes (18,63 GiB). El modelo pertenece a la familia Qwen3.6 MoE, con arquitectura qwen3_5_moe segun los metadatos del repositorio.
+Qwen3.6-35B-A3B-GeoRefine-C20-GGUF es una cuantización GGUF mixta de precisión reducida del modelo Qwen3.6-35B-A3B, publicada por Tsotchke-Corporation. Se trata de un artefacto experimental de archivo (18,63 GiB, 733 tensores) derivado de la variante sin censura `ericpandev/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-bf16`, que a su vez parte de `Qwen/Qwen3.6-35B-A3B` de Alibaba (arquitectura MoE, 34.660.610.688 parámetros de pesos completos).
 
-Su relevancia es doble: por un lado, ofrece una via de despliegue local en formatos compatibles con llama.cpp, Ollama y LM Studio; por otro, la propia model card documenta que el artefacto esta sin certificar y que registro un fallo en la puerta de calidad de codigo (83,28 % frente al 83,73 % del modelo padre en 664 problemas, delta de -0,45 puntos porcentuales con intervalo del 95 % de [-2,1084, +1,2048], por debajo del umbral de -2 puntos). Es, por tanto, un artefacto interesante para investigacion y pruebas controladas, no para produccion sin una recertificacion previa.
+El modelo está etiquetado como "Uncertified": el autor registra un fallo de la puerta de calidad de código (83,28 % frente al 83,73 % del modelo padre sobre 664 problemas, delta de -0,45 puntos porcentuales; el límite inferior del intervalo de confianza al 95 % es -2,1084, lo que incumple el umbral de -2 puntos por 0,1084 puntos). No obstante, conserva las capacidades conversacionales, de razonamiento y de programación del modelo base, y su reducido tamaño lo hace apto para GPUs de consumo.
 
-## Especificaciones tecnicas
+Su relevancia radica en que demuestra una asignación mixta personalizada (IQ4_XS dominante con tensores Q5_K, Q6_K, Q8_0 y F32 en expertos enrutados, router y normalizaciones) que permite ejecutar un MoE de ~35B con footprint de 18,63 GiB, aunque con la advertencia explícita de que no existe certificación de calidad completa ni receta pública verificada de runtime.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_moe (MoE, etiqueta de libreria `qwen3_5_moe`; el loader nativo qLLM maneja el layout GGUF DeltaNet) |
-| Parametros totales | 34.660.610.688 |
-| Parametros activos | no disponible |
+| Arquitectura | Mixture of Experts (MoE), tipo `qwen3_5_moe` con layout GGUF DeltaNet; no se detalla el número de capas (los tests internos mencionan 40 capas) |
+| Parámetros totales | 34.660.610.688 (según metadatos del Hub) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: IQ4_XS dominante (85,19 % de los elementos almacenados), Q5_K, Q6_K, Q8_0 y F32 |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (un unico archivo, 733 tensores) |
+| Tipos de cuantización | GGUF mixto: IQ4_XS dominante (85,19 % de los elementos almacenados), más Q5_K, Q6_K, Q8_0 y F32 |
+| Idiomas soportados | inglés, chino y multilingüe (según etiquetas del Hub) |
+| Licencia | Apache 2.0 (heredada del modelo padre) |
+| Formato de pesos | GGUF (archivo único `Qwen3.6-35B-A3B-GeoRefine-C20-MIXED-IQ4_XS.gguf`, 19.998.783.936 bytes, 733 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion de precision mixta de un modelo MoE de la familia Qwen3.6. El manifiesto de tensores describe 733 tensores con tipos GGUF heterogeneos: expertos enrutados en Q5_K/IQ4_XS, expertos compartidos y readout en Q8_0, y router, normalizacion y tensores de estado en F32. La model card advierte explicitamente de que no es un cuatro bits uniforme y de que el manifiesto de tensores es la fuente autoritativa para la precision de cada tensor. El nombre canonico del archivo es `Qwen3.6-35B-A3B-GeoRefine-C20-MIXED-IQ4_XS.gguf`, aunque el manifiesto original conserva el nombre logico `C20.gguf`, que es el que espera el loader nativo qLLM.
+El artefacto es una cuantización GGUF de precisión mixta sobre un modelo MoE de la familia Qwen3.6. Según el manifiesto de tensores, los expertos enrutados usan tipos Q5_K e IQ4_XS, los expertos compartidos y el readout usan Q8_0, y el router, las normalizaciones y los tensores de estado se mantienen en F32. No se trata, por tanto, de una cuantización uniforme de cuatro bits. El loader nativo del autor (qLLM Metal, modo explícito `gguf-c20`) gestiona el layout DeltaNet y los tipos empaquetados; el binario canónico en el Hub tiene fila de nombre `Qwen3.6-35B-A3B-GeoRefine-C20-MIXED-IQ4_XS.gguf`, distinto del nombre lógico `C20.gguf` que espera el manifiesto original.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo padre. La model card si detalla el proceso de verificacion: se publica un script `verify_c20.py` que comprueba tamano exacto y SHA-256 por bloques acotados, sin cargar el modelo ni invocar GPU. La evaluacion historica del modo nativo `gguf-c20` ejercito las 40 capas y genero texto, pero la puerta de calidad de codigo queda registrada como fallida y no existe certificado completo de capacidades, de equivalencia con el padre, de comportamiento sin perdidas, de contexto largo, multimodal ni de runtime portable.
+No se dispone en la información proporcionada de datos sobre la composición del dataset de entrenamiento del modelo Qwen3.6-35B-A3B original, el número de tokens de entrenamiento ni la existencia de fases de RLHF, DPO o alignamiento específico. La variante intermedia (`Uncensored-HauhauCS-Aggressive-bf16`) indica un ajuste orientado a eliminar rechazos (técnicas de abliteration y ajuste conversacional agresivo), pero el procedimiento exacto no está documentado en la model card suministrada.
 
 ## Capacidades
 
-- Generacion de texto conversacional, en linea con las etiquetas del repositorio (`conversational`, `text-generation`).
-- Razonamiento (`reasoning`) y generacion de codigo (`coding`), aunque con la salvedad de que la puerta de calidad de codigo registro un fallo.
-- Variante sin censura y abliterada (`uncensored`, `abliterated`) heredada del modelo padre de ericpandev.
-- Capacidad multilingue con soporte declarado de ingles, chino y otros idiomas (`multilingual`).
-- Compatibilidad declarada con LM Studio, Ollama y llama.cpp (`lm-studio`, `ollama`, `llama-cpp`), asi como con endpoints compatibles (`endpoints_compatible`).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Generación de texto en modo conversacional multi-turno.
+- Razonamiento y resolución de problemas en formato de cadena de pensamiento (etiquetas think, según las etiquetas de modelo de la familia Qwen3).
+- Programación: generación y análisis de código, evaluado en la puerta de calidad de código del autor (664 problemas, 83,28 %).
+- Capacidad multilingüe con foco en inglés y chino, según las etiquetas del Hub.
+- Comportamiento "uncensored" / "abliterated": responde a peticiones que los modelos alineados suelen rechazar, como señala la etiqueta correspondiente y el linaje del modelo padre.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible explícitamente; el modelo está etiquetado como `reasoning`, pero la card no describe un modo agente.
+- Capacidades de visión o audio: no disponibles; el pipeline es `text-generation`.
 
 ## Casos de uso
 
-- Evaluacion de cuantizaciones mixtas en investigacion: el modelo sirve para medir el impacto de una asignacion heterogenea de precision (IQ4_XS, Q5_K, Q6_K, Q8_0, F32) sobre la calidad de codigo y la generacion de texto, comparando contra el padre en BF16 con el mismo conjunto de 664 problemas.
-- Pruebas de despliegue local en llama.cpp, Ollama o LM Studio: el formato GGUF y el tamano de 18,63 GiB permiten cargar el modelo en equipos con VRAM suficiente o con offload parcial a CPU, siempre que se valide la compatibilidad real del runtime con el layout DeltaNet.
-- Experimentacion con modelos abliterados: util para estudiar el comportamiento de modelos sin censura en tareas de generacion abierta, con la advertencia de que no existe certificado de equivalencia con el padre.
-- Generacion de codigo en entornos de prueba: aunque la puerta de calidad fallo por 0,1084 puntos, el modelo sigue siendo util para prototipado interno donde no se exija el umbral de certificacion.
-- Analisis de reproducibilidad de artefactos: el script de verificacion y el manifiesto de tensores permiten auditar integridad, hashes y tipos por tensor en pipelines de cadena de suministro de modelos.
-- Investigacion sobre arquitecturas MoE con DeltaNet: el loader nativo qLLM en modo `gguf-c20` documenta un caso real de carga de un MoE cuantizado con layout DeltaNet en Metal, relevante para quienes desarrollan runtimes propios.
-- Conversacion multilingue en ingles y chino: el soporte declarado de ambos idiomas permite prototipos de asistente conversacional, sujeto a la ausencia de certificacion de capacidades.
+- Evaluación de cuantizaciones GGUF mixtas: investigadores y desarrolladores pueden comparar este artefacto C20 (18,63 GiB) frente a cuantizaciones uniformes del mismo modelo padre para medir el impacto de mantener Q5_K/Q6_K/Q8_0/F32 en router, readout y expertos compartidos.
+- Archivo y reproducibilidad: el autor conserva el artefacto con hash SHA-256 fijo y manifiesto de 733 tensores precisamente para inspección y reproducción histórica de experimentos de compresión.
+- Despliegue local en GPU de consumo: con 18,63 GiB de pesos en formato GGUF, un usuario con RTX 4090 (24 GB) o similar puede cargar el modelo íntegramente en VRAM usando llama.cpp o LM Studio, algo inviable para un MoE equivalente en bf16.
+- Generación de código en entornos sin restricciones de contenido: para tareas de scripting, depuración o generación de código sobre dominios que otros modelos alineados rechazan, siempre que se acepte el fallo registrado de la puerta de calidad (delta -0,45 pp frente al padre).
+- Conversaciones multi-turno en inglés y chino: el modelo conserva el soporte multilingüe del base y puede usarse para asistentes conversacionales en esos dos idiomas.
+- Experimentación con arquitecturas DeltaNet en GGUF: el loader `gguf-c20` del autor es un caso de estudio de cómo se serializa una arquitectura híbrida MoE/DeltaNet en GGUF, útil para desarrolladores que trabajen en esa capa de infraestructura.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | C20 (este modelo) | Padre (Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-bf16) | Delta | Intervalo 95 % |
-|---|---|---|---|---|
-| Codigo (664 problemas) | 83,28 % | 83,73 % | -0,45 pp | [-2,1084, +1,2048] |
+La única métrica cuantitativa publicada es el resultado de la puerta de calidad de código ejecutada por el autor:
 
-El umbral registrado para la cota inferior de confianza es mayor que -2 puntos; el resultado lo incumple por 0,1084 puntos. La repeticion del padre obtuvo la misma estimacion de -0,45 puntos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+| Benchmark | Resultado | Referencia |
+|---|---|---|
+| Coding quality gate (664 problemas) | 83,28 % | Modelo padre: 83,73 % (delta -0,45 pp, IC 95 % [-2,1084, +1,2048]) |
+
+El intervalo inferior (-2,1084) incumple por 0,1084 puntos el umbral registrado de "-2 puntos", razón por la que el artefacto se marca como **FAIL** en esa puerta y como "Uncertified". No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo de pesos ocupa 18,63 GiB; con overhead de contexto y buffers de ejecucion, se necesita aproximadamente 20-24 GB de VRAM para carga completa en GPU, o menos con offload parcial a CPU.
-- GPU recomendadas: A100 40 GB, H100, RTX 4090 (24 GB) para carga completa; RTX 3090 (24 GB) como alternativa consumer.
-- Cabe en GPU consumer de 24 GB (RTX 4090, RTX 3090) con margen ajustado; en GPUs de 16 GB requeriria offload parcial.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y el loader nativo qLLM en modo `gguf-c20` con Metal. La model card advierte de que una extension GGUF no garantiza compatibilidad con un runtime arbitrario y que la receta publica y fijada para C20 en maquina limpia esta pendiente.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: al menos 18,63 GiB de pesos, más la caché KV y buffers de runtime; con cuantizaciones GGUF de llama.cpp se suele requerir ~19-22 GB de memoria total, pero la cifra exacta no está publicada porque la longitud de contexto es no disponible.
+- GPU recomendadas: H100, A100 80 GB o A100 40 GB (holgadas), RTX 4090 / RTX 5090 (24-32 GB) al límite de VRAM para pesos y contexto moderado.
+- ¿Cabe en GPU de consumo? Sí, al menos en tarjetas con 24 GB o más, siempre que se limite el contexto; no cabe en 12-16 GB sin descarga parcial a RAM.
+- Opciones de despliegue: llama.cpp (formato GGUF), LM Studio y Ollama están etiquetados; el runtime qLLM Metal del autor (modo `gguf-c20`) es la referencia interna, pero la receta pública de máquina limpia está pendiente de verificación. vLLM y TGI no están mencionados en la información disponible.
+- Latencia y throughput estimados: no disponibles; el rendimiento depende del soporte MoE y DeltaNet del runtime, y no se han publicado cifras de tokens por segundo.
+- Compatibilidad: la card advierte explícitamente que "una extensión GGUF no establece compatibilidad con un runtime arbitrario" y que el loader TBE de GeoRefine no es un loader C20.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-GeoRefine-C20-GGUF | 34,66 B (MoE) | no disponible | 83,28 % en codigo (664 problemas); puerta fallida | Apache-2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.6-35B-A3B (padre) | 34,66 B (MoE) | no disponible | no disponible en esta ficha | Apache-2.0 | Hugging Face |
-| ericpandev/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-bf16 | no disponible | no disponible | 83,73 % en codigo (664 problemas) | Apache-2.0 | Hugging Face (BF16) |
-| Qwen3.8-27B-GeoRefine-TBE | 27 B | no disponible | no disponible | no disponible | Paquete TBE separado con su propio loader |
+| Qwen3.6-35B-A3B-GeoRefine-C20-GGUF (este) | 34,66 B totales (MoE) | no disponible | Coding gate 83,28 % (FAIL certificación) | Apache 2.0 | GGUF mixto, 18,63 GiB |
+| Qwen3.6-35B-A3B (modelo base) | ~35 B totales (MoE, A3B) | no disponible en la información | no disponible | Apache 2.0 | pesos completos (presumiblemente bf16) |
+| Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-bf16 | ~35 B totales (MoE) | no disponible | Coding gate 83,73 % (664 problemas) | Apache 2.0 | bf16, aproximadamente 2× el tamaño del GGUF |
+| Cuantizaciones GGUF uniformes estándar de Qwen3.6 MoE | ~35 B totales (MoE) | no disponible | no disponible | Apache 2.0 | IQ4_XS / Q4_K_M uniformes, sin tensores selectivos en F32 |
+
+El principal diferencial de C20 es la asignación selectiva de precisión (mantener F32 en router y normalizaciones, Q8_0 en expertos compartidos), aunque a costa de un fallo documentado en la puerta de calidad de código.
 
 ## Limitaciones y advertencias
 
-- Estado de candidato sin certificar: la model card declara explicitamente `candidate` y `uncertified`, y no existe certificado completo de capacidades.
-- Puerta de calidad de codigo fallida: la cota inferior de confianza incumple el umbral por 0,1084 puntos; el uso interno en produccion no cambia ese veredicto.
-- Sin certificado de equivalencia con el padre, de comportamiento sin perdidas, de contexto largo, multimodal ni de runtime portable.
-- La receta publica y fijada para ejecutar C20 en maquina limpia esta pendiente; el loader TBE de GeoRefine no es un loader de C20.
-- El loader nativo qLLM espera el nombre local `C20.gguf`; si se usa, hay que renombrar el archivo o crear un enlace simbolico.
-- La cuantizacion mixta implica que la precision varia por tensor; no asumir cuatro bits uniformes.
-- Variante abliterada y sin censura: puede producir contenido que otros modelos rechazarian, con implicaciones de sesgo y seguridad.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Licencia Apache-2.0: al ser un derivado modificado y cuantizado, hay que conservar la atribucion del padre y la licencia al redistribuir (ver `NOTICE`).
-- Los resultados del paquete TBE de 27B no deben atribuirse a C20.
+- **Artefacto sin certificar**: el estado oficial es "Uncertified — recorded coding quality-gate failure"; no existe certificado completo de capacidades.
+- **Regresión de calidad demostrada**: el coding gate cae 0,45 pp respecto al modelo padre, con un límite inferior de -2,1084 pp, por debajo del umbral de -2 pp.
+- **Reproducibilidad abierta**: no hay receta pública de ejecución en máquina limpia para el runtime `gguf-c20`; el loader TBE de GeoRefine no es compatible.
+- **Nombre de archivo**: el binario canónico del Hub difiere del nombre lógico `C20.gguf` esperado por el loader nativo; si se usa este último, hay que renombrar o crear un symlink.
+- **Sesgos y alucinaciones**: no disponible en la información; al tratarse de una variante abliterated/uncensored, cabe esperar menor adherencia a rechazos de seguridad y, presumiblemente, mayor riesgo de contenido sensible que en el base.
+- **Contexto y cuantización**: la longitud de contexto del modelo no está publicada; IQ4_XS en expertos enrutados puede introducir degradación adicional no medida en otros benchmarks.
+- **Licencia**: Apache 2.0 heredada; uso comercial permitido según la licencia, pero sin garantía de calidad del artefacto concreto ni del modelo padre uncensored.
+- **Runtime**: no se puede asumir compatibilidad con llama.cpp, Ollama o LM Studio solo por la extensión GGUF; hay que validarla empíricamente antes de producción.
+- **Producción**: el propio autor indica que el uso interno en producción "no cambia" el resultado de fallo de la puerta de calidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tsotchke-Corporation/Qwen3.6-35B-A3B-GeoRefine-C20-GGUF
-- Modelo padre sin censura: https://huggingface.co/ericpandev/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-bf16
-- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Paquete TBE separado: https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-TBE
-- Revision fijada con el nombre de archivo anterior: https://huggingface.co/Tsotchke-Corporation/Qwen3.6-35B-A3B-GeoRefine-C20-GGUF/tree/141f8b1ae245d31223cc5a2f438a03eb51aec256
-- Coleccion Selenite-Qwen4-35B-A3B: https://huggingface.co/collections/Tsotchke-Corporation/selenite-qwen4-35b-a3b-6b21835578928de6f579d9d7
-- Coleccion Selenite-Qwen3.8-27B: https://huggingface.co/collections/Tsotchke-Corporation/selenite-qwen38-27b-6b2183548286e6dede91dad6
-- Coleccion Selenite Clear: https://huggingface.co/collections/Tsotchke-Corporation/selenite-clear-bit-exact-lossless-6b218353034ac9b7321ed056
+- Repositorio Hugging Face: https://huggingface.co/Tsotchke-Corporation/Qwen3.6-35B-A3B-GeoRefine-C20-GGUF
+- Modelo padre intermedio: https://huggingface.co/ericpandev/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-bf16
+- Revisión fijada del padre: f6ab91b5bdc2a7e7e1a1e2263c98a409509c79ed
+- Revisión fijada del nombre de archivo anterior: 141f8b1ae245d31223cc5a2f438a03eb51aec256
+- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Runtime GeoRefine (no compatible con C20): `pip install -U "georefine-runtime>=3.9.0"`
+- Script de verificación mencionado en la card: `verify_c20.py` (incluido en el repo, según la model card)

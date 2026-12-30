@@ -30,12 +30,12 @@
     "region:us"
   ],
   "likes": 9,
-  "downloads_30d": 122,
+  "downloads_30d": 125,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 18414659985,
-  "storage_human": "18.4 GB",
+  "storage_bytes": 20421241,
+  "storage_human": "20 MB",
   "context_length": null,
   "base_model": "deepreinforce-ai/Ornith-1.0-9B",
   "formats": [

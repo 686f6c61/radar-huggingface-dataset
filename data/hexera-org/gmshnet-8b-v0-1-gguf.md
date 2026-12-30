@@ -2,53 +2,53 @@
 
 ## Resumen
 
-GmshNet-8B-v0.1-GGUF es la distribucion en formato GGUF de GmshNet-8B-v0.1, un modelo de 8B parametros desarrollado por hexera-org y afinado para generar scripts completos de Python contra la API de Gmsh 5, la libreria de generacion de mallas por elementos finitos. El modelo razona primero la peticion en etiquetas think, devuelve un plan breve y a continuacion un unico script que escribe un fichero `mesh.msh`, ademas de ser capaz de corregir su propio codigo a partir de los mensajes de error de Gmsh.
+GmshNet-8B-v0.1-GGUF es la distribucion en formato GGUF de GmshNet-8B-v0.1, un modelo de razonamiento de 8.000 millones de parametros especializado en generar scripts de Python para la API de Gmsh 5, la libreria open source de mallado y preprocesado CAD para analisis por elementos finitos (FEA) y volumentes finitos (CFD). Lo desarrolla la organizacion hexera-org y parte de Ministral-3-8B-Reasoning-2512, sobre el que se aplico un ajuste fino supervisado con el conjunto GmshNet-SFT-193k.
 
-Es un ajuste fino de Ministral-3-8B-Reasoning-2512 sobre el conjunto de datos GmshNet-SFT-193k, con 8.489.553.920 parametros de pesos completos segun los metadatos del Hub. El repositorio publica 21 ficheros GGUF con cuantizaciones desde f16 (16,99 GB) hasta IQ2_M (3,11 GB), lo que permite desplegarlo desde una GPU de consumo hasta servidores con memoria limitada.
+El modelo resuelve un problema muy concreto del flujo de trabajo en simulacion numerica: traducir una descripcion en lenguaje natural de una geometria y unas necesidades de mallado (tamanos, refinamiento local, campos de tamano, capas limite, grupos fisicos) en un script ejecutable que escribe un fichero `mesh.msh` valido. Ademas, incorpora capacidad de autoreparacion: cuando Gmsh devuelve un error o un traceback, el modelo puede corregir el script a partir de ese mensaje.
 
-Su relevancia practica es acotada pero clara: cubre un nicho muy especifico de automatizacion CAE (generacion y refinado de mallas para FEA y CFD) donde los modelos generalistas fallan en las llamadas exactas de la API de Gmsh. El modelo es solo en ingles y la licencia Apache 2.0 permite uso comercial.
+Su relevancia actual radica en que cubre un nicho poco atendido por los modelos generalistas: la generacion de codigo de dominio cientifico con conocimiento especifico de API (OCC/OpenCascade, kernel integrado de Gmsh, formatos de malla, exportacion a solvers como OpenFOAM, FEniCS, SU2, Elmer, CalculiX o Code_Aster). La distribucion GGUF permite ejecutarlo en local con llama.cpp sin necesidad de GPU de datacenter. El modelo trabaja en ingles y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: Ministral-3-8B-Reasoning-2512) |
-| Parametros totales | 8.489.553.920 |
-| Parametros activos | no aplica (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (en el ejemplo de uso se lanza con `-c 32768`) |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q5_1, Q5_0, Q4_K_M, Q4_K_S, Q4_1, Q4_0, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, IQ3_M, IQ3_XS, IQ3_XXS, Q2_K, IQ2_M |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only (derivado de Ministral-3-8B-Reasoning-2512); detalles finos no disponibles |
+| Parametros totales | 8B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (valor sugerido en el comando de ejemplo con `-c 32768`); maximo nativo no disponible |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q5_1, Q5_0, Q4_K_M, Q4_K_S, Q4_1, Q4_0, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, IQ3_M, IQ3_XS, IQ3_XXS, Q2_K, IQ2_M |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (conversion con llama.cpp b13435) |
+| Formato de pesos | GGUF (cuantizaciones generadas con llama.cpp b13435; el modelo base esta en bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-No se detalla la arquitectura interna en la informacion disponible; el modelo es un ajuste fino de Ministral-3-8B-Reasoning-2512, por lo que hereda la arquitectura de dicho modelo base. El ajuste se realizo sobre el conjunto GmshNet-SFT-193k, un dataset de supervision fina orientado a la generacion de scripts de Gmsh 5.
+La arquitectura subyacente corresponde a la familia Mistral/Ministral; la model card etiqueta el modelo como `mistral`, `ministral`, `ministral-3` y `8b`, lo que indica que es un transformer decoder-only de aproximadamente 8.000 millones de parametros con atencion causal estandar. No se documentan innovaciones arquitectonicas propias (no hay atencion lineal, SSM ni mezcla de expertos). El modelo base se distribuye en bfloat16 y las cuantizaciones GGUF se han generado con llama.cpp b13435, usando una importance matrix calculada sobre el propio conjunto de entrenamiento GmshNet-SFT-193k para las cuantizaciones por debajo de Q8_0.
 
-El comportamiento entrenado incluye un modo de razonamiento explicito delimitado por etiquetas think, seguido de un plan corto y de un script unico de Python que invoca la API de Gmsh y escribe `mesh.msh`. El modelo tambien esta entrenado para reparar su script a partir de los mensajes de error que devuelve Gmsh. Las cuantizaciones por debajo de Q8_0 se generaron con una importance matrix calculada sobre GmshNet-SFT-193k, y el chat template incrustado en los ficheros anade el system prompt de GmshNet. No se indica en la informacion disponible si hubo RLHF o DPO.
+El entrenamiento consistio en ajuste fino supervisado (SFT) con LoRA/PEFT sobre Ministral-3-8B-Reasoning-2512, usando el dataset GmshNet-SFT-193k (193.000 ejemplos, segun el nombre del conjunto). El modelo esta entrenado para emitir un bloque de razonamiento delimitado por etiquetas think, seguido de un plan breve y un unico script de Python que genera `mesh.msh`. La plantilla de chat embebida en los ficheros GGUF anade el system prompt de GmshNet. No se indican datos sobre RLHF, DPO ni numero total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generacion de scripts Python completos para la API de Gmsh 5, con salida a `mesh.msh`.
-- Razonamiento previo en etiquetas think antes de producir el plan y el codigo.
-- Generacion de plan resumido seguido de un unico script ejecutable.
-- Autocorreccion del script a partir de los mensajes de error de Gmsh.
-- Generacion de mallas 2D y 3D, incluyendo operaciones booleanas, campos de tamano y refinado local (segun el ejemplo de la model card).
-- Definicion de grupos fisicos para contornos y superficies.
-- Orientacion a geometria computacional, analisis por elementos finitos (FEA) y dinamica de fluidos computacional (CFD).
-- Conversacional, con respuesta en `reasoning_content` (razonamiento) y `content` (plan y script).
-- Compatible con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de vision, audio, tool calling ni agentes multi-paso.
+- Generacion de scripts completos de Python para la API de Gmsh 5, con geometria 2D y 3D, mallas tetraedricas y hexaedricas, triangulares y cuadrangulares.
+- Razonamiento explicito mediante etiquetas think, con un bloque de cadena de pensamiento antes del plan y del codigo.
+- Refinamiento local de malla, campos de tamano (size fields), capas limite (boundary layers) y grupos fisicos.
+- Uso del kernel OCC/OpenCascade para geometria CAD y exportacion en formato `.msh`.
+- Generacion de codigo para preparar mallas destinadas a solvers como OpenFOAM, FEniCS/DOLFINx, SU2, ElmerFEM, CalculiX o Code_Aster.
+- Autocorreccion: puede reescribir el script a partir de mensajes de error y tracebacks devueltos por Gmsh.
+- Modelado parametrico y scripting de geometria algorismica.
+- Conversacion multi-turno (etiqueta `conversational`) y generacion de texto general en ingles.
+- Soporte de tool calling / function calling: no documentado en la informacion disponible.
+- Capacidades de vision o audio: no disponibles (modelo de texto).
 
 ## Casos de uso
 
-- Generacion automatizada de mallas FEA en pipelines de simulacion: el modelo recibe la descripcion geometrica y devuelve un script de Gmsh que produce `mesh.msh`, eliminando la escritura manual de la API para geometrias parametricas repetitivas.
-- Refinado local de malla en zonas criticas: el ejemplo de la model card muestra el refinado alrededor de un taladro para capturar gradientes de tension, con campos de tamano basados en distancia, un patron habitual en pruebas de concentracion de tensiones.
-- Reparacion automatica de scripts fallidos: como el modelo corrige su script a partir de los errores de Gmsh, encaja en un bucle de generacion-ejecucion-validacion dentro de un pipeline de CI para simulaciones.
-- Preprocesado de CFD: generacion de mallas de dominios fluidos con grupos fisicos para contornos, adecuada para automatizar configuraciones de estudio antes de lanzar el solver.
-- Prototipado docente e investigador en metodos numericos: permite obtener un script funcional de Gmsh a partir de una descripcion en texto, util para preparar material de practicas y validar geometrias rapidamente.
-- Estandarizacion de plantillas de malla en una organizacion: dado que el modelo sirve un script unico y determinista en su estructura, puede usarse para producir variantes de una plantilla base cambiando dimensiones y grupos fisicos.
-- Despliegue local sin conectividad: al distribuirse en GGUF con cuantizaciones desde 3,11 GB, puede ejecutarse en estaciones de trabajo con llama.cpp, util en entornos con datos de geometria sensibles.
+- Generacion automatica de scripts de mallado en pipelines de simulacion: el modelo recibe la descripcion geometrica y las especificaciones de refinamiento, y devuelve un script ejecutable que produce `mesh.msh`. Encaja en un pipeline CI/CD que ejecute el script y valide la malla antes de lanzar el solver.
+- Preprocesado CAD-to-mesh en entornos de ingenieria: integrado en una herramienta interna que convierte ficheros CAD en mallas listas para FEA o CFD, reduciendo el tiempo de preparacion manual del analisis.
+- Reparacion automatica de scripts fallidos: en un bucle de ejecucion, si Gmsh lanza un traceback, se reinyecta el error en el modelo para que reescriba la linea o bloque problematico. Util en herramientas de scripting asistido para usuarios no expertos en la API.
+- Refinamiento adaptativo de mallas para estudios de concentracion de tensiones: el modelo puede generar campos de tamano basados en distancia a bordes o agujeros, con transicion de elementos finos a gruesos, como en el ejemplo de la placa con agujero circular.
+- Generacion de capas limite para CFD: creacion de capas prismaticas junto a paredes solidas en mallas de volumen, con espesor y ratio de crecimiento configurables, para su uso posterior en OpenFOAM o SU2.
+- Prototipado docente e investigacion: investigadores que necesitan protestar rapidamente una geometria o un esquema de mallado en Python sin dominar la API de Gmsh 5, especialmente en estudios de mecanica de solidos, termica o electromagnetismo.
+- Estandarizacion de scripts en equipos de simulacion: el modelo produce scripts con estructura homogenea (plan + script), lo que facilita revisiones y reutilizacion en un repositorio comun de utilidades de mallado.
 
 ## Benchmarks y rendimiento
 
@@ -56,40 +56,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde aproximadamente 3,5-4 GB con IQ2_M (3,11 GB de pesos) hasta unos 17-18 GB con f16 (16,99 GB), sumando el espacio de la cache KV.
-- Cuantizacion recomendada por el autor: Q8_0 (9,03 GB), con Q6_K (6,97 GB) cuando la memoria es mas ajustada.
-- Caben en GPU de consumo las cuantizaciones Q4_K_M (5,20 GB), Q4_K_S (4,95 GB), Q4_0 (4,94 GB), IQ4_NL (4,94 GB) e IQ4_XS (4,70 GB), aptas para tarjetas de 8 GB o superiores.
-- En tarjetas de 6-8 GB conviene usar Q3_K_M (4,24 GB) o inferiores, asumiendo mayor tasa de errores en las llamadas exactas de la API, segun advierte el autor.
-- GPU de gama profesional (A100, H100 y similares): permiten Q8_0 y f16 sin restricciones de memoria; no se publican cifras de latencia ni throughput para estas tarjetas.
-- Opciones de despliegue: llama.cpp (llama-server), con ejemplo oficial `llama-server -m GmshNet-8B-v0.1-Q8_0.gguf --jinja -c 32768`. No se documenta compatibilidad con vLLM, TGI ni Ollama en la informacion disponible.
-- Parametros de generacion sugeridos en el ejemplo: `max_tokens` 12000, `temperature` 0.7, `top_p` 0.95.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (tamano de los ficheros GGUF, sin contar overhead del contexto y de la KV cache):
+  - F16: 16,99 GB.
+  - Q8_0: 9,03 GB (recomendada por el autor como la mas fiel al modelo original).
+  - Q6_K: 6,97 GB (recomendada si hay menos memoria).
+  - Q5_K_M: 6,06 GB; Q5_0: 5,93 GB; Q5_1: 6,41 GB; Q5_K_S: 5,92 GB.
+  - Q4_K_M: 5,20 GB; Q4_K_S: 4,95 GB; Q4_0: 4,94 GB; Q4_1: 5,42 GB; IQ4_NL: 4,94 GB; IQ4_XS: 4,70 GB.
+  - Q3_K_M: 4,24 GB; Q3_K_L: 4,57 GB; Q3_K_S: 3,87 GB; IQ3_M: 3,99 GB; IQ3_XS: 3,71 GB; IQ3_XXS: 3,46 GB.
+  - Q2_K: 3,35 GB; IQ2_M: 3,11 GB.
+- Cabe en GPU de consumo: Q4_K_M (5,2 GB) y Q3_K_M (4,24 GB) caben con holgura en una RTX 4060 Ti 8 GB o RTX 3060 12 GB. Q5_K_M y Q6_K caben en GPUs de 8 GB con contextos cortos; para contexto de 32.768 tokens con KV cache en f16 hace falta mas memoria y se recomienda Q4_K_M o inferior, o bien CPU con RAM suficiente.
+- GPUs recomendadas: para uso local sin compromiso de calidad, RTX 4090, RTX A5000 o L40 con Q8_0; para despliegue en servidor con batching, A100 40/80 GB o H100 80 GB con la cuantizacion F16 o Q8_0. En CPU se puede ejecutar con Q8_0 (9 GB) o Q4_K_M (5,2 GB), aunque el throughput cae.
+- Opciones de despliegue: llama.cpp/llama-server (recomendado y documentado; `llama-server -m GmshNet-8B-v0.1-Q8_0.gguf --jinja -c 32768`), Ollama (importando el GGUF), TGI y vLLM (con el modelo base o los GGUF, aunque el ejemplo del autor usa el servidor de llama.cpp). El formato GGUF es directamente compatible con llama.cpp, Ollama y cualquier cliente cuyo backend sea llama.cpp.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La cuantizacion Q8_0 produce 9,03 GB de pesos y el contexto de trabajo tipico es largo (el ejemplo pide `max_tokens` 12.000), lo cual condiciona el coste por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GmshNet-8B-v0.1-GGUF | 8,49 B | no disponible (ejemplo con 32768) | Generacion de scripts Gmsh 5 para mallas | Apache 2.0 | GGUF, 21 cuantizaciones |
-| Ministral-3-8B-Reasoning-2512 (modelo base) | no disponible | no disponible | Razonamiento general | no disponible en la informacion proporcionada | no disponible |
-| GmshNet-8B-v0.1 | 8,49 B | no disponible | Generacion de scripts Gmsh 5 (pesos originales) | Apache 2.0 | Repositorio de Hugging Face |
+| GmshNet-8B-v0.1-GGUF | 8B (no verificado) | 32.768 (recomendado) | Gmsh 5 / Python; mallado FEA-CFD | Apache 2.0 | Hugging Face, 7.056 descargas |
+| Ministral-3-8B-Reasoning-2512 | 8B | No disponible en esta ficha | Razonamiento generalista | Licencia Mistral (consultar) | Hugging Face |
+| Llama 3.1 8B Instruct | 8B | 128.000 | Generacion generalista | Llama Community License | Hugging Face |
+| Qwen2.5-Coder 7B Instruct | 7B | 32.768 | Codigo generalista | Apache 2.0 | Hugging Face |
 
-No se dispone en la informacion proporcionada de otros modelos especializados en generacion de mallas Gmsh para establecer una comparativa de rendimiento adicional.
+Las alternativas de la tabla comparan modelos de tamano proximo, pero ninguno esta especializado en la API de Gmsh 5 ni en mallado cientifico. El valor diferencial de GmshNet-8B es el dominio: no solo genera codigo Python general, sino codigo especifico de Gmsh con conceptos como campos de tamano, grupos fisicos, capas limite o el kernel OCC. No se dispone de benchmarks que permitan cuantificar el salto frente a los modelos generalistas en tareas de este dominio.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay datos de comportamiento en castellano ni en otros idiomas.
-- Las cuantizaciones agresivas (por debajo de Q6_K) degradan la precision de las llamadas a la API de Gmsh, segun advierte el propio autor; Q8_0 o Q6_K son las recomendadas.
-- Riesgo de alucinacion en nombres de funciones, firmas y argumentos de la API de Gmsh 5; el modelo puede producir scripts sintacticamente validos que fallen al ejecutarse, por lo que conviene validar siempre con un bucle de ejecucion y comprobacion de errores.
-- El modelo base es Ministral-3-8B-Reasoning-2512; el ajuste fino sobre un dominio estrecho como Gmsh puede haber reducido sus capacidades generales de conversacion, hecho no cuantificado en la informacion disponible.
-- Longitud de contexto no confirmada por el autor; el valor de 32768 proviene de un ejemplo de lazo de servidor y no de una especificacion oficial.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones heredadas del modelo base Ministral-3-8B-Reasoning-2512.
-- El tamano del repositorio (223,6 GB) y el numero de ficheros obligan a descargar selectivamente la cuantizacion deseada.
-- No se documenta soporte de tool calling ni de agentes; los flujos agenticos basados en herramientas estandar no estan garantizados.
+- Idiomas: entrenado unicamente en ingles (`language: en`). No hay evidencia de rendimiento en castellano ni en otros idiomas; las peticiones en castellano probablemente degraden la calidad del codigo generado.
+- Riesgo de alucinacion de API: aunque el modelo esta ajustado especificamente a la API de Gmsh 5, un LLM puede inventar nombres de funciones, argumentos o combinaciones invalidas. Conviene ejecutar siempre el script generado y validar la malla resultante.
+- Las cuantizaciones bajas (Q2_K, IQ2_M, Q3_*) pueden degradar la precision en llamadas de API concretas; el propio autor recomienda Q8_0 o Q6_K y advierte que ficheros mayores cometen menos errores.
+- No hay resultados de benchmarks publicados, por lo que el rendimiento cuantitativo frente a alternativas generalistas no esta verificado de forma independiente.
+- El modelo base es Ministral-3-8B-Reasoning-2512, con su propia licencia de Mistral; esta ficha adopta Apache 2.0 segun la model card del autor, pero conviene revisar la licencia del modelo base antes de uso comercial si el producto final se basa en el modelo original en vez de en la cuantizacion GGUF.
+- Sesgos del modelo base heredados (Ministral-3-8B): no documentados en esta distribucion.
+- Aplicabilidad limitada: no cubre generacion de mallas mediante herramientas distintas de Gmsh (por ejemplo, Cubit, ANSA o Pointwise). El tag indica Gmsh 5 y `python-gmsh`.
+- El contexto recomendado de 32.768 tokens debe soportar la respuesta completa, que incluye razonamiento y script; el ejemplo pide `max_tokens` 12.000, lo que supone un coste significativo por peticion si se ejecuta en produccion.
+- Sobre el recuento de parametros: el nombre del modelo es 8B, pero el recuento no esta verificado, y el tamano del repo (223,6 GB) incluye los 21 ficheros GGUF, no los pesos reales de un unico fichero.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/hexera-org/GmshNet-8B-v0.1-GGUF
-- Modelo base de pesos originales: https://huggingface.co/hexera-org/GmshNet-8B-v0.1
+- Modelo GGUF: https://huggingface.co/hexera-org/GmshNet-8B-v0.1-GGUF
+- Modelo base original (bfloat16): https://huggingface.co/hexera-org/GmshNet-8B-v0.1
 - Dataset de ajuste fino: https://huggingface.co/datasets/hexera-org/GmshNet-SFT-193k
-- Modelo de partida (Ministral): https://huggingface.co/mistralai/Ministral-3-8B-Reasoning-2512
-- DOI: 10.57967/hf/9190
+- Modelo base Ministral-3-8B-Reasoning-2512: https://huggingface.co/mistralai/Ministral-3-8B-Reasoning-2512
+- DOI del modelo: doi:10.57967/hf/9190

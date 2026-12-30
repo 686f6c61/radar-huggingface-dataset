@@ -2,84 +2,82 @@
 
 ## Resumen
 
-`aarush22/bitssl-cluster-runs` es un repositorio de Hugging Face que reúne los artefactos de una batería de experimentos de destilación y cuantización en el ámbito del aprendizaje autosupervisado (SSL) de visión por computador. El autor, aarush22, agrupa en un único repositorio de 16,0 GB los resultados de entrenar variantes de DINO y DINOv3 en precisión completa y en precisión ternaria, bajo distintas estrategias de destilación entre maestros y estudiantes.
+`aarush22/bitssl-cluster-runs` es un repositorio de experimentos de autoaprendizaje contrastivo y destilación de precisión (self-supervised learning con cuantización ternaria), no un modelo de lenguaje listo para usar. Lo publica el usuario `aarush22` en Hugging Face y agrupa más de veinte ejecuciones distintas sobre las familias DINOv3, DINO y LeJEPA, comparando modelos en precisión completa frente a modelos ternarios entrenados solos, destilados en dos pasos o con arranque desde los pesos de precisión completa.
 
-El interés del repositorio radica en su enfoque experimental: compara un método propio en el que un único conjunto de pesos actúa con códigos de precisión distintos y cada precisión dispone de su propio maestro, frente a alternativas como el entrenamiento aislado en precisión completa, el entrenamiento aislado en ternario o la destilación en dos pasos. Además, explora la incorporación de pérdidas contrastivas aplicadas a uno o ambos estudiantes.
+El interés técnico está en la metodología: se evalúa si un mismo conjunto de pesos puede servir para varias precisiones donde cada precisión actúa como su propio maestro, frente a las recetas habituales de cuantización tras entrenamiento y de destilación profesor-alumno. Cada experimento vive en su propia carpeta (`v3-ours`, `v3-fp-alone`, `v3-ternary-alone`, `lejepa-switch`, etc.) y se documenta con variantes como pérdida contrastiva adicional, copia de pesos, conmutación de maestro en la época 50 o calendarios de 200 épocas.
 
-No se trata de un modelo listo para producción ni de un checkpoint único: es un contenedor de runs de investigación con carpetas por experimento y un fichero de puntuaciones. La model card no especifica arquitectura concreta, número de parámetros, longitud de contexto ni licencia, por lo que buena parte de las especificaciones técnicas figura como no disponible.
+El repositorio ocupa 135,4 GB y no publica pipeline, licencia, idiomas ni tamaños de parámetros, por lo que su valor es meramente de reproducción e investigación. No es un modelo generativo de texto y no debe evaluarse como tal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card menciona variantes de DINO y DINOv3, sin detallar la arquitectura) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Precisión completa y precisión ternaria (según los experimentos descritos) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (tamaño del repositorio: 16,0 GB) |
+| Arquitectura | Redes de visión auto-supervisadas (DINOv3, DINO, LeJEPA) en precisión completa y ternaria; arquitectura exacta no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica a modelos de visión auto-supervisados) |
+| Tipos de cuantizacion | Ternaria (experimentos `ternary`) y precisión completa (`fp`); no se especifica esquema exacto |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (el repositorio contiene carpetas de experimentos y `scores.txt`) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe diez experimentos organizados en carpetas, divididos en dos familias: variantes basadas en DINOv3 y variantes basadas en DINO. En la familia DINOv3 se incluyen `dinov3-ours` (método propio: un conjunto de pesos, cada precisión con su propio maestro), `dinov3-fp-alone` (modelo en precisión completa entrenado de forma aislada), `dinov3-ternary-alone` (modelo ternario entrenado de forma aislada) y `dinov3-two-step` (modelo ternario enseñado por el `dinov3-fp-alone` ya finalizado).
+El repositorio agrupa ejecuciones de autoaprendizaje auto-supervisado sobre tres marcos: DINOv3, DINO clásico y LeJEPA. La línea principal, denominada "our method", entrena un único conjunto de pesos donde cada precisión dispone de su propio maestro. Las variantes exploran el receta habitual de destilación en dos pasos (partiendo del modelo de precisión completa ya entrenado), el entrenamiento aislado de cada precisión, la conmutación de maestro en la época 50, tasas de aprendizaje reducidas (10x menores para no borrar el punto de partida en precisión completa) y la adición de pérdida contrastiva entre estudiantes ternarios emparejados con maestros propios o cruzados.
 
-En la familia DINO se incluyen `dino-ours` (`e-ours-no-contrastive`), `contrastive-ours-both` (`f-ours-both`, pérdida contrastiva en ambos estudiantes, cada uno emparejado con su propio maestro), `contrastive-ours-cross` (`a-ours-cross`, pérdida contrastiva en el estudiante ternario emparejado con el maestro de precisión completa), `contrastive-ours-within` (`b-ours-within`, pérdida contrastiva en el estudiante ternario emparejado con el maestro ternario), `contrastive-fp-alone` (`c-fp-alone`) y `contrastive-ternary-alone` (`d-ternary-alone`).
-
-La innovación técnica destacable es la estrategia de maestros por precisión: en lugar de destilar desde un único maestro de precisión completa hacia un estudiante ternario, el método propio mantiene un maestro específico para cada nivel de precisión. No se proporcionan datos sobre volumen de tokens, composición del dataset, ni uso de RLHF o DPO.
+En la familia DINOv3 se comparan además esquemas con "copiado" de pesos (`v3-fp-copying`, `v3-fp-switch`, `v3-ternary-alone-200`) y en LeJEPA se continúa desde un checkpoint de la época 30. El número de tokens, la composición del dataset, el uso de RLHF/DPO y el detalle de los hiperparámetros de entrenamiento no están documentados en la información disponible.
 
 ## Capacidades
 
-- Entrenamiento y evaluación de representaciones visuales autosupervisadas mediante variantes de DINO y DINOv3.
-- Cuantización a precisión ternaria de modelos de visión autosupervisada.
-- Destilación de conocimiento entre maestros de precisión completa y estudiantes ternarios.
-- Aplicación de pérdidas contrastivas a estudiantes ternarios, tanto emparejados con maestro de precisión completa como con maestro ternario.
-- Comparación controlada entre entrenamiento aislado y destilación en dos pasos.
-- Registro de resultados por experimento en el fichero `scores.txt`.
-- No se documentan capacidades de generación de texto, tool calling, agentes, razonamiento multi-paso ni multilingüismo, ya que el repositorio no describe un modelo de lenguaje.
+- Entrenamiento auto-supervisado de representaciones visuales con DINOv3, DINO y LeJEPA.
+- Cuantización ternaria de modelos de visión y evaluación comparativa frente a precisión completa.
+- Destilación profesor-alumno y auto-destilación con varios maestros por precisión.
+- Pérdidas contrastivas aplicadas a estudiantes ternarios.
+- Registro de resultados en `scores.txt` para comparar ejecuciones.
+- No incluye generation de texto, tool calling, capacidades de agente ni soporte multilingüe.
 
 ## Casos de uso
 
-- Reproducción de experimentos de cuantización ternaria en SSL visual: el repositorio permite replicar cada carpeta de experimento y comparar los resultados registrados en `scores.txt` frente a los modelos base de precisión completa.
-- Investigación en destilación con maestros por precisión: útil para estudiar si un maestro específico por nivel de precisión mejora al estudiante ternario respecto a un único maestro de precisión completa.
-- Evaluación del efecto de pérdidas contrastivas en estudiantes ternarios: los experimentos `a-ours-cross`, `b-ours-within` y `f-ours-both` permiten aislar el impacto de emparejar el estudiante con maestros distintos.
-- Desarrollo de modelos de visión compactos para dispositivos con recursos limitados: la precisión ternaria reduce el coste de almacenamiento y cómputo, y los runs sirven como punto de partida para validar esa reducción.
-- Benchmark interno de métodos de cuantización: el repositorio ofrece una comparativa controlada entre entrenamiento aislado en ternario, destilación en dos pasos y el método propio.
-- Análisis de artefactos de entrenamiento: con 16,0 GB de pesos y carpetas por experimento, el repositorio sirve para auditar configuraciones y resultados de una campaña de investigación completa.
+- Reproducción de experimentos de cuantización ternaria en modelos de visión auto-supervisados, comparando recetas de destilación frente a entrenamiento aislado.
+- Investigación sobre autoaprendizaje contrastivo: usar `scores.txt` y las carpetas de experimentos para analizar qué receta preserva mejor las representaciones al pasar a ternario.
+- Diseño de pipelines de destilación multi-precisión para modelos de visión en entornos con restricciones de memoria.
+- Estudio de conmutación de maestro (cambio en la época 50) como técnica de regularización en destilación.
+- Evaluación de la pérdida contrastiva adicional sobre estudiantes ternarios para tareas de recuperación visual.
+- Base para experimentos propios en DINOv3 o LeJEPA con calendarios de 200 épocas y tasas de aprendizaje reducidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente indica que las puntuaciones se almacenan en el fichero `scores.txt`, pero no se incluyen dichos valores en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio menciona un archivo `scores.txt` con puntuaciones por experimento, pero sus valores no aparecen en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 16,0 GB en disco, pero no se detalla el tamaño de cada checkpoint ni el coste de carga en memoria.
+- VRAM estimada para inferencia: no disponible (no se especifican tamaños de parámetros ni forma de los checkpoints).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se mencionan vLLM, llama.cpp, Ollama, TGI ni formatos GGUF.
-- Latencia y throughput estimados: no disponible.
+- Viabilidad en GPU de consumo: no confirmada; el repositorio completo ocupa 135,4 GB, lo que sugiere experimentos con modelos de visión de tamaño considerable y múltiples ejecuciones.
+- Opciones de despliegue: no aplica como modelo de inferencia; orientado a entrenamiento y reproducción.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `aarush22/bitssl-cluster-runs` | No disponible | No disponible | No disponible (`scores.txt` no incluido en la información) | No disponible | Repositorio público en Hugging Face |
-| DINOv3 (referencia citada en la model card) | No disponible | No disponible | No disponible | No disponible | No disponible en la información |
-| DINO (referencia citada en la model card) | No disponible | No disponible | No disponible | No disponible | No disponible en la información |
+| `aarush22/bitssl-cluster-runs` | Repositorio de experimentos DINOv3/DINO/LeJEPA (fp y ternario) | no disponible | no documentado (`scores.txt`) | no disponible | Público en HF, 0 descargas |
+| DINOv3 (Meta) | Modelo de visión auto-supervisado | no aplica | benchmarks publicados por Meta | licencia específica de Meta | Disponible en HF |
+| DINO | Modelo de visión auto-supervisado | no aplica | benchmarks publicados | Apache 2.0 (según versión) | Disponible en HF |
+| LeJEPA | Método de aprendizaje auto-supervisado | no aplica | benchmarks publicados | no disponible | Publicación / código |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+Nota: la información proporcionada no incluye comparativas cuantitativas entre estos modelos; los datos de la fila de DINOv3, DINO y LeJEPA proceden de conocimiento general y no de la model card.
 
 ## Limitaciones y advertencias
 
-- Se trata de un repositorio de runs de investigación, no de un modelo empaquetado para uso directo en producción.
-- La model card no especifica licencia, lo que impide determinar si el uso comercial está permitido.
-- No se indican idiomas ni arquitectura concreta, por lo que no se puede evaluar su aplicabilidad fuera del dominio de visión autosupervisada.
-- Los resultados numéricos residen en `scores.txt`, que no se incluye en la información disponible; sin esos datos no es posible validar el rendimiento relativo de los métodos.
-- El tamaño del repositorio (16,0 GB) implica requisitos de almacenamiento considerables para su descarga y réplica.
-- Riesgo de sesgos y de alucinación: no evaluable con la información disponible, dado que no se documentan datos de entrenamiento ni tareas de generación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- No es un modelo listo para producción: es un conjunto de ejecuciones de entrenamiento sin checkpoints documentados individualmente.
+- No se indica licencia; el uso comercial queda sin aclarar y probablemente restringido por dependencias de DINOv3 y DINO.
+- Ausencia total de datos de parámetros, contexto, cuantización exacta y formato de pesos.
+- El autor no documenta sesgos, riesgo de alucinación ni limitaciones idiomáticas.
+- El tamaño de 135,4 GB y la falta de descargas/likes indican un recurso de investigación sin validación comunitaria.
+- Repositorio creado el 27 de diciembre de 2026; estado experimental y posiblemente cambiante.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aarush22/bitssl-cluster-runs
+- https://huggingface.co/aarush22/bitssl-cluster-runs
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información proporcionada.

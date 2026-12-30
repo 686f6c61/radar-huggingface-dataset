@@ -2,113 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DFlash2-GGUF es una conversión a formato GGUF del modelo borrador (drafter) RadixArk/Qwen4-35B-A3B-Dflash2, pensada para decodificación especulativa en llama.cpp junto al modelo principal Qwen/Qwen4-35B-A3B. Lo publica el usuario foobarbif y su interés principal no reside en el modelo en sí, sino en el conjunto de recetas de ajuste verificadas para ejecutar el sistema completo en una única tarjeta Intel Arc Pro B70 de 32 GB bajo Vulkan en Windows, además de un parche que corrige un fallo de conversión en llama.cpp.
+`foobarbif/Qwen4-35B-A3B-DFlash2-GGUF` es un drafter GGUF para decodificacion especulativa derivado de `RadixArk/Qwen4-35B-A3B-Dflash2`, pensado para acelerar la inferencia de `Qwen/Qwen4-35B-A3B` en `llama.cpp` mediante el tipo de borrador `--spec-type draft-dflash2`. El repositorio, publicado por el usuario foobarbif el 4 de diciembre de 2026 y actualizado el 29 de diciembre de 2026, incluye ademas recetas de ajuste verificadas para una unica tarjeta Intel Arc Pro B70 de 32 GB, tanto en Windows 10 nativo (SYCL y Vulkan) como en WSL2.
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo mezcla de expertos (MoE) con 256 expertos y top-8 en el enrutado, según se deduce de las notas del autor. El repositorio incluye dos ficheros del drafter: una versión Q8_0 de 411,2 MiB (recomendada) y una BF16 de 764,4 MiB. El tamaño total del repo es de 1,2 GB y el número de parámetros registrado en safetensors es de 395.158.784, lo que corresponde únicamente al borrador, no al modelo principal.
+Conviene leer el identificador con atencion: parece un modelo de 35B con 3B activos, pero los metadatos del Hub indican 395.158.784 parametros y un tamano de repositorio de 1,2 GB, coherente con un borrador pequeno (411,2 MiB en Q8_0 y 764,4 MiB en BF16) y no con el modelo generador completo. Se trata, por tanto, de una pieza auxiliar que debe emparejarse con una cuantizacion del modelo base (por ejemplo `unsloth/Qwen4-35B-A3B-GGUF` o `ggml-org/Qwen4-35B-A3B-GGUF`) para obtener ganancias de decodificacion.
 
-La relevancia actual del proyecto es práctica: documenta cómo la decodificación especulativa con DFlash-2 (un drafter que genera tokens en una pasada paralela de difusión) puede acelerar la inferencia de un MoE de 35B en hardware consumer de gama alta, con recetas concretas de longitud de borrador, caché KV y top-k del indexador de atención. Los resultados reportados incluyen paridad bit-exacta en modo greedy y ganancias de throughput de hasta un 40 % en algunas cargas.
+Su relevancia actual es practica: documenta el primer port GGUF de DFlash-2 para `llama.cpp` y demuestra que el SYCL de `llama.cpp` paso de 2,35 tok/s a mas de 200 tok/s en una Arc Pro B70 en tres semanas, con 26,18 GiB de VRAM pico en configuracion `UD-Q4_K_XL` y contexto de 131K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B, 256 expertos top-8); este repo contiene el drafter DFlash-2 para decodificacion especulativa |
-| Parametros totales | 395.158.784 (solo el drafter, segun safetensors); el modelo principal es de 35B con 3B activos segun la nomenclatura A3B |
-| Parametros activos | no disponible de forma explicita (el nombre A3B sugiere ~3B activos en el modelo principal) |
-| Longitud de contexto | hasta 262.144 tokens (256K) en una sola Intel Arc Pro B70 de 32 GB con cache KV f16 |
-| Tipos de cuantizacion | Q8_0 (411,2 MiB) y BF16 (764,4 MiB) para el drafter; el modelo principal se usa en Q4_K_M en las pruebas |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (modelo base y drafter); el parche de conversion de llama.cpp es MIT |
+| Arquitectura | Borrador de decodificacion especulativa DFlash-2 (GGUF) sobre el modelo base Qwen4-35B-A3B; arquitectura interna no detallada |
+| Parametros totales | 395.158.784 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131.072 tokens en las configuraciones evaluadas (`-c 131072`) |
+| Tipos de cuantizacion | Q8_0 (411,2 MiB) y BF16 (764,4 MiB) para el drafter; el modelo base emparejado se usa en `UD-Q4_K_XL` o en cuantizacion `B70-Pro` de 23,4 GiB |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 (parches de conversion y portabilidad MIT, segun el autor) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos y enrutado top-8, según las notas del autor sobre el comportamiento del verificador al activar expertos adicionales por paso. El componente que contiene este repositorio es DFlash-2, un borrador de decodificación especulativa que, a diferencia de los drafters autoregresivos convencionales, genera todos los tokens candidatos en una única pasada paralela de difusión. Esa característica explica la advertencia del autor de no usar poda por confianza (`--spec-draft-p-min`), ya que descartaría tokens bonus que ya se han calculado.
+La informacion disponible no documenta la arquitectura interna del borrador ni su proceso de entrenamiento. Lo que si se especifica es su funcion: actua como drafter en un esquema de decodificacion especulativa de arbol dinamico (`DDTree`, presente en la rama `b70-live` de llama.cpp), que propone tokens que el modelo grande verifica en paralelo. Los dos ficheros publicados son el mismo borrador en dos precisiones: `dflash2-Qwen4-35B-A3B-Q8_0.gguf`, recomendado por el autor para SYCL y Vulkan (mitad de VRAM que BF16, paridad exacta con decodificacion codiciosa), y `dflash2-Qwen4-35B-A3B-BF16.gguf`, como referencia completa.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La innovación técnica documentada es la integración de DFlash-2 en llama.cpp mediante `--spec-type draft-dflash2`, junto con un parche que corrige un `TypeError` en `conversion/qwen4exp.py` (cambio de `super().set_vocab()` a `super(type(self), self).set_vocab()`), necesario porque `DFlashModel` delega la carga de vocabulario en `Qwen4ExpTextModel`. El autor también documenta que, al verificar `1 + n` tokens borrador, se activan más expertos distintos por paso, por lo que limitar `n_max` a 3 o 4 mejora el rendimiento frente al valor entrenado de 7.
+El valor tecnico anadido del repositorio esta en las recetas de inferencia medidas sobre una Arc Pro B70: contexto de 131K con `--kv-unified` y 8 ranuras, `-ctk q8_0 -ctv q4_0` y `--spec-draft-n-max 7` en la rama `b70-live`, frente a `-ctk q8_0 -ctv q8_0 --spec-draft-n-max 4` en `llama.cpp` master. Las pruebas emplean LiveCodeBench-lite de 30 tareas con 600 pruebas unitarias a `T=0.6`, `top_p=0.95` y modo de razonamiento alto, ademas de una sesion de agente de codigo con uso de herramientas de 10 turnos y contexto creciente de 6K a 84K.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: las pruebas cubren tareas de código, matemáticas, explicación y flujos agénticos con puntuaciones en el rango de 68 a 139 según la configuración.
-- Decodificación especulativa: acelera el modelo principal Qwen4-35B-A3B manteniendo paridad bit-exacta en modo greedy con la salida del modelo plano.
-- Soporte de agentes y razonamiento multi-paso: la columna "Agentic" de las pruebas mide este tipo de cargas.
-- Capacidad de visión: el autor reporta que el modelo principal con `mmproj-BF16` pasa las pruebas de visión en vivo, aunque esta capacidad pertenece al modelo principal, no al drafter.
-- Contexto largo: se validan pruebas NIAH (needle in a haystack) de 3 agujas a 10,6K, 42,1K y hasta 243K tokens con 3/3 aciertos.
-- Modo de esfuerzo de razonamiento: se menciona `reasoning_effort=low` en las pruebas de calidad.
-- Tool calling / function calling: no disponible de forma explícita en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Actua como borrador (drafter) para decodificacion especulativa en `llama.cpp` con `--spec-type draft-dflash2`.
+- Acelera la decodificacion de `Qwen4-35B-A3B` en GPU Intel Arc Pro B70 bajo SYCL y Vulkan.
+- Reduce el uso de VRAM frente al borrador BF16 (411,2 MiB frente a 764,4 MiB) manteniendo paridad exacta con genus codicioso.
+- Funciona con vocabulario y tokenizador compatibles con `Qwen4-35B-A3B`, por lo que hereda las capacidades conversacionales y de codigo del modelo que acelera.
+- Soporte de contexto largo en pruebas: 131.072 tokens con KV cache cuantizada.
+- El repositorio no describe capacidades propias de generacion autonoma, tool calling, vision ni audio, al ser una pieza auxiliar.
 
 ## Casos de uso
 
-- Aceleración de inferencia en hardware Intel: desplegar Qwen4-35B-A3B en una única Intel Arc Pro B70 de 32 GB con el drafter DFlash-2 Q8_0 y `--spec-draft-n-max 3` o 4 permite pasar de unos 78 tok/s en decodificación plana a más de 110 tok/s en tareas de código, manteniendo la coherencia de la salida.
-- Servicio de chat con contexto largo: con caché KV en f16 y `-c 262144`, un solo equipo puede atender conversaciones de hasta 256K tokens, adecuado para asistentes que necesitan arrastrar documentación extensa o historiales largos.
-- Procesamiento de documentación técnica: la ventana de 131K a 256K tokens y las pruebas NIAH con 3/3 aciertos a 243K permiten resumir, extraer y responder preguntas sobre manuales o bases de código completas en una sola pasada.
-- Generación de código en pipelines locales: con puntuaciones de 105 a 112 en la prueba de código bajo DFlash-2, el sistema es apto para autocompletado y generación de funciones en entornos de desarrollo sin conexión a la nube.
-- Razonamiento matemático asistido: la configuración `n=4` alcanza 139,4 en la prueba de matemáticas, útil para tutoría o verificación de cálculos paso a paso.
-- Flujos agénticos de múltiples pasos: la columna "Agentic" con valores de 82 a 87 en las configuraciones DFlash-2 respalda su uso en orquestación de tareas con varias llamadas encadenadas.
-- Despliegue en Windows con Vulkan: la receta verificada permite montar un servidor `llama-server` local en Windows 10 sin depender de SYCL, que el autor mide 33 veces más lento (2,35 tok/s) en esta carga.
+- Codificacion asistida en local sobre una Arc Pro B70: emparejando el borrador `Q8_0` con Unsloth Dynamic v3.5 `UD-Q4_K_XL` se obtenian 204,1/237,6 tok/s de decodificacion en contexto corto con 205,9 tok/s a 32K y 200,7 tok/s a 128K, lo que hace viable la generacion de codigo interactive en una sola tarjeta de 32 GB.
+- Despliegue en estaciones de trabajo Intel sin GPU NVIDIA: el SYCL nativo en Windows 10 llega a 334,8 tokens/s agregados con 8 ranuras (`-np 8`), suficiente para atender peticiones concurrentes internas.
+- Agentes de codigo multi-turno con contexto creciente: en la sesion de 10 turnos (6K a 84K) con uso de herramientas, el borrador `dflash2-Q8_0` en `b70-live` SYCL cerro en 37,2 s con 93,3% de pass@1 en LCB-30 a 3 semillas.
+- Evaluacion de esquemas especulativos en CI: el repositorio ofrece numeros reproducibles y comandos de referencia que permiten detectar regresiones de rendimiento entre commits de `llama.cpp`.
+- Servidores de inferencia en entornos con presupuesto justo de VRAM: el borrador Q8_0 ocupa 411,2 MiB frente a 764,4 MiB en BF16, un ahorro relevante cuando el modelo base deja apenas 1-2 GiB libres en 32 GB.
+- Seleccion de cuantizacion alternativa: para VRAM ajustada, la receta con `B70-Pro` reduce el pico a 23,39 GiB a costa de bajar a 90,0% de pass@1 (27/30, 1 semilla).
+- Validacion de rendimiento en Vulkan: con `llama.cpp` master y Vulkan se mide 94,6/105,4 tok/s y 79,8 tok/s a 128K, cifras utiles para comparar rutas de backend en la misma GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados en una sola Intel Arc Pro B70 (32 GB, 456 GB/s), Vulkan nativo en Windows 10, llama.cpp 59b7165, contexto de 131K a 256K, caché KV f16, top_k=256, `-b 4096 -ub 2048`, greedy temp=0, 512 tokens de decodificación:
+Mediciones del autor en 1x Intel Arc Pro B70 32 GB (Windows 10 22H2, driver 32.0.101.9175, contexto 131K, mediana de al menos 3 ejecuciones en caliente), siempre con `Qwen4-35B-A3B` y un drafter:
 
-| Configuracion | Codigo | Matematicas | Explicacion | Agentico | NIAH 10,6K (prefill / decode) | NIAH 42,1K (prefill / decode) |
-|---|---:|---:|---:|---:|---|---|
-| Baseline plano | 78,6 | 78,5 | 76,7 | 77,5 | 2473 / 72,9 (3/3) | 2096 / 69,2 (3/3) |
-| MTP Q4_K_M (n=3, p=0,5) | 77,5 | 79,0 | 65,6 | 73,4 | 2130 / 79,3 (3/3) | 1848 / 76,8 (3/3) |
-| DFlash-2 Q8_0 (n=2) | 105,5 | 117,8 | 77,7 | 87,3 | 2369 / 80,1 (3/3) | 2020 / 84,7 (3/3) |
-| DFlash-2 Q8_0 (n=3) | 109,7 | 130,5 | 74,2 | 84,7 | 2358 / 85,4 (3/3) | 2017 / 77,9 (3/3) |
-| DFlash-2 Q8_0 (n=4) | 112,5 | 139,4 | 68,7 | 82,3 | 2361 / 89,8 (3/3) | 2019 / 78,3 (3/3) |
-| DFlash-2 Q8_0 (n=7, 204K ctx) | 99,5 | 138,2 | 57,9 | 70,1 | 2372 / 72,5 (3/3) | 2024 / 68,3 (3/3) |
+| Build y configuracion | Plataforma | Decode c1 (med / codigo) | Decode 32K | Decode 128K | Prefill 32K / 128K | c8 Total tokens/s | Agente 10 turnos | LCB-30 pass@1 | VRAM pico |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| B-Line v1.5.13.2 + W4A16 RTN + DBlaze-V4 (tuned) | WSL2 | 286,7 / 368,4 | 339,4 | 313,8 | 5.990 / 5.861 | 600,3 | 19,4 s | 94,4% (85/90, 3 semillas) | 25,16 GiB |
+| B-Line v1.5.13.2 + W4A16 RTN + RadixArk DFlash-2 | WSL2 | 302,4 / 380,5 | 319,6 | 335,3 | 6.172 / 6.044 | 584,7 | 78,5 s | 90,0% (27/30, 1 semilla) | 25,09 GiB |
+| llama.cpp `b70-live` SYCL + `UD-Q4_K_XL` + `dflash2-Q8_0` (base) | Win10 nativo | 188,5 / 226,6 | 207,2 | 201,1 | 3.143 / 2.985 | 329,4 | 36,9 s | 96,7% (29/30, 1 semilla) | 26,16 GiB |
+| llama.cpp `b70-live` SYCL + `UD-Q4_K_XL` + `dflash2-Q8_0` (tuned) | Win10 nativo | 183,1 / 217,8 | 193,0 | 195,0 | 3.137 / 3.005 | 302,9 | 37,2 s | 93,3% (84/90, 3 semillas) | 26,18 GiB |
+| llama.cpp `b70-live` SYCL + `B70-Pro` + `dflash2-Q8_0` | Win10 nativo | 187,5 / 215,6 | 200,7 | 208,3 | 3.324 / 3.161 | 336,5 | 35,7 s | 90,0% (27/30, 1 semilla) | 23,39 GiB |
+| llama.cpp master Vulkan + `UD-Q4_K_XL` + `dflash2-Q8_0` | Win10 nativo | 94,6 / 105,4 | 84,5 | 79,8 | 1.425 / 1.095 | 108,3 | 92,1 s | 96,7% (29/30, 1 semilla) | 28,63 GiB |
+| llama.cpp master SYCL + `UD-Q4_K_XL` + `dflash2-Q8_0` | Win10 nativo | 74,7 / 82,0 | 74,3 | 67,3 | 1.847 / 1.326 | 138,1 | 77,8 s | 93,3% (28/30, 1 semilla) | 27,49 GiB |
+| llama.cpp master SYCL + `B70-Pro` + `dflash2-Q8_0` | Win10 nativo | 64,9 / 76,1 | 58,6 | 59,4 | 1.867 / 1.342 | 146,6 | 80,4 s | 86,7% (26/30, 1 semilla) | 24,72 GiB |
 
-Prueba NIAH profunda con `n=4`: 243K tokens (contexto de 256K), prefill 802 tok/s y decode 53,1 tok/s con 3/3 aciertos. Con `n=7` y 192K: 1069 tok/s de prefill y 68,4 tok/s de decode con 3/3.
-
-Resultados canónicos de `llama-bench` (una B70, Vulkan, Q4_K_M, `-ngl 99 -fa 1`, 3 repeticiones):
-
-| Prueba | `-b 2048 -ub 512` | `-b 4096 -ub 2048` |
-|---|---:|---:|
-| pp512 | 2.106,77 ± 10,12 | 1.534,68 ± 17,62 |
-| pp2048 | 2.187,22 ± 6,04 | 1.874,19 ± 36,02 |
-| pp8192 | 2.117,19 ± 2,83 | 2.298,11 ± 20,60 |
-| tg128 (plano) | 82,16 ± 0,35 | 80,09 ± 0,51 |
+Del conjunto de pruebas, el autor recomienda `UD-Q4_K_XL` frente a `B70-Pro` porque este ultimo fue inferior en comprobaciones de codigo de una semilla (86,7%-93,3% frente al rendimiento con `UD-Q4_K_XL`). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores miden velocidad y pass@1 en LiveCodeBench-lite, no calidad general del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el sistema completo (modelo principal Q4_K_M más drafter Q8_0) cabe en 32 GB con caché KV f16 y contexto de hasta 256K tokens; el drafter por sí solo ocupa 411,2 MiB en Q8_0 y 764,4 MiB en BF16.
-- GPU recomendadas: Intel Arc Pro B70 de 32 GB (verificada), con Vulkan en Windows o TensorFold Level Zero Xe2 DPAS en Linux/WSL2 según el autor.
-- GPU consumer: la configuración está validada en una única tarjeta de 32 GB; no se documentan pruebas en GPUs de 24 GB o menos, por lo que la viabilidad en RTX 4090 u otras consumer no está confirmada.
-- Opciones de despliegue: llama.cpp con `llama-server` y `--spec-type draft-dflash2`; SYCL en mainline se descarta por su lentitud (2,35 tok/s) en esta carga.
-- Throughput: prefill de 2.361 a 2.473 tok/s a 10,6K tokens y de 2.019 a 2.096 tok/s a 42,1K con caché KV f16; decode plano de ~82 tok/s (tg128) y de 105 a 112 tok/s con DFlash-2 en tareas de código.
-- Latencia: no disponible de forma directa; se puede inferir del throughput de decode reportado.
+- VRAM estimada para inferencia (modelo base + borrador): 23,39 GiB como minimo medido (configuracion `B70-Pro`) y hasta 28,63 GiB con Vulkan y `UD-Q4_K_XL`.
+- GPU recomendadas segun el autor: 1x Intel Arc Pro B70 de 32 GB (unica GPU verificada en la informacion disponible).
+- No se documenta soporte de CUDA, ROCm ni GPU de consumo (RTX 4090, etc.) en este repositorio.
+- Opciones de despliegue: `llama.cpp` con `--spec-type draft-dflash2`, rama `KeganHollern/llama.cpp:b70-live` (SYCL, Windows nativo) o B-Line v1.5.13.2 (WSL2).
+- Backends soportados y medidos: SYCL y Vulkan en Windows 10 22H2; SYCL en WSL2.
+- Bandera de KV cache medida: `-ctk q8_0 -ctv q4_0` con `--spec-draft-n-max 7` en `b70-live`, y `-ctk q8_0 -ctv q8_0 --spec-draft-n-max 4` en master.
+- Latencia multi-turno: sesion de agente de 10 turnos (6K a 84K) en 35,5 s con `b70-live` SYCL, 37,2 s con `dflash2-Q8_0`, 92,1 s con Vulkan master y 19,4 s con B-Line en WSL2.
+- Throughput agregado con 8 ranuras (`-np 8 --kv-unified`): 329,4 tokens/s con `dflash2-Q8_0` en `b70-live` SYCL y 600,3 tokens/s en B-Line WSL2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-DFlash2-GGUF (este) | 395M en el drafter; 35B en el principal | hasta 256K | Decodificacion especulativa DFlash-2 para llama.cpp | Apache-2.0 | Hugging Face, 12.080 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | no disponible | Modelo generativo MoE sin drafter | Apache-2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | Drafter DFlash-2 original | Apache-2.0 | Hugging Face |
-| foobarbif/Qwen4-35B-A3B-B70-GGUF | no disponible | hasta 512K | Suite GGUF mixta con imatrix para RTX 3090 | no disponible | Hugging Face, publicado el 8 de diciembre de 2026 |
+| Drafter / configuracion | Precision del borrador | Tamano | Plataforma probada | Requiere `llama.cpp` | Licencia | Rendimiento LCB-30 (1 semilla salvo indicado) |
+|---|---|---|---|---|---|---|
+| `dflash2-Q8_0` (este repo) | Q8_0 | 411,2 MiB | Arc Pro B70 (SYCL/Vulkan) | Si (`draft-dflash2`) | Apache-2.0 (+ MIT en parches) | 96,7% base, 93,3% tuned (3 semillas) |
+| `dflash2-BF16` (este repo) | BF16 | 764,4 MiB | Arc Pro B70 | Si (`draft-dflash2`) | Apache-2.0 | No disponible |
+| RadixArk DFlash-2 (upstream) | no disponible | no disponible | WSL2 con B-Line | No (motor B-Line) | Apache-2.0 | 90,0% (27/30, 1 semilla) |
+| DBlaze-V4 (tuned) | no disponible | no disponible | WSL2 con B-Line | No | no disponible | 94,4% (85/90, 3 semillas) |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, salvo las referencias internas del autor a MTP Q4_K_M y al baseline plano dentro de sus propias pruebas.
+La comparacion relevante es frente a DBlaze-V4 en WSL2, que rinde mas en decodificacion (hasta 368,4 tok/s en contexto corto frente a 237,6 con este borrador tuned) y en el agente de 10 turnos (19,4 s frente a 37,2 s), pero requiere un motor distinto (B-Line) y no es una pieza GGUF de `llama.cpp`.
 
 ## Limitaciones y advertencias
 
-- Este repositorio contiene únicamente el drafter: no es un modelo generativo autónomo y requiere el modelo principal Qwen4-35B-A3B para funcionar.
-- La configuración óptima depende del hardware: los valores de `n_max` (2, 3 o 4) y de caché KV f16 están ajustados para una Intel Arc Pro B70; en otras GPUs los resultados pueden diferir.
-- No se debe usar `--spec-draft-p-min > 0` con DFlash-2, ya que la poda por confianza descarta tokens ya calculados y ralentiza la decodificación.
-- SYCL en mainline es 33 veces más lento en esta carga (2,35 tok/s); el autor recomienda Vulkan en Windows o TensorFold Level Zero Xe2 DPAS en Linux/WSL2.
-- El rendimiento en contexto muy largo degrada el decode: a 256K tokens baja a 53,1 tok/s (con `n=4`), frente a 89,8 tok/s a 10,6K.
-- El autor reporta una caída de calidad en explicación y agentico al aumentar `n` (por ejemplo, explicación de 77,7 con `n=2` a 68,7 con `n=4`), por lo que la elección de `n` implica un compromiso entre velocidad y calidad.
-- No hay información sobre sesgos, riesgo de alucinación específico ni idiomas soportados más allá de lo que se deduce del modelo base.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del drafter original RadixArk por separado.
-- El número de parámetros en safetensors (395.158.784) corresponde al drafter, no al modelo principal; no debe interpretarse como el tamaño del sistema completo.
+- No es un modelo autonomo: es un borrador que necesita una cuantizacion completa de `Qwen4-35B-A3B` cargada en paralelo; usarlo solo no produce texto util.
+- Las mediciones provienen de un unico hardware (1x Intel Arc Pro B70 32 GB) y de un conjunto de 30 tareas de codigo; la varianza entre semillas es significativa (por ejemplo, 96,7% en 1 semilla frente a 93,3% en 3 semillas con la misma configuracion).
+- La calidad del modelo base no queda medida por estas pruebas: no hay MMLU, GSM8K ni HumanEval publicados en el repositorio.
+- Varias configuraciones dependen de ramas y commits concretos (`b70-live` `00dfde65`, B-Line `v1.5.13.2`); `llama.cpp` master no incluye aun la FlashAttention DPAS Xe2 con KV mixta Q8_0/Q4_0 ni el selector dinamico DDTree.
+- La receta `B70-Pro` queda por detras de `UD-Q4_K_XL` en correcciones de codigo (86,7%-93,3% frente a valores superiores), segun el propio autor.
+- Idiomas soportados no documentados; el rendimiento multilingue dependera del modelo base elegido.
+- Las conversiones están bajo Apache-2.0 y los parches de portabilidad MIT (declarado por el autor); conviene verificar la licencia upstream de DFlash-2 (indicada como anadida el 8 de diciembre de 2026) antes de uso comercial.
+- El repositorio tiene 28.683 descargas pero solo 5 likes, lo que reduce la probabilidad de que los fallos hayan sido reportados por terceros.
+- Riesgo de alucinacion y sesgos: no evaluados ni documentados en la informacion disponible; son los del modelo base emparejado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/foobarbif/Qwen4-35B-A3B-DFlash2-GGUF
-- Modelo base principal: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- GGUF del modelo principal: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
-- Release complementaria del autor: https://huggingface.co/foobarbif/Qwen4-35B-A3B-B70-GGUF
-- Parche de conversión incluido en el repo: `patches/llama.cpp-qwen4-dflash2-convert-fix.patch`
+- Modelo en Hugging Face: https://huggingface.co/foobarbif/Qwen4-35B-A3B-DFlash2-GGUF
+- Modelo base drafter: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizacion recomendada (Unsloth Dynamic v3.5): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizacion alternativa: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+- Release complementario con cuantizacion compacta B70-Pro: https://huggingface.co/foobarbif/Qwen4-35B-A3B-B70-GGUF
+- Rama de `llama.cpp` usada en las pruebas: https://github.com/KeganHollern/llama.cpp (rama `b70-live`)
+- Motor B-Line v1.5.13.2 (WSL2): no se proporciona URL en la informacion disponible

@@ -5,13 +5,14 @@
   "author": "Orion8537",
   "url": "https://huggingface.co/Orion8537/SurgHorizon",
   "created_at": "2026-12-03T11:15:36.000Z",
-  "updated_at": "2026-12-03T11:31:20.000Z",
+  "updated_at": "2026-12-30T03:30:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "surghorizon",
   "languages": [],
   "tags": [
+    "surghorizon",
     "license:apache-2.0",
     "region:us"
   ],

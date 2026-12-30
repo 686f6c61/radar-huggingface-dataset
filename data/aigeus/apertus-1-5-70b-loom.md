@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Aigeus/apertus-1.5-70b-loom es un paquete de despliegue (programa Loom) para el modelo de texto Apertus 1.5 70B, un transformer denso de 70.000 millones de parametros orientado a generacion de texto y uso de herramientas. No contiene pesos propios: el repositorio actua como espejo del programa Loom y descarga los pesos GGUF cuantizados en Q4_K_M desde el repositorio origen katya228/Apertus-v1.5-70B-text-GGUF. El autor del paquete es Aigeus y el upstream es la PR #41 del repositorio peonist-ai/textiles, con identificador de modelo EgolOS/apertus-1-5-70b.
+Aigeus/apertus-1.5-70b-loom es un paquete de despliegue (programa Loom) para el modelo de texto Apertus 1.5 70B, publicado en Hugging Face como espejo del paquete upstream `EgolOS/apertus-1-5-70b` (PR de Textiles). No contiene los pesos: el repositorio aporta la configuración de ejecución (`model.json` y ajustes de preset) y los pesos se descargan del repositorio fuente `katya228/Apertus-v1.5-70B-text-GGUF`, en cuantización Q4_K_M (43.721.600.512 bytes, 40,7 GiB).
 
-La relevancia del paquete radica en que permite ejecutar un modelo de 70B en hardware de memoria unificada relativamente asequible: una maquina AMD Strix Halo (Ryzen AI Max+ 395 con 128 GB) o una GPU con al menos 53 GiB libres, usando el runtime halogen-flash-server 0.25.0 sobre ROCm para gfx1151. Incluye soporte nativo de tool calling con formato Apertus, con una configuracion de 4 conversaciones simultaneas y 8.192 tokens de contexto por sesion; el modelo fue entrenado para hasta 262.144 tokens, pero el preset limita el contexto por requisitos de memoria KV.
+El modelo base es un transformer de 70.000 millones de parámetros entrenado para hasta 262.144 tokens de contexto, con soporte nativo de tool calling en formato Apertus y sin modo de deliberación (Deliberation desactivado). El paquete está orientado a máquinas de memoria unificada de 128 GB (Strix Halo, gfx1151) o GPU con al menos 53 GiB libres, y se ejecuta con Loom (`loom-serve`) o `halogen-flash-server` 0.25.0.
 
-La ficha se centra en el paquete tal como se publica; varios datos del modelo base (idiomas, datos de entrenamiento, benchmarks) no estan disponibles en la informacion proporcionada.
+Su relevancia radica en que demuestra un preset ajustado para hardware AMD/ROCm de gama consumer con memoria unificada: 4 sesiones concurrentes, 8.192 tokens de contexto por sesión, caché de prefijos y arranque en frío de 2,7 s, con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (80 capas, H=8192, 64 cabezas de atencion y 8 cabezas KV, FFN de 43008, vocabulario de 131072; activacion xIELU) |
-| Parametros totales | 70B (denominacion del modelo; recuento exacto de parametros no disponible) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens en el preset del paquete (4 sesiones); entrenado para hasta 262.144 tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion incluida en el paquete) |
+| Arquitectura | Transformer (decoder-only), según modelo base; detalles internos no disponibles |
+| Parametros totales | 70B (según nombre del modelo; 43.721.600.512 bytes en Q4_K_M) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | 262.144 tokens en entrenamiento; preset Loom limita a 8.192 por sesión (pool KV de 12.288 posiciones) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); no se documentan otras |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (descargados aparte desde katya228/Apertus-v1.5-70B-text-GGUF, 43.721.600.512 bytes / 40,7 GiB) |
+| Formato de pesos | GGUF (safetensors no disponible en este paquete) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Apertus 1.5 70B es un transformer denso de 80 capas con dimension oculta de 8192, 64 cabezas de atencion y 8 cabezas KV (atencion agrupada), capa FFN de 43008 y vocabulario de 131072 tokens, con 998 tokens de control anadidos en el tokenizer. El GGUF inspeccionado contiene 804 tensores y 80 valores xIELU, correspondientes a la funcion de activacion de las capas. El checkpoint es solo de texto y tiene la Deliberation (razonamiento por niveles) deshabilitada.
+El modelo base es Apertus 1.5 70B Text, un transformer de texto de 70B parámetros portado a Loom a partir de la cuantización pública Q4_K_M. La model card no documenta los detalles de arquitectura interna (número de capas, atención, tipo de cabezales), ni la composición del dataset de entrenamiento, ni si se aplicaron técnicas de RLHF o DPO.
 
-El paquete Loom no entrena ni modifica el modelo: empaqueta el Q4_K_M publico preparado por katya228 con un preset de servidor (4 filas de conversacion, 8.192 tokens de contexto por sesion, cache de prefijos activada) y kernels compilados para hasta 4 filas. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineamiento (RLHF, DPO u otros) del modelo base.
+Sí consta que el entrenamiento cubre ventanas de hasta 262.144 tokens, aunque el preset de Loom mantiene 8.192 por sesión porque un pool KV de 262k en un modelo de 70B requeriría unos 80 GiB adicionales de memoria. El paquete emplea un runtime propio (Loom/halogen-flash-server) con compilación nativa para gfx1151, caché de prefijos, pool KV compartido de 12.288 posiciones y un límite de hasta 4 filas simultáneas. Destaca el soporte nativo de tool calling con el formato propietario de Apertus (`<|tools_prefix|>…<|tools_suffix|>` y envoltorio `<|tool_output_start|>…<|tool_output_end|>`), que renderiza declaraciones TypeScript del bloque developer siguiendo las reglas de la plantilla de chat oficial (campos anulables, enums, listas, objetos anidados, uniones `oneOf` y valores por defecto escalares). No se documenta decodificación especulativa ni mecanismos de atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional de calidad en el nivel de 70B, con respuestas cortas y directas verificadas en pruebas (por ejemplo, "The capital of France is Paris.").
-- Tool calling nativo con formato Apertus: declaraciones TypeScript en el bloque de desarrollador, llamadas como entradas `{"name": arguments}` dentro de etiquetas tools_prefix/tools_suffix y resultados envueltos en etiquetas tool_output_start/tool_output_end.
-- `tool_choice` en modo `auto` (u omitido) y `none`; el forzado (`required` o por nombre) es rechazado con HTTP 400 por el motor Loom.
-- Conversaciones multi-turno con resultados de herramientas (verificado con un flujo get_weather y recomendacion posterior).
-- Texto unicamente: sin vision, sin audio y sin capacidades de razonamiento deliberativo (Deliberation deshabilitada).
-- Opciones de muestreo: temperature, top_p, top_k, seed, min_p, presence_penalty, frequency_penalty y repeat_penalty.
+- Generación de texto conversacional de alta calidad (chat multi-turno).
+- Tool calling / function calling nativo en formato Apertus: declaraciones TypeScript, llamadas `{"name": arguments}` y resultados de herramienta mediante etiquetas propias.
+- Soporte de tipos JSON Schema parcial: `nullable`, `enum`, arrays de strings y objetos, objetos anidados, `oneOf` y valores por defecto escalares; se ignoran `allOf`, `anyOf`, `$ref` y `additionalProperties`.
+- `tool_choice` en modo `auto` (u omitido) y `none`; el forzado de herramienta devuelve HTTP 400.
+- Razonamiento por pasos encadenado a través de llamadas a herramientas (no hay modo de razonamiento interno).
+- Capacidades multilingües: no disponibles (no documentadas).
+- Vision y audio: no soportados (checkpoint de solo texto).
+- Modo de deliberación (etiquetas think): desactivado en este preset; el servidor informa `thinking: never`.
 
 ## Casos de uso
 
-- Asistentes de chat con herramientas en local: el paquete levanta el servidor en 2,7 s en frio y gestiona hasta 4 conversaciones simultaneas con 8.192 tokens cada una, lo que permite desplegar un asistente corporativo interno sin exponer datos a APIs externas.
-- Automatizacion de funciones sobre APIs: el formato nativo de tool calls permite conectar el modelo a herramientas de negocio (consultas de clima, bases de datos, ticketing) con mas de 128 tokens de presupuesto de llamada, como se demuestra en la prueba get_weather.
-- Agentes multi-paso en entornos con memoria unificada: en una maquina Strix Halo de 128 GB se pueden ejecutar flujos de varias llamadas a herramienta encadenadas (peticion, ejecucion y respuesta al usuario) con unos 31 s de extremo a extremo para tres solicitudes cortas.
-- Generacion asistida en estaciones de trabajo AMD/ROCm: al estar compilado para gfx1151 y validado con halogen-flash-server 0.25.0, encaja en despliegues sobre Ryzen AI Max+ 395 donde no hay GPU NVIDIA disponible.
-- Sustitucion de modelos de 70B en servidores con VRAM limitada a 53 GiB: la cuantizacion Q4_K_M reduce los pesos a 40,7 GiB y deja margen para el pool KV de 3,8 GiB y 4,0 GiB de workspace, permitiendo servir el modelo en una unica GPU de 64-80 GB de gama profesional.
-- Experimentacion y evaluacion de modelos abiertos: el paquete es reproducible (hash sha256 de los pesos y script de descarga documentado) y puede usarse como banco de pruebas para comparar el motor Loom/halogen frente a llama.cpp (la comparacion del autor muestra 4 de 5 prompts identicos en modo greedy).
+- Asistentes conversacionales en local con hardware AMD Strix Halo: el paquete está calibrado para un Ryzen AI Max+ 395 con 128 GB y permite 4 sesiones simultáneas con 8.192 tokens cada una, suficiente para chats de soporte multi-turno sin salir de la máquina.
+- Orquestación de agentes con herramientas: el formato nativo de Apertus (`call_format: apertus`) permite que el modelo declare y llame funciones en una conversación de varias etapas; por ejemplo, un agente que consulta una API de clima y luego resume el resultado, como el caso probado de 27,01 s para la llamada y 9,17 s para el seguimiento.
+- Enrutado de tareas con salida estructurada: el renderizado de declaraciones TypeScript con `enum`, `oneOf` y anulables hace que el modelo sea útil para clasificadores y extracción de datos con esquemas validados, integrándolo detrás de una API HTTP de `halogen-flash-server`.
+- Procesamiento de documentos largos en batch: aunque el preset limita a 8.192 tokens, la caché de prefijos compartida acelera consultas repetidas sobre el mismo prompt base (prompt codificado una vez y reutilizado en varias sesiones).
+- Generación de código y asistencias de programación en entornos con requisitos de privacidad: un 70B con Q4_K_M se ejecuta localmente en una máquina de 128 GB, lo que evita enviar código propietario a servicios externos.
+- Prototipado de pipelines de IA sobre ROCm: este repositorio sirve como referencia reproducible de despliegue en gfx1151 con Podman (options de `seccomp`, `--device /dev/kfd` y `--group-add keep-groups`), útil para validar el stack Loom antes de llevarlo a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-Datos de rendimiento operativo publicados por el autor, en una GMKtec EVO-X2 (Ryzen AI Max+ 395, 128 GB) con halogen-flash-server 0.25.0 y decodificacion greedy:
+Sí constan mediciones de rendimiento del servidor `ghcr.io/peonist-ai/halogen-flash-server:0.25.0` en un GMKtec EVO-X2 (Ryzen AI Max+ 395, 128 GB) con el preset por defecto (4 filas, contexto 8.192):
 
-| Metrica | Valor |
+| Prueba | Resultado |
 |---|---|
-| Arranque en frio nativo | 2,7 s (HALOGEN_KV_SLOTS=2) |
-| Tres solicitudes cortas con presupuesto de 128 tokens de tool call | aproximadamente 31 s de extremo a extremo |
-| Throughput de prefill y decode por token | no medido para el paquete de 70B |
-| Paridad con llama.cpp (CPU) | 4 de 5 prompts greedy identicos; el quinto (haiku de tres lineas) difiere en la tercera linea con el mismo significado |
+| Arranque en frío nativo | 2,7 s |
+| 4 peticiones concurrentes greedy | 2,53 s de tiempo total |
+| 8 peticiones concurrentes greedy | 5,24 s (dos lotes de 4) |
+| Prompt greedy de 8.140 tokens + respuesta de 2 tokens | 44,94 s |
+| Llamada a herramienta "weather" (102 tokens) | 27,01 s |
+| Seguimiento de 142 tokens tras la herramienta | 9,17 s |
 
 ## Requisitos de hardware
 
-- VRAM necesaria: aproximadamente 53 GiB de memoria GPU (40,7 GiB de pesos Q4_K_M, 3,8 GiB de pool KV para 12.288 posiciones y unos 4,0 GiB de workspace).
-- GPU recomendadas: GPU con al menos 53 GiB libres (por ejemplo, clase A100 80 GB o H100 80 GB); en AMD, sistemas con memoria unificada de 128 GB como Ryzen AI Max+ 395 (Strix Halo, gfx1151).
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en tarjetas de 32-48 GB; el autor indica usar el programa menor EgolOS/apertus-1-5-8b en maquinas de 11-16 GiB.
-- Opciones de despliegue: Loom (`loom-serve`) o halogen-flash-server 0.25.0 con `HALOGEN_CHECKPOINT` apuntando a la carpeta del paquete; en Fedora con Podman son necesarias las opciones `--security-opt label=disable`, `--security-opt seccomp=unconfined`, `--device /dev/kfd --device /dev/dri` y `--group-add keep-groups`. Tambien se ha probado con llama.cpp en CPU (con `--override-kv tokenizer.ggml.eos_token_id=int:68`).
-- Limites del motor: no configurar `HALOGEN_KV_SLOTS` por encima de 4, porque los kernels estan construidos para un maximo de 4 filas.
-- Latencia: arranque en frio de 2,7 s; latencia por token no disponible; las peticiones por encima del limite de sesiones esperan en cola.
+- Memoria GPU: unos 53 GiB (40,7 GiB de pesos Q4_K_M + 3,8 GiB de pool KV para 12.288 posiciones + ~4,0 GiB de workspace).
+- Máquinas recomendadas: equipos de memoria unificada de 128 GB como GMKtec EVO-X2 con Ryzen AI Max+ 395 (Strix Halo, gfx1151); GPT con al menos 53 GiB libres no disponible en la información (no se indican modelos de GPU compatibles).
+- GPU de gama consumer (RTX 4090, 24 GB): no cabe en una sola unidad con Q4_K_M; el autor recomienda el programa menor `EgolOS/apertus-1-5-8b` para máquinas de 11–16 GiB.
+- Opciones de despliegue: `loom-serve` (Loom 0.3.0), `HALOGEN_CHECKPOINT=<ruta> halogen-flash-server 0.25.0` (imagen `ghcr.io/peonist-ai/halogen-flash-server:0.25.0`), modo `native`, con Podman/Fedora y opciones `--security-opt label=disable`, `--security-opt seccomp=unconfined`, `--device /dev/kfd`, `--device /dev/dri`, `--group-add keep-groups`. vLLM, llama.cpp, Ollama y TGI no se mencionan.
+- Throughput y latencia: ver tabla de benchmarks; el motor limita a 4 filas compiladas (`HALOGEN_KV_SLOTS` no debe superar 4).
+- Ajuste crítico: hay que enviar `max_tokens` explícito en cada petición (el valor por defecto de 8.192 no cabe en el contexto de 8.192) o arrancar con `HALOGEN_MAX_TOKENS_DEFAULT=4096`.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks del modelo en la informacion disponible, por lo que la comparacion se limita a caracteristicas operativas y de empaquetado.
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Aigeus/apertus-1.5-70b-loom | 70B densos | 8.192 en el preset (hasta 262.144 entrenados) | Q4_K_M (GGUF externo) | Apache-2.0 | Paquete Loom sobre halogen-flash-server 0.25.0; pesos en katya228/Apertus-v1.5-70B-text-GGUF |
-| EgolOS/apertus-1-5-8b | 8B | no disponible | no disponible | no disponible | Pensado para maquinas de 11-16 GiB |
-| Apertus v1.5 70B text (GGUF origen) | 70B densos | hasta 262.144 entrenados | Q4_K_M (GGUF) | Apache-2.0 | Hugging Face (katya228) |
+| Augeus/apertus-1.5-70b-loom (este) | 70B (Q4_K_M) | 8.192 en preset (262k entrenado) | Arranque 2,7 s; 4 concurrentes en 2,53 s (Strix Halo) | Apache-2.0 | Hugging Face + Loom/halogen |
+| katya228/Apertus-v1.5-70B-text-GGUF (fuente de pesos) | 70B | igual que base (262k) | no disponible | Apache-2.0 | Hugging Face |
+| EgolOS/apertus-1-5-8b | ~8B | no disponible | no disponible | no disponible | Loom, para 11–16 GiB |
 
-No se dispone de informacion sobre otros modelos comparables de 70B en la busqueda proporcionada.
+No se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a los modelos generativos de texto; no hay evaluaciones publicadas de fidelidad ni de tasa de alucinacion.
-- Contexto efectivo limitado a 8.192 tokens por sesion, muy por debajo de los 262.144 tokens de entrenamiento, por el coste estimado de unos 80 GiB adicionales para un pool KV de 262k.
-- Solo texto: sin vision, sin audio y sin modo de deliberacion o pensamiento; las peticiones con contenido multimodal o `developer` no estan soportadas.
-- Funcionalidades no soportadas por el motor Loom: `tool_choice` forzado o por nombre (HTTP 400), `logprobs`/`top_logprobs` y drafting.
-- Licencia Apache-2.0 en el paquete, pero el uso depende tambien de las condiciones del repositorio de pesos original; el paquete incorpora codigo derivado de loom-fun/loom-skills (MIT) y avisos de ROCm/hrx-loom-library en THIRD_PARTY_NOTICES.md.
-- Dependencia de hardware concreto: los kernels estan compilados para 4 filas y para gfx1151; en otras arquitecturas habria que recompilar o usar vias alternativas como llama.cpp.
-- Diferencia de token de fin de secuencia: el EOS del GGUF es 2, pero el paquete y la plantilla de chat requieren 68; usar el valor incorrecto degrada la generacion.
-- El repositorio no aloja los pesos: es necesario descargar el GGUF de 40,7 GiB desde el origen y verificar el hash sha256 indicado.
-- No hay datos sobre idiomas soportados, por lo que el rendimiento fuera del ingles no esta garantizado.
+- Este repositorio no contiene pesos: requiere descargar el GGUF desde `katya228/Apertus-v1.5-70B-text-GGUF` y verificarlo con SHA-256 (`8507a6c4ef21a41848db84cdc8cd687b10a90fb9e7edbe94d08e05b228265de2`); el archivo debe colocarse en la raíz del paquete, no en `parameter/`.
+- El preset recorta el contexto a 8.192 tokens por sesión frente a los 262.144 de entrenamiento; el pool KV de 12.288 posiciones es compartido por las 4 sesiones y la caché de prefijos, por lo que las cuatro sesiones no pueden sostener a la vez historiales completos de 8.192 tokens.
+- Peticiones más allá del límite esperan en cola, y un `max_tokens` por defecto produce HTTP 400; es obligatorio enviar `max_tokens` o ajustar `HALOGEN_MAX_TOKENS_DEFAULT`.
+- El motor devuelve HTTP 400 ante `tool_choice` con herramienta forzada o nombrada.
+- Sin deliberación/thinking, sin visión, sin audio, sin soporte de `logprobs`/`top_logprobs`, sin drafting y sin mensajes `developer`.
+- El límite de 4 filas es una restricción de compilación del kernel (`HALOGEN_KV_SLOTS` > 4 no está soportado).
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; el modelo está orientado a chat y uso de herramientas, y no se ha publicado evaluación de calidad en benchmarks.
+- En entornos Fedora con Podman son necesarias opciones de seguridad relajadas (`label=disable`, `seccomp=unconfined`) y acceso a `/dev/kfd` y `/dev/dri`; revisar el impacto en el aislamiento antes de desplegar en producción.
+- La licencia Apache-2.0 permite uso comercial, pero el repositorio no documenta idiomas, datos de entrenamiento ni métricas de calidad que permitan garantizar su comportamiento en dominios regulados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Aigeus/apertus-1.5-70b-loom
-- Pesos GGUF de origen: https://huggingface.co/katya228/Apertus-v1.5-70B-text-GGUF
-- PR upstream del programa: https://github.com/peonist-ai/textiles/pull/41
-- Repositorio loom-skills: https://github.com/loom-fun/loom-skills
-- Modelo relacionado menor: EgolOS/apertus-1-5-8b (identificador citado en la model card, sin URL directa proporcionada)
+- Repositorio Hugging Face del paquete: https://huggingface.co/Aigeus/apertus-1.5-70b-loom
+- Pesos GGUF fuente: https://huggingface.co/katya228/Apertus-v1.5-70B-text-GGUF
+- Revisión concreta de los pesos: https://huggingface.co/katya228/Apertus-v1.5-70B-text-GGUF/resolve/602f2f01c1e3ed4f8e3da4c56fb52c7b593f43ab/apertus-70b-Q4_K_M.gguf
+- PR upstream del paquete Textiles: https://github.com/peonist-ai/textiles/pull/42
+- Imagen del servidor: ghcr.io/peonist-ai/halogen-flash-server:0.25.0

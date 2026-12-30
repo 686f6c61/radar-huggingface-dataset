@@ -2,134 +2,99 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-IQR-Radiance es un híbrido derivado de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos. Lo publica el usuario Martin1255 y combina el tronco de razonamiento Swift de UkisAI, la cuantización experimental IQR-V4 de StillDeadcode, la corrección multilingüe de LPFchan y un borrador de decodificación especulativa DFlash2-Agent. La variante principal (Titan-Z v3) añade además una ablación parcial (Heretic-44) y un LoRA FreeHand fusionado en pesos, con el objetivo de eliminar rechazos en modo razonamiento sin degradar la calidad en código.
+Swift-Qwen4-35B-A3B-IQR-Radiance es una familia de checkpoints cuantizados en formato nativo `.rad` del modelo Qwen4-35B-A3B (arquitectura MoE de 35.000 millones de parámetros totales y 3.000 millones activos), publicada por el usuario Martin1255 y orientada exclusivamente al motor de inferencia Radiance sobre GPU AMD RDNA4 (`gfx1200` y `gfx1201`). No es un checkpoint compatible con `transformers` ni con `llama.cpp`: requiere Radiance 2.14.0 o 2.11.0, ROCm, Linux, al menos 32 GB de RAM de sistema y unos 43 GiB de NVMe con caché en DRAM.
 
-El modelo no es un checkpoint estándar de `transformers`: se distribuye como contenedores nativos `.rad` para el motor Radiance sobre AMD ROCm/RDNA4 (gfx1200/gfx1201). Está pensado para ejecutarse en tarjetas de consumo de 16 GB (por ejemplo, Radeon RX 9060 XT) mediante un esquema de expertos por niveles (`expert_tiered`) con 32 GB de RAM del sistema y disco NVMe.
+La variante principal, Artel v1, es un merge de varias ramas de la comunidad: el armazón de expertos y valores atípicos IQ3R-V4 de StillDeadcode, el tronco de razonamiento Swift de UkisAI, el parche multilingüe LPFchan v3.2, el drafter especulativo DFlash2-Agent de quant-mind, la abliteración de modo «thinking» Heretic-44 de OS-Software y un LoRA `pi-adapted` (`r=32`, `alpha=64`) sin sobrecoste de VRAM. El resultado pesa 37,95 GiB en disco (unos 18,88 GiB excluyendo PLE) y está pensado para ejecutarse en GPUs AMD de 16 GB como la RX 9060 XT o la RX 9070 XT.
 
-Su relevancia actual radica en que demuestra que un MoE de 35B puede servirse con contexto muy largo (hasta 393.216 tokens verificados) y decodificación especulativa adaptativa en 16 GB de VRAM AMD, un escenario históricamente mal cubierto fuera del ecosistema NVIDIA.
+Su relevancia ahora es doble: por un lado, demuestra una vía práctica de servir un MoE de 35B en 16 GB de VRAM con cuantización mixta IQ3R/IQ4R y decodificación especulativa; por otro, es un ejemplo de cadena de derivación comunitaria muy profunda (once modelos base encadenados) con licencia Apache-2.0 y soporte de visión, multilingüismo y agentes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, tronco derivado de Qwen4-35B-A3B con cuantización rotada IQR-V4 y cuantización trellis `u3`/`u4`/`u5` según variante |
-| Parametros totales | 35B |
-| Parametros activos | 3B |
-| Longitud de contexto | Verificada hasta 393.216 tokens (prueba bench_niah con 3/3 agujas exactas a 380.141 tokens); contexto efectivo de entrenamiento no disponible |
-| Tipos de cuantizacion | IQ3R (`u3` gate/up + `u4` down + 32 outliers BF16), IQ4R (expertos `u4` + 32 outliers BF16), tronco `u5` trellis + INT8, INT8 rotado completo (`i8*bf16`), INT8 rotado exacto para proyecciones Heretic-44, MXFP4 para el borrador DFlash2, KV cache en 4 bits rotado (`i4r`) |
-| Idiomas soportados | en, ru, uk, bg, kk, el, zh y multilingüe |
-| Licencia | apache-2.0 |
-| Formato de pesos | Contenedores nativos `.rad` para el motor Radiance (no compatible con `transformers`) |
-
-Datos adicionales de los archivos publicados:
-
-| Archivo | Tamano en disco | Peso de pesos (excl. 19,07 GiB de PLE en NVMe) | Precisión del tronco | Hardware objetivo |
-|---|---|---|---|---|
-| `qwen4-35b-a3b-iq3r-v4-titan-z-v3.rad` | 37,95 GiB | ~18,88 GiB | `u5` trellis + INT8 | 16 GB RDNA4 + 32 GB RAM + NVMe |
-| `qwen4-35b-a3b-iq3r-v4-df2agent-rufix31-swift.rad` | 37,95 GiB | ~18,88 GiB | `u5` trellis + INT8 | 16 GB RDNA4 + 32 GB RAM + NVMe |
-| `qwen4-35b-a3b-iq4r-v4-df2agent-rufix31-swift.rad` | 40,52 GiB | ~21,45 GiB | INT8 rotado completo | 24–32 GB RDNA4 |
+| Arquitectura | Transformer MoE (Qwen4-35B-A3B), con expertos de valores atípicos preservados en BF16 y mezcladores HyperConnection cuantizables a E4M3 |
+| Parametros totales | 35B (nombre del modelo Qwen4-35B-A3B) |
+| Parametros activos | 3B (nombre del modelo Qwen4-35B-A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ3R-V4 (variante de 16 GB, 37,95 GiB en disco) e IQ4R-V4 (variante de 24-32 GB, 40,52 GiB en disco); tronco rotado INT8 en IQ4R; BF16 para expertos super-outlier protegidos; E4M3 opcional para mezcladores HC |
+| Idiomas soportados | en, ru, uk, bg, kk, el, zh y multilingüe (etiqueta de la ficha: en y ru) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.rad` (formato nativo del motor Radiance); no compatible con safetensors, GGUF ni `transformers` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, una arquitectura MoE con 35B parámetros totales y 3B activos. Sobre esa base se han fusionado varias contribuciones: el tronco de razonamiento Swift de UkisAI; la cuantización IQR-V4 de StillDeadcode, que combina expertos cuantizados con una carcasa de 32 outliers en BF16; el LoRA Multilingual Fix de LPFchan (versión v3.2 en Titan-Z v3 y v3.1 en la base v4), con un delta aplicado sobre `lm_head` en 1.099 filas y un error de reconstrucción coseno de 0,99999959; y el borrador de decodificación especulativa Swift-Pi-DFlash2-Agent, con 76 de 77 tensores `dflash.*` en MXFP4 exacto en valor.
+El modelo subyacente es Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B de parámetros totales y 3B activos por token. Sobre esa base, la familia IQR-V4 de StillDeadcode aplica una cuantización por expertos: mantiene 32 expertos super-outlier protegidos en BF16 (el README espera 64 líneas `cast dtype=bf16` y 88 entradas en `rad-info`) y cuantiza el resto con esquemas IQ3R-V4 o IQ4R-V4. En RDNA4 se recomienda activar `RADIANCE_HC_QUANT_E4M3=1`, que cuantiza a E4M3 los mezcladores BF16 HyperConnection en tiempo de carga (de 640 a 320 MiB por paso).
 
-La variante Titan-Z v3 incorpora además la ablación OS-Software Heretic-44, que actúa sobre 44 proyecciones escritoras de residuo en las capas 18–39, cuantizadas a INT8 rotado exacto (`i8*bf16[1x128]/fwht128`), sin tocar ninguno de los 40 expertos enrutados (0/40). También integra FreeHand-LoRA 1.0 (`r=32, alpha=64`), con 170 de 210 tensores `.rad` fusionados en pesos, sin VRAM adicional ni sobrecarga en tiempo de ejecución.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se emplearon técnicas de RLHF o DPO en las etapas de ajuste. La decodificación especulativa adaptativa (DFlash2, con parámetro `draft-depth-stop: 0.8`) es la innovación principal en inferencia, junto con el esquema `expert_tiered` que permite streaming de la tabla PLE de 19,07 GiB desde NVMe.
+El entrenamiento y la construcción de Artel v1 son un merge de once modelos base: Qwen/Qwen4-35B-A3B como origen, más las ramas Swift de ukisai, IQ3R-V4 de StillDeadcode, Radiance de dbstraffin, DFlash2 con IQ8R de davetha, el LoRA Multilingual-Fix de LPFchan, DFlash2-Agent de quant-mind, DFlash2 de RadixArk, la abliteración Heretic de OS-Software, FreeHand-LoRA de jamesarslan y pi-adapted de harness-hub. La variante Artel combina el tronco Swift, el parche multilingüe v3.2, el drafter especulativo DFlash2-Agent, la abliteración de modo «thinking» Heretic-44 y el LoRA `pi-adapted` (`r=32`, `alpha=64`). No se detallan en la ficha el número de tokens de entrenamiento, la composición del dataset ni si se usaron RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto, razonamiento y modo de pensamiento estricto (`xHigh` recomendado).
-- Capacidades de visión: entrada de imagen y texto (`image-text-to-text`).
-- Generación y razonamiento sobre código, con soporte para tareas de agente de múltiples pasos.
-- Soporte multilingüe en inglés, ruso, ucraniano, búlgaro, kazajo, griego y chino, con filtro anti-CJK opcional activado por defecto (`config/no-cjk.generation.json`).
-- Decodificación especulativa adaptativa mediante el borrador DFlash2, integrada en el motor Radiance.
-- Modo sin censura en razonamiento: la ablación Heretic-44 reporta 0 rechazos en modo pensamiento.
-- Contexto largo verificado hasta 393.216 tokens con caché KV en 4 bits rotado.
-- Filtro de generación anti-CJK configurable para evitar fugas de caracteres chinos en respuestas no chinas.
+- Generación de texto y razonamiento en modo «thinking» (la rama Artel incorpora la abliteración Heretic-44 sobre las etiquetas think).
+- Entrada de imagen y texto: el pipeline declarado es `image-text-to-text`, con capacidades de visión.
+- Multilingüismo con foco en inglés, ruso, ucraniano, búlgaro, kazajo, griego y chino (según etiquetas del repositorio).
+- Soporte para agentes y razonamiento multi-paso: la variante Artel incluye el LoRA `pi-adapted` y el drafter DFlash2-Agent; el README reporta 83/93 en su «API Suite» para Artel v1 y 79/93 para Titan-Z v3.
+- Decodificación especulativa mediante DFlash2, integrada en el motor Radiance.
+- Uso sin filtrado editorial: el modelo figura etiquetado como `uncensored` y `abliterated`.
+- Ejecución orientada a codificación asistida por agentes: el autor menciona compatibilidad de flujo con Claude Code, Codex, OpenCode, Cursor, Pi y Antigravity a través de `AGENTS.md`.
 
 ## Casos de uso
 
-- Atención al cliente multilingüe en Europa del Este: el modelo cubre inglés, ruso, ucraniano, búlgaro, griego y kazajo en un único checkpoint, con ventana de contexto verificada de hasta 393.216 tokens, lo que permite arrastrar el historial completo de una conversación larga sin resumen previo.
-- Agentes de programación autónomos: soporta tareas de codificación de múltiples pasos; el autor reporta 7/7 tareas resueltas en la suite Pi Agent, con reducción del 47,8% en errores de herramienta frente a la versión anterior.
-- Análisis de documentos extensos con imágenes: al ser `image-text-to-text`, puede procesar informes con figuras y texto en una misma pasada, aprovechando el contexto de 380.000 tokens verificados para contratos o expedientes completos.
-- Despliegue local en estaciones de trabajo AMD: los contenedores `.rad` y el motor Radiance permiten ejecutar el modelo en tarjetas RDNA4 de 16 GB (RX 9060 XT) con streaming de PLE desde NVMe, un escenario útil en laboratorios y equipos de desarrollo sin GPUs NVIDIA.
-- Servicio de razonamiento interactivo de baja latencia: la decodificación especulativa DFlash2 alcanza entre 131,8 y 195,3 tok/s en contexto de 2K y un TTFT de 0,384 s, adecuado para asistentes síncronos.
-- Investigación sobre cuantización extrema de MoE: el paquete publica tres niveles (IQ3R, IQ4R y tronco INT8) con comparativas de precisión y velocidad, útil para estudiar el compromiso entre tamaño, precisión y throughput en MoE de 35B.
-- Generación de contenido sin filtros de rechazo en idiomas no ingleses: la combinación Heretic-44 más Multilingual Fix v3.2 reduce rechazos y fugas de CJK, útil en pipelines editoriales que requieren respuestas directas en ruso o ucraniano.
+- Asistente de programación en local sobre GPU AMD de 16 GB: con 3B de parámetros activos y decodificación especulativa DFlash2, el modelo puede servir completado y revisión de código en un entorno sin NVIDIA, usando Radiance con la configuración `qwen4-artel-v1-16gb-example.yaml`.
+- Agentes de múltiples pasos en pipelines de desarrollo: la combinación de `pi-adapted` y DFlash2-Agent permite encadenar llamadas a herramientas y pasos de planificación dentro de flujos tipo IDE agéntico.
+- Atención al cliente multilingüe para mercados de Europa del Este y Asia Central: las ramas LPFchan v3.2 y Swift están orientadas a ruso, ucraniano, búlgaro, kazajo y griego, lo que permite atender consultas en esos idiomas sin un modelo adicional.
+- Análisis de documentos con imágenes: al declarar pipeline `image-text-to-text`, sirve para extraer información de capturas, formularios o diagramas y responder preguntas sobre ellos en inglés o ruso.
+- Inferencia sin censura para investigación en seguridad y evaluación de sesgos: la abliteración de modo «thinking» Heretic-44 permite estudiar el comportamiento del modelo sin capas de rechazo aprendidas, algo útil para auditorías de alineamiento.
+- Despliegue en clústeres ROCm con contenedores: el README proporciona un `docker run` con `stilldeadcode/radiance:2.14.0`, `--device /dev/kfd --device /dev/dri` y `RADIANCE_HC_QUANT_E4M3=1`, lo que facilita reproducir el entorno en nodos AMD RDNA4.
+- Banco de pruebas de cuantización IQ3R/IQ4R: las cuatro variantes publicadas (Artel v1, Titan-Z v3, IQ3R base e IQ4R base) permiten comparar calidad frente a tamaño en el mismo motor.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de inferencia del autor (Radiance 2.11.0, RX 9060 XT 16 GB, modo `xHigh`):
+No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la información disponible. El README solo aporta una métrica interna de la suite de API del autor:
 
-| Contexto | Prefill mediano | TTFT | Decode (DFlash2 adaptativo) | Notas |
-|---|---:|---:|---:|---|
-| 2K (2.062 tok) | 5.397 tok/s | 0,384 s | 131,8–195,3 tok/s | `draft-depth-stop: 0.8` |
-| 32K (32.776 tok) | 5.669 tok/s | 5,787 s | 70,5–121,0 tok/s | +36% prefill frente a Radiance 2.9.0 |
-| 196K (196.618 tok) | 5.368 tok/s | 36,628 s | 42,3 tok/s | Estable en 16 GB de VRAM |
+| Modelo | Puntuación en «API Suite» del autor |
+|---|---|
+| Artel v1 | 83/93 |
+| Titan-Z v3 | 79/93 |
 
-Prueba de contexto largo (`bench_niah`, 380K): 3/3 agujas exactas a 380.141 tokens, prefill 4.603,7 tok/s, decode 71,8 tok/s, TTFT en segunda vuelta cacheada de 0,422 s con 393.216 tokens de contexto y KV cache en 4 bits rotado.
-
-Suite de API de 465 ejecuciones (RX 9060 XT 16 GB):
-
-| Métrica | 5-Donor IQ3R | 5-Donor IQ4R |
-|---|---:|---:|
-| Aciertos (de 93) | 83/93 | 83/93 |
-| Modo estricto (de 31) | 27/31 | 25/31 |
-| Decode | 198,9 tok/s | 168,9 tok/s |
-| TTFT | 70 ms | 130 ms |
-
-Comparativa Titan-Z v3 frente a v2 (7 tareas de codificación ×2, `xHigh`): 7/7 tareas resueltas (12/14 ejecuciones frente a 14/14 en v2), −8,9% de tiempo total, −26,3% de tokens de entrada, −35,4% de tokens de salida, −43,6% de lectura de caché y −47,8% de errores de herramienta.
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks académicos estándar en la información disponible.
+Esta métrica no es comparable con benchmarks públicos estándar y no se detalla su composición.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 16 GB y 24–32 GB según la variante. IQ3R cabe en 16 GB con `expert_tiered`; IQ4R requiere 24–32 GB para residencia completa (estimación esperada del autor, no evaluada en hardware de 32 GB).
-- RAM del sistema: ~32 GB (32 GB de RAM + NVMe para la tabla PLE de 19,07 GiB en modo nivelado).
-- Almacenamiento: ~42 GiB libres en disco para la descarga y ejecución.
-- GPU objetivo: AMD RDNA4 (gfx1200/gfx1201). Se menciona la Radeon AI PRO R9700 de 32 GB como objetivo esperado para la variante IQ4R.
-- No hay soporte para GPUs NVIDIA ni para `transformers`; el modelo depende del motor Radiance sobre ROCm.
-- Plataforma: Linux con rocm y binario `radiance` 2.11.0+ (el tronco v4 también funciona en 2.9.0+).
-- Opciones de despliegue: motor Radiance (Codeberg StillDeadcode/radiance), con descarga vía `hf` CLI y un script de configuración automática `beta/setup_radiance_qwen4.py` (validado con 47 pruebas offline).
-- Latencia y throughput: prefill de 5.368–5.669 tok/s, TTFT tan bajo como 0,384 s en 2K y decode de 131,8–195,3 tok/s con decodificación especulativa; en 465 ejecuciones de API de 16 GB RX 9060 XT, entre 169 y 199 tok/s según cuantización.
+- VRAM: las variantes IQ3R-V4 (Artel v1, Titan-Z v3 y base IQ3R) ocupan 37,95 GiB en disco, con unos 18,88 GiB excluyendo PLE, y están dimensionadas para GPUs de 16 GB. La variante IQ4R-V4 ocupa 40,52 GiB (unos 21,45 GiB sin PLE) y apunta a GPUs de 24-32 GB.
+- GPU recomendadas: AMD RDNA4 con ROCm. El README cita `gfx1200` (RX 9060 XT, 32 CU) y `gfx1201` (RX 9070 XT y R9700). La variante IQ4R se probó, según el autor, sin verificar en hardware de 32 GB.
+- Alternativas fuera de RDNA4: para NVIDIA RTX 50xx (Blackwell) el propio autor remite a `svpak/Qwen4-35B-A3B-Uncensored-STQ-12GB-16GB-Basalt`; para RTX 30/40, RDNA3, macOS, Windows y CPU remite a `unsloth/Qwen4-35B-A3B-GGUF`.
+- RAM de sistema y disco: mínimo 32 GB de RAM y al menos 43 GiB libres de NVMe con caché en DRAM.
+- Software: Linux, ROCm, Radiance 2.14.0 o 2.11.0 (2.13.0 no validado); las bases v4 también funcionan con 2.9.0 o superior.
+- Despliegue: contenedor Docker `stilldeadcode/radiance:2.14.0` o ejecución nativa con `radiance --config ...`. No es compatible con vLLM, llama.cpp, Ollama ni TGI sin reconvertir a otro formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-IQR-Radiance (Titan-Z v3) | 35B (3B activos) | Verificado hasta 393.216 | apache-2.0 | `.rad` sólo en Radiance/ROCm |
-| `ukisai/Swift-Qwen4-35B-A3B` (base) | 35B (3B activos) | No disponible en la información proporcionada | apache-2.0 (heredado) | Hugging Face, formato estándar |
-| `StillDeadcode/qwen4-35b-a3b-iqr-v4` (base) | 35B (3B activos) | No disponible en la información proporcionada | apache-2.0 | Citado como base del híbrido |
-| `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` (base) | LoRA sobre 35B | No disponible | apache-2.0 | Hugging Face |
-| `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic` (base) | 35B (3B activos) | No disponible | apache-2.0 | Citado como base de la componente Heretic-44 |
+| Modelo | Parámetros | Contexto | Licencia | Formato / motor | Orientación |
+|---|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-IQR-Radiance (Artel v1) | 35B totales, 3B activos | no disponible | Apache-2.0 | `.rad` / Radiance | AMD RDNA4, 16 GB |
+| StillDeadcode/qwen4-35b-a3b-iqr-v4 | 35B totales, 3B activos | no disponible | no disponible | `.rad` / Radiance | Cuantizaciones base iq2r-iq8r |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B totales, 3B activos | no disponible | no disponible | GGUF / llama.cpp | RTX 30/40, CPU, macOS |
+| svpak/Qwen4-35B-A3B-Uncensored-STQ-12GB-16GB-Basalt | 35B totales, 3B activos | no disponible | no disponible | Basalt | RTX 50xx, 12-16 GB |
 
-El híbrido se diferencia de sus modelos base por combinar las cinco contribuciones en un solo artefacto y por incluir la verificación de contexto largo (380K con `bench_niah`) y las métricas de throughput en 16 GB. Los datos de rendimiento de los modelos base individuales no se detallan en la información disponible.
+Los cuatro derivan de la misma familia Qwen4-35B-A3B; la diferencia está en el formato de empaquetado y el hardware objetivo, no en la arquitectura.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint de `transformers`: la carga requiere el motor Radiance 2.11.0+ sobre ROCm y Linux; no se puede usar con vLLM, llama.cpp, Ollama ni TGI.
-- Dependencia estricta de AMD ROCm/RDNA4 (gfx1200/gfx1201); en NVIDIA, Apple Silicon o CPU no se ha probado ni soportado.
-- Requiere 32 GB de RAM del sistema y NVMe para el modo nivelado de expertos en tarjetas de 16 GB; la tabla PLE de 19,07 GiB se transfiere desde disco.
-- El modo de pensamiento debe ser `xHigh`; configuraciones inferiores pueden degradar la calidad de razonamiento.
-- El modelo está abliterado (Heretic-44): el autor reporta 0 rechazos en modo pensamiento, lo que implica que puede generar contenido sensible sin filtros; el despliegue en producción debe añadir controles externos de seguridad.
-- El filtro anti-CJK está activo por defecto; si se desactiva, pueden aparecer caracteres chinos en respuestas no chinas.
-- Riesgo de alucinación no cuantificado en los datos disponibles; el contexto largo verificado no elimina la posibilidad de errores factuales.
-- El script `beta/setup_radiance_qwen4.py` se etiqueta como beta; el modo `--apply` modifica la instalación.
-- La residencia completa en GPUs de 32 GB (Radeon AI PRO R9700) es una estimación del autor y no se ha medido.
-- La licencia Apache 2.0 permite uso comercial, pero la base Qwen4-35B-A3B puede tener términos adicionales que deben revisarse antes de comercializar.
+- Exclusividad de hardware y software: sin GPU AMD RDNA4, ROCm y el motor Radiance en la versión adecuada, el modelo no es utilizable tal cual. El parche `patches/artel-gfx1200-32cu-2.14.0.patch` solo debe aplicarse en `gfx1200` (RX 9060 XT, 32 CU), según advierte el propio README.
+- Cadena de derivación muy larga: el modelo fusiona once bases distintas, lo que dificulta la trazabilidad de la calidad y de posibles sesgos introducidos en cualquiera de las ramas.
+- Abliteración: la variante Artel está etiquetada como `uncensored` y `abliterated` mediante Heretic-44; esto puede aumentar el riesgo de contenido sensible, de alucinación en temas delicados y de respuestas no fiables en aplicaciones comerciales con requisitos de moderación.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo hereda posibles restricciones de las ramas no detalladas en la ficha; conviene revisar cada base.
+- Idiomas: el foco declarado es inglés y ruso; las etiquetas adicionales (ucraniano, búlgaro, kazajo, griego, chino) no garantizan un rendimiento uniforme.
+- Verificación de integridad: el README exige comprobar `SHA256SUMS` y las 88 entradas de `rad-info` (64 líneas `cast dtype=bf16`); saltarse esta comprobación puede dejar los expertos super-outlier corruptos.
+- Rendimiento no verificado: la variante IQ4R-V4 sobre 32 GB no está verificada por el autor, y la puntuación 83/93 de Artel v1 corresponde a una suite propia sin descripción pública.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Martin1255/Swift-Qwen4-35B-A3B-IQR-Radiance
-- Repositorio Radiance: https://codeberg.org/StillDeadcode/radiance
-- Modelo base principal: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Base IQR-V4: https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iqr-v4
-- Base Radiance: https://huggingface.co/dbstraffin/Swift-Qwen4-35B-A3B-Radiance
-- Base DFlash2 IQ8R: https://huggingface.co/davetha/Swift-Qwen4-35B-A3B-Radiance-IQ8R-V4-DFlash2
-- LoRA multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Base DFlash2 Agent: https://huggingface.co/quant-mind/Swift-Qwen4-35B-A3B-Dflash2-Agent
-- Base DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Base Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
-- LoRA FreeHand: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-FreeHand-LoRA
+- Modelo en Hugging Face: https://huggingface.co/Martin1255/Swift-Qwen4-35B-A3B-IQR-Radiance
+- Motor Radiance: https://radiance.stilldeadco.de/
+- Cuantizaciones base IQ3R/IQ4R de StillDeadcode: https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iqr-v4
+- Alternativa Basalt para RTX 50xx: https://huggingface.co/svpak/Qwen4-35B-A3B-Uncensored-STQ-12GB-16GB-Basalt
+- Alternativa GGUF de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Perfiles R9700 de willc0de4food: https://huggingface.co/willc0de4food
+- Perfiles R9700 de davetha: https://huggingface.co/davetha

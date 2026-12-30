@@ -27,8 +27,8 @@
     "custom_code",
     "en",
     "dataset:QLNI/FLUX-Reason-6M-flux2-latents",
-    "base_model:SlayerLab/Slayer149",
-    "base_model:finetune:SlayerLab/Slayer149",
+    "base_model:FabrykaAI/Slayer149",
+    "base_model:finetune:FabrykaAI/Slayer149",
     "license:apache-2.0",
     "diffusers:AuroraIMG2Pipeline",
     "region:us"

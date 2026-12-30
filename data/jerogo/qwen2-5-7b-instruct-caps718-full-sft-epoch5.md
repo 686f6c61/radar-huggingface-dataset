@@ -2,98 +2,101 @@
 
 ## Resumen
 
-`jerogo/Qwen2.5-7B-Instruct-CAPS718-Full-SFT-Epoch5` es un ajuste fino completo (full-parameter SFT) del modelo Qwen2.5-7B-Instruct de Alibaba, publicado por el usuario jerogo. El objetivo del ajuste es mejorar el razonamiento matemático del modelo base mediante supervisión generada por un modelo más pequeño, Qwen3-4B, siguiendo una metodología de "supervisión orientada a capacidades" (CAPS). El conjunto de entrenamiento consta de 718 problemas matemáticos con soluciones desarrolladas, seleccionados de una colección inicial de 744.
+Qwen2.5-7B-Instruct-CAPS718-Full-SFT-Epoch5 es un ajuste fino completo (full-parameter SFT) del modelo Qwen2.5-7B-Instruct de Alibaba, publicado por el usuario jerogo en Hugging Face. El modelo se especializa en razonamiento matematico y se entrena con un conjunto de 718 problemas de matematicas generados mediante el metodo CAPS, con soluciones supervisadas derivadas de Qwen3-4B. El checkpoint corresponde a la epoca 5 de entrenamiento y conserva todos los parametros del modelo base en BF16.
 
-El resultado principal es una mejora de la precisión matemática global del 54,3% al 64,8% en un conjunto de evaluación de 210 problemas, con un aumento notable en problemas difíciles (de 12/90 a 24/90). El checkpoint incluye los 7.615.616.512 parámetros completos en BF16, con una ventana de contexto de 32.768 tokens y licencia Apache 2.0.
+La relevancia de este modelo radica en su eficiencia de entrenamiento: con menos de 720 ejemplos de entrenamiento consigue mejoras notables en tareas de razonamiento matematico respecto al modelo base. Segun la model card, la precision global en matematicas pasa del 54,3% al 64,8%, y en el dominio de MATH el pass@1 sube del 62,8% al 74,4%. Es un ejemplo de como la supervision orientada a capacidades permite que un modelo mas pequeno (Qwen3-4B) ensene a uno mas grande (Qwen2.5-7B).
 
-Es relevante ahora porque demuestra que un modelo pequeño (Qwen3-4B) puede generar supervisión de calidad suficiente para mejorar a un modelo más grande (7B), y porque el ajuste se realizó con un presupuesto de datos muy reducido (718 ejemplos) y un solo epoch de 5 pasadas, lo que lo convierte en un caso de estudio sobre eficiencia en el fine-tuning.
+El modelo mantiene la arquitectura y el contexto de Qwen2.5-7B-Instruct (32.768 tokens) y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en pipelines de inferencia con Transformers y text-generation-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) |
-| Parametros totales | 7.615.616.512 (7,62 B) |
+| Arquitectura | Transformer decoder-only (familia Qwen2.5) |
+| Parametros totales | 7.615.616.512 (7,62 mil millones) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | No disponible (checkpoint en BF16; compatible con cuantizacion estándar de transformers) |
-| Idiomas soportados | No disponible (heredados de Qwen2.5-7B-Instruct, no documentados en la ficha) |
+| Tipos de cuantizacion | No disponible (el checkpoint se publica en BF16; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (4 shards en BF16) + tokenizer |
+| Formato de pesos | Safetensors (cuatro shards en BF16) y tokenizer |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen2.5-7B-Instruct: un transformer decoder-only denso con 7,62 mil millones de parámetros, ventana de contexto de 32.768 tokens y tokenizer propio de Qwen2.5. No se introducen cambios arquitectónicos; el ajuste es exclusivamente de pesos.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-7B-Instruct, con 7,62 mil millones de parametros y una ventana de contexto de 32.768 tokens. El ajuste fino se realizo sobre la revision `a09a35458c702b33eeacc393d103063234e8bc28` del modelo base, con entrenamiento supervisado de parametros completos (full-parameter SFT) en una unica GPU NVIDIA H200.
 
-El entrenamiento consistió en un full-parameter supervised fine-tuning sobre una NVIDIA H200, con 5 epochs, 225 actualizaciones, batch efectivo de 16, optimizador AdamW, learning rate pico de 1e-5, warmup del 5% y decaimiento coseno. La supervisión cubre 8.560.025 tokens objetivo por epoch y la pérdida se calcula solo sobre la respuesta del asistente, excluyendo el prompt. El dataset CAPS contiene 744 problemas matemáticos con soluciones desarrolladas a partir de borradores de Qwen3-4B; se seleccionaron 718 ejemplos con respuesta final revisada y que caben en la ventana de contexto, dejando 26 para validación. La revisión base fue `a09a35458c702b33eeacc393d103063234e8bc28`.
-
-Una innovación destacable es el uso de marcadores estilo s1 (`<|im_start|>think` y `<|im_start|>answer`) para separar razonamiento y respuesta final, lo que permite evaluar la respuesta final de forma limpia y mantener distinguibles ambas secciones al decodificar.
+El conjunto de entrenamiento CAPS contiene 744 problemas de matematicas con soluciones desarrolladas a partir de borradores de Qwen3-4B. Se seleccionaron 718 ejemplos cuyas respuestas finales pasaron revision y cuyas secuencias completas cabian en la ventana de contexto; los 26 restantes se usaron para validacion. El entrenamiento duro 5 epocas (225 actualizaciones, tamano de lote efectivo 16) con AdamW, tasa de aprendizaje maxima de 1e-5, 5% de warmup y decaimiento coseno. La perdida cubre la respuesta del asistente y excluye el prompt, con 8.560.025 tokens objetivo por epoca. El modelo utiliza marcadores de estilo s1 para separar las secciones de razonamiento y respuesta final (etiquetas think y answer), que deben conservarse al decodificar.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático mejorado respecto al modelo base, con especial énfasis en problemas de nivel alto (MATH Level 5, AIME, HMMT).
-- Razonamiento multi-paso con secciones explícitas de "think" y "answer" mediante marcadores especiales.
-- Conversación multi-turno con plantilla de chat de Qwen2.5 (`apply_chat_template`).
-- Generación de código y matemáticas heredadas de Qwen2.5-7B-Instruct (no se documentan mejoras específicas en código).
-- Soporte de tool calling y function calling heredado de Qwen2.5-7B-Instruct (no verificado en este checkpoint).
-- Capacidades multilingües heredadas del modelo base (no documentadas en esta ficha).
-- Modo de razonamiento extendido con presupuesto de hasta 32.768 tokens compartidos entre prompt, generación y guía.
+- Generacion de texto y razonamiento matematico avanzado, con mejoras especificas en problemas de MATH, AIME y HMMT.
+- Razonamiento multi-paso estructurado mediante secciones diferenciadas de pensamiento y respuesta final.
+- Generacion de codigo y resolucion de problemas de programacion (mejora de 16,0% a 22,0% en el dominio Code segun la model card).
+- Capacidades en dominios especializados como finanzas (10,0% a 35,0%), medicina (28,0% a 61,0%) y derecho (72,0% a 84,0%), segun los datos reportados.
+- Conversacion multi-turno mediante plantilla de chat (`apply_chat_template`).
+- Compatibilidad con text-generation-inference y endpoints de Hugging Face.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Resolución de problemas matemáticos de competición: el modelo está ajustado específicamente para MATH Level 5, AIME y HMMT, con una mejora de 12/90 a 24/90 en problemas difíciles, por lo que es adecuado para generar soluciones paso a paso en entornos educativos o de investigación.
-- Generación de soluciones con trazabilidad de razonamiento: los marcadores `think` y `answer` permiten separar el razonamiento de la respuesta final, útil en pipelines que necesitan auditar el proceso o extraer solo la respuesta.
-- Evaluación automática de problemas matemáticos: al usar una plantilla de chat y marcadores de respuesta, se puede integrar en un pipeline de scoring que extraiga la respuesta final tras `<|im_start|>answer`.
-- Fine-tuning posterior como punto de partida: al ser un checkpoint completo en BF16 con licencia Apache 2.0, sirve como base para nuevos ajustes en dominios matemáticos o de razonamiento.
-- Asistente de estudio con ventana de contexto larga: los 32.768 tokens permiten mantener conversaciones multi-turno con problemas extensos y soluciones desarrolladas.
-- Investigación sobre supervisión orientada a capacidades: el modelo es un caso reproducible de cómo un modelo pequeño (Qwen3-4B) puede generar supervisión útil para un modelo mayor, útil en experimentos de destilación y SFT eficiente.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su uso comercial y su integración en productos, siempre que se respeten las condiciones de la licencia.
+- Resolucion de problemas matematicos de competicion: el modelo esta especializado en problemas de MATH, AIME y HMMT, con un presupuesto de generacion de 32.768 tokens que permite cadenas de razonamiento largas. Es adecuado para tutoria automatica o generacion de soluciones paso a paso.
+- Generacion de codigo asistida: aunque la mejora en codigo es moderada (+6 pp), el modelo puede integrarse en asistentes de programacion que requieran razonamiento previo a la respuesta.
+- Analisis financiero automatizado: el incremento reportado en el dominio Finance (+25 pp) lo hace util para tareas de interpretacion de datos financieros y calculos con contexto largo.
+- Apoyo a la toma de decisiones en entornos legales o medicos: las mejoras reportadas en Law (+12 pp) y Medicine (+33 pp) permiten usarlo como asistente de primera linea en consultas documentales, siempre con supervision humana.
+- Evaluacion comparativa de tecnicas de SFT: por su documentacion detallada del protocolo de entrenamiento y evaluacion, sirve como referencia reproducible para investigar ajuste fino con pocos ejemplos.
+- Investigacion sobre destilacion entre modelos: el caso de Qwen3-4B supervisando a Qwen2.5-7B lo convierte en un ejemplo practico para estudiar transferencia de capacidades entre modelos de distinto tamano.
+- Despliegue en entornos con requisitos de licencia permisiva: al estar bajo Apache 2.0, puede utilizarse en productos comerciales sin restricciones adicionales.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card comparan el modelo base, una variante LoRA en epoch 5 y el full fine-tuning en epoch 5 sobre 210 problemas (30 por nivel de MATH-500, AIME 2026 y HMMT febrero 2025):
+Los resultados reportados en la model card comparan el modelo con el base Qwen2.5-7B-Instruct y con una variante LoRA en la epoca 5:
 
-| Grupo de problemas | Base | LoRA · epoch 5 | Full · epoch 5 |
+| Dominio / grupo | Base | LoRA epoca 5 | Full epoca 5 |
 |---|---:|---:|---:|
-| Fundamentales · MATH L1–2 | 55/60 | 55/60 | 58/60 |
-| Intermedios · MATH L3–4 | 47/60 | 48/60 | 54/60 |
-| Difíciles · MATH L5, AIME, HMMT | 12/90 | 17/90 | 24/90 |
-| **Total** | **114/210 (54,3%)** | **120/210 (57,1%)** | **136/210 (64,8%)** |
+| Math (pass@1) | 62,8% | No disponible | 74,4% |
+| Code | 16,0% | No disponible | 22,0% |
+| Finance | 10,0% | No disponible | 35,0% |
+| Medicine | 28,0% | No disponible | 61,0% |
+| Law | 72,0% | No disponible | 84,0% |
+| Foundational (MATH L1-2) | 55/60 | 55/60 | 58/60 |
+| Intermediate (MATH L3-4) | 47/60 | 48/60 | 54/60 |
+| Hard (MATH L5, AIME, HMMT) | 12/90 | 17/90 | 24/90 |
+| Overall (210 problemas) | 114/210 (54,3%) | 120/210 (57,1%) | 136/210 (64,8%) |
 
-Desglose adicional: en MATH Level 5 el modelo resuelve 16/30 frente a 9/30 del base; en AIME 2026 resuelve 6/30 frente a 2/30 del base. El protocolo de evaluación usó un presupuesto de 32.768 tokens compartidos entre prompt, generación y guía, con temperatura 0,7, top-p 0,8, top-k 20 y penalización de repetición 1,05. Las respuestas truncadas no reciben crédito y se aceptan expresiones equivalentes.
+El mayor incremento se produce en MATH Level 5, donde el modelo resuelve 16/30 problemas frente a 9/30 del base. En AIME 2026 resuelve 6/30 frente a 2/30. El protocolo de evaluacion cubre 30 problemas de cada uno de los cinco niveles de MATH-500, ambos examenes de AIME 2026 y 30 problemas de HMMT de febrero de 2025, con temperatura 0,7, top-p 0,8, top-k 20 y penalizacion de repeticion 1,05.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 15,2 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda al menos 24 GB para contexto moderado.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 8 GB de pesos; en 4 bits, aproximadamente 4-5 GB de pesos.
-- GPU recomendadas: NVIDIA H200 (usada en entrenamiento), H100, A100 40/80 GB para inferencia en BF16 con contexto largo.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en BF16 con contexto moderado, o en GPUs de 12-16 GB con cuantización de 8 o 4 bits.
-- Opciones de despliegue: transformers (probado en la model card), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; vLLM, llama.cpp y Ollama no están verificados en la información disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 15,2 GB de pesos, por lo que se necesitan al menos 16-20 GB de VRAM segun el overhead de activaciones y la longitud de contexto.
+- En cuantizacion de 8 bits: alrededor de 8 GB de VRAM; en 4 bits: aproximadamente 4-5 GB (cuantizaciones no oficiales, generadas por la comunidad).
+- GPU recomendadas: NVIDIA H200 o A100 para entrenamiento; para inferencia, RTX 4090 (24 GB) en BF16 con contexto moderado, o GPUs de 16 GB en cuantizacion.
+- Compatibilidad con GPU de consumo: si, en tarjetas con 24 GB o mas en BF16, o con cuantizacion en tarjetas de 8-12 GB.
+- Opciones de despliegue: Transformers (documentado en la model card con `AutoModelForCausalLM` y `device_map="auto"`), text-generation-inference y endpoints de Hugging Face. No se documenta soporte especifico para vLLM, llama.cpp u Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión matemática (conjunto de 210) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| Qwen2.5-7B-Instruct (base) | 7,62 B | 32.768 | 54,3% (114/210) | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct-CAPS718 LoRA epoch 5 | 7,62 B | 32.768 | 57,1% (120/210) | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct-CAPS718 Full SFT epoch 5 (este) | 7,62 B | 32.768 | 64,8% (136/210) | Apache 2.0 | Hugging Face |
-| Qwen3-4B (generador de supervisión) | 4 B (aprox.) | No disponible | No disponible | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Math pass@1 | Licencia |
+|---|---|---|---|---|
+| Qwen2.5-7B-Instruct (base) | 7,62B | 32.768 | 62,8% | Apache 2.0 |
+| Qwen2.5-7B-Instruct-CAPS718-Full-SFT-Epoch5 | 7,62B | 32.768 | 74,4% | Apache 2.0 |
+| Qwen3-4B | 4B | No disponible | No disponible | No disponible |
 
-La comparativa se limita a variantes del mismo modelo base porque no se han publicado resultados de benchmarks frente a otros modelos de la misma categoría en la información disponible.
+La comparativa se limita al modelo base y a Qwen3-4B, mencionado como fuente de supervision. No se dispone de datos de benchmarks de otros modelos de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; hereda los del modelo base Qwen2.5-7B-Instruct.
-- Riesgo de alucinación: la model card advierte que una respuesta final correcta puede provenir de una derivación inválida, por lo que no debe asumirse que el razonamiento intermedio sea correcto solo porque la respuesta lo sea.
-- Limitaciones de contexto: la ventana de 32.768 tokens se comparte entre prompt, generación y guía; las respuestas truncadas no reciben crédito en la evaluación.
-- Limitaciones de idioma: los idiomas soportados no están documentados en esta ficha; se heredan del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de la licencia y las del modelo base.
-- Caveats para producción: el modelo está ajustado específicamente en matemáticas; su rendimiento en otras tareas (código, conversación general, tool calling) no se ha evaluado en esta ficha. El uso de marcadores especiales `think` y `answer` requiere mantener los tokens especiales al decodificar. El repositorio tiene 15,2 GB y requiere autenticación en Hugging Face según la model card.
-- El modelo se entrenó con 718 ejemplos y 5 epochs; el sobreajuste a ese conjunto no se ha analizado en la información disponible.
+- Sesgos conocidos: no se documentan sesgos especificos; al derivar de Qwen2.5-7B-Instruct, hereda los sesgos del modelo base.
+- Riesgo de alucinacion: la model card advierte que una respuesta final correcta puede proceder de una derivacion invalida, por lo que la evaluacion automatica puede sobreestimar la calidad del razonamiento.
+- Limitaciones de contexto: el presupuesto de 32.768 tokens es compartido entre prompt, tokens generados y guia; las respuestas truncadas no reciben credito.
+- Limitaciones de idioma: la model card no especifica los idiomas soportados; el entrenamiento se centra en problemas matematicos en ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo base Qwen2.5-7B-Instruct tiene su propia licencia Apache 2.0.
+- Caveats para produccion: el modelo esta especializado en matematicas y dominios concretos; su rendimiento en tareas generales de conversacion no se documenta. Requiere conservar los tokens especiales al decodificar para separar las secciones de razonamiento y respuesta. El checkpoint es de epoca 5, sin garantia de que sea el mejor punto de la curva de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jerogo/Qwen2.5-7B-Instruct-CAPS718-Full-SFT-Epoch5
+- Modelo en Hugging Face: https://huggingface.co/jerogo/Qwen2.5-7B-Instruct-CAPS718-Full-SFT-Epoch5
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Imagen de resultados (referenciada en la model card): `./github.png` dentro del repositorio
+- Figura de resultados (pass@1): https://huggingface.co/jerogo/Qwen2.5-7B-Instruct-CAPS718-Full-SFT-Epoch5/blob/main/figure_pass_at_1.png
+- Figura de resultados por dificultad: https://huggingface.co/jerogo/Qwen2.5-7B-Instruct-CAPS718-Full-SFT-Epoch5/blob/main/github.png

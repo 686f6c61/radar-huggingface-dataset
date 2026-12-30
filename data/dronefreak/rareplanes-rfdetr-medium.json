@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "dronefreak/rareplanes-rfdetr-medium",
+  "slug": "dronefreak-rareplanes-rfdetr-medium",
+  "author": "dronefreak",
+  "url": "https://huggingface.co/dronefreak/rareplanes-rfdetr-medium",
+  "created_at": "2026-12-30T11:06:43.000Z",
+  "updated_at": "2026-12-30T11:29:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "rfdetr",
+  "languages": [],
+  "tags": [
+    "rfdetr",
+    "safetensors",
+    "object-detection",
+    "detectionbench",
+    "pytorch",
+    "computer-vision",
+    "satellite-imagery",
+    "remote-sensing",
+    "aerial-imagery",
+    "overhead-imagery",
+    "aircraft-detection",
+    "worldview-3",
+    "dataset:dronefreak/RarePlanes",
+    "arxiv:2511.09554",
+    "arxiv:2304.07193",
+    "base_model:Roboflow/rf-detr-medium",
+    "base_model:finetune:Roboflow/rf-detr-medium",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33505560,
+  "parameters_human": "33.5M",
+  "storage_bytes": 269960474,
+  "storage_human": "270 MB",
+  "context_length": null,
+  "base_model": "Roboflow/rf-detr-medium",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Object Detection",
+      "dataset": "RarePlanes",
+      "metric": "mAP@50 (test split)",
+      "value": 85.12
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "RarePlanes",
+      "metric": "mAP@50-95 (test split)",
+      "value": 64.05
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "RarePlanes",
+      "metric": "Precision (test split)",
+      "value": 92.77
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "RarePlanes",
+      "metric": "Recall (test split)",
+      "value": 91.78
+    }
+  ],
+  "sources": []
+}

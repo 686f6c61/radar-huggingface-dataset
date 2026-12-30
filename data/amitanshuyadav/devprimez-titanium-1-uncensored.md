@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`devprimez-titanium-1-uncensored` es un modelo publicado en Hugging Face por el usuario AmitanshuYadav bajo licencia Apache 2.0. La model card asociada al repositorio contiene únicamente la declaración de licencia en formato YAML, sin ningún otro texto descriptivo, por lo que no hay informacion publicada sobre su naturaleza, proposito o procedencia.
+DevPrimez Titanium 1 (etiquetado en Hugging Face como `AmitanshuYadav/devprimez-titanium-1-uncensored`) es un modelo conversacional experimental de pequeno tamano (494,03 millones de parametros) desarrollado por Amitanshu Yadav bajo el paraguas del proyecto independiente DevPrimez. Se distribuye unicamente en formato GGUF con cuantizacion Q4_K_M y esta empaquetado para su ejecucion local mediante Ollama, con una ventana de contexto declarada de 32.768 tokens.
 
-El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (27 de diciembre de 2026). No se declara pipeline de inferencia, idiomas soportados, arquitectura ni tamano. El sufijo "uncensored" del nombre sugiere que se trata de un ajuste (fine-tuning) orientado a eliminar restricciones de contenido de un modelo base, pero esta interpretacion no esta respaldada por ningun dato tecnico en la informacion disponible.
+El modelo se presenta como un asistente conversacional orientado a respuestas directas y a una personalidad de asistente personalizada, con enfasis en la ejecucion local y en un empaquetado ligero. No se documenta arquitectura base, corpus de entrenamiento, proceso de alineamiento ni resultados de evaluacion, por lo que debe considerarse un proyecto experimental sin trazabilidad tecnica publicada.
 
-Desde el punto de vista practico, la ficha debe leerse como un registro de disponibilidad: el artefacto existe en Hugging Face con una licencia permisiva, pero carece de la documentacion minima necesaria para evaluar su idoneidad en produccion o investigacion.
+Su relevancia es limitada en terminos de rendimiento demostrado, pero resulta ilustrativo del ecosistema de modelos pequenos y cuantizados para consumo en hardware modesto. El sufijo "uncensored" del identificador sugiere una orientacion hacia respuestas sin filtros de contenido, aunque la model card no lo detalla ni lo justifica tecnicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (modelo conversacional; no se especifica transformer, MoE ni hibrida) |
+| Parametros totales | 494,03 M |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | Q4_K_M (unica variante publicada) |
+| Idiomas soportados | ingles (etiqueta `en` en la model card) |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un SSM, ni el numero de parametros, cabezas de atencion, capas o dimensiones del estado oculto.
+No se ha publicado informacion sobre la arquitectura del modelo: la model card no indica si se trata de un transformer decoder-only, una arquitectura hibrida ni si deriva de un modelo base preentrenado. Tampoco se especifican el numero de capas, la dimension del modelo, el tipo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa.
 
-Tampoco hay datos sobre el proceso de entrenamiento: no se indica el modelo base del que deriva el ajuste, el volumen de tokens utilizados, la composicion del dataset, la existencia de fases de RLHF, DPO o RLVR, ni ninguna innovacion tecnica asociada (decodificacion especulativa, atencion lineal, ventana deslizante, etc.). El nombre del repositorio incluye la etiqueta "uncensored", que habitualmente denota un ajuste para reducir rechazos de contenido, pero no hay evidencia documentada de que este sea el caso ni de que metodo se haya empleado para lograrlo.
+Respecto al entrenamiento, no hay datos disponibles sobre el volumen de tokens, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento. La unica informacion operativa es que el artefacto distribuido esta cuantizado a Q4_K_M y empaquetado para Ollama, con una ventana de contexto declarada de 32.768 tokens que no viene acompanada de evidencia de evaluacion en contextos largos.
 
 ## Capacidades
 
-- No hay capacidades documentadas en la informacion disponible.
-- No consta soporte de generacion de texto, razonamiento, codigo ni matematicas, aunque es plausible que el artefacto herede las capacidades de un modelo base no identificado.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte para uso agente ni para razonamiento multi-paso.
-- No consta multilingüismo ni idioma principal declarado.
-- No consta modo de razonamiento explicito, vision, audio ni ninguna capacidad multimodal.
+- Generacion de texto conversacional en ingles, con respuestas descritas por el autor como directas y simples.
+- Personalidad de asistente personalizada, segun la model card.
+- Ejecucion local mediante Ollama y despliegue en formato GGUF.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo se declara ingles; no hay evidencia de otros idiomas.
+- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion preliminar de artefactos recien publicados: el modelo puede inspeccionarse descargando los pesos y ejecutando pruebas de generacion de texto basicas para verificar que el repositorio es funcional, aunque no se puede garantizar su calidad.
-- Investigacion sobre ajustes "uncensored": si se confirma que el nombre describe un fine-tuning de reduccion de rechazos, podria servir como objeto de estudio comparativo frente al modelo original, siempre que se documente el procedimiento.
-- Pruebas de integracion en pipelines de descarga automatica: el repositorio puede emplearse como caso de prueba para validar la deteccion de metadatos incompletos en sistemas de gestion de modelos.
-- Base para experimentos de cuantizacion: en caso de que los pesos esten en un formato estandar (safetensors, GGUF), podrian convertirse a esquemas de 4 u 8 bits para medir degradacion, aunque se desconoce el tamano real.
-- Auditoria de licencias: con licencia Apache 2.0 explicita, el artefacto es util como ejemplo de cumplimiento en procesos de revision legal de repositorios de terceros, dentro de las cautelas habituales sobre procedencia.
-- No se recomienda su uso en aplicaciones de atencion al cliente, generacion de codigo en produccion, analisis de documentos, agentes automatizados ni tareas reguladas: no existe evidencia tecnica que lo respalde.
+- Prototipado de asistentes conversacionales locales: el modelo puede cargarse con `ollama create` y `ollama run` en equipos de desarrollo para validar flujos de chat sin depender de APIs externas, gracias a su empaquetado GGUF ligero de 494 M de parametros.
+- Experimentacion educativa con cuantizacion GGUF: sirve para estudiar el impacto de la cuantizacion Q4_K_M en un modelo de menos de 500 M de parametros y comparar calidad frente al formato sin cuantizar, si estuviera disponible.
+- Pruebas de integracion con Ollama en pipelines internos: permite verificar la compatibilidad de un cliente Ollama (por ejemplo, una interfaz web o un bot de chat) antes de sustituir el modelo por uno de mayor tamano.
+- Evaluacion de personalidad de asistente: el autor declara una personalidad personalizada, por lo que puede emplearse en pruebas comparativas de estilo de respuesta, siempre que se valide manualmente la calidad.
+- Demostraciones de inferencia en hardware de consumo: con 494 M de parametros en Q4_K_M, el modelo cabe en CPU y en GPU de gama baja, lo que lo hace util para talleres o demos sin acelerador dedicado.
+- Base para fine-tuning experimental: al ser un modelo pequeno con licencia Apache 2.0, puede servir como punto de partida para experimentos de ajuste supervisado en tareas conversacionales concretas, asumiendo la ausencia de documentacion sobre su origen.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; sin datos de parametros ni formato de pesos no es posible calcularla.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponibles; no se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI, TensorRT-LLM ni Transformers.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 494,03 M de parametros en Q4_K_M (aproximadamente 4,5 bits por peso), el peso del archivo ronda los 0,3 GB; sumando la cache KV para 32.768 tokens, la huella tipica se situa en el rango de 0,5 a 1,5 GB, dependiendo de la arquitectura real (no documentada) y del backend.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM es suficiente en la practica; no se requiere A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: si, cabe en GTX 1050 Ti, GTX 1650, RTX 3050, RTX 4060 y superiores, asi como en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: Ollama (soporte documentado por el autor mediante Modelfile); llama.cpp y otros backends compatibles con GGUF son tecnicamente viables, aunque no estan documentados. vLLM y TGI no estan indicados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no declara modelo base, familia, tamano ni tarea, por lo que no es posible seleccionar alternativas comparables de forma fundamentada. La unica caracteristica concreta es la licencia Apache 2.0, que comparten numerosos modelos abiertos, pero eso no basta para establecer una comparacion tecnica.
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento publicado |
+|---|---|---|---|---|---|
+| DevPrimez Titanium 1 | 494,03 M | 32.768 tokens | GGUF (Q4_K_M) | Apache 2.0 | no disponible |
+| Qwen2.5-0.5B-Instruct | 0,49 B | 32.768 tokens | safetensors, GGUF | Apache 2.0 | benchmarks publicados por el autor |
+| SmolLM2-360M-Instruct | 360 M | 8.192 tokens | safetensors, GGUF | Apache 2.0 | benchmarks publicados por el autor |
+| Llama 3.2 1B Instruct | 1,2 B | 131.072 tokens | safetensors, GGUF | Llama 3.2 Community License | benchmarks publicados por el autor |
+
+La comparativa se ofrece como referencia de categoria (modelos conversacionales por debajo de 1.500 M de parametros); para DevPrimez Titanium 1 no existen datos de evaluacion que permitan situarlo frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card contiene unicamente la licencia, sin descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso.
-- Riesgo de alucinacion y de comportamiento impredecible: al desconocerse el modelo base y el proceso de ajuste, no se puede acotar su fiabilidad.
-- Sesgos desconocidos: no hay informacion sobre la composicion del dataset ni sobre evaluaciones de sesgo.
-- El sufijo "uncensored" podria implicar una reduccion de controles de contenido que aumente el riesgo de generar material sensible; esto no esta verificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion, pero no certifica la procedencia ni la legalidad de los datos de entrenamiento.
-- No apto para produccion: sin benchmarks, sin idiomas declarados y con cero descargas registradas, no existe evidencia de uso previo ni de estabilidad.
-- Fecha de creacion y actualizacion identicas (27 de diciembre de 2026) sugieren una publicacion inicial sin iteraciones documentadas.
+- Ausencia total de documentacion tecnica: no se especifican arquitectura, dataset, proceso de entrenamiento ni evaluaciones, lo que impide verificar afirmaciones de la model card como la ventana de 32.768 tokens o la calidad conversacional.
+- Riesgo de alucinacion: el propio autor advierte de que las respuestas pueden contener imprecisiones y recomienda verificar la informacion de forma independiente.
+- Sesgos conocidos: no disponibles; al no documentarse el corpus de entrenamiento no es posible evaluar sesgos de genero, idioma o dominio.
+- Limitacion de idioma: solo se declara ingles; el rendimiento en castellano no esta documentado ni respaldado.
+- Etiqueta "uncensored" en el identificador: sugiere ausencia de filtros de contenido, lo que incrementa el riesgo de respuestas inapropiadas en produccion y exige moderacion adicional en cualquier despliegue publico.
+- Licencia: el repositorio declara apache-2.0, pero la model card remite a un archivo LICENSE incluido; conviene verificar la coherencia entre ambos antes de uso comercial.
+- Madurez del proyecto: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el 27 de diciembre de 2026, sin historial de versiones ni comunidad que respalde su uso.
+- Caveat de produccion: no se recomienda su uso en sistemas criticos ni como sustituto de modelos con evaluaciones publicadas; su idoneidad se limita a experimentacion y pruebas de integracion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AmitanshuYadav/devprimez-titanium-1-uncensored
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo, demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/AmitanshuYadav/devprimez-titanium-1-uncensored
+- Web del autor: https://devprimez.pages.dev
+- GitHub del autor: https://github.com/amitanshu4yadav

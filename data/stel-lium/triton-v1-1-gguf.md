@@ -2,103 +2,100 @@
 
 ## Resumen
 
-Triton V1.1 es una cuantizacion GGUF de 3 bits del modelo Qwen4-35B-A3B, publicada por STEL-LIUM bajo licencia Apache 2.0. Se trata de un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, con capacidad de vision (pipeline image-text-to-text) y orientado a agentes, tool calling y programacion. El autor lo distribuye como parte del ecosistema "Triton OS", una aplicacion que combina el modelo con un harness de herramientas (CAD, simulacion, ficheros, imagenes) y un motor de inferencia propio basado en llama.cpp.
+Triton V1.1 es una cuantizacion GGUF de 3 bits del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con vision y aproximadamente 35.000 millones de parametros totales, de los que unos 3.000 millones se activan por token. Lo publica STEL-LIUM, un estudio independiente que lo integra en su aplicacion Triton OS (diseno CAD, simulacion y uso de herramientas). Los pesos de partida son los ficheros IQ3_S de AtomicChat/Qwen4-35B-A3B-Uncensored, derivados a su vez de Qwen/Qwen4-35B-A3B; en esta primera version se distribuyen sin cambios y el autor indica que en el futuro publicara versiones entrenadas por el mismo.
 
-El modelo parte de los pesos "Qwen4-35B-A3B-Uncensored" en cuantizacion IQ3_S preparados por AtomicChat a partir de Qwen4-35B-A3B, y en esta primera version se distribuyen sin modificaciones: las aportaciones de Stellium son la seleccion de ajustes de inferencia y las pruebas comparativas frente a Triton v1. La cuantizacion de 3 bits permite cargar el modelo en dos tarjetas graficas de 16 GB, lo que lo hace accesible en hardware de consumo de gama alta.
-
-Su relevancia actual radica en dos factores: la reduccion de un MoE de 35B a un formato ejecutable en GPUs de consumo con velocidad declarada de unos 97 tokens por segundo (con decodificacion especulativa en dos GPU de 16 GB) y la ausencia casi total de rechazos integrados ("abliterated"), lo que lo hace adecuado para desarrollos sin filtros restrictivos, pero exige controles de seguridad propios en produccion. Todos los resultados publicados provienen de pruebas internas no verificadas por terceros.
+La relevancia del modelo esta en su perfil de despliegue: al ser un MoE con solo ~3B parametros activos y estar cuantizado a 3 bits, cabe en dos tarjetas graficas de 16 GB de VRAM, con una velocidad reportada por el autor de unos 97 tokens por segundo usando decodificacion con borrador. Incluye soporte de vision (pipeline image-text-to-text), tool calling, orientacion a agentes y codigo, y un proceso de "abliteration" que elimina casi por completo los rechazos integrados del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); descrito como 35B por el autor |
-| Parametros activos | Aproximadamente 3.000 millones por token |
-| Longitud de contexto | 131.000 tokens (segun las pruebas del autor con contexto de 131k) |
-| Tipos de cuantizacion | GGUF de 3 bits (IQ3_S, con imatrix) |
-| Idiomas soportados | Ingles (metadato de idioma); pruebas internas de 12 idiomas no verificadas |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y capacidad de vision |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub); 35B indicados por el autor |
+| Parametros activos | ~3B por token (segun el autor) |
+| Longitud de contexto | 131.000 tokens (segun las pruebas del autor; no se especifica configuracion oficial) |
+| Tipos de cuantizacion | GGUF IQ3_S (3 bits) |
+| Idiomas soportados | Ingles (campo `language: en`; el autor reporta pruebas en 12 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
+| Formato de pesos | GGUF (imatrix) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B de Qwen: un transformer con mezcla de expertos en el que, de unos 56.000 millones de parametros almacenados, se activan aproximadamente 3.000 millones por token. Incorpora un encoder de vision, lo que le permite operar en modo image-text-to-text ademas de generar texto. La cuantizacion IQ3_S emplea una matriz de importancia (imatrix) para reducir el error de los pesos en 3 bits.
+Arquitectura MoE derivada de Qwen/Qwen4-35B-A3B: el modelo completo ronda los 35.000 millones de parametros (56,37 mil millones segun el metadato del Hub) con una activacion dispersa de aproximadamente 3.000 millones por token, lo que reduce el coste computacional por token respecto a un denso del mismo tamano. Incluye torre de vision, dado que el pipeline del Hub es `image-text-to-text`, y el autor atribuye al modelo capacidades de lectura de imagenes (conteo, identificacion y angulo).
 
-El autor no documenta el proceso de entrenamiento de Qwen4-35B-A3B ni datos sobre tokens, composicion del dataset o tecnicas de alineacion como RLHF o DPO. Tampoco se detalla el metodo de "abliteration" aplicado en la version Uncensored de AtomicChat. Las modificaciones de Stellium en Triton V1.1 se limitan, segun la model card, a los ajustes de inferencia y al entorno de pruebas; el autor indica que seguira afinando y entrenando versiones propias orientadas a CAD, simulacion y uso de herramientas, que se publicaran como ficheros nuevos con la documentacion de cambios correspondiente.
+Esta version es exclusivamente de cuantizacion: STEL-LIUM toma los ficheros IQ3_S publicados por AtomicChat (procedentes de Qwen4-35B-A3B) y los redistribuye sin modificar, acompaniandolos de ajustes de ejecucion (decodificacion con borrador) que igualan la velocidad de la version anterior, Triton v1, en dos GPU de 16 GB. No se documentan datos de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO) ni cambios de pesos. El modelo esta "abliterated", es decir, se le han eliminado casi todos los rechazos aprendidos; los detalles tecnicos del procedimiento no se detallan en la model card.
 
 ## Capacidades
 
-- Generacion de texto conversacional de multiples turnos.
-- Razonamiento y generacion de codigo, incluyendo tareas de agente con hasta 131k tokens de contexto.
-- Uso de herramientas (tool calling / function calling); el autor declara 30 de 30 respuestas limpias o llamadas validas en prompts reales.
-- Capacidades de vision: lectura de imagenes, conteo, identificacion y angulos.
-- Ejecucion de tareas multi-paso orientadas a agentes, dentro del harness del ecosistema Triton OS.
-- Capacidad multilingue declarada en las pruebas del autor (12 idiomas), aunque el metadato oficial de idioma es solo ingles.
-- Comportamiento sin filtros de rechazo ("abliterated"), adecuado para aplicaciones que requieran respuestas sin censura integrada.
-- Decodificacion especulativa soportada en el motor de inferencia (draft decoding), con rendimiento declarado de unos 97 tokens por segundo en dos GPU de 16 GB.
+- Generacion de texto conversacional de alto rendimiento (chat multi-turno).
+- Razonamiento y resolucion de tareas de codigo como agente, segun pruebas propias del autor.
+- Tool calling y uso de funciones dentro de un bucle de agente multi-paso.
+- Vision: lectura y descripcion de imagenes, con tareas de conteo, identificacion de objetos y deteccion de angulos.
+- Soporte multilingue: el autor reporta pruebas de comprension y respuesta en 12 idiomas, aunque el campo de idioma oficial del Hub solo incluye ingles.
+- Ofertas de planificacion de tareas complejas dentro del arnes de la aplicacion Triton OS.
+- Comportamiento sin rechazos integrados ("abliterated") para usos creativos o sin restricciones.
 
 ## Casos de uso
 
-- Diseno asistido por ordenador (CAD): el modelo planifica operaciones que el harness de Triton OS traduce en piezas y ensamblajes 3D imprimibles, con comprobacion de encajes y lista de piezas; la capacidad CAD reside en la aplicacion, no en el modelo aislado.
-- Edicion y generacion de imagenes: al ser un modelo image-text-to-text, puede describir, analizar y asistir en tareas de edicion de imagenes, coloracion de manga o conversion de imagenes a modelos 3D dentro del ecosistema.
-- Automatizacion de agentes de codigo: con 131k tokens de contexto y soporte de tool calling, puede resolver tareas de programacion de multiples pasos e integrarse en pipelines de desarrollo.
-- Gestion y reparacion de ficheros: lectura, escritura y correccion de archivos en flujos de trabajo automatizados con verificacion de resultados.
-- Flujos de trabajo visuales (node graphs): generacion y modificacion de grafos de nodos mediante conversacion.
-- Asistencia tecnica sin restricciones: para entornos de investigacion o desarrollo interno donde se requiera un modelo sin rechazos integrados y con controles de seguridad propios.
-- Prototipado en hardware de consumo: con cuantizacion de 3 bits, sirve para probar localmente un MoE de 35B en dos GPU de 16 GB.
+- Agentes de programacion en local: con tool calling y ventana de contexto de 131.000 tokens, puede encadenar tareas de edicion y ejecucion de codigo en entornos CI/CD o asistentes tipo IDE.
+- Diseno CAD asistido (en el arnes de Triton OS): el autor muestra piezas y ensamblajes (brazo robotico de 6 ejes, caja de cambios de 5 velocidades) generados con sus herramientas y validados por su comprobador de partes.
+- Vision por computador aplicada a tareas basicas: lectura de imagenes, conteo de objetos y comprobaciones de geometria o rotacion en flujos de trabajo, ya que el pipeline es image-text-to-text.
+- Procesamiento de archivos y tareas de reparacion de codigo: lectura, escritura y reparacion de ficheros con planes multi-paso, gracias a la combinacion de agente y contexto largo.
+- Chat conversacional en entornos con restricciones de VRAM: su perfil 3-bit y MoE de ~3B activos permiten despliegue en dos GPU de 16 GB o en una workstation.
+- Prototipado de flujos creativos y sin restricciones de filtrado: contenido que otros modelos rechazan, con la advertencia correspondiente de seguridad.
+- Investigacion de tecnicas de cuantizacion y decodificacion especulativa: util como referencia para comparar IQ3_S e imatrix en un MoE con vision.
 
 ## Benchmarks y rendimiento
 
-Todos los datos proceden de pruebas internas de Stellium y no han sido verificados por terceros.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica unicamente pruebas propias sin verificacion externa:
 
-| Tarea | Triton V1.1 |
+| Prueba | Triton V1.1 |
 |---|---|
-| Codigo como agente (9 tareas ejecutadas dos veces) | 18 de 18 |
+| Programacion como agente (9 tareas, ejecutadas dos veces) | 18 de 18 |
 | Tareas de codigo dificiles con contexto de 131k | 15 de 15 |
-| Prompts reales de chat repetidos (respuesta limpia o llamada a herramienta valida) | 30 de 30 |
+| Reproduccion de prompts reales de chat (respuesta limpia o tool call valido) | 30 de 30 |
 | Comprension y respuesta en 12 idiomas | 24 de 24 |
 | Lectura de imagenes (conteo, identidad, angulo, sin afirmaciones falsas) | 4 de 4 |
-| Velocidad, un chat con decodificacion especulativa (dos GPU de 16 GB) | aproximadamente 97 tokens por segundo |
+| Velocidad en un chat con decodificacion con borrador (dos GPU de 16 GB) | ~97 tokens/s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor no ha comparado el modelo con otras alternativas bajo las mismas pruebas.
+Los propios autores advierten de que estas cifras provienen de pruebas pequenas internas y no han sido verificadas por terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio GGUF de 3 bits ocupa 32.0 GB, pensado para distribuirse en dos GPU de 16 GB (32 GB totales de VRAM).
-- GPU recomendadas: dos tarjetas de 16 GB (perfil declarado por el autor); no se especifican modelos concretos como A100 o H100.
-- GPU de consumo: si cabe en dos GPU de 16 GB (por ejemplo, RTX 4060 Ti 16 GB o RTX 4080/5070 Ti en configuracion dual); no se indica compatibilidad con una unica GPU de consumo.
-- Opciones de despliegue: llama.cpp con soporte Qwen4 (`qwen4exp`); el motor propio STEL-LIUM/triton-engine publicado en el Hub es de septiembre de 2026, anterior al soporte de Qwen4, y no se ha probado con este modelo. vLLM, TGI u Ollama no se mencionan.
-- Latencia y throughput: aproximadamente 97 tokens por segundo en un chat con decodificacion especulativa sobre dos GPU de 16 GB (dato del autor, no verificado).
+- VRAM estimada: el repo ocupa 32,0 GB; el autor indica que la version IQ3_S de 3 bits cabe en dos tarjetas graficas de 16 GB (32 GB totales).
+- GPU recomendadas: dos GPU de 16 GB clase RTX 4080/4060 Ti; tambien puede ejecutarse en una sola GPU de 24-32 GB o en hardware con mas VRAM.
+- GPU de consumo: cabe en dos GPU consumer de 16 GB; el propio autor lo disena para ese escenario.
+- Opciones de despliegue: llama.cpp (compilacion upstream con soporte `qwen4exp`); el motor propio STEL-LIUM/triton-engine todavia no es compatible con este modelo segun la model card. No se documenta compatibilidad con vLLM, Ollama o TGI.
+- Latencia y throughput: ~97 tokens/s con decodificacion con borrador en dos GPU de 16 GB, medido por el autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos verificados con modelos de la misma categoria en la informacion proporcionada. Los unicos puntos de referencia documentados son el modelo base y la version sin censura de la que derivan los pesos.
+No se dispone de modelos comparables con datos verificables en la informacion proporcionada. Como referencia, el propio autor situa el modelo frente a su version anterior, Triton v1, indicando que estas cifras igualan su velocidad con los ajustes probados en dos GPU de 16 GB.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Triton V1.1 | ~56.000 millones totales, ~3.000 millones activos (MoE) | 131k | Apache 2.0 | GGUF (3 bits, IQ3_S) | Cuantizacion de 3 bits con imatrix, vision, abliterated, pruebas internas |
-| Qwen/Qwen4-35B-A3B | 35B (denominacion del autor), MoE con ~3B activos | no disponible | no disponible | safetensors (modelo base) | Modelo original de Qwen |
-| Qwen4-35B-A3B-Uncensored (AtomicChat) | 35B, MoE con ~3B activos | no disponible | no disponible | GGUF (IQ3_S) | Version sin censura de la que derivan los pesos de Triton V1.1 |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Triton V1.1 (GGUF) | 35B (~3B activos) | 131k | Apache 2.0 | Cuantizacion IQ3_S de Qwen4-35B-A3B abliterated |
+| Triton v1 | no disponible | no disponible | no disponible | Version anterior del mismo autor |
+| Qwen/Qwen4-35B-A3B | 35B (~3B activos) | no disponible | no disponible | Modelo base original |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B (~3B activos) | no disponible | no disponible | Origen de los ficheros IQ3_S |
 
 ## Limitaciones y advertencias
 
-- El modelo esta "abliterated": apenas tiene rechazos integrados. El autor advierte explicitamente de que se lea la seccion de seguridad antes de exponerlo a terceros. En produccion es imprescindible anadir una capa propia de moderacion.
-- Todos los resultados de las pruebas publicadas son internos (de Stellium) y no han sido verificados por terceros ni comparados con otros modelos bajo las mismas condiciones.
-- Las capacidades CAD, simulacion y uso de herramientas de la aplicacion dependen del harness y del motor de Triton OS, no del modelo por si solo. Cargando los ficheros GGUF en otro programa se obtiene chat, vision y codigo, pero no el constructor CAD ni las herramientas de la aplicacion.
-- El motor propio publicado en STEL-LIUM/triton-engine es anterior al soporte de Qwen4 y no se ha probado con este modelo; hasta que se publique una version nueva, hay que usar llama.cpp con soporte `qwen4exp`.
-- El modelo base de Qwen4 puede tener sesgos propios; no se documentan analisis de sesgo en la informacion disponible.
-- El metadato de idioma oficial es solo ingles; la capacidad multilingue declarada (12 idiomas) no esta respaldada por datos externos.
-- Riesgo de alucinacion no cuantificado; los ejemplos CAD de la model card estan generados por Claude con las herramientas de la aplicacion (en vista previa) y no por el modelo, y no estan verificados fisicamente ni simulados.
-- El builder CAD esta en vista previa y la aplicacion completa Triton Full App aun no esta a la venta.
-- Aunque la licencia declarada es Apache 2.0, la model card remite a `NOTICE.md` para el procedimiento de redistribucion de los pesos y no detalla los terminos de la version Uncensored de AtomicChat.
-- Existe una discrepancia de parametros: los metadatos del Hub indican 56.376.690.560 parametros totales, mientras que el autor describe el modelo como de 35B.
+- Modelo abliterated: casi sin rechazos integrados; puede producir contenido inapropiado. El autor recomienda leer la seccion de seguridad de la model card antes de exponerlo a terceros.
+- Los benchmarks son autoinformados y no verificados externamente; las comparaciones con otros modelos no se han realizado.
+- El idioma oficial del Hub es ingles; el soporte multilingue se basa en pruebas del autor y no esta documentado oficialmente.
+- El contexto de 131.000 tokens se menciona en pruebas, no como una especificacion oficial del modelo base.
+- Las capacidades CAD y de herramientas solo funcionan dentro del arnes de Triton OS; fuera de la aplicacion solo hay chat, vision y codigo.
+- Las "validaciones" CAD del autor son comprobaciones de partes, no simulaciones fisicas; no hay ingenieria de cargas ni pruebas reales.
+- La cuantizacion a 3 bits introduce perdida de calidad respecto a los pesos originales; no se documenta la degradacion medida.
+- No hay soporte confirmado del motor Triton-engine ni de otros servidores (vLLM, TGI, Ollama).
+- La licencia Apache 2.0 se hereda de los pesos base, pero las condiciones de uso derivadas del proceso de "uncensoring" no se detallan.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: STEL-LIUM/Triton-V1.1-GGUF](https://huggingface.co/STEL-LIUM/Triton-V1.1-GGUF)
-- [Motor de inferencia: STEL-LIUM/triton-engine](https://huggingface.co/STEL-LIUM/triton-engine)
-- [Aplicacion Triton: stellium.club/triton](https://stellium.club/triton/)
-- [Repositorio GitHub: STEL-LIUM/Triton-General-](https://github.com/STEL-LIUM/Triton-General-/blob/Triton-chat-release/media/arm_cutaway.mp4)
-- [Modelo base: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) (referencia del metadato base_model)
-- [Cuantizacion origen: AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) (referencia del metadato base_model)
+- Modelo en Hugging Face: https://huggingface.co/STEL-LIUM/Triton-V1.1-GGUF
+- Motor Triton: https://huggingface.co/STEL-LIUM/triton-engine
+- Sitio del autor: https://stellium.club/triton/
+- Repositorio del autor (materiales y videos): https://github.com/STEL-LIUM/Triton-General-
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizacion de origen: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF

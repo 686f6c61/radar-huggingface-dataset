@@ -24,6 +24,8 @@
     "long-context",
     "unsloth",
     "text-generation",
+    "base_model:asoba/nehanda-v4.3-27B",
+    "base_model:quantized:asoba/nehanda-v4.3-27B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

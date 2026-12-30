@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/gemma-4-12B-it-QC",
   "created_at": "2026-12-20T15:48:25.000Z",
-  "updated_at": "2026-12-29T02:00:22.000Z",
+  "updated_at": "2026-12-30T05:06:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

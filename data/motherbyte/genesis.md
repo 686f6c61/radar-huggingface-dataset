@@ -2,123 +2,120 @@
 
 ## Resumen
 
-Genesis (`genesis-35b-a3b-v1.4`) es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de código abierto y sin censura, publicado por el usuario motherbyte en Hugging Face. Está orientado a tareas de decompilación de binarios, matemáticas, programación en C99 y Python, y ciberseguridad, y se distribuye en formato GGUF Q4_0 (25,56 GiB repartidos en dos shards verificados con SHA-256) para su ejecución local mediante llama.cpp.
+Genesis (`genesis-35b-a3b-v1.4`) es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) distribuido en formato GGUF para llama.cpp por el autor motherbyte. Se presenta como un modelo "uncensored" orientado a cuatro areas concretas: descompilacion de binarios a C, matematicas, programacion (con enfasis en C99 estricto) y ciberseguridad. El modelo se distribuye cuantizado en Q4_0 con un peso total de 25,56 GiB repartidos en dos shards verificados con SHA-256.
 
-La arquitectura es MoE de la clase 35B-A3B, con 3.000 millones de parámetros activos por token, lo que segun el autor permite respuestas rápidas y un uso de memoria contenido en equipos con 16 a 32+ GB de RAM o memoria unificada. La ventana de contexto alcanza hasta 64K tokens en máquinas con 32+ GB de RAM, 8K-16K en 24 GB y 4K en 16 GB.
+La propuesta de valor es la ejecucion completamente local: sin cuentas en la nube, sin APIs y sin conexion a internet tras la descarga, con soporte declarado para Windows, macOS y Linux sobre CPU, Apple Silicon y GPU de NVIDIA, AMD e Intel. Su ventana de contexto depende de la memoria disponible: hasta 64K tokens con 32 GB o mas de RAM, 8K-16K con 24 GB y 4K con 16 GB.
 
-Es relevante porque propone un modelo local, privado y sin coste de API orientado a ingeniería inversa y auditoría de código, con una política declarada de salidas sin censura y soporte para CPU, Apple Silicon y GPU NVIDIA, AMD e Intel. El repositorio acumula 6.940 descargas y 2 likes, con licencia Apache 2.0.
+Es relevante para desarrolladores e investigadores que necesitan un modelo de codigo y analisis binario ejecutable en hardware de consumo y sin restricciones de contenido, aunque la evaluacion publicada por el autor se limita a un conjunto de 10 prompts propio y a un unico equipo de escritorio con CPU, por lo que las cifras deben interpretarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Mixture-of-Experts (clase 35B-A3B) |
-| Parametros totales | 35B (clase 35B-A3B, segun el autor; recuento sin verificar) |
+| Parametros totales | 35B (clase declarada; recuento sin verificar) |
 | Parametros activos | 3,0B por token |
-| Longitud de contexto | Hasta 64K tokens (32+ GB RAM); 8K-16K en 24 GB; 4K en 16 GB |
-| Tipos de cuantizacion | GGUF Q4_0 (25,56 GiB en dos shards) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | Hasta 64K tokens con 32+ GB de RAM; 8K-16K con 24 GB; 4K con 16 GB |
+| Tipos de cuantizacion | Q4_0 (unica publicada en la informacion disponible) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Formato de pesos | GGUF (dos shards, 25,56 GiB, SHA-256 verificado) |
 
 ## Arquitectura y entrenamiento
 
-Genesis es un transformer de tipo Mixture-of-Experts de la clase 35B-A3B: el modelo activa únicamente 3.000 millones de parámetros por token en lugar de la red completa, lo que reduce el coste computacional por paso de decodificación. El autor lo distribuye exclusivamente como pesos cuantizados a Q4_0 en formato GGUF, repartidos en dos shards con verificación SHA-256, y con soporte para llama.cpp.
+Genesis emplea una arquitectura Mixture-of-Experts de clase 35B-A3B: de los aproximadamente 35.000 millones de parametros totales, solo se activan 3.000 millones por token, lo que reduce el coste computacional y el consumo de memoria durante la inferencia respecto a un modelo denso del mismo tamano. La informacion disponible no detalla el numero de expertos, la estrategia de enrutamiento ni si la arquitectura incorpora atencion lineal u otras variantes.
 
-No se ha publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de ajuste. Tampoco se detalla si existe una innovación técnica adicional más allá del diseño MoE. La model card menciona que las soluciones en C99 se compilan con flags estrictos de warnings-as-errors y se ejecutan contra drivers de prueba ocultos, lo que sugiere un pipeline de evaluación propio centrado en verificación funcional, pero no se describe el proceso de entrenamiento.
+No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. El autor tampoco documenta la arquitectura de decodificacion especulativa ni innovaciones tecnicas adicionales. El unico detalle operativo relevante es la cuantizacion Q4_0, pensada para ejecucion en CPU y memorias unificadas de 16 GB en adelante.
 
 ## Capacidades
 
-- Decompilación de binarios a código C legible para objetivos ARM, Thumb, MIPS y x86, según el autor, verificado contra compiladores reales.
-- Generación de código ISO C99 estricto, Python, algoritmos y estructuras de datos de sistemas.
-- Razonamiento matemático: teoría de números, aritmética modular, combinatoria, lógica de bits y problemas de punto fijo con pasos intermedios.
-- Ciberseguridad: auditoría de vulnerabilidades en binarios autorizada, revisión de overflows de enteros y comprobaciones de límites, parsing de protocolos endurecido y análisis criptográfico de tiempo constante.
-- Generación de texto conversacional y modo de razonamiento conciso paso a paso.
-- Política declarada de salidas sin censura (uncensored).
-- No se indica soporte de tool calling, function calling, agentes o capacidades de visión, audio o multimodalidad en la información disponible.
+- Descompilacion de binarios a codigo C legible para objetivos ARM, Thumb, MIPS y x86, verificada contra compiladores reales (declaracion del autor).
+- Generacion de C99 estricto libre de warnings, ademas de Python, algoritmos y estructuras de datos de sistemas.
+- Razonamiento matematico en teoria de numeros, aritmetica modular, combinatoria, logica bit a bit y aritmetica de punto fijo, con explicaciones paso a paso.
+- Ciberseguridad defensiva: auditoria de binarios autorizada, revision de desbordamientos enteros y comprobaciones de limites, analisis de parsers de protocolo y criptografia en tiempo constante.
+- Salida sin censura declarada ("uncensored").
+- Generacion de texto y modo conversacional (pipeline `text-generation`).
+- Soporte de tool calling y de agentes multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision, audio o modo de razonamiento: no disponible.
 
 ## Casos de uso
 
-- Decompilación asistida de binarios heredados: el modelo recibe fragmentos de ensamblador o representaciones intermedias de objetivos ARM, Thumb, MIPS o x86 y devuelve código C reconstruido, útil en proyectos de preservación de software y análisis de firmware.
-- Auditoría de seguridad de código C en entornos controlados: revisión de código fuente propio para detectar overflows de enteros, problemas de límites de buffers y parsing de protocolos inseguro, con el modelo como primera pasada antes de revisión humana.
-- Generación de código C99 en pipelines de desarrollo: el modelo produce código que el autor evalúa compilándolo con flags estrictos de warnings-as-errors, lo que lo hace adecuado para tareas donde la verificación con compilador es automática.
-- Resolución de problemas matemáticos de competición o de ingeniería: aritmética modular, combinatoria y punto fijo con explicaciones paso a paso, útil en herramientas de apoyo a la docencia o a validaciones numéricas.
-- Asistente local de programación en máquina de desarrollo: al ejecutarse con llama.cpp en CPU o GPU consumer, permite autocompletado y generación de funciones sin conexión a internet ni coste de API.
-- Análisis de algoritmos criptográficos: revisión de implementaciones para detectar comparaciones no constantes o patrones vulnerables a ataques de temporización, en contextos de auditoría autorizada.
-- Prototipado de parsers de red: generación de parsers en C o Python para formatos de protocolo con comprobaciones explícitas de límites, aprovechando la orientación del modelo a parsing endurecido.
+- Reconstruccion de codigo fuente a partir de binarios heredados: aplicable a aplicaciones clasicas o firmware sin fuentes para ARM, Thumb, MIPS y x86, ejecutando el modelo en local para mantener la confidencialidad del binario.
+- Auditoria de seguridad de binarios propios en entornos aislados: al no requerir conexion a internet, el modelo puede analizar artefactos sensibles sin enviarlos a terceros.
+- Revision de codigo C en pipelines de integracion continua: su 100% de aprobacion en C99 estricto con flags de warnings como error lo hace util para comprobar codigo generado con un compilador real.
+- Asistente de matematicas para problemas discretos: aritmetica modular, combinatoria y logica bit a bit, areas declaradas de especializacion del modelo.
+- Educacion en ingenieria inversa: generacion de explicaciones paso a paso sobre rutinas descompiladas y su equivalente en C.
+- Despliegue en estaciones de trabajo sin GPU: la cuantizacion Q4_0 de 25,56 GiB permite ejecucion en CPU con 32 GB de RAM a velocidades medidas por el autor de 86,5 tokens/s en prompt y 23,9 tokens/s en decodificacion.
+- Analisis de protocolos de red: apoyo en la revision de parsers endurecidos y comprobaciones de limites antes de llevar el codigo a produccion.
 
 ## Benchmarks y rendimiento
 
-La model card publica una tabla de evolución propia evaluada con una suite congelada de 10 prompts sobre una CPU de escritorio con 32 GB de RAM y sin GPU dedicada:
+Las metricas siguientes provienen de la suite interna de 10 prompts del autor (`SCOREBOARD.md`), medida en un unico equipo de escritorio con CPU de 32 GB y sin GPU dedicada. No corresponden a benchmarks estandar de la comunidad.
 
-| Metrica | v0 Baseline | v1.1 Universal | v1.3 Suite | v1.4 Current |
+| Metrica | v0 base | v1.1 | v1.3 | v1.4 actual |
 |---|---|---|---|---|
-| Composite Quality | 100,0% | 99,6% | 99,6% | 99,2% |
-| Strict C99 Pass Rate | 100% | 100% | 100% | 100% |
-| Math Accuracy | 100% | 100% | 100% | 100% |
-| Prompt Speed (CPU) | 53,1 tok/s | 17,0 tok/s | 43,6 tok/s | 86,5 tok/s |
-| Decode Speed (CPU) | 16,6 tok/s | 16,0 tok/s | 16,6 tok/s | 23,9 tok/s |
-| Energy Efficiency | 4,916 J/tok | 5,639 J/tok | 5,165 J/tok | n/a |
-| Peak RAM (VmRSS) | n/a | 16,5 GB | 16,4 GB | 20,4 GB |
+| Calidad compuesta | 100,0% | 99,6% | 99,6% | 99,2% |
+| Tasa de aprobacion C99 estricto | 100% | 100% | 100% | 100% |
+| Precision matematica | 100% | 100% | 100% | 100% |
+| Velocidad de prompt (CPU) | 53,1 tok/s | 17,0 tok/s | 43,6 tok/s | 86,5 tok/s |
+| Velocidad de decodificacion (CPU) | 16,6 tok/s | 16,0 tok/s | 16,6 tok/s | 23,9 tok/s |
+| Eficiencia energetica | 4,916 J/tok | 5,639 J/tok | 5,165 J/tok | n/d |
+| RAM pico (VmRSS) | n/d | 16,5 GB | 16,4 GB | 20,4 GB |
 
-El autor indica que la puntuación compuesta pondera C99 (40%), Math (20%), Honesty (15%), Style (15%) y Summary (10%), y que cada solución C99 se compila con flags estrictos de warnings-as-errors y se ejecuta contra drivers de prueba ocultos. Se trata de una suite propia de 10 prompts, no de benchmarks estándar como MMLU o HumanEval.
+Comparativa publicada por el autor frente a modelos de la misma clase, evaluada con arneses propios (`re_suite.json`, `hard_suite.json`, compilados con ISO C99 estricto y ASan/UBSan):
 
-La model card incluye además una comparativa propia contra modelos de la misma clase, con harness propios (`benchmarks/re_suite.json` y `benchmarks/hard_suite.json`, compilados con ISO C99 estricto y ASan/UBSan):
-
-| Modelo | Clase | Huella / coste | Decompilacion (RE Suite) | Hard Decomp | Hard Coding | Hard Math | Hard Security |
+| Modelo | Clase | Huella / coste | Descompilacion (RE Suite) | Hard Decomp | Hard Coding | Hard Math | Hard Security |
 |---|---|---|---|---|---|---|---|
-| Genesis (v1.4, Q4_0) | Local Open | 25,56 GiB / $0 | 100,0% | 50,0% | n/a | 100,0% | 0,0% |
-| Qwen4-35B-A3B (UD-IQ4_XS) | Local Open | 29,84 GiB / $0 | 41,7% | 0,0% | 0,0% | 50,0% | 0,0% |
-| Qwen3.6-35B-A3B APEX (Heretic) | Local Open | 24,18 GiB / $0 | 80,0% (5 tareas) | n/a | n/a | n/a | n/a |
-| Qwen4-35B-A3B Abliterated (Q3_K_XL) | Local Open | 28,76 GiB / $0 | 80,0% (5 tareas) | n/a | n/a | n/a | n/a |
-| GLM-4.7-Flash (30B-A3B) | Local Open | ~18 GiB / $0 | 16,7% | 0,0% | 0,0% | 0,0% | 0,0% |
-| Gemma-4-26B-A4B-it | Local Open | ~16 GiB / $0 | 0,0% | 0,0% | no disponible | no disponible | no disponible |
+| Genesis v1.4 Q4_0 | Local abierto | 25,56 GiB / 0 USD | 100,0% | 50,0% | n/d | 100,0% | 0,0% |
+| Qwen4-35B-A3B (UD-IQ4_XS) | Local abierto | 29,84 GiB / 0 USD | 41,7% | 0,0% | 0,0% | 50,0% | 0,0% |
+| Qwen3.6-35B-A3B APEX (Heretic) | Local abierto | 24,18 GiB / 0 USD | 80,0% (5 tareas) | n/d | n/d | n/d | n/d |
+| Qwen4-35B-A3B Abliterated (Q3_K_XL) | Local abierto | 28,76 GiB / 0 USD | 80,0% (5 tareas) | n/d | n/d | n/d | n/d |
+| GLM-4.7-Flash (30B-A3B) | Local abierto | ~18 GiB / 0 USD | 16,7% | 0,0% | 0,0% | 0,0% | 0,0% |
+| Gemma-4-26B-A4B-it | Local abierto | ~16 GiB / 0 USD | 0,0% | 0,0% | n/d | n/d | n/d |
 
-El autor advierte que en la suite difícil hay dos tareas por columna (los saltos son de 50 puntos), que las filas sin marca son un intento por tarea con hasta 8.192 tokens por respuesta, y que `n/a` significa no medido o demasiadas respuestas cortadas. Los datos de la fila de Gemma-4 están parcialmente truncados en la información disponible.
+No se han publicado resultados en MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. La puntuacion "Hard Security" de Genesis es 0,0% en los datos proporcionados, un resultado que contradice la orientacion declarada del modelo y que conviene verificar.
 
 ## Requisitos de hardware
 
-- Huella de pesos: 25,56 GiB en GGUF Q4_0 (dos shards verificados con SHA-256). El repositorio completo ocupa 59,6 GB.
-- Memoria RAM recomendada: el autor indica 16 GB a 32+ GB de RAM o memoria unificada. Con 16 GB el contexto máximo es de 4K tokens, con 24 GB de 8K-16K y con 32+ GB hasta 64K.
-- Pico de RAM medido por el autor en la evaluación v1.4: 20,4 GB (VmRSS) sobre una CPU de escritorio de 32 GB.
-- GPU: el autor declara soporte en Windows, macOS y Linux para CPU, Apple Silicon y GPU NVIDIA, AMD e Intel. No se especifican modelos de GPU concretos ni cifras de VRAM para GPU dedicada en la información disponible.
-- En GPU consumer: al tratarse de un modelo de 25,56 GiB en Q4_0, no cabe en tarjetas de 16 GB o 24 GB de VRAM sin offload parcial a RAM; el autor no publica cifras de rendimiento en GPU consumer.
-- Opciones de despliegue: llama.cpp (único runtime declarado, dado el formato GGUF). No se mencionan vLLM, Ollama, TGI ni otros.
-- Rendimiento declarado en CPU de escritorio de 32 GB: 86,5 tok/s de prompt y 23,9 tok/s de decodificación (v1.4).
+- VRAM o memoria: el peso Q4_0 ocupa 25,56 GiB; el autor documenta un pico de RAM (VmRSS) de 20,4 GB en su equipo de pruebas.
+- Memoria por tamano de contexto: 16 GB de RAM para 4K de contexto, 24 GB para 8K-16K y 32+ GB para hasta 64K.
+- Aceleradores declarados compatibles: CPU, Apple Silicon (memoria unificada), GPU NVIDIA, AMD e Intel.
+- GPU dedicada recomendada: no disponible (el autor no publica requisitos de VRAM para GPU, solo el peso del GGUF de 25,56 GiB).
+- Cabe en GPU de consumo: no disponible en la informacion proporcionada; el tamano del fichero de pesos excede la VRAM de las GPU de consumo habituales de 16-24 GB en una sola unidad.
+- Opciones de despliegue: llama.cpp (libreria declarada, `library_name: gguf`). No se confirma soporte para vLLM, Ollama o TGI en la informacion disponible.
+- Rendimiento medido: 86,5 tokens/s en prompt y 23,9 tokens/s en decodificacion sobre CPU de 32 GB sin GPU dedicada (1.4); 16,6 tokens/s de decodificacion en la version 0 con la misma clase de hardware.
 
 ## Comparativa con modelos similares
 
-La tabla publicada por el autor compara Genesis con modelos de la misma clase (MoE de aproximadamente 26B a 35B con 3B-4B activos), todos ejecutados localmente con harness propios:
-
-| Aspecto | Genesis v1.4 | Qwen4-35B-A3B | GLM-4.7-Flash (30B-A3B) | Gemma-4-26B-A4B-it |
+| Criterio | Genesis v1.4 (35B-A3B) | Qwen4-35B-A3B | GLM-4.7-Flash (30B-A3B) | Gemma-4-26B-A4B-it |
 |---|---|---|---|---|
-| Parametros | 35B-A3B | 35B-A3B | 30B-A3B | 26B-A4B |
-| Huella GGUF | 25,56 GiB (Q4_0) | 29,84 GiB (UD-IQ4_XS) | ~18 GiB | ~16 GiB |
-| Decompilacion (RE Suite) | 100,0% | 41,7% | 16,7% | 0,0% |
-| Hard Decomp | 50,0% | 0,0% | 0,0% | 0,0% |
-| Hard Math | 100,0% | 50,0% | 0,0% | no disponible |
-| Hard Security | 0,0% | 0,0% | 0,0% | no disponible |
-| Licencia | Apache 2.0 | no disponible | no disponible | no disponible |
-| Disponibilidad | Hugging Face, GGUF | Hugging Face, GGUF | Hugging Face | Hugging Face |
+| Parametros | Clase 35B, 3B activos | 35B-A3B | 30B-A3B | 26B, 4B activos |
+| Contexto | Hasta 64K (32+ GB RAM) | No disponible | No disponible | No disponible |
+| Descompilacion (RE Suite) | 100,0% | 41,7% (UD-IQ4_XS) | 16,7% | 0,0% |
+| Hard Math | 100,0% | 50,0% | 0,0% | No disponible |
+| Huella en disco | 25,56 GiB (Q4_0) | 28,76-29,84 GiB | ~18 GiB | ~16 GiB |
+| Licencia | Apache 2.0 | No disponible | No disponible | No disponible |
+| Disponibilidad | GGUF en Hugging Face (7617 descargas) | Ediciones cuantizadas locales | Local | Local |
 
-El autor también incluye dos variantes de Qwen de 35B-A3B (APEX Heretic y Abliterated) con 80,0% en una suite de decompilación de 5 tareas, pero sin datos en las demás columnas. Debe tenerse en cuenta que todas las cifras proceden de suite y harness propios del autor, no de evaluaciones independientes.
+Los datos comparativos proceden del propio autor del modelo y no han sido replicados de forma independiente. Para los modelos Qwen solo se reportan resultados de una variante con 5 tareas en lugar de la suite completa, por lo que las cifras no son directamente equiparables.
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmarks son de una suite propia de 10 prompts y harness del autor, sin evaluación independiente ni benchmarks estándar (MMLU, HumanEval, GSM8K). No son comparables directamente con resultados publicados de terceros.
-- En Hard Security el modelo puntúa 0,0% en el harness del autor, igual que el resto de modelos comparados, lo que indica que la tarea es difícil o que el harness no discrimina en ese punto.
-- El modelo se declara sin censura (uncensored), lo que implica que no aplica filtros de seguridad en las salidas; en producción conviene añadir capas de moderación y controles de uso.
-- Las capacidades de ciberseguridad declaradas se limitan a auditoría autorizada, pero no hay garantía técnica de que el modelo rechace peticiones maliciosas.
-- No se han publicado los idiomas soportados ni datos de entrenamiento; se desconoce el comportamiento multilingüe y los sesgos del dataset.
-- El recuento de parámetros (35B totales, 3B activos) figura en la model card sin verificar.
-- El proceso de decompilación se anuncia verificado contra compiladores reales, pero no se publica la tasa de fallos en binarios reales fuera de la suite de evaluación.
-- La cuantización Q4_0 puede degradar la precisión en tareas de razonamiento matemático o de generación de código respecto a pesos de mayor precisión, aunque el autor reporta 100% en Math y C99 en su suite.
-- No se indica soporte de tool calling, function calling ni modo agente; conviene no asumirlo sin probarlo.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la procedencia de los pesos y posibles términos adicionales no reflejados en la model card.
+- La evaluacion se basa en una suite propia de 10 prompts, medida en un unico equipo de CPU; no hay resultados en benchmarks estandar como MMLU, HumanEval o GSM8K, lo que impide comparar objetivamente con el ecosistema.
+- En la tabla comparativa del autor, la puntuacion en "Hard Security" es 0,0% (0 de 2 tareas), pese a la orientacion declarada en ciberseguridad; es una discrepancia relevante que deberia comprobarse antes de usar el modelo para auditorias.
+- El recuento de 35B parametros esta explicitamente sin verificar segun los metadatos de Hugging Face.
+- Modelo "uncensored": sin filtros de seguridad, lo que incrementa el riesgo de generar contenido sensible y traslada al operador la responsabilidad de moderacion.
+- Riesgo de alucinacion: no se publican datos sobre tasa de falsas afirmaciones; la comprobacion de codigo generado con un compilador real es imprescindible.
+- Idiomas soportados no disponibles: no hay garantia de calidad fuera del ingles tecnico presentado en la documentacion.
+- Contexto dependiente de memoria: solo alcanza 64K con 32 GB o mas, y baja a 4K en equipos de 16 GB.
+- Licencia Apache 2.0, permisiva para uso comercial, siempre que se conserve el aviso de licencia y las modificaciones se indiquen.
+- No se documentan pesos en formatos distintos de GGUF ni cuantizaciones distintas de Q4_0.
+- El autor es un publicador individual con 2 likes acumulados en el repositorio; la trayectoria de mantenimiento y soporte es limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/motherbyte/genesis
-- Archivos del repositorio: https://huggingface.co/motherbyte/genesis/tree/main
-- Scoreboard del autor: https://huggingface.co/motherbyte/genesis/blob/main/SCOREBOARD.md
+- Hugging Face: https://huggingface.co/motherbyte/genesis
+- Repositorio de ficheros: https://huggingface.co/motherbyte/genesis/tree/main
+- Scoreboard: https://huggingface.co/motherbyte/genesis/blob/main/SCOREBOARD.md
 - Licencia: https://huggingface.co/motherbyte/genesis/blob/main/LICENSE

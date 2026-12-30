@@ -2,99 +2,96 @@
 
 ## Resumen
 
-`Subhasish1982/predictive-maintenance-engine` es un clasificador binario de tablas basado en XGBoost, publicado por el usuario Subhasish1982, orientado a mantenimiento predictivo de motores. Predice, a partir de seis lecturas de sensores (RPM, presión y temperatura de aceite y refrigerante, presión de combustible), si el estado corresponde a operación normal (`0`) o requiere mantenimiento (`1`). El problema que aborda es el scoring de condicion de maquinaria con datos tabulares, un caso de uso industrial clasico donde los modelos de gradient boosting suelen ser competitivos frente a alternativas mas pesadas.
+`Subhasish1982/predictive-maintenance-engine` es un clasificador tabular binario basado en XGBoost que predice si un motor requiere mantenimiento (`1`) o se encuentra en operación normal (`0`). Lo publica el usuario Subhasish1982 en Hugging Face el 27 de diciembre de 2026, dentro de un proyecto personal de mantenimiento predictivo que incluye repositorio en GitHub, una demo interactiva en Hugging Face Spaces y una aplicación Streamlit con Dockerfile. No es un modelo de lenguaje: es un árbol potenciado sobre seis variables numéricas de telemetría del motor (RPM, presión de aceite lubricante, presión y temperatura de combustible, presión y temperatura de refrigerante).
 
-El modelo se selecciono mediante una busqueda de 81 combinaciones de hiperparametros con validacion cruzada de 3 folds y metrica objetivo ROC-AUC, obteniendo un ROC-AUC de 0,7027 en validacion. Sobre el conjunto de test retenido reporta Accuracy 0,6637, Precision 0,6894, Recall 0,8490, F1 0,7609 y ROC-AUC 0,7014. No es un modelo de lenguaje ni una red neuronal: es un artefacto XGBoost serializado, publicado bajo licencia MIT, con solo unos pocos KB de pesos e instrucciones de uso en Python.
+El problema que aborda es el típico de mantenimiento industrial: convertir lecturas de sensores en una señal de alerta temprana con una única etiqueta binaria. La relevancia es acotada, porque el rendimiento declarado es moderado: ROC-AUC de 0,7014 en el conjunto de prueba reservado, exactitud de 0,6637 y recall de 0,8490, lo que indica un modelo con sesgo hacia la clase positiva (alto recall, precisión baja de 0,6894). Se entrenó con 15.628 filas y ajuste de 81 combinaciones de hiperparámetros mediante validación cruzada de 3 pliegues.
 
-Su relevancia es limitada y de nicho: se publica como ejemplo reproducible de pipeline MLOps (entrenamiento, metricas, importancias, aplicacion Streamlit y demo en Spaces), no como un modelo de proposito general. Para produccion real conviene tratar sus cifras como referencia de un dataset concreto y no como rendimiento garantizado.
+El repo ocupa 0,0 GB, no tiene descargas ni likes en el momento de la consulta, la fecha de creación es del 27 de diciembre de 2026 y la actualización de la misma fecha. No se describe arquitectura de red neuronal ni un contexto de tokens: en este contexto, "contexto" se refiere a las seis entradas tabulares del modelo, no a ninguna ventana de longitud.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting de arboles de decision (XGBoost, clasificador binario) |
-| Parametros totales | no disponible (modelo de arboles; no se publica numero de nodos ni parametros) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada tabular de 6 columnas) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiquetas y documentacion en ingles) |
+| Arquitectura | XGBoost classifier (gradient boosted decision trees), clasificación binaria tabular |
+| Parametros totales | No disponible (modelo arbóreo: 100 estimadores, `max_depth=3`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica en sentido de tokens; entrada fija de 6 variables numéricas (engine_rpm, lub_oil_pressure, fuel_pressure, coolant_pressure, lub_oil_temp, coolant_temp) |
+| Tipos de cuantizacion | No disponible (el formato nativo de XGBoost no usa cuantización estándar de LLM; se distribuye en PKL con joblib y JSON nativo de XGBoost) |
+| Idiomas soportados | `en` (etiqueta de la model card; la salida es una etiqueta binaria 0/1, sin generación de texto) |
 | Licencia | MIT |
-| Formato de pesos | joblib (`best_model.pkl`) y JSON nativo de XGBoost (`best_model.json`) |
+| Formato de pesos | `best_model.pkl` (joblib, usado por la app Streamlit) y `best_model.json` (formato nativo XGBoost, cargable con `xgboost.XGBClassifier().load_model`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un `XGBClassifier` de XGBoost, es decir, un ensamblado de arboles de decision con refuerzo de gradiente. La configuracion seleccionada es `max_depth=3`, `n_estimators=100`, `learning_rate=0.05`, `subsample=0.8` y `colsample_bytree=1.0`. El modelo tiene seis variables de entrada: `engine_rpm`, `lub_oil_pressure`, `fuel_pressure`, `coolant_pressure`, `lub_oil_temp` y `coolant_temp`. Las importancias publicadas asignan el mayor peso a `engine_rpm` (0,4702), seguido de `fuel_pressure` (0,1710), `lub_oil_temp` (0,1213), `lub_oil_pressure` (0,0985), `coolant_pressure` (0,0716) y `coolant_temp` (0,0674).
+El modelo es un clasificador XGBoost entrenado para clasificación binaria tabular con la métrica de selección `roc_auc` en validación cruzada de 3 pliegues. Los hiperparámetros seleccionados son `colsample_bytree=1.0`, `learning_rate=0.05`, `max_depth=3`, `n_estimators=100` y `subsample=0.8`, resultado de un ajuste sobre 81 combinaciones. El conjunto de entrenamiento contiene 15.628 filas y el entrenamiento se registró a las 2026-12-27 05:29:41 UTC.
 
-El entrenamiento se realizo sobre 15.628 filas con seleccion por ROC-AUC en validacion cruzada de 3 folds, explorando 81 combinaciones de hiperparametros. La model card no especifica el origen del dataset, la composicion de la clase positiva, ni si hubo ingenieria de caracteristicas o preprocesado adicional; tampoco se menciona RLHF/DPO ni refuerzo por otra via (no aplica a este tipo de modelo). No se documenta ninguna innovacion tecnica mas alla del tuning y el empaquetado de artefactos de evaluacion.
+No se documenta en la model card el origen de los datos, el número de tokens (no aplica a datos tabulares), ni si hubo muestreo, balanceo de clases, normalización, ingeniería de características o validación temporal. Tampoco se describe RLHF, DPO ni ningún mecanismo de ajuste por preferencias, algo que no corresponde a un modelo de este tipo. Las importancias de características indican que `engine_rpm` domina la predicción (0,4702), seguida de `fuel_pressure` (0,1710) y `lub_oil_temp` (0,1213); las tres restantes suman el 23,75 % restante.
 
 ## Capacidades
 
-- Clasificacion binaria tabular: devuelve `0` (operacion normal) o `1` (requiere mantenimiento), y expone probabilidad via `predict_proba`.
-- Inferencia rapida sobre un vector de seis caracteristicas numericas en unidades fisicas (rev/min, bar, grados C).
-- Seleccion de umbral ajustable en la aplicacion: la prediccion se obtiene comparando la probabilidad con un umbral (0,5 por defecto en el ejemplo).
-- Interpretabilidad basica mediante `feature_importance.json` y el informe de evaluacion, con matriz de confusion y reporte de clasificacion.
-- Soporte de tool calling y function calling: no disponible; no es un modelo de lenguaje.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica; la salida es numerica, la documentacion esta en ingles.
-- Capacidades especiales (modo thinking, vision, audio, texto generativo): no disponible.
+- Clasificación binaria tabular: devuelve `0` (operación normal) o `1` (mantenimiento requerido) a partir de seis variables numéricas de motor.
+- Estimación de probabilidad mediante `predict_proba`: expone la probabilidad de la clase `1`, lo que permite ajustar el umbral por encima del 0,5 usado como referencia.
+- Carga en dos formatos: joblib (`best_model.pkl`) y JSON nativo de XGBoost (`best_model.json`).
+- Integración en pipelines de MLOps: los artefactos de metadatos, métricas, matriz de confusión, informe de clasificación e importancias se distribuyen como ficheros JSON separados.
+- Servido como aplicación interactiva: la model card especifica una demo en Streamlit y un Dockerfile para despliegue.
+- No tiene capacidad de generación de texto, razonamiento simbólico, código, matemáticas, visión, audio, tool calling, agentes ni multi-step reasoning. No se mencionan modos de pensamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Mantenimiento preventivo en planta: el modelo puntua lecturas de sensores de motor y marca activos con probabilidad alta de requerir mantenimiento, permitiendo priorizar inspecciones antes de una averia.
-- Integracion en sistemas SCADA o historizadores: con seis columnas numericas y un modelo de arboles de pocos nodos, la inferencia se puede ejecutar en cada lectura o en lotes horarios sin latencia apreciable.
-- Priorizacion de ordenes de trabajo: dado su recall de 0,8490 en test, serviria para reducir falsos negativos y oso atender primero las alertas; los falsos positivos se gestionan con revision humana porque la precision es 0,6894.
-- Prueba de concepto de MLOps: el repositorio incluye `model_metadata.json`, `metrics.json` y `evaluation_report.json`, lo que facilita reproducir el flujo de entrenamiento, evaluacion y despliegue en pipelines de CI/CD.
-- Demo interactiva para equipos no tecnicos: la aplicacion Streamlit incluida y el Space asociado permiten simular escenarios variando RPM, presiones y temperaturas y ver la probabilidad de mantenimiento.
-- Deteccion de derivas sencilla: al ser un modelo ligero y de features fisicas, sirve como linea base contra la que comparar modelos mas complejos o futuras versiones reentrenadas.
-- Analisis de sensibilidad de variables: las importancias publicadas permiten argumentar que sensores monitorizar con mas frecuencia (`engine_rpm` concentra casi la mitad del peso).
+- Monitorización de flota industrial con sensores DCS/SCADA: el modelo toma las seis lecturas de cada motor y emite una probabilidad de fallo; con un umbral ajustado se puede priorizar qué activos revisar antes de seguir con las rutas de inspección programadas.
+- Integración en un pipeline de MLOps existente: al distribuirse en formato JSON nativo de XGBoost y con un `model_metadata.json` que documenta los hiperparámetros seleccionados, se puede versionar y cargar directamente en servicios de inferencia sin reelaborar la lógica de entrenamiento.
+- Demo interactiva para validación con partes interesadas: la aplicación Streamlit y el Dockerfile permiten enseñar el comportamiento del modelo con lecturas de ejemplo sin escribir código, útil para validar el concepto con equipos de mantenimiento.
+- Filtro de segundo nivel tras un sistema de alertas: por su recall de 0,8490, resulta adecuado como cribado que minimiza falsos negativos antes de un análisis más caro con datos de vibración o inspección física.
+- Estudio de sensibilidad de variables: las importancias publicadas (`feature_importance.json`, con `engine_rpm` al 47,02 %) sirven para orientar qué sensores priorizar en la instrumentación y en la recogida de datos de futuros proyectos.
+- Base de referencia (baseline) para proyectos de mantenimiento predictivo: al tratarse de un árbol potenciado sencillo y con licencia MIT, es un punto de partida razonable para comparar contra modelos más complejos antes de invertir en infraestructura.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el conjunto de test retenido:
+Resultados declarados por el autor en el conjunto de prueba reservado (held-out test):
 
 | Metrica | Valor |
 |---|---:|
-| Accuracy | 0,6637 |
-| Precision | 0,6894 |
-| Recall | 0,8490 |
-| F1-score | 0,7609 |
-| ROC-AUC | 0,7014 |
-| ROC-AUC (3-fold CV, mejor configuracion) | 0,7027 |
+| Accuracy | 0.6637 |
+| Precision | 0.6894 |
+| Recall | 0.8490 |
+| F1-score | 0.7609 |
+| ROC-AUC | 0.7014 |
 
-No se han publicado resultados comparativos frente a otros modelos del mismo dataset en la informacion disponible.
+| Validacion | Valor |
+|---|---:|
+| ROC-AUC (mejor, 3-fold CV) | 0.7027 |
+| Filas de entrenamiento | 15.628 |
+| Combinaciones de hiperparámetros probadas | 81 |
+
+No se han publicado comparativas frente a otros modelos en la información disponible. Tampoco hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K), que no son aplicables a un clasificador tabular.
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente nula; el modelo se ejecuta en CPU. No se ha publicado el tamano exacto de los archivos, pero el repositorio indemostrar 0,0 GB en la informacion de Hugging Face, propio de un artefacto XGBoost de pocos nodos.
-- GPU recomendadas: no necesaria. Cualquier CPU sirve; una GPU no aporta beneficio relevante para 100 arboles de profundidad 3.
-- Cabe en cualquier equipo consumer, incluso en microcontroladores o entornos embebidos si se compila el modelo (avenible usando XGBoost en un servicio).
-- Opciones de despliegue: `joblib` en Python (`joblib.load("best_model.pkl")`), `xgboost.XGBClassifier().load_model("best_model.json")`, contenedor Docker incluido en el repositorio y Streamlit Community Cloud. vLLM, llama.cpp, Ollama y TGI no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles; para inferencia por lotes de 100 arboles de profundidad 3 sobre 6 features se espera un orden de microsegundos a milisegundos por fila en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible. Es un modelo arbóreo de 100 árboles con profundidad máxima 3 sobre 6 características; el estado necesario es de kilobytes a unos pocos megabytes, por lo que se puede ejecutar en CPU sin GPU.
+- GPU recomendadas: ninguna; no se requiere GPU. Cualquier GPU (A100, H100, RTX 4090 u otras) es innecesaria.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo y también en CPU de portátil o Raspberry Pi; no se documentan requisitos concretos.
+- Opciones de despliegue: aplicación Streamlit con Dockerfile (según el repositorio), carga directa con `joblib.load("best_model.pkl")` o `xgboost.XGBClassifier().load_model("best_model.json")`, y exposición mediante Hugging Face Spaces. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparaciones frente a otros modelos en la informacion disponible. Como alternativas genericas de la misma categoria (clasificacion tabular binaria), se considerarian habitualmente `LightGBM`, `CatBoost`, `Random Forest` o una regresion logistica regularizada, pero no hay datos medidos para establecer diferencias frente a este modelo.
-
-| Modelo | Tipo | Parametros | Contexto | Rendimiento comparado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Subhasish1982/predictive-maintenance-engine | XGBoost | no disponible | 6 features tabulares | ROC-AUC 0,7014 en test | MIT | Hugging Face |
-| LightGBM / CatBoost / Random Forest | Boosting / ensamblados | no disponible | tabular | no disponible | MIT / Apache 2.0 | librerias publicas |
+No se han publicado comparativas frente a modelos similares en la información disponible. Por tipo de tarea (clasificación tabular binaria de mantenimiento), alternativas razonables serían modelos como LightGBM, CatBoost, regresión logística regularizada o árboles de decisión individuales, pero la model card no aporta resultados de ninguno de ellos. Tampoco se dispone de datos sobre datasets públicos de referencia (por ejemplo, sensores de motor) que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especifico: asume exactamente seis caracteristicas numericas en las unidades indicadas (rev/min, bar, grados C); cualquier cambio de nombre, unidades o escala invalida la inferencia.
-- Rendimiento modesto: ROC-AUC 0,7014 y Accuracy 0,6637 indican una separacion limitada entre clases; no debe usarse como unico criterio para decidir paradas de planta.
-- Precision 0,6894 implica una proporcion apreciable de falsos positivos, con coste asociado en inspecciones innecesarias.
-- No se documenta el dataset de origen, el metodo de particion train/test ni si existe fuga de datos; sin esa informacion las metricas pueden no ser extrapolables a otros entornos.
-- Riesgo de sobreajuste al rango de operacion del dataset: no se han publicado analisis de deriva ni validacion fuera de dominio.
-- No soporta texto, vision, audio ni herramientas; no es un modelo de lenguaje, y la mayoria de las secciones habituales de una ficha de LLM no aplican.
-- Licencia MIT: permite uso comercial y modificaciones sin restriccion relevante, siempre que se conserve el aviso de copyright.
-- El repositorio muestra 0 descargas y 0 likes, sin evidencia de validacion por terceros; tratese como material experimental.
-- No se documenta si el modelo requiere preprocesado (escalado, imputacion de nulos); el ejemplo de uso pasa el DataFrame directamente, por lo que entradas con valores ausentes pueden fallar o comportarse de forma no prevista.
+- Rendimiento moderado: con un ROC-AUC de 0,7014 y una exactitud de 0,6637 en prueba reservada, la capacidad discriminativa es limitada y el modelo no es fiable como único criterio de decisión de mantenimiento.
+- Desbalance manifiesto entre precisión y recall: recall de 0,8490 frente a precisión de 0,6894 implica un número considerable de falsos positivos; en producción habría que ajustar el umbral de forma explícita.
+- Sin información sobre el dataset original: no se detalla origen, periodo de captura, distribución de clases, ni si las 15.628 filas son mediciones reales o sintéticas; no se puede evaluar el riesgo de sobreajuste ni la generalización a otros motores.
+- Sensibilidad al dominio: las entradas son únicamente seis variables de telemetría; cualquier motor con unidades o rangos distintos requerirá recalibración o reentrenamiento.
+- Sin validación temporal ni detección de deriva documentada: no se describe cómo se degrada el modelo ante cambios de régimen de operación o mantenimiento.
+- Idiomas: la etiqueta de idioma es `en`; no hay interfaz de texto ni soporte multilingüe, aunque en la práctica las columnas de entrada son numéricas.
+- Licencia MIT: permite uso comercial y modificaciones, pero el aviso de copyright debe conservarse; la licencia no supone ninguna garantía sobre los datos de entrenamiento ni sobre el uso en sistemas críticos.
+- Riesgo de alucinación: no aplica en el sentido habitual de los modelos generativos; no genera texto, por lo que el riesgo se traslada a falsos positivos y negativos en la clasificación.
+- Valor de producción: la falta de documentación del conjunto de datos y de validación independiente aconseja no usarlo tal cual en entornos de seguridad de maquinaria sin una fase de verificación propia.
+- Repositorio recién creado (27 de diciembre de 2026) y sin descargas ni likes: no hay evidencia de uso ni de validación externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Subhasish1982/predictive-maintenance-engine
+- Hugging Face: https://huggingface.co/Subhasish1982/predictive-maintenance-engine
 - Repositorio GitHub: https://github.com/subhasish1982-hue/Project-11-Predictive-Maintenance
-- Demo interactiva en Spaces: https://huggingface.co/spaces/Subhasish1982/predictive-maintenance-demo
-- Aplicacion Streamlit: se inicia con `streamlit run app.py` desde el repositorio GitHub, o con el Dockerfile incluido o Streamlit Community Cloud.
+- Demo interactiva en Hugging Face Spaces: https://huggingface.co/spaces/Subhasish1982/predictive-maintenance-demo

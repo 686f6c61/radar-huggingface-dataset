@@ -5,7 +5,7 @@
   "author": "alphawolfdev",
   "url": "https://huggingface.co/alphawolfdev/Sundance-26B-A4B-it-qat",
   "created_at": "2026-12-15T19:07:06.000Z",
-  "updated_at": "2026-12-17T13:43:18.000Z",
+  "updated_at": "2026-12-30T02:45:37.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -35,8 +35,8 @@
   "trending_score": 0,
   "parameters": 25805933872,
   "parameters_human": "25.81B",
-  "storage_bytes": 206481835464,
-  "storage_human": "206.5 GB",
+  "storage_bytes": 258093844028,
+  "storage_human": "258.1 GB",
   "context_length": null,
   "base_model": "alphawolfdev/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2",
   "formats": [
@@ -55,37 +55,37 @@
       "task": "Text Generation",
       "dataset": "IFEval",
       "metric": "Prompt-Level Strict Accuracy",
-      "value": 90
+      "value": 92.79
     },
     {
       "task": "Text Generation",
       "dataset": "IFEval",
       "metric": "prompt_level_strict_acc_stderr,none",
-      "value": 6.88
+      "value": 1.11
     },
     {
       "task": "Text Generation",
       "dataset": "IFEval",
       "metric": "Instruction-Level Strict Accuracy",
-      "value": 93.33
+      "value": 95.2
     },
     {
       "task": "Text Generation",
       "dataset": "IFEval",
       "metric": "Prompt-Level Loose Accuracy",
-      "value": 85
+      "value": 94.82
     },
     {
       "task": "Text Generation",
       "dataset": "IFEval",
       "metric": "prompt_level_loose_acc_stderr,none",
-      "value": 8.19
+      "value": 0.95
     },
     {
       "task": "Text Generation",
       "dataset": "IFEval",
       "metric": "Instruction-Level Loose Accuracy",
-      "value": 90
+      "value": 96.64
     }
   ],
   "sources": []

@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "Ygaraty/ygaraty-ptbr-en-60m",
+  "slug": "ygaraty-ygaraty-ptbr-en-60m",
+  "author": "Ygaraty",
+  "url": "https://huggingface.co/Ygaraty/ygaraty-ptbr-en-60m",
+  "created_at": "2026-12-30T11:10:37.000Z",
+  "updated_at": "2026-12-30T11:18:58.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "pt",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "ygaraty_encdec_nmt",
+    "translation",
+    "pt-en",
+    "pt-br",
+    "transformer",
+    "muon",
+    "ygaraty",
+    "rocm",
+    "pt",
+    "en",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 60456960,
+  "parameters_human": "60.5M",
+  "storage_bytes": 242672949,
+  "storage_human": "243 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Brazilian Portuguese to English Translation",
+      "dataset": "FLORES-200 devtest (por_Latn -> eng_Latn)",
+      "metric": "sacreBLEU (13a, beam=4, lp=0.6)",
+      "value": 43.3
+    },
+    {
+      "task": "Brazilian Portuguese to English Translation",
+      "dataset": "FLORES-200 devtest (por_Latn -> eng_Latn)",
+      "metric": "chrF (beam=4, lp=0.6)",
+      "value": 68.42
+    },
+    {
+      "task": "Brazilian Portuguese to English Translation",
+      "dataset": "FLORES-200 devtest (por_Latn -> eng_Latn)",
+      "metric": "chrF2++ (beam=4, lp=0.6)",
+      "value": 66.82
+    }
+  ],
+  "sources": []
+}

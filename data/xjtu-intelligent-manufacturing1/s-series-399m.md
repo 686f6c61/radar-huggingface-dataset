@@ -2,102 +2,114 @@
 
 ## Resumen
 
-S-Series-399M es un modelo de lenguaje de 399 millones de parámetros desarrollado por el grupo de investigación XJTU-Intelligent-Manufacturing1 (Universidad Xi'an Jiaotong) para tareas de comprensión lectora y respuesta a preguntas extractiva en inglés y chino, con especial énfasis en la extracción de fechas, horas y cantidades presentes en un pasaje. Parte del checkpoint instruction-tuned HuggingFaceTB/SmolLM2-360M-Instruct, sobre el que el equipo aplicó una expansión selectiva del decodificador seguida de edición directa de pesos.
+S-Series-399M es un modelo de generacion de texto derivado de SmolLM2-360M-Instruct, desarrollado por el grupo de investigacion XJTU Intelligent Manufacturing. Su proposito es la extraccion de respuestas cortas (reading comprehension y question answering) en pasajes en ingles y chino, con un enfoque en despliegue sobre CPU. Parte de la arquitectura Llama de SmolLM2, a la que se ensancha el decodificador para pasar de 361,82 millones a 399,18 millones de parametros.
 
-La arquitectura mantiene 32 bloques decodificador y un residual stream de 960 dimensiones, pero ensancha la atención (de 15 a 20 cabezas de consulta con 5 cabezas clave-valor, es decir, atención con consultas agrupadas de ratio 4:1) y las capas feed-forward (de 2.560 a 2.752 canales SwiGLU por bloque). El resultado es un modelo compacto con contexto de 8.192 tokens, licencia Apache 2.0 y pesos publicados en safetensors y GGUF, ejecutable con Transformers o llama.cpp.
+El modelo combina post-entrenamiento de parametros completos en tareas de lectura bilingue con edicion dirigida de pesos (weight editing): se identifican patrones en las activaciones internas asociados al estilo de respuesta y se ajustan canales concretos de las capas feed-forward, ademas del embedding del token de fin de secuencia. La ventana de contexto es de 8.192 tokens y la licencia es Apache 2.0.
 
-Es relevante ahora porque demuestra que la edición de pesos y la expansión interna de bloques sobre un modelo base pequeño permiten mejorar tareas de lectura extractiva sin reentrenar desde cero, aunque con resultados todavía irregulares fuera de su dominio objetivo (por ejemplo, 0,00 % de abstención correcta en SQuAD 2.0 cuando la respuesta no está en el texto).
+Es relevante porque demuestra que un modelo de menos de 400 millones de parametros puede mejorar de forma sustancial las metricas de extraccion de respuestas respecto a su modelo base (hasta +36,91 puntos de F1 en CMRC 2018) con un presupuesto de post-entrenamiento estimado inferior a 5.000 millones de tokens, manteniendo la ejecucion en CPU y sin adaptadores adicionales en inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (estilo Llama) con GQA y SwiGLU; 32 bloques, hidden size 960 |
-| Parametros totales | 399.176.640 (399M) |
+| Arquitectura | Transformer decoder-only estilo Llama (32 bloques, hidden state de 960 dimensiones, atencion con query heads agrupadas: 20 query heads y 5 key-value heads) |
+| Parametros totales | 399.176.640 (399,18 M) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | GGUF (cuantizaciones estándar de llama.cpp); safetensors en BF16 |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Tipos de cuantizacion | GGUF (formato incluido en el repo); niveles concretos no disponibles |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM2-360M-Instruct, un checkpoint que heredó el modelado de lenguaje de 4 billones (4T) de tokens de preentrenamiento upstream, seguido de supervised fine-tuning (SFT) para patrones de instrucción y DPO para refinar las respuestas. XJTU mantuvo las 32 capas y el residual stream de 960 dimensiones para conservar embeddings de entrada, vocabulario de salida e interfaces entre bloques, y amplió la capacidad interna de cada bloque: atención con 20 cabezas de consulta repartidas sobre 5 cabezas clave-valor (4 consultas por KV head) y feed-forward con 192 canales SwiGLU adicionales por bloque (2.752 canales).
+S-Series-399M parte de HuggingFaceTB/SmolLM2-360M-Instruct, un modelo decoder-only de tipo Llama con 32 bloques y estado oculto de 960 dimensiones. Sobre esa base se ensancha el decodificador: el numero de query heads pasa de 15 a 20 manteniendo 5 key-value heads (atencion con query heads agrupadas), y cada capa feed-forward pasa de 2.560 a 2.752 canales. Estos cambios elevan el recuento de parametros de 361,82 M a 399,18 M.
 
-Sobre esa expansión se aplicó una edición directa de pesos guiada por mediciones de activaciones, ajustando pesos seleccionados para adaptar el modelo a lectura de pasajes en chino e inglés. No se indica el volumen de tokens adicionales usados en esa fase ni si hubo un ciclo completo de preentrenamiento tras la expansión.
+El entrenamiento consta de dos fases. Primero, post-entrenamiento de parametros completos para lectura bilingue, con una estimacion del propio equipo de menos de 5.000 millones de tokens adicionales (el modelo base se preentreno con 4 billones de tokens segun sus desarrolladores). Despues, edicion dirigida de pesos: fijando el tema y variando el estilo de respuesta solicitado, se comparan las activaciones internas del modelo para identificar patrones por estilo y se ajustan canales seleccionados de las capas feed-forward; tambien se actualiza el embedding del token de fin de secuencia para guiar la parada de generacion. Los cambios quedan almacenados directamente en los pesos, de modo que la inferencia usa el decodificador estandar sin adaptadores ni reglas manuales de respuesta.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas extractiva: devuelve respuestas cortas extraídas de un pasaje dado.
-- Comprensión lectora en inglés y chino, con especial rendimiento en fechas, horas y cantidades (100 % de exact match en horas en ambos idiomas y en cantidades en inglés según la evaluación del autor).
-- Plantilla de chat propia incluida en el repositorio.
-- Compatibilidad con pipelines de `text-generation` de Transformers y con text-generation-inference.
-- Inferencia local mediante Transformers o llama.cpp gracias a los pesos GGUF.
-- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento, visión ni audio.
+- Generacion de texto en ingles y chino.
+- Comprension lectora (reading comprehension) y extraccion de respuestas cortas a partir de pasajes.
+- Question answering en contexto: fechas, horas, cantidades, ubicaciones y nombres, con mayor fiabilidad en fechas, horas y cantidades que en nombres.
+- Edicion de pesos (weight editing) integrada en el modelo final, sin necesidad de adaptadores externos.
+- Conversacion mediante plantilla de chat propia del modelo.
+- Compatible con text-generation-inference y endpoints.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento con etiquetas think explicito.
 
 ## Casos de uso
 
-- Extracción de fechas y horas en documentos logísticos o partes de trabajo: el modelo está específicamente evaluado en ese tipo de campos, con coincidencia exacta del 100 % en horas en las pruebas dirigidas del autor.
-- Procesamiento de documentos de ingeniería en chino: extracción de cantidades, ubicaciones y nombres desde especificaciones o informes, aprovechando que es uno de los pocos modelos pequeños con lectura bilingüe en y zh.
-- Resumen extractivo de fichas de mantenimiento industrial: con 8.192 tokens de contexto puede ingerir una orden de trabajo completa y devolver campos concretos.
-- Componente de preprocesado en pipelines RAG: pasa el contexto recuperado y una pregunta corta, y el modelo responde con una frase breve, útil para ahorrar tokens frente a modelos grandes.
-- Asistente de lectura en local y entornos sin GPU dedicada: con pesos GGUF y 399M de parámetros puede correr en CPU, adecuado para prototipos o despliegue en el borde.
-- Generación de pares pregunta-respuesta para conjuntos de datos de comprensión lectora en chino e inglés, dado su entrenamiento específico en esta tarea.
-- Clasificación auxiliar o etiquetado rápido en entornos educativos donde no se dispone de GPU de datacenter.
+- Extraccion de respuestas en documentos en chino: el modelo procesa pasajes en chino y devuelve respuestas cortas, con una mejora documentada de +36,91 puntos de F1 en CMRC 2018 frente a SmolLM2, lo que lo hace adecuado para pipelines de extraccion de datos de formularios o noticias en ese idioma.
+- Extraccion de informacion en textos en ingles: en XQuAD ingles el modelo obtiene 46,33 de F1 (frente a 29,31 de SmolLM2), por lo que sirve para tareas de lectura y extraccion de respuestas sobre pasajes cortos.
+- Despliegue en entornos con CPU como servidor de preguntas y respuestas: con 399 M de parametros y pesos en GGUF, puede integrarse en sistemas locales o embebidos que no dispongan de GPU, tal y como propone el autor.
+- Extraccion de fechas y cantidades en documentos estructurados: en la prueba propia de pasajes cortos con respuesta, las fechas y horas alcanzaron coincidencia exacta del 100 % en ambos idiomas y las cantidades en ingles tambien, lo que lo hace util para extraer campos de fecha e importe en facturas o registros (con verificacion posterior).
+- Clasificacion y enrutado de consultas bilingues en un chatbot: al soportar conversacion con plantilla de chat y ambos idiomas, puede usarse como primer nivel de un sistema para responder preguntas simples sobre un texto aportado.
+- Prototipado de investigacion en edicion de pesos: el modelo documenta el proceso completo de ajuste de canales feed-forward y embedding de fin de secuencia, por lo que sirve como referencia reproducible para estudiar tecnicas de weight editing en modelos pequenos.
+- Aplicaciones multilingues ligeras en ingles y chino: traduccion no documentada; las aplicaciones deben limitarse a preguntas y respuestas sobre contexto en esos dos idiomas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (BF16, plantilla de chat propia, decodificación greedy, prompts idénticos entre modelos; Qwen3 con modo de pensamiento desactivado):
+Resultados de lectura comparados con el modelo base SmolLM2-360M-Instruct, con decodificacion greedy y misma plantilla por modelo (BF16):
 
-| Tarea | S-Series-399M | Qwen2.5-0.5B-Instruct | Qwen3-0.6B |
-|---|---|---|---|
-| Test dirigido bilingüe (extracción) | 80,97 F1 / 75,00 % EM | no disponible | no disponible |
-| Cantidades catalogo chino / inglés | 77,57 / 84,38 F1 | no disponible | no disponible |
-| CMRC 2018 | 56,66 F1 | no disponible | no disponible |
-| XQuAD inglés | 46,33 F1 (diferencia 0,85 F1 frente a Qwen2.5) | no disponible | no disponible |
-| SQuAD 2.0 subconjunto con respuesta presente | 60,42 F1 | 36,63 F1 | 21,91 F1 |
-| SQuAD 2.0 subconjunto con respuesta ausente (abstención) | 0,00 % | no disponible | no disponible |
-| SQuAD 2.0 total (ponderación equitativa) | 30,21 F1 | no disponible | no disponible |
-| XQuAD chino | por debajo de ambos Qwen (intervalos por debajo de cero) | no disponible | no disponible |
+| Muestra de lectura | F1 SmolLM2 | F1 S-Series | Cambio (puntos F1) |
+|---|---:|---:|---:|
+| CMRC 2018 (chino) | 19,74 | 56,66 | +36,91 |
+| XQuAD (chino) | 24,70 | 41,76 | +17,06 |
+| XQuAD (ingles) | 29,31 | 46,33 | +17,03 |
+| SQuAD 2.0 (ingles) | 22,61 | 30,21 | +7,60 |
+| Prueba interna (chino e ingles) | 41,97 | 80,97 | +39,00 |
 
-El autor advierte de que las muestras públicas son pequeñas: el intervalo bootstrap del 95 % para la ventaja en SQuAD 2.0 incluye el cero. En CMRC 2018, el 43,75 % de las respuestas fueron exactas y otro 37,50 % parciales. No hay datos publicados más allá de los citados.
+Desglose de SQuAD 2.0:
+
+| Subconjunto | SmolLM2 | S-Series |
+|---|---:|---:|
+| Respuesta presente, F1 de extraccion | 26,47 | 60,42 |
+| Respuesta ausente, abstención correcta | 18,75 % | 0,00 % |
+
+Prueba propia con pasajes cortos con respuesta: 77,57 de F1 en chino y 84,38 en ingles; coincidencia exacta del 100 % en fechas y horas en ambos idiomas y en cantidades en ingles; 50 % de coincidencia exacta en nombres en ambos idiomas. En CMRC 2018 el porcentaje mostrado en la model card es del 43,75 % (metrica exact match, segun la seccion de la model card). No hay resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 1,6-1,8 GB en BF16 para pesos (~799 MB) más caché KV y overhead de activaciones; en cuantización de 8 bits rondaría 0,6-0,9 GB y en 4 bits entre 0,35 y 0,5 GB.
-- GPU recomendadas: cualquiera con al menos 2 GB de VRAM en BF16 (GTX 1650, T4, RTX 4090 sobrada); H100/A100 innecesarias para esta escala salvo en tareas de lote masivo.
-- Cabe en GPU de consumo y en CPUs modernas con llama.cpp.
-- Opciones de despliegue: Transformers (inferencia en Python), llama.cpp, Ollama (a partir de GGUF convertido), text-generation-inference; no se documenta integración específica con vLLM.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, la inferencia en GPU de consumo debería situarse en decenas de tokens por segundo, pero es una estimación no publicada.
+- VRAM estimada para inferencia en BF16: aproximadamente 0,8 GB solo para los pesos, mas el coste de la ventana de 8.192 tokens.
+- En cuantizacion de 8 bits: aproximadamente 0,4 GB de pesos; en 4 bits, alrededor de 0,2-0,25 GB (niveles concretos de GGUF no disponibles).
+- Cabe con Holgura en GPU de consumo como RTX 3060, RTX 4060, RTX 4070 y RTX 4090; el autor indica que el modelo esta pensado para ejecutarse en CPU.
+- GPU de centro de datos (A100, H100) compatibles pero sobredimensionadas para un modelo de 399 M.
+- Opciones de despliegue: transformers, llama.cpp y Ollama mediante pesos GGUF, text-generation-inference (etiqueta text-generation-inference) y endpoints compatibles; vLLM no se menciona en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Rendimiento destacado | Disponibilidad |
-|---|---|---|---|---|---|
-| S-Series-399M | 399M | 8.192 | Apache 2.0 | 60,42 F1 en SQuAD 2.0 con respuesta presente; 46,33 F1 en XQuAD inglés; abstención 0 % | safetensors + GGUF en HF |
-| Qwen2.5-0.5B-Instruct | ~500M | no disponible en la ficha | no disponible en la ficha | 36,63 F1 en el subconjunto con respuesta de SQuAD 2.0; superior en XQuAD chino | no disponible en la ficha |
-| Qwen3-0.6B | ~600M | no disponible en la ficha | no disponible en la ficha | 21,91 F1 en el subconjunto con respuesta de SQuAD 2.0 | no disponible en la ficha |
-| SmolLM2-360M-Instruct | 360M | no disponible en la ficha | no disponible en la ficha | base de partida, sin resultados comparativos en la información | no disponible en la ficha |
+| Modelo | Parametros | Contexto | F1 lectura relevante | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| S-Series-399M | 399,18 M | 8.192 | CMRC 2018: 56,66; XQuAD zh: 41,76 | Apache 2.0 | Hugging Face (safetensors, GGUF) |
+| SmolLM2-360M-Instruct | 361,82 M | 8.192 (segun modelo base) | CMRC 2018: 19,74; XQuAD zh: 24,70 | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct | 0,5 B (aproximado) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible |
+| Otros modelos de extraccion bilingue de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Nota: la comparativa usa únicamente los datos publicados en la model card; la mayoría de campos de los modelos Qwen no aparecen en la información disponible.
+La comparativa fiable es con el modelo base: S-Series-399M mejora todas las metricas publicas de lectura, pero empeora la abstención correcta (0 % frente a 18,75 %). Los dos modelos tienen la misma licencia Apache 2.0 y formatos de pesos equivalentes.
 
 ## Limitaciones y advertencias
 
-- Abstención nula: en SQuAD 2.0 la tasa de abstención correcta es 0,00 %, por lo que el modelo tiende a inventar una respuesta cuando no está en el pasaje. Es un riesgo serio para producción en tareas de QA abierto.
-- Las ganancias sobre Qwen son pequeñas y con intervalos de confianza que incluyen el cero en SQuAD 2.0; en XQuAD chino queda por debajo de Qwen2.5 y Qwen3.
-- Los idiomas están limitados a inglés y chino; no hay indicación de cobertura de castellano ni de otros idiomas.
-- Los benchmarks son muestras pequeñas y propias del autor en su test dirigido; no hay evaluación independiente.
-- Riesgo de alucinación en nombres y ubicaciones (50 % de exact match en nombres según la prueba del autor).
-- Licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantías de rendimiento fuera de la tarea de lectura extractiva.
-- Es un modelo de 399M con cuantización en GGUF; la precisión puede degradarse más en cuantizaciones muy agresivas.
-- La expansión de capas y edición de pesos es un procedimiento poco documentado en detalle (no se especifica número de pasos ni volumen de datos de la edición), lo que dificulta reproducir el entrenamiento.
+- Abstención nula: en preguntas de SQuAD 2.0 sin respuesta en el pasaje, el modelo acierto el 0,00 % de las abstenciones correctas (frente a 18,75 % de SmolLM2); puede inventar una respuesta aunque no este en el pasaje.
+- No esta evaluado sobre la ventana completa de 8.192 tokens: las pruebas de extraccion usan pasajes cortos.
+- Nombres con solo el 50 % de coincidencia exacta: riesgo alto de error en entidades nombradas.
+- Solo soporta ingles y chino; no se documenta cobertura de otros idiomas.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- La mejora de F1 en SQuAD 2.0 (de 22,61 a 30,21) se debe al subconjunto con respuesta; el subconjunto sin respuesta empeora.
+- Licencia Apache 2.0, sin restricciones comerciales documentadas; conservar la nota de atribucion del modelo base y del autor.
+- En produccion con informacion potencialmente ausente, verificar que el texto extraido aparece realmente en el pasaje.
+- El repositorio es reciente (creado el 2026-12-27) con 919 descargas y 5 likes; ecosistema de validacion independiente limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/XJTU-Intelligent-Manufacturing1/S-Series-399M
-- Informe ilustrado (PDF): https://huggingface.co/XJTU-Intelligent-Manufacturing1/S-Series-399M/resolve/main/figures/S-Series-399M-Illustrated.pdf?download=true
-- Resultados solo (PDF): https://huggingface.co/XJTU-Intelligent-Manufacturing1/S-Series-399M/resolve/main/figures/S-Series-399M-Results.pdf?download=true
-- Informe técnico en el repositorio: `TECHNICAL_REPORT.md`
-- Métodos de evaluación: `evaluation/METHODS.md`
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+- Configuracion del modelo: config.json (en el repositorio)
+- Recuento de parametros: evaluation/capacity.csv (en el repositorio)
+- Escala de entrenamiento: evaluation/training-scale.csv (en el repositorio)
+- Ganancia emparejada: evaluation/adaptation-effects.csv (en el repositorio)
+- Diferencias por pregunta: evaluation/adaptation-items.csv (en el repositorio)
+- Puntuaciones de la version: evaluation/reading-scores.csv (en el repositorio)
+- Protocolo de evaluacion: evaluation/METHODS.md (en el repositorio)
+- Puntuaciones por categoria: evaluation/extraction-by-category.csv (en el repositorio)
+- Figuras: assets/S-Series-399M.png, assets/S-Series-Framework.png, assets/Parameter-allocation.png, assets/Adaptation-gains.png, assets/Extraction-by-category.png (en el repositorio)

@@ -25,11 +25,12 @@
     "license-plate-detection",
     "computer-vision",
     "en",
+    "doi:10.57967/hf/12857",
     "license:mit",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 67,
+  "downloads_30d": 108,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

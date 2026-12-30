@@ -2,114 +2,112 @@
 
 ## Resumen
 
-PatchmatchNet es una red neuronal para reconstruccion 3D multi-vista (multi-view stereo, MVS) publicada originalmente por Wang et al. en 2021 (CVPR). Dado un conjunto de imagenes de una misma escena con poses y calibracion de camara conocidas, junto con un rango de busqueda de profundidad, el modelo estima mapas de profundidad de la vista de referencia combinando PatchMatch aprendido con correlacion de costes y agregacion adaptativa sobre caracteristicas FPN. El repositorio `fastforks/patchmatchnet` no contiene pesos propios: es una model card que documenta la descarga de los pesos originales de los autores y su verificacion por SHA-256.
+PatchmatchNet es una red neuronal para reconstruccion 3D por estéreo multivista (multi-view stereo, MVS) que estima un mapa de profundidad de una vista de referencia a partir de varias vistas fuente con pose y calibracion conocidas y un rango de busqueda de profundidad. Fue publicado por Wang et al. en 2021 y su implementacion original vive en el repositorio `FangjinhuaWang/PatchmatchNet` (commit `8dc6cb4`).
 
-La relevancia actual del modelo reside en su eficiencia: frente a enfoques MVS basados en cost volumes 3D densos, PatchmatchNet reduce el consumo de memoria mediante tres etapas coarse-to-fine de PatchMatch (inicializacion aleatoria, propagacion adaptativa y agregacion de coste espacial adaptativa por grupos) sobre caracteristicas FPN, seguidas de una red de refinamiento a resolucion completa. El paquete `fastforks` anade backends `portable` y `kernels` (C++/CUDA) que aceleran la inferencia hasta 7,4x respecto al codigo original en fp32.
+Esta ficha corresponde al envoltorio `fastforks/patchmatchnet`, mantenido por el proyecto fastforks. No es un repositorio de pesos: la model card solo describe el modelo y el checkout descarga el checkpoint original del autor (`params_000007.ckpt`) verificandolo contra un SHA-256. El pipeline declarado en Hugging Face es `image-to-3d`.
 
-El checkpoint liberado (`params_000007.ckpt`) fue entrenado en el dataset DTU Robot Image Data Sets (MVS 2014) y evaluado zero-shot en Tanks and Temples y ETH3D en el paper original. El modelo esta pensado para reconstruccion 3D, estimacion de poses y generacion de nubes de puntos a partir de imagenes, no para generacion de texto ni tareas de lenguaje.
+La relevancia practica esta en el rendimiento: con los kernels optimizados de fastforks, el modelo procesa una entrada de 8x512x640 en 7,29 ms frente a 71,4 ms de la implementacion original en fp32 (aceleracion de 9,2x), con 212 MiB de memoria pico asignada. Es una arquitectura pensada para reconstruccion densa en tiempo real, no para generacion generativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con PatchMatch aprendido coarse-to-fine (3 etapas) sobre caracteristicas FPN + red de refinamiento de profundidad a resolucion completa |
+| Arquitectura | CNN con FPN de features y tres etapas PatchMatch coarse-to-fine (inicializacion aleatoria, propagacion adaptativa, correlacion por grupos con pesos de vista por pixel y agregacion de coste espacial adaptativa) mas red de refinado de profundidad a resolucion completa |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | fp32, fp16 (soportados por el runtime); no se documentan cuantizaciones int8/int4 |
-| Idiomas soportados | no aplica (modelo de vision) |
-| Licencia | codigo MIT; pesos sin licencia explicita (MIT asumida por el autor de la card); dataset DTU con terminos no declarados |
-| Formato de pesos | checkpoint PyTorch (`.ckpt`), descargado desde el repositorio del autor original |
-| Entrada | varias imagenes de una escena; H x W >= 5, redimensionado/padding interno |
-| Salidas | mapas de `depth` y `confidence`; camaras y puntos 3D cuando el modelo los predice |
-| Backends | `portable` (PyTorch) y `kernels` (C++/CUDA) |
-| Version | `patchmatchnet@1` (SHA-256 `477b056c6235`...) |
+| Longitud de contexto | no aplica; entrada de HxW >= 5 con reescalado o padding interno, tamano de prueba habitual 8x512x640 (vistas x alto x ancho) |
+| Tipos de cuantizacion | no disponible (la model card documenta ejecucion en fp16; no enumera cuantizaciones) |
+| Idiomas soportados | no aplica (modelo de vision, sin componente de lenguaje) |
+| Licencia | Codigo: MIT. Pesos: sin licencia propia declarada, MIT asumida por el autor del envoltorio; uso comercial permitido segun la model card |
+| Formato de pesos | checkpoint `.ckpt` de PyTorch (descarga externa al repositorio de GitHub del autor) |
 
 ## Arquitectura y entrenamiento
 
-PatchmatchNet combina una red neuronal con el algoritmo clasico PatchMatch en un esquema coarse-to-fine de tres etapas. En cada etapa se realiza inicializacion aleatoria de hipotesis de profundidad, propagacion adaptativa aprendida y agregacion de coste espacial adaptativa por grupos, usando correlacion de caracteristicas FPN con pesos de vista por pixel. La salida de la etapa mas gruesa se usa como inicializacion de la siguiente, y una red de refinamiento a resolucion completa pule el mapa de profundidad final. Esta formulacion evita el cost volume 3D denso de enfoques como MVSNet y reduce el consumo de memoria.
+PatchmatchNet aplica el algoritmo clasico PatchMatch de forma aprendida sobre un nivel piramidal de features extraidas con una FPN. El proceso se divide en tres etapas de resolucion creciente; en cada una se ejecutan inicializacion aleatoria de hipotesis de profundidad, propagacion adaptativa entre pixeles vecinos y correlacion por grupos con pesos de vista por pixel para agregar el coste de coincidencia de forma adaptativa en el espacio. Tras las etapas coarse-to-fine, una red de refinado opera a resolucion completa para producir el mapa de profundidad final. El modelo tambien devuelve una salida de `confidence` junto al mapa de `depth`.
 
-El checkpoint publicado se entrena en el dataset DTU Robot Image Data Sets (MVS 2014) y el paper evalua el modelo zero-shot en Tanks and Temples y ETH3D. No se documentan en la informacion disponible detalles sobre numero de tokens, composicion exacta del dataset, ni uso de RLHF/DPO (no aplica a un modelo de vision). El paquete `fastforks` incluye kernels CUDA especificos para las operaciones de PatchMatch y agregacion, con un modo `portable` en PyTorch puro como referencia.
+Segun la model card, el checkpoint liberado (`checkpoints/params_000007.ckpt`) se entreno con el dataset DTU Robot Image Data Sets (MVS 2014). El articulo evalua el modelo zero-shot en Tanks and Temples y ETH3D. No se documentan en la informacion proporcionada datos sobre numero de tokens, composicion del dataset mas alla de DTU ni procesos de RLHF/DPO (no aplican a una red de reconstruccion).
 
 ## Capacidades
 
-- Reconstruccion 3D multi-vista a partir de imagenes con poses y calibracion conocidas (MVS calibrado).
-- Estimacion de profundidad por vista de referencia con rango de busqueda configurable.
-- Generacion de mapas de confianza asociados a la profundidad estimada.
-- Estimacion de poses de camara y nubes de puntos 3D cuando el modelo los predice (escenarios no calibrados).
-- Procesamiento de resoluciones arbitrarias (H x W >= 5) con redimensionado/padding interno.
-- Ejecucion en fp32 y fp16; fp16 falla en el codigo original (`LinAlgError: linalg.inv`) pero funciona en el backend `portable`.
-- Aceleracion via kernels CUDA propios y via TensorRT/ONNX (hasta 51 ms frente a 201 ms del backend portable en 1536x1024).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision 3D.
+- Estimacion de profundidad densa por vista de referencia a partir de vistas fuente con pose y calibracion.
+- Reconstruccion 3D multivista (multi-view stereo) a partir de conjuntos de imagenes.
+- Estimacion de pose de camara cuando las entradas no estan poseidas (la model card indica que, sin pose, el modelo puede producir camaras y puntos 3D "donde el modelo los predice").
+- Salida de mapas de `depth` y `confidence`.
+- Funcionamiento zero-shot sobre datasets de escenas distintas del de entrenamiento (Tanks and Temples, ETH3D).
+- Soporte de dos backends: `portable` y `kernels` (kernel-libs de fastforks).
+- Compatible con `torch.compile`, exportacion a ONNX y ejecucion con TensorRT en fp16.
 
 ## Casos de uso
 
-- Digitalizacion 3D de objetos y escenas: a partir de un conjunto de fotografias con poses conocidas, el modelo genera mapas de profundidad que se fusionan en una nube de puntos para escaneo 3D de bajo coste en patrimonio, e-commerce o prototipado. Es adecuado por su bajo consumo de memoria frente a MVS densos.
-- Inspeccion industrial y metrologia: con camaras calibradas y un rango de profundidad acotado (por ejemplo 425-935 mm en la evaluacion DTU), el modelo mide profundidad con error MAE de aproximadamente 7 mm, util para control de calidad dimensional.
-- Robotica y navegacion: reconstruccion de profundidad en tiempo real desde configuraciones multi-camara; el backend `kernels` procesa 720x1280 en 24,4 ms (unos 41 FPS) con 693 MiB asignados, compatible con GPUs de gama media.
-- Realidad aumentada y captura volumetrica: generacion de mapas de profundidad densos por fotograma para insertar objetos virtuales con oclusion correcta, usando la salida de confianza para filtrar pixeles poco fiables.
-- Post-procesado de fotogrametria: refinamiento de mallas o nubes de puntos existentes mediante la estimacion de profundidad multi-vista, aprovechando la inicializacion coarse-to-fine para escenas con textura moderada.
-- Investigacion en MVS: linea base reproducible con pesos verificados por SHA-256 y protocolo de evaluacion documentado, util para comparar nuevas tecnicas de PatchMatch aprendido.
-- Despliegue en produccion con TensorRT: el modelo se exporta a ONNX y se compila a engine TensorRT fp16 (51 ms en 1536x1024), lo que permite integrarlo en pipelines de captura 3D con latencia acotada.
+- Reconstruccion 3D de escenas en tiempo real: con 7,29 ms por conjunto de 8 vistas a 512x640 usando los kernels optimizados, es adecuado para pipelines que necesitan profundidad densa por frame en aplicaciones interactivas o roboticas.
+- Escaneo 3D de objetos y espacios: dado un conjunto de fotos con calibracion (por ejemplo, capturas de un escaneo estructurado), el modelo genera mapas de profundidad que se fusionan en nubes de puntos o mallas.
+- Digitalizacion de patrimonio arquitectonico: al evaluarse zero-shot en Tanks and Temples y ETH3D, puede usarse en escenas nuevas sin reentrenar, siempre que se disponga de poses.
+- Sistemas de navegacion y percepcion robotica: la salida de profundidad y confianza permite construir mapas de ocupacion o evitar obstaculos en plataformas con GPU embebida tipo consumer.
+- Procesado por lotes de alta resolucion en servidor: con TensorRT en fp16 a 1536x1024 el modelo tarda 13,1 ms por conjunto; util para pipelines offline de reconstruccion de fotogrametria.
+- Investigacion en MVS: como linea base reproducible para comparar metodos de estéreo multivista sobre DTU, con la ventaja de que el checkpoint y los scripts de benchmark estan publicados.
+- Integracion en pipelines de analisis de imagen: al exponerse como modulo de PyTorch exportable a ONNX, puede incorporarse en servicios de vision existentes sin reescribir el stack.
 
 ## Benchmarks y rendimiento
 
-Precision en DTU (recortes 640x512, 7 vistas fuente co-visibles, GT renderizado desde puntos de luz estructurada):
+La model card publica mediciones de velocidad y memoria en una RTX 5060 Ti de 16 GB (sm_120), comparando la implementacion original (fp32 y fp16), el backend `portable`, el backend `kernels`, `torch.compile` y TensorRT.
 
-| Variante | Dataset | fp32 original | fp16 original | portable | portable fp32 | kernels |
+| Modelo | Entrada | Original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico asignada (MiB) portable / kernels |
 |---|---|---|---|---|---|---|
-| `patchmatchnet` | DTU scans 1, 9, 24, 33, 75 | AbsRel 0,0087 / delta1 99,52 % / MAE 7,03 mm | falla (LinAlgError) | 0,0087 / 99,52 % / 7,08 mm | 0,0087 / 99,52 % / 7,08 mm | 0,0087 / 99,52 % / 7,08 mm |
+| `patchmatchnet` | 8x512x640 | 71,4 | 45,6 | 7,29 | 9,2x | 280 / 212 |
 
-Rendimiento y memoria (RTX 5060 Ti 16 GB, sm_120; tiempo / memoria pico asignada / reservada en MiB):
+| Modelo | Entrada | Portable (ms) | torch.compile (ms) | TensorRT fp16 (ms) | Kernels (ms) |
+|---|---|---|---|---|---|
+| `patchmatchnet` | 1536x1024 | 200 | 175 | 51,0 | 19,0 |
+| `patchmatchnet` | 8x512x640 | 45,6 | 39,2 | 13,1 | 7,29 |
 
-| Entrada | portable | kernels | TensorRT fp16 | compile |
+| Modo | 480x640 | 720x1280 | 1080x1920 | 12 MP 3000x4000 |
 |---|---|---|---|---|
-| 1536x1024 (sintetico) | 201 ms / 1039 / 1212 | 29,5 ms / 648 / 772 | 51,0 ms / 1073 / 1106 | 175 ms / 1798 / 1888 |
-| 480x640 | 43,1 ms / 439 / 522 | 9,2 ms / 253 / 328 | no disponible | no disponible |
-| 720x1280 | 154,4 ms / 1242 / 1534 | 24,4 ms / 693 / 942 | no disponible | no disponible |
-| 1080x1920 | 408,6 ms / 2753 / 3346 | 56,7 ms / 1520 / 2016 | no disponible | no disponible |
-| 12 MP 3000x4000 | OOM | 378,6 ms / 8628 / 11332 | no disponible | no disponible |
+| portable | 43,1 ms / 439 / 522 MiB | 154,4 ms / 1242 / 1534 MiB | 408,6 ms / 2753 / 3346 MiB | OOM |
+| kernels | 9,2 ms / 253 / 328 MiB | 24,4 ms / 693 / 942 MiB | 56,7 ms / 1520 / 2016 MiB | 378,6 ms / 8628 / 11332 MiB |
 
-Aceleracion de kernels frente a portable: 6,8x en 1536x1024; frente al original fp32: 7,4x. Carga del modelo: 0,04 s (original), 0,16 s (portable), 0,17 s (kernels); primera llamada: 0,92 s / 0,86 s / 0,56 s respectivamente.
+Tiempos de arranque (load / primera llamada): 2,72 s / 0,85 s en original, 0,15 s / 0,76 s en portable y 0,26 s / 0,34 s en kernels (a 1536x1024 en los dos ultimos). La compilacion de `torch.compile` tarda 29,4 s en frio a 1536x1024 y 36,5 s a 8x512x640; el build de ONNX y motor TensorRT tarda 82,1 s y 128 s respectivamente.
+
+En cuanto a precision sobre datasets publicos, la model card incluye una tabla de evaluacion con crops de 640x512 y las 7 vistas mas co-visibles como fuentes, con metricas AbsRel / delta1 sobre pixeles de ground truth (profundidad renderizada desde puntos de luz estructurada) y, para MVS calibrado, error en mm. No obstante, la tabla disponible en la informacion proporcionada esta truncada a partir de la fila del modelo y no se pueden leer sus valores; por tanto, las cifras de precision no se reportan aqui.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde ~250 MiB (480x640, kernels) hasta ~8,6 GiB asignados (12 MP, kernels); el backend portable agota memoria en 12 MP en una GPU de 16 GB.
-- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks), RTX 4090, A100, H100 para resoluciones altas o lotes grandes.
-- Cabe en GPU consumer: si, desde GPUs de 8 GB para resoluciones medias con el backend `kernels`; el backend `portable` requiere mas memoria (OOM en 12 MP con 16 GB).
-- Opciones de despliegue: PyTorch (portable), kernels CUDA propios de `fastforks`, exportacion ONNX + TensorRT fp16, y `torch.compile`.
-- Latencia y throughput: 9,2 ms a 480x640 y 24,4 ms a 720x1280 con kernels (aproximadamente 109 y 41 FPS respectivamente); 51 ms a 1536x1024 con TensorRT fp16.
-- Preparacion: compilacion en frio de `torch.compile` 29,4 s; construccion de ONNX + engine TensorRT 82,1 s.
+- VRAM estimada: 280 MiB asignados (350 reservados) para 8x512x640 en portable; 212 / 268 MiB en kernels. A 1536x1024, 994 / 1184 MiB en portable, 558 / 624 MiB en kernels y 1073 / 1106 MiB con TensorRT.
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA. El protocolo de medicion usa una RTX 5060 Ti de 16 GB (sm_120).
+- Cabe sobradamente en GPU consumer: si, incluso en 8 GB, para resoluciones hasta 1080x1920 con el backend kernels (1520 MiB pico asignada).
+- En 12 MP (3000x4000), el backend portable produce OOM y el backend kernels requiere 8628 MiB asignados (11332 reservados), es decir, una GPU de al menos 12-16 GB.
+- Opciones de despliegue: PyTorch nativo (backends `portable` y `kernels` de fastforks), `torch.compile`, exportacion ONNX y TensorRT en fp16. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de reconstruccion).
+- Latencia: 7,29 ms por conjunto de 8 vistas a 512x640 con kernels y 19,0 ms a 1536x1024; 13,1 ms y 51,0 ms con TensorRT. Throughput exacto en imagenes por segundo: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Entrada / contexto | Precision DTU (AbsRel) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| PatchmatchNet (fastforks) | MVS aprendido, PatchMatch coarse-to-fine | no disponible | imagenes H x W >= 5 | 0,0087 | codigo MIT; pesos sin licencia explicita | Hugging Face (card) + GitHub autor |
-| MVSNet | MVS basado en cost volume 3D denso | no disponible | imagenes multi-vista | no disponible en la informacion | no disponible | no disponible |
-| MVSAnywhere | MVS generalista | no disponible | imagenes multi-vista | no disponible en la informacion | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PatchmatchNet (este) | MVS aprendido con PatchMatch, CNN + FPN | no disponible | HxW >= 5, prueba 8x512x640 | Codigo MIT; pesos sin licencia propia (MIT asumida) | Pesos en GitHub del autor, envoltorio fastforks |
+| DepthSplat | MVS neuronal | no disponible | 640x512 (segun protocolo de la model card) | no disponible | no disponible |
+| MVSplat | MVS neuronal | no disponible | 640x512 | no disponible | no disponible |
+| ReSplat | MVS neuronal | no disponible | 640x512 | no disponible | no disponible |
+| MVSAnywhere | MVS neuronal | no disponible | 640x512 | no disponible | no disponible |
 
-La model card menciona MVSAnywhere como referencia de comparacion en el protocolo de evaluacion, pero no se proporcionan sus resultados numericos en la informacion disponible. No se dispone de datos suficientes para comparar parametros, contexto ni rendimiento con alternativas concretas.
+Los modelos comparables citados aparecen en la model card como lineas base de evaluacion de precision, pero no se dispone en la informacion proporcionada de sus parametros, licencias ni resultados numericos para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Requiere poses y calibracion de camara para el modo MVS calibrado; en escenarios no calibrados la calidad depende de la estimacion de poses.
-- Necesita un rango de busqueda de profundidad acotado; fuera de ese rango la precision cae.
-- El checkpoint esta entrenado unicamente en DTU; el paper lo evalua zero-shot en Tanks and Temples y ETH3D, pero no se documentan resultados numericos en la informacion disponible.
-- fp16 falla en el codigo original (`LinAlgError: linalg.inv`); usar el backend `portable` o `kernels` para fp16.
-- El backend `portable` agota memoria en imagenes de 12 MP con 16 GB de VRAM; usar `kernels` para resoluciones altas.
-- Licencia de pesos ambigua: el codigo es MIT, pero los pesos se distribuyen sin licencia propia y el dataset DTU no declara terminos de uso; verificar antes de uso comercial.
-- Riesgo de alucinacion en el sentido de profundidades incorrectas en regiones sin textura, oclusiones o superficies reflectantes; la salida `confidence` debe usarse para filtrar.
-- No es un modelo de lenguaje: no soporta texto, tool calling, agentes ni capacidades multilingues.
-- Solo 13 descargas y 0 likes en Hugging Face en la fecha de actualizacion; ecosistema pequeno y poca validacion externa.
+- Requiere vistas con pose y calibracion para el modo estandar de MVS; sin ellas, la model card solo afirma que el modelo puede producir camaras y puntos 3D "donde el modelo los predice", sin garantias.
+- El repositorio de Hugging Face no aloja pesos: cualquier despliegue depende de descargar `params_000007.ckpt` desde GitHub y verificar el SHA-256.
+- La licencia de los pesos no esta declarada de forma separada por los autores; el envoltorio asume MIT a partir del codigo. El dataset DTU no especifica terminos de uso en la informacion disponible, lo que es un caveat para uso comercial.
+- La tabla de precision sobre datasets publicos aparece truncada en la informacion proporcionada, por lo que no es posible verificar el rendimiento numerico del checkpoint.
+- En resoluciones de 12 MP el backend portable agota memoria (OOM) y el backend kernels exige mas de 8 GiB asignados.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de mapas de profundidad incorrectos en zonas sin textura, oclusiones o superficies especulares, mitigado parcialmente por el mapa de confianza.
+- Sesgos: no documentados en la informacion disponible; el entrenamiento con DTU limita la generalizacion a dominios muy distintos (escenas aereas, interiores de gran escala, etc.) sin validacion adicional.
+- No se documentan parametros totales ni tamanos de cuantizacion, por lo que no es posible estimar coste de almacenamiento o de inferencia en cuantizaciones distintas de fp16.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/patchmatchnet
-- Codigo del paquete fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Codigo original de PatchmatchNet: https://github.com/FangjinhuaWang/PatchmatchNet (commit `8dc6cb4`)
+- Repositorio Hugging Face: https://huggingface.co/fastforks/patchmatchnet
+- Codigo original (PatchmatchNet, Wang et al. 2021): https://github.com/FangjinhuaWang/PatchmatchNet (commit `8dc6cb4`)
+- Checkpoint original: https://github.com/FangjinhuaWang/PatchmatchNet/raw/8dc6cb40bdb7053e856598b378425c76a9dcf5e0/checkpoints/params_000007.ckpt
 - Licencia del codigo original: https://github.com/FangjinhuaWang/PatchmatchNet/blob/8dc6cb4/LICENSE
-- Checkpoint de pesos: https://github.com/FangjinhuaWang/PatchmatchNet/raw/8dc6cb40bdb7053e856598b378425c76a9dcf5e0/checkpoints/params_000007.ckpt
-- Definicion de la variante (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/multiview/models/patchmatchnet/card.toml
+- Codigo del envoltorio fastforks: https://github.com/kleinicke/fastforks
+- Ficha del modelo en fastforks (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/multiview/models/patchmatchnet/card.toml
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernel-libs
 - Protocolo de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md

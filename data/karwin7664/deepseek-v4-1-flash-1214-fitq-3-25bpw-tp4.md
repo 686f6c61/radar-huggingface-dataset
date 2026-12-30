@@ -1,118 +1,86 @@
 # karwin7664/DeepSeek-V4.1-Flash-1214-FITQ-3.25bpw-tp4
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-FITQ-3.25bpw-tp4 es un checkpoint cuantizado en formato FITQ 1.0 (Fewest-Instruction Trellis Quantization) del modelo multimodal deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario karwin7664. El modelo base es un modelo de tipo image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto. Esta version reduce los pesos a una tasa efectiva de 3,25 bits por peso (bpw), lo que comprime el modelo hasta un repositorio de 284,2 GB y permite desplegarlo en un presupuesto de 4 GPU de 64 GiB cada una (256 GiB totales) con KV en bf16.
 
-DeepSeek-V4.1-Flash-1214-FITQ-3.25bpw-tp4 es un checkpoint cuantizado de tipo multimodal imagen-texto derivado de deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario karwin7664. Aplica el formato propietario FITQ 1.0 (Fewest-Instruction Trellis Quantization), una cuantizacion trellis que reduce los pesos originales a una tasa efectiva de 3,25 bits por peso (bpw). El resultado es un repositorio de 284,2 GB en formato `.fitq` con verificacion de integridad SHA-256.
-
-El objetivo principal de esta ficha es ejecutar el modelo base en un presupuesto de hardware concreto: 4 GPU de 64 GiB cada una (256 GiB totales). Ese presupuesto corresponde a configuraciones como 4x A100 80GB, 4x H100 NVL o cuatro GPU de 64 GiB en un nodo multi-GPU. La cuantizacion tp4 se orienta a tensor parallelism en cuatro dispositivos.
-
-Con 30 descargas y 0 likes en el momento de la consulta, este checkpoint no tiene traccion publica ni datos de validacion propios. La relevancia inmediata es que permite cargar un modelo de tipo Flash (multimodal, contexto de 128k) en configuraciones multi-GPU economicas frente a los FP8 originales. Requiere descargar del upstream dos shards de la tabla Engram (~203 GB) que no estan incluidas.
+La relevancia de esta ficha radica en que el modelo base V4.1-Flash-1214 es un modelo de gran tamano orientado a inferencia rapida, y esta cuantizacion busca hacerlo ejecutable en hardware profesional de rango medio-alto sin necesidad de un cluster de 8 GPU. La conversión se realizo con el formato FITQ 1.0, disenado para ser portable entre arquitecturas CUDA sm_70+, sm_80+ y Metal, y fue verificada con `fitq verify PASS`. Un detalle critico es que el repositorio omite las tablas Engram n-gram del host (~203 GB), por lo que la inferencia real requiere descargar esos shards desde el modelo base upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (hereda la del modelo base; se menciona una tabla Engram con capas `layers.1.engram.embed.weight` y `layers.14.engram.embed.weight`) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no se confirma si es MoE; el ecosistema CUDAXceed declara soporte MoE y denso, pero no especifica la arquitectura del modelo) |
-| Longitud de contexto | 128k (objetivo de la cuantizacion con `--quality fast`) |
-| Tipos de cuantizacion | FITQ 1.0 (trellis quantization), 3,25 bpw efectivos; KV cache en bf16; el modelo base se publica en FP8 |
-| Idiomas soportados | No disponible |
-| Licencia | MIT (hereda la licencia del modelo base) |
-| Formato de pesos | FITQ 1.0 (`.fitq`) para los pesos cuantizados; safetensors FP8 para las tablas Engram externas; KV cache en bf16 |
-
-Datos adicionales del repositorio:
-
-| Campo | Valor |
-|---|---|
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
-| Tamano del repositorio | 284,2 GB |
-| Shards Engram en esquema `fitq` | 47 y 48 (no incluidos; descarga aparte de ~203 GB) |
-| Presupuesto de VRAM objetivo | 4 x 64 GiB (256 GiB) |
-| Verificacion de integridad | `fitq verify PASS`, SHA-256 `c66739c8ccd3251b019daf07...` (prefijo; fichero `SHA256SUMS.txt`) |
-| Pipeline declarado | image-text-to-text |
-| Libreria | fitq |
-| Fecha de publicacion | 2026-12-17 10:52:50 UTC |
-| Fecha de actualizacion | 2026-12-26T04:38:34Z |
+| Arquitectura | Transformer: datos de arquitectura del modelo base no disponibles en la informacion proporcionada |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128k (contexto objetivo de la cuantizacion) |
+| Tipos de cuantizacion | FITQ 1.0 (trellis quantization), 3,25 bpw efectivos |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | `.fitq` (formato propio FITQ 1.0); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente corresponde al modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, cuyos detalles estructurales (numero de capas, dimensiones, tipo de atencion, mezcla de expertos) no se detallan en la informacion proporcionada. La model card si identifica que el modelo base emplea tablas Engram (n-gram lookup embeddings) en `layers.1.engram.embed.weight` y `layers.14.engram.embed.weight`, con un tamano aproximado de 203 GB en precision FP8. Esta caracteristica es una innovacion relevante del modelo base, dado que muy pocos transformers abiertos incorporan tablas de n-gramas externas.
 
-La model card no describe la arquitectura del modelo base ni su proceso de entrenamiento. Solo se deduce que es un modelo multimodal de entrada imagen y texto (pipeline image-text-to-text) y que dispone de mecanismos denominados Engram: tablas de lookup n-gram en las capas 1 y 14, excluidas de este repositorio por su tamano (~203 GB) y requeridas en inferencia. No se especifica si el cuerpo principal es transformer denso, MoE o hibrido; tampoco el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
-
-Lo que si documenta la ficha es el procedimiento de cuantizacion. FITQ 1.0 es una cuantizacion trellis generada por el autor: se aplica `--quality fast` a un objetivo de 128k de contexto y se obtiene una tasa de 3,25 bpw con integridad verificada. La calibracion y captura de activaciones se hicieron con las tablas Engram originales, lo que sugiere que la cuantizacion de los demas pesos es lossless respecto a esos datos. El formato se declara hardware-neutral: funcionaria en CUDA de Volta (`sm_70`) en adelante, Ampere (`sm_80`/`sm_86`), Ada (`sm_89`), Hopper y Blackwell, ademas de Metal en Apple. El soporte lo aporta la toolchain propia del autor (`CUDAXceed` y sus forks por arquitectura).
+El proceso de cuantizacion se realizo con FITQ 1.0 (Fewest-Instruction Trellis Quantization) en el FITQ Model Factory sobre EPYC2. La calibracion y captura de activaciones se hizo con las tablas Engram originales aplicadas de forma integra, segun indica el autor, de modo que la conversion no degrada esa parte del modelo. El flag de calidad usado fue `--quality fast`. No se proporcionan datos sobre la composicion del dataset de entrenamiento del modelo base, el numero de tokens consumidos ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y dictado conversacional segun el pipeline `image-text-to-text`.
-- Procesamiento de imagenes junto a texto (entrada multimodal).
-- Contexto extendido de hasta 128k tokens, segun el objetivo de la cuantizacion.
-- No consta soporte de tool calling ni function calling en la informacion disponible.
-- No consta soporte explicito de agentes ni de razonamiento multi-paso.
-- No consta soporte de audio.
-- No se confirma modo thinking ni etiquetas think.
-- Multilingue: no disponible; el tag `languages` no esta presente.
-- Capacidad de ejecucion en tensor parallelism sobre cuatro GPU (orientacion tp4).
+- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`): el modelo puede procesar imagenes junto con instrucciones textuales y generar texto.
+- Generacion de texto conversacional en contexto de 128k tokens.
+- Uso de tablas Engram n-gram como memoria externa, lo que puede beneficiar tareas de recuperacion exacta de patrones y consistencia factual en dominios concretos.
+- Capacidad de ejecucion portable entre CUDA sm_70+, sm_80+ y Metal segun el formato FITQ 1.0.
+- Capacidades de codigo, razonamiento, matematicas, tool calling o agentes: no disponibles en la informacion proporcionada.
+- Idiomas: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue multi-GPU en nodos de cuatro tarjetas: el checkpoint esta disenado para un presupuesto de 4 x 64 GiB, por lo que permite levantar el modelo base en un solo servidor con cuatro A100, H100 NVL o equivalentes, sin recalcular la cuantizacion.
-- Evaluacion en memoria reducida: con 3,25 bpw y las tablas Engram solo en host, la inferencia puede repartirse en configuraciones donde el modelo original en FP8 no cabria en el mismo numero de GPU.
-- Asistentes multimodales en produccion: el pipeline image-text-to-text permite construir flujos de preguntas y respuestas sobre imagenes a traves de la API de inferencia, siempre que se verifique la calidad tras cuantizar.
-- Investigacion sobre cuantizacion trellis: sirve como referencia reproducible con hash SHA-256 y proceso `fitq verify`, util para comparar calidad frente a FP8.
-- Integracion en entornos con kernel propio: los repositorios CUDAXceed, AmpereXceed, AdaXceed, BlackwellXceed, VoltaXceed y TuringXceed despliegan runners optimizados por arquitectura, utiles si se necesita compilacion a medida.
-- Despliegue en Apple Silicon: el formato declara portabilidad a Metal, por lo que puede ejecutarse en equipos Mac con herramientas que implementen FITQ.
-- Pruebas de inferencia con contexto largo: el objetivo de 128k permite probar tareas de comprension de documentos extensos siempre que la RAM/VRAM admita la KV cache bf16 asociada.
+- Descripcion y analisis de imagenes en pipelines de documentacion tecnica: el modelo acepta imagen y texto, por lo que puede generar descripciones o extraer informacion textual de capturas y diagramas; el contexto de 128k permite incorporar multiples imagenes o documentos en una sola peticion.
+- Inferencia local en estaciones de trabajo con 4 GPU de 64 GiB: la cuantizacion a 3,25 bpw y el presupuesto de 256 GiB permiten desplegar un modelo de tamano Flash sin recurrir a clusters de 8 H100, lo que resulta adecuado para prototipado y evaluacion interna.
+- Flujos RAG con memoria n-gram: las tablas Engram del modelo base pueden explotarse para tareas donde la coincidencia exacta de n-gramas importa (entidades, codigos de producto, referencias legales), combinadas con contexto largo de 128k.
+- Asistencia conversacional de largo contexto en el ambito de investigacion: el contexto de 128k hace viable mantener conversaciones extensas o procesar articulos tecnicos completos con multiples turnos sin particionar el contexto en exceso.
+- Entorno de pruebas de quantizacion: este checkpoint es util como referencia de evaluacion del ecosistema FITQ y de los motores CUDAXceed, para medir la perdida de calidad de 3,25 bpw frente al modelo base en tareas concretas de vision-texto.
+- Integracion en pipelines de inferencia con CUDAXceed: los motores de la familia Xceed (AmpereXceed, HopperXceed, AdaXceed, etc.) cubren distintas generaciones de GPU, lo que facilita ejecutar el mismo checkpoint en hardware heterogeneo dentro de un equipo.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 256 GiB en total para 4 GPU de 64 GiB, segun el presupuesto declarado. Debe anadirse la KV cache en bf16 correspondiente a la longitud de contexto utilizada.
-- Repositorio en disco: 284,2 GB para el `.fitq` mas ~203 GB adicionales si se descargan los shards Engram del upstream.
-- GPU recomendadas para el presupuesto de 4 x 64 GiB: A100 80GB, H100 NVL, H200 o configuraciones multi-GPU equivalentes.
-- Compatibilidad de arquitecturas: CUDA de Volta (`sm_70`) en adelante, incluidas Ampere, Ada, Hopper y Blackwell; tambien Metal.
-- Consumer GPU: el modelo no cabe en una RTX 4090 (24 GB) ni en una RTX 5090, por el tamano de 284 GB y el presupuesto de 4 x 64 GiB. Un equipo de consumidor solo podria ejecutarlo con un fork como TuringXceed en configuraciones muy fuera de rango.
-- Opciones de despliegue: la unica toolchain documentada es la del autor (`CUDAXceed` y sus forks). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Presupuesto de VRAM objetivo: 4 GPU de 64 GiB (256 GiB en total) con KV en bf16, segun la informacion de conversion.
+- Tamano en disco del repositorio: 284,2 GB para los pesos cuantizados `model.fitq`.
+- Requisito adicional critico: las tablas Engram n-gram del host (~203 GB en FP8) no estan incluidas y deben descargarse de los shards 47 y 48 del modelo base upstream; sin ellas la inferencia no es correcta. Esto anade ~203 GB de almacenamiento y de memoria host o acelerada, dependiendo del motor.
+- GPUs compatibles segun la tabla de ecosistemas Xceed: Ampere (A100, CMP 170HX, RTX 30), Volta (V100, Titan V), Hopper (H100 SXM5/PCIe/NVL, H200, GH200), Ada (RTX 40, L40S, RTX 6000 Ada), Blackwell (B200, B300 Ultra, RTX PRO 6000, RTX 50, DGX Spark) y Turing (Quadro RTX 6000/8000, 2080 Ti, T4) en modo portable.
+- Consumer GPU: no cabe en una unica GPU de consumo; el presupuesto de 4x64 GiB indica un escenario multi-GPU profesional.
+- Despliegue: motores de la familia CUDAXceed (repo principal y forks por arquitectura) y las herramientas fitq-Volta y fitq-engram-assembler para el ensamblado de tablas Engram. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-FITQ-3.25bpw-tp4 | No disponible | 128k | Sin benchmarks publicados | MIT | Repositorio HF, 30 descargas |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base FP8) | No disponible | No disponible | Sin datos en esta ficha | MIT | Upstream en HF; shards 47 y 48 (~203 GB) de Engram |
-
-No consta una comparativa propia ni los datos de parametros y rendimiento de ambos modelos, por lo que no es posible establecer una tabla numerica con alternativas. Si se dispone de un checkpoint equivalente en FP8 del mismo modelo base, la diferencia principal es la tasa de bits ocupada (3,25 bpw frente a FP8) y el requisito de descargar tablas Engram por separado.
+| Modelo | Formato | Tamano | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-FITQ-3.25bpw-tp4 | FITQ 1.0 | 284,2 GB (~203 GB Engram aparte) | 128k | 3,25 bpw | MIT | HF, 69 descargas |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | original upstream | no disponible en la informacion | no disponible | sin cuantizar (incluye ~203 GB Engram en FP8) | MIT | HF upstream |
+| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | MIT | no disponible |
 
 ## Limitaciones y advertencias
 
-- Calidad tras cuantizacion: no hay evaluacion comparativa con el modelo base; la model card solo declara integridad (`fitq verify PASS`) y un modo `--quality fast`, lo que sugiere que el checkpoint prioriza velocidad y portabilidad sobre la reconstruccion de calidad.
-- Dependencia de ficheros externos: sin las tablas Engram (~203 GB, shards 47 y 48 del upstream), el modelo no funciona segun la propia ficha.
-- Ecosistema cerrado: la inferencia depende de los repositorios CUDAXceed y forks del mismo autor; no se ha confirmado compatibilidad con frameworks estandar como vLLM o llama.cpp.
-- Licencia: MIT heredada del upstream, lo que permite uso comercial en principio; no obstante, la ficha no confirma la licencia del modelo base fuera de la declaracion del derivado.
-- Sesgos: no disponibles.
-- Riesgo de alucinacion: no documentado ni en la ficha del derivado ni en los datos del upstream proporcionados.
-- Idiomas: no disponibles.
-- Poca traccion: 30 descargas, 0 likes y sin discusiones ni validaciones externas.
-- Repositorio de 284,2 GB: coste de almacenamiento y ancho de banda alto, que crece con la descarga de las tablas Engram.
-- No se describe el tipo de precision del KV cache fuera de `bf16`, por lo que la VRAM efectiva crece de forma lineal con el contexto.
+- Las tablas Engram del host (~203 GB) estan excluidas del repositorio (`--table omit`); el modelo no puede ejecutarse correctamente solo con los pesos descargados de este repo.
+- El modelo depende de un ecosistema propietario de inferencia (CUDAXceed y forks de la familia Xceed); no se confirma soporte en motores estandar como vLLM, llama.cpp, Ollama o TGI.
+- Calidad de cuantizacion: se uso `--quality fast` a 3,25 bpw; no hay datos comparativos de perdida de calidad frente al modelo base en tareas de vision-texto o texto.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion del modelo base en la informacion proporcionada; la evaluacion debe hacerse contando con el modelo original.
+- Trazabilidad: el autor de este checkpoint es un usuario individual (karwin7664), no el laboratorio que desarrollo el modelo base; revisar `SHA256SUMS.txt` para validar integridad.
+- Requiere licencia MIT heredada del modelo base; el texto completo esta en el archivo LICENSE del repositorio.
+- La cuantizacion elimina las tablas Engram del repo y las carga aparte, lo que complica la portabilidad real del despliegue entre maquinas.
+- Los benchmarks de todas las familias FITQ del autor se remiten a las discusiones del repo CUDAXceed, sin resultados publicados en la model card.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/karwin7664/DeepSeek-V4.1-Flash-1214-FITQ-3.25bpw-tp4
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
-- Simulador y configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
-- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- X (CudaXceed): https://x.com/CudaXceed
-- Sponsors: https://github.com/sponsors/wjsghk7664
-- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
-- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- AdaXceed: https://github.com/wjsghk7664/AdaXceed
-- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- TuringXceed: https://github.com/wjsghk7664/TuringXceed
-- fitq-Volta (cuantizador): https://github.com/wjsghk7664/fitq-Volta
-- fitq-engram-assembler: https://github.com/wjsghk7664/fitq-engram-assembler
-- Especificacion FITQ 1.0: https://github.com/Morrowmake/fitq/blob... (URL truncada en la ficha)
+- Hub de motores CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Simulador y setup GPU interactivo: https://wjsghk7664.github.io/CUDAXceed/
+- Discussiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Perfil X del autor: https://x.com/CudaXceed
+- Forks de motores por arquitectura: AmpereXceed (https://github.com/wjsghk7664/AmpereXceed), VoltaXceed (https://github.com/wjsghk7664/VoltaXceed), HopperXceed (https://github.com/wjsghk7664/HopperXceed), AdaXceed (https://github.com/wjsghk7664/AdaXceed), BlackwellXceed (https://github.com/wjsghk7664/BlackwellXceed), TuringXceed (https://github.com/wjsghk7664/TuringXceed)
+- Herramientas de cuantizacion: fitq-Volta (https://github.com/wjsghk7664/fitq-Volta), fitq-engram-assembler (https://github.com/wjsghk7664/fitq-engram-assembler)
+- Chequeo de integridad: archivo `SHA256SUMS.txt` en el repositorio

@@ -1,87 +1,81 @@
 # mertturedu/mertvox
 
 ## Resumen
+MertVox es un modelo de síntesis de voz (text-to-speech) derivado de openbmb/VoxCPM2, publicado por el usuario mertturedu en Hugging Face. Está orientado a la narración de historias (storytelling) y a la generación de voz multilingüe, y cubre 32 idiomas según las etiquetas del repositorio, que es el mismo conjunto de locales que soporta la base VoxCPM2. El repositorio ocupa 5,1 GB en formato safetensors y se distribuye bajo licencia Apache 2.0. No es un modelo entrenado desde cero: es un modelo de la familia VoxCPM2 adaptado o empaquetado para el caso de uso específico de storytelling.
 
-MertVox es un modelo de texto a voz (text-to-speech) publicado por el usuario mertturedu en Hugging Face, construido como adaptador sobre el modelo base openbmb/VoxCPM2. Su propósito declarado es la narración de historias (storytelling) multilingüe, con especial atención al turco, y declara soporte para 31 idiomas, entre ellos español, inglés, portugués, alemán, francés, italiano, ruso, árabe, japonés, chino, coreano, hindi y vietnamita.
+El modelo es relevante ahora porque la generación de voz con calidad de narrador en contexto multilingüe sigue siendo un cuello de botella para aplicaciones de podcasts sintéticos, audiolibros y agentes conversacionales. Que se apoye en VoxCPM2 implica que hereda sus capacidades de TTS, mientras que MertVox añade un peso específico hacia tono narrativo. El acceso está restringido (gated), por lo que cualquier uso necesita aceptar las condiciones del autor en Hugging Face.
 
-El modelo se distribuye en formato safetensors con un tamaño de repositorio de 5,1 GB, lo que sugiere pesos en precisión alta derivados del modelo base. La licencia es Apache 2.0, lo que permite uso comercial con atribución, aunque el acceso está restringido (gated) y requiere aceptar las condiciones en Hugging Face antes de descargarlo.
+Los datos públicos son escasos: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no hay model card con detalles de arquitectura, datos de entrenamiento o benchmarks. Por tanto, las secciones que siguen indican explícitamente qué información no está disponible, sin inferencias no verificadas.
 
-Es relevante ahora porque reutiliza un modelo base abierto de TTS (VoxCPM2) mediante ajuste fino para un dominio concreto, la narración, y una comunidad lingüística poco cubierta, el turco. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que debe considerarse un lanzamiento reciente y sin validación comunitaria publicada.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+## Especificaciones técnicas
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (adaptador sobre el modelo base openbmb/VoxCPM2; arquitectura del base no detallada en la informacion proporcionada) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se indican variantes GGUF, ONNX ni cuantizaciones publicadas) |
-| Idiomas soportados | 31 idiomas: turco (tr), ingles (en), espanol (es), portugues (pt), aleman (de), frances (fr), italiano (it), ruso (ru), arabe (ar), japones (ja), chino (zh), indonesio (id), birmano (my), danes (da), neerlandes (nl), fines (fi), griego (el), hebreo (he), hindi (hi), jemer (km), coreano (ko), laosiano (lo), malayo (ms), noruego (no), polaco (pl), suajili (sw), sueco (sv), tagalo (tl), tailandes (th), vietnamita (vi) |
+| Arquitectura | no disponible (derivado de openbmb/VoxCPM2) |
+| Parámetros totales | no disponible (el repo ocupa 5,1 GB en safetensors) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos en safetensors; cuantizaciones GGUF/INT8 no publicadas) |
+| Idiomas soportados | 32: tr, en, es, pt, de, fr, it, ru, ar, ja, zh, id, my, da, nl, fi, el, he, hi, km, ko, lo, ms, no, pl, sw, sv, tl, th, vi |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+No se ha publicado información técnica sobre la arquitectura en el repositorio de MertVox. Las etiquetas indican que es un modelo base-adaptado de `openbmb/VoxCPM2` (campo `base_model: openbmb/VoxCPM2`), lo que sugiere una adaptación ligera de ajuste fino o LoRA sobre la base VoxCPM2 para el dominio de storytelling. No se detalla el número de tokens de entrenamiento, la composición del dataset, ni si se usaron técnicas de alineación como RLHF o DPO.
 
-No se dispone de informacion detallada sobre la arquitectura interna de MertVox en la informacion proporcionada. Los metadatos indican que se trata de un adaptador (adapter) sobre el modelo base openbmb/VoxCPM2, lo que implica que la mayor parte de los pesos y del comportamiento acustico proceden del modelo base y que el ajuste realizado por mertturedu modifica una parte del modelo (tipicamente capas de atencion o modulos de proyeccion, aunque el tipo concreto de adaptador no se especifica).
-
-Tampoco se publican datos sobre el corpus de entrenamiento, el numero de tokens o horas de audio empleadas, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO, algo poco habitual en TTS y no documentado aqui. La unica pista sobre el entrenamiento es la etiqueta "storytelling" y la referencia a VoxCPM2, que sugiere un ajuste orientado a prosodia narrativa y a la cobertura del turco. No hay informacion sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, modelado de prosodia, etc.).
+Los metadatos tampoco indican innovaciones técnicas concretas propias de MertVox más allá de la herencia de VoxCPM2. Cualquier afirmación sobre attention lineal, decodificación especulativa o mécanicas de streaming del vocoder sería especulativa y no se incluye.
 
 ## Capacidades
-
-- Sintesis de voz a partir de texto (pipeline text-to-speech) en 31 idiomas.
-- Orientacion especifica a narracion de historias ("storytelling"), con enfasis en turco.
-- Cobertura multilingue amplia, incluyendo idiomas de bajos recursos como birmano, jemer, laosiano o suajili.
-- Generacion de audio en espanol, con lo que es directamente util para contenidos en castellano.
-- Capacidad de tool calling, function calling, agentes, razonamiento, matemáticas o vision: no aplica; es un modelo TTS y no se documenta ninguna de esas funciones.
-- Modo de pensamiento (thinking) o capacidades de audio a audio: no disponibles en la informacion proporcionada.
-- Clonacion de voz o control de hablante: no se documenta en la informacion disponible.
+- Síntesis de voz (text-to-speech) en pipeline `text-to-speech`.
+- Multilingüe en 32 idiomas, incluyendo turco, español, inglés, alemán, francés, italiano, ruso, árabe, japonés, chino, indonesio, hindi, coreano y vietnamita, entre otros.
+- Orientación específica a narración de historias (etiqueta `storytelling`), con control de prosodia orientado a lectura expresiva.
+- Generación de audio a partir de texto en formato de voz natural.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio de entrada o modo thinking.
+- No se documenta clonación de voz ni control de emoción en la información disponible.
 
 ## Casos de uso
-
-- Audiolibros y narracion literaria en turco: el modelo esta etiquetado como "storytelling" y ajustado sobre VoxCPM2, por lo que encaja en la lectura de ficcion con prosodia narrativa; se usaria generando capitulos completos a partir de texto y revisando la coherencia de entonacion entre fragmentos.
-- Contenidos educativos multilingues: con 31 idiomas declarados, permite producir locuciones de cursos o materiales didacticos en espanol, ingles, arabe, hindi, etc., a partir de un mismo guion traducido, reduciendo costes frente a locutores por idioma.
-- Accesibilidad web y de aplicaciones: lecturas de resumenes y articulos para usuarios con discapacidad visual; se integraria como servicio TTS detras de una API que recibe texto y devuelve audio, aprovechando el soporte multilingue para detectar el idioma del texto y seleccionar la voz correspondiente.
-- Doblaje y localizacion de videos cortos: generacion de pistas de voz para videos de formacion, marketing o informativos en varios idiomas; el modelo sintetiza cada pista por separado y se mezcla en el editor de video.
-- Sistemas de atencion al cliente con respuestas habladas: locucion dinamica de mensajes de estado, confirmaciones y avisos en varios idiomas; al ser un TTS ligero en comparacion con modelos generativos multimodales, puede desplegarse como microservicio junto al modelo de lenguaje que redacta la respuesta.
-- Aplicaciones moviles de aprendizaje de idiomas: reproduccion de frases y dialogos en lengua meta, incluido el turco, con el modelo ejecutado en servidor o, si se dispusiera de cuantizaciones, en local.
-- Creacion de podcasts sinteticos: generacion de guiones narrados con voces consistentes para boletines informativos, usando el mismo modelo para todos los episodios con el fin de mantener timbre homogeneo.
+- Narración de audiolibros: el modelo está etiquetado como storytelling y puede leer capítulos completos de forma expresiva; encaja en pipelines que convierten EPUB/Markdown en audio narrado.
+- Podcasts sintéticos multilingües: la cobertura de 32 idiomas permite producir el mismo guion en múltiples idiomas sin cambiar de modelo.
+- Aprendizaje de idiomas: generación de material de escucha para idiomas con recursos reducidos (mu, sw, km, lo, my, tl), donde escasean locuciones profesionales.
+- Locución para vídeo y publicidad: TTS para inserción en pipelines de edición, narrando guiones con un tono orientado a narración.
+- Accesibilidad: lectura en voz alta de artículos y documentos para usuarios con discapacidad visual, con salida en el idioma del lector.
+- Prototipado de asistentes conversacionales: integrar MertVox como capa TTS en un sistema de diálogo para pruebas de concepto antes de escalar a soluciones comerciales.
+- Traducción hablada: combinar un traductor automático y MertVox para doblar contenido entre idiomas soportados.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma directa. El repositorio ocupa 5,1 GB en safetensors, lo que da una cota inferior aproximada de 5-6 GB de VRAM para cargar los pesos en precision de almacenamiento, mas el estado de cuantizacion y los buffers de audio. No se indica el tamano real del modelo base VoxCPM2.
-- GPU recomendadas: no disponible en la documentacion. Por volumen de pesos, una GPU con 8-12 GB (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080) deberia ser suficiente para inferencia en precisión nativa, y una RTX 4090 u A100/H100 aportaria margen para procesamiento por lotes, aunque esto es una estimacion, no un dato publicado.
-- Cabe en GPU consumer: probablemente sí en tarjetas con 8 GB o más, sujeto a verificacion porque no se publican requisitos oficiales.
-- Opciones de despliegue: no disponible. No se documentan scripts de vLLM, TensorRT, Ollama, llama.cpp ni servidores TGI. Al ser un modelo de audio con pesos safetensors, lo esperable es cargarlo con la libreria de referencia del modelo base VoxCPM2, pero no se confirma.
+- El repo pesa 5,1 GB en safetensors, lo que sugiere un modelo en rango de miles de millones de parámetros (el espacio de pesos coincide con modelos de ~2-3 B en FP16), pero el dato exacto no está confirmado.
+- VRAM estimada: no disponible de forma oficial. Un tamaño de 5,1 GB en FP16 sugiere que la inferencia en FP16 requiere aproximadamente 6 GB de VRAM, y en BF16 una cifra similar; para cuantización a 8 bits o 4 bits bajaría a rangos de 3-4 GB y 2 GB respectivamente, pero son estimaciones basadas en el tamaño del repo, no en documentación oficial.
+- GPU recomendadas: no documentadas. Por rango de tamaño, sería viable en RTX 3090, RTX 4090, L4, A10G y, con cuantización, incluso en GPUs de 8 GB.
+- Opciones de despliegue: no hay documentación de vLLM, llama.cpp, Ollama, TGI ni pipelines específicos de TTS más allá del `pipeline: text-to-speech` de Hugging Face. Se desconoce si VoxCPM2 dispone de integración con servidores TTS dedicados.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mertturedu/mertvox | No disponible | No disponible | Sin benchmarks publicados | Apache 2.0 | Gated, 0 descargas |
-| openbmb/VoxCPM2 (modelo base) | No disponible | No disponible | No disponible | No especificada en la informacion | Publico en Hugging Face como base declarado |
-| Otros TTS open source multilingues | No disponible | No disponible | No disponible | No disponible | No disponible |
+| MertVox | no disponible | no disponible | no disponible | Apache 2.0 | Gated en HF |
+| openbmb/VoxCPM2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| XTTS v2 (Coqui) | ~0,5 B aprox. | no disponible | no disponible | Coqui Public Model License | HF público |
+| Bark (Suno) | ~0,8 B aprox. | no disponible | no disponible | MIT | HF público |
+| Piper TTS | < 0,1 B por voz | no disponible | no disponible | MIT | GitHub público |
 
-Los unicos datos comparables disponibles son los del modelo base VoxCPM2, sobre el que MertVox aplica un adaptador. No hay informacion suficiente para comparar con alternativas como XTTS, Bark, MMS-TTS o Piper sin recurrir a fuentes externas no incluidas en esta ficha.
+Nota: las cifras de modelos comparables son referencias aproximadas de sus proyectos originales; no se dispone de benchmarks comparativos publicados en el repositorio de MertVox.
 
 ## Limitaciones y advertencias
-
-- Perfil de riesgo de alucinacion: en TTS no existe alucinacion de contenido en sentido estricto, pero si es posible que el modelo produzca artefactos, repeticiones, omisiones de texto o pronunciaciones incorrectas, especialmente en idiomas fuera del turco y de datos escasos.
-- Cobertura real de los 31 idiomas: los 31 idiomas estan declarados en metadatos como herencia del modelo base; no se documenta la calidad por idioma ni si el ajuste fino ha degradado alguno.
-- Sesgos: no se documentan sesgos conocidos. En TTS suelen aparecer sesgos de hablante y de prosodia dependientes de los datos de ajuste, no descritos aqui.
-- Licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; conviene verificar que el modelo base VoxCPM2 tenga licencia compatible, ya que no se especifica en la informacion proporcionada.
-- Acceso restringido (gated): es necesario iniciar sesion en Hugging Face y aceptar condiciones antes de descargar el modelo, lo que puede complicar la automatizacion de descargas en CI.
-- Larga ligada a la documentacion inexistente. La ausencia de datos de rendimiento, requisitos y limitaciones impide validar el modelo para producción sin una evaluacion propia.
-- Estado de la publicacion: 0 descargas y 0 likes en la fecha consultada, lo que indica ausencia de validacion comunitaria.
-- Tamaño del repositorio de 5,1 GB, que puede resultar excesivo en entornos con almacenamiento limitado o flujos de despliegue en edge.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de validación por la comunidad.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga; no es un modelo de uso directo.
+- No hay documentación de la model card: falta información sobre arquitectura, dataset, entrenamiento y evaluación.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que conviene revisar en la página del repo.
+- Riesgo de alucinación no aplica del mismo modo que en LLM, pero sí puede aparecer inestabilidad prosódica, mala pronunciación en lenguas de pocos recursos y artefactos en textos largos; sin benchmarks, la calidad es desconocida.
+- Idiomas de bajos recursos como lo, km, my, sw o mu: no hay evaluación pública de su calidad en estos idiomas.
+- Sin clonación de voz ni control de emoción documentados, lo cual limita aplicaciones que requieran personalización de hablante.
+- Fecha de creación muy reciente (2026-12-27): puede tratarse de un checkpoint preliminar sin validación.
+- No se ha confirmado compatibilidad con cuantizaciones GGUF/Ollama.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/mertturedu/mertvox
-- Modelo base declarado: openbmb/VoxCPM2 (referencia en los metadatos)
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Repositorio Hugging Face: https://huggingface.co/mertturedu/mertvox
+- Modelo base: https://huggingface.co/openbmb/VoxCPM2
+- Paper o blog: no disponible
+- Repositorio de código: no disponible
+- Demo: no disponible

@@ -2,153 +2,103 @@
 
 ## Resumen
 
-LFM3-1.7B-i5-CPU-recipe no es un modelo de pesos, sino una receta de inferencia publicada por el usuario MattBright para ejecutar LiquidAI LFM3-1.7B en CPU x86-64 dentro de un portátil de cuatro núcleos (Intel Core i5-10210U, 31 GiB de RAM, Linux) junto al agente de programación Pi. El repositorio incluye un parche para llama.cpp, scripts de instalación y lanzamiento, configuración de afinidad de hilos, claves y valores Q8_0, flash attention, un servidor local sin autenticación en 127.0.0.1:8090 y pruebas automatizadas; los ficheros GGUF de modelo objetivo y draft se descargan desde LiquidAI durante la instalación y consumen aproximadamente 2,5 GiB.
+LFM3-1.7B-i5-CPU-recipe es un paquete de receta e inferencia CPU publicado por MattBright sobre el modelo base LiquidAI/LFM3-1.7B, un transformer de 1.7B parámetros (1.990.945.600 pesos según metadatos del Hub) desarrollado por LiquidAI. El repositorio no contiene un modelo afinado: distribuye un GGUF modificado de aproximadamente 1,2 GB junto con scripts de compilación y un wrapper para el agente de código Pi, orientados a ejecutar el modelo en un portátil de cuatro núcleos (Intel Core i5-10210U) con AVX2, FMA y F16C, sin GPU.
 
-El problema que resuelve es la puesta en marcha reproducible de decodificación especulativa (DSpark) sobre un modelo de 1,7B parámetros en hardware consumer sin GPU. El parche de llama.cpp reordena el cálculo de atención, manteniendo las queries en coma flotante en lugar de redondearlas a Q8_0, y añade una cabeza de salida Q4_0 generada localmente mediante conversión. Sobre tres prompts cortos de 128 tokens con decodificación voraz, el build parcheado con cabeza Q4_0 y DSpark alcanza 32,5 tokens/s en código, 26,2 en prosa y 28,2 en shell, frente a 17,2/17,2/17,4 del build stock sin draft.
+La modificación técnica consiste en añadir una cabeza de salida Q4_0 separada mientras se conserva el embedding de entrada Q6_K original y el resto de tensores sin cambios. Sobre esa base, la receta aplica kernels C++ AVX2 parcheados y decodificación especulativa mediante DSpark (hasta tres propuestas por paso), lo que eleva el rendimiento de decodificación de 17,2 tokens/s en la build stock a 32,5 tokens/s en código y 26,2 tokens/s en prosa en la configuración parcheada.
 
-La relevancia es acotada pero clara para desarrolladores que quieran un agente de programación local y aislado de red en máquinas modestas: demuestra que el cuello de botella principal en CPU de cuatro núcleos es el acceso a memoria y la atención de la cabeza de salida, no solo el tamaño del modelo. Se publica el 2026-12-27 bajo licencia MIT y tiene 0 descargas y 0 likes, por lo que es una receta experimental no validada de forma general.
+Su relevancia actual radica en que demuestra una vía práctica para servir un modelo de 1.7B con contexto configurado de 32.768 tokens (hasta 262.144 tokens de asignación en las pruebas) en hardware consumer de gama baja, con números medidos y reproducibles, y con un GGUF autocontenido para inferencia ordinaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio es una receta de inferencia; el modelo objetivo es LFM3-1.7B, no se documenta su arquitectura en la informacion disponible) |
-| Parametros totales | 1,7B (modelo objetivo LFM3-1.7B); el repositorio no contiene pesos |
+| Arquitectura | Transformer (modelo base LiquidAI/LFM3-1.7B; no se detalla en la información disponible si es denso o MoE) |
+| Parametros totales | 1.990.945.600 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens reservados por el servidor por configuración; solo se han medido hasta 64.893 tokens |
-| Tipos de cuantizacion | KV en Q8_0; cabeza de salida Q4_0 generada en conversión local; GGUF de modelo objetivo y draft descargados de LiquidAI |
-| Idiomas soportados | no disponibles |
-| Licencia | MIT (el modelo base LFM3-1.7B aplica las condiciones de LiquidAI, que el autor remite a revisar antes de descargar) |
-| Formato de pesos | GGUF (descargados externamente desde LiquidAI; el repositorio no incluye pesos) |
-
-Otros datos técnicos del paquete:
-
-| Parametro | Valor |
-|---|---|
-| Requisitos de CPU | x86-64 con AVX2, FMA y F16C; compilación con OpenMP |
-| Hilos por defecto | 4 |
-| Slots de servidor | 1 |
-| Propuestas DSpark por paso | hasta 3 |
-| Flash attention | activada por defecto en el parche |
-| Espacio en disco | unos 2,5 GiB para los ficheros GGUF más el árbol de código y build |
-| Servidor | llama.cpp escuchando en 127.0.0.1:8090 (sin autenticación) |
-| Cliente de agente | Pi 1.11.0, alias requerido `lfm3-1.7b` |
+| Longitud de contexto | 32.768 tokens en el ejemplo de llama-server (`-c 32768`); las pruebas de rendimiento usaron una asignación de 262.144 tokens |
+| Tipos de cuantizacion | GGUF con embedding de entrada Q6_K, cabeza de salida Q4_0 y tensores QAD originales; KV cache en Q8_0 en la configuración medida |
+| Idiomas soportados | no disponible |
+| Licencia | lfm1.0 (etiqueta `other` en el Hub, con archivo LICENSE y NOTICE de procedencia) |
+| Formato de pesos | GGUF (`LFM3-1.7B-QAD-Q4_0-HEAD-Q4_0.gguf`, aproximadamente 1,20 GB) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado: distribuye un parche sobre una revisión concreta de llama.cpp, scripts en Bash, configuración para Pi, lanzadores y una batería de pruebas. El modelo subyacente es LiquidAI LFM3-1.7B, con una cabeza de salida Q4_0 añadida mediante conversión local que conserva el embedding de entrada. La innovación técnica documentada es doble: por un lado, una ruta de atención que mantiene las queries en coma flotante (upstream las redondea a Q8_0), verificada con un error inferior a 6,8e-6 frente a una referencia en doble precisión en 3.168 casos de prueba; por otro, la decodificación especulativa con DSpark y un modelo draft GGUF, con el que se generan hasta tres propuestas por paso.
+El modelo subyacente es LiquidAI/LFM3-1.7B, un transformer de 1.7B parámetros. La model card del repositorio no documenta la arquitectura interna del base (número de capas, dimensiones, mecanismo de atención ni si emplea componentes híbridos); únicamente menciona que el runtime parcheado incluye kernels para Q4_0, Q6_K, la búsqueda en el embedding Q6_K y ShortConv, lo que indica que el modelo base contiene capas de convolución corta además de atención. No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
 
-Los datos de entrenamiento de LFM3-1.7B no se describen en la información disponible (tamaño de corpus, composición, uso de RLHF o DPO). En el plano empírico, el autor documenta que la nueva ruta de atención reproduce exactamente los 128 tokens del build stock en un prompt de shell, pero diverge en el token 33 en un prompt de código y en el 74 en uno de prosa; al restaurar la atención upstream con `GGML_FA_STOCK=1`, los tres prompts vuelven a coincidir con stock. Los continuations voraces cambian dos de tres al cambiar de cabeza, y activar o desactivar DSpark preserva los 128 IDs de token dentro de cada build y cabeza. La perplejidad medida sobre 20 fragmentos de documentación y código fue 8,9955 con QAD original y 9,0593 con cabeza Q4_0.
+La aportación de este repositorio es de inferencia, no de entrenamiento: no se realizó ningún fine-tuning. Se sustituye la cabeza de salida por una versión cuantizada a Q4_0 manteniendo el embedding de entrada en Q6_K y todos los demás tensores originales. El GGUF publicado contiene los pesos modificados y metadatos, pero no el código de ejecución: las optimizaciones (kernels C++ AVX2 con OpenMP, integración con llama.cpp y decodificación especulativa DSpark con hasta tres propuestas por paso) viven en el parche y los scripts de la receta. Una implementación anterior en Blood con exportaciones C-ABI (`liblfm3_blood`) y una herramienta de preflight existen localmente pero no se incluyen en el repositorio.
 
 ## Capacidades
 
-- Generación de texto y código con llama.cpp en CPU, con el modelo objetivo LFM3-1.7B, aunque el repositorio no documenta capacidades del propio modelo base.
-- Decodificación especulativa con DSpark: hasta tres propuestas por paso con un GGUF draft, sin alteración de los tokens emitidos respecto a la decodificación sin draft en los prompts cortos probados.
-- Atención con queries en float, que mejora el rendimiento en prompts largos aunque no aporte mejora apreciable en prompts cortos.
-- Integración con el agente Pi mediante alias `lfm3-1.7b`, servidor persistente en 127.0.0.1:8090 y reutilización de prefijo de prompt desde la caché en memoria.
-- Uso de tool calling/function calling a través del agente: la suite de smoke de llamadas a herramientas pasó 11 de 11 pruebas con un prompt propio más largo que el de Pi.
-- Ejecución de tareas de agente de programación: edición de configuración, creación de scripts, corrección de bugs y automatización de copias de seguridad pasaron en Pi (5 de 6 tareas, entre 6 y 25 segundos cada una).
-- Ejecución de comandos de shell y edición de archivos en el espacio de trabajo, sin confirmación interactiva.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modos especiales (visión, audio, razonamiento extendido o etiquetas think): no disponibles en la información proporcionada.
+- Generación de texto conversacional en inglés y otros idiomas no especificados (etiqueta `conversational` en el Hub; idiomas no disponibles).
+- Generación de código, con rendimiento medido específicamente en prompts de código, prosa y comandos de shell.
+- Uso como agente de código mediante la integración con Pi, que puede ejecutar comandos y editar archivos.
+- Servido como API compatible con endpoints a través de `llama-server` con plantilla Jinja (`--jinja`).
+- Decodificación especulativa opcional con DSpark para acelerar la generación en CPU.
+- Contexto largo configurable (32.768 tokens en el ejemplo de arranque; asignación de 262.144 tokens en los benchmarks).
+- No se documentan capacidades de visión, audio, tool calling nativo ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Agente de programación local sin GPU: ejecutar Pi con LFM3-1.7B en un portátil de cuatro núcleos permite iterar sobre edición de configuración, arreglos de bugs y generación de scripts con un servidor warm en memoria; la reutilización de prefijo (938 de 956 tokens en una sesión nueva sobre la misma carpeta) abarata las sesiones consecutivas.
-- Automatización de copias de seguridad mediante comandos: el autor documenta una tarea de automatización de backup superada por el agente en menos de 25 segundos; el modelo soporta tool calling en la suite de smoke y puede ejecutar comandos que el entorno de Pi deja disponibles.
-- Asistencia de codificación en entornos aislados: la arquitectura de servidor local en 127.0.0.1:8090 sin salida a red y con el directorio de estado en `~/.local/state` encaja en estaciones de desarrollo con requisitos de privacidad, siempre que se use un espacio de trabajo desechable.
-- Experimentación con decodificación especulativa en CPU: la receta incluye builds comparables (stock y parcheado), dos cabezas y DSpark activado o desactivado, con digests de los arrays de tokens en `results/validation.json`, lo que la hace útil como banco de pruebas reproductible de draft verbal y kernels LLVM.
-- Validación de cambios de kernel en llama.cpp: la ruta de atención nueva se contrasta contra referencia en doble precisión en 3.168 casos y contra stock en prompts de shell, código y prosa, lo que sirve como base para pruebas de regresión numéricas antes de upstream.
-- Prompts de contexto medio en CPU: los tests miden 6.011 y 16.011 tokens de contexto, con throughput de prefill nuevo de 111 a 119 y de 85 a 87 tokens/s, útil para revisión de fragmentos de código de 8 a 16 mil tokens en portátiles.
-- Evaluación de calidad de cuantización de cabeza: el autor mide perplejidad sobre 20 fragmentos y compara continuaciones voraces, un flujo replicable para validar reemplazos de cabeza Q4_0 frente a QAD antes de desplegar en producción.
+- Asistencia de código en portátiles sin GPU: la receta está diseñada para un i5-10210U de cuatro núcleos con 31 GiB de RAM, donde el modelo alcanza 32,5 tokens/s en prompts de código con DSpark activado, suficiente para autocompletado y edición interactiva.
+- Agente de código local con Pi: el wrapper `scripts/pi-lfm3` arranca un `llama-server` en segundo plano en 127.0.0.1:8090 y lo mantiene caliente, permitiendo que Pi ejecute comandos y edite archivos en un espacio de trabajo desechable.
+- Automatización de tareas de shell: con 28,2 tokens/s medidos en prompts de tipo shell, el modelo puede generar y encadenar comandos en scripts de automatización local sin depender de servicios en la nube.
+- Servidor de inferencia privado en red local: `llama-server` expone una API compatible con endpoints en un puerto local sin autenticación, adecuada para entornos de desarrollo aislados o laboratorios sin conexión.
+- Evaluación de cuantizaciones y kernels en CPU: el repositorio incluye benchmarks reproducibles (llama-bench pp512 y decodificación de 128 tokens) que permiten comparar builds stock frente a parcheadas y medir el efecto de DSpark y de la cabeza Q4_0.
+- Prototipado de agentes multi-paso en hardware limitado: el contexto de 32.768 tokens y la decodificación especulativa permiten mantener conversaciones largas con historial de herramientas en equipos de 31 GiB de RAM sin acelerador.
+- Docencia e investigación sobre inferencia eficiente: la separación entre GGUF (pesos) y parche C++ (runtime) sirve como caso de estudio de optimización AVX2, cuantización selectiva de la cabeza de salida y decodificación especulativa.
 
 ## Benchmarks y rendimiento
 
-Velocidad de decodificación del modelo, 128 tokens, greedy, cuatro hilos, KV en Q8_0, tiempos de prefill excluidos:
+Mediciones del autor en un Intel Core i5-10210U (cuatro núcleos físicos, 31 GiB de RAM, Linux, solo CPU), con cuatro hilos, un slot de servidor, KV en Q8_0, flash attention y hasta tres propuestas DSpark por paso. Ejecuciones greedy de 128 tokens con asignación de 262.144 tokens, excluyendo el tiempo de prompt:
 
 | Build y objetivo | Draft | Código (tok/s) | Prosa (tok/s) | Shell (tok/s) |
-|---|---:|---:|---:|---:|
-| Stock, QAD original | No | 17,2 | 17,2 | 17,4 |
+|---|---|---:|---:|---:|
+| Stock, QAD original | Off | 17,2 | 17,2 | 17,4 |
 | Stock, QAD original | DSpark, vocabulario completo | 14,8 | 11,9 | 11,7 |
-| Parcheado, QAD original | No | 19,9 | 20,0 | 19,7 |
-| Parcheado, QAD original | DSpark | 29,5 | 23,4 | 22,5 |
-| Parcheado, cabeza Q4_0 | No | 21,2 | 21,1 | 21,1 |
-| Parcheado, cabeza Q4_0 | DSpark | 32,5 | 26,2 | 28,2 |
+| Parcheada, QAD original | Off | 19,9 | 20,0 | 19,7 |
+| Parcheada, QAD original | DSpark | 29,5 | 23,4 | 22,5 |
+| Parcheada, cabeza Q4_0 | Off | 21,2 | 21,1 | 21,1 |
+| Parcheada, cabeza Q4_0 | DSpark | 32,5 | 26,2 | 28,2 |
 
-La media de los tres prompts con la configuración por defecto (parcheado, cabeza Q4_0, DSpark) es de 29,0 tokens/s de decodificación en corriente alterna.
-
-Prefill y decodificación con contexto de código:
-
-| Tokens de contexto | Prefill de tokens nuevos (tok/s) | Decodificación sin draft (tok/s) | Decodificación con DSpark (tok/s) |
-|---:|---:|---:|---:|
-| 6.011 | 111 a 119 | 19,2 | 19,7 |
-| 16.011 | 85 a 87 | 14,4 | 14,3 |
-
-Otras mediciones:
-
-| Métrica | Valor |
-|---|---|
-| llama-bench pp512, build stock QAD | 54,0 tok/s (media de 3 repeticiones) |
-| llama-bench pp512, parcheado con cabeza Q4_0 | 126,7 tok/s (media de 3 repeticiones) |
-| pp512 parcheado con cabeza Q4_0 en batería | 67,8 tok/s |
-| Perplejidad, 20 fragmentos, QAD original | 8,9955 |
-| Perplejidad, 20 fragmentos, cabeza Q4_0 | 9,0593 |
-| Error máximo de la atención nueva frente a referencia en doble precisión (3.168 casos) | 6,8e-6 |
-| Control con `GGML_FA_STOCK=1`, prompts cortos | 21,9 tok/s sin draft; 26,6 tok/s con DSpark |
-| Suite de smoke de tool calling | 11/11 aprobadas |
-| Tareas Pi (temperatura 0,1, un intento) | 5/6 aprobadas, entre 6 y 25 s cada una |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) del modelo base en la información disponible.
+El promedio por defecto en corriente alterna fue de 29,0 tokens/s de decodificación sobre tres prompts cortos. En `llama-bench pp512` (promedio de tres repeticiones): 54,0 tokens/s con QAD stock y 126,7 tokens/s con la cabeza Q4_0 parcheada. En batería, el resultado pp512 parcheado bajó a 67,8 tokens/s y DSpark fue más lento. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- CPU x86-64 con AVX2, FMA y F16C; compilación con GCC/G++ y OpenMP.
-- Máquina de referencia del autor: Intel Core i5-10210U (cuatro núcleos físicos), 31 GiB de RAM, Linux, sin GPU.
-- Espacio en disco: unos 2,5 GiB para los GGUF de objetivo y draft, más el árbol de código y el directorio de compilación.
-- Configuración por defecto: cuatro hilos, un slot de servidor, KV Q8_0, flash attention, hasta tres propuestas DSpark por paso.
-- VRAM: no aplica; la receta es solo CPU, por lo que no se definen requisitos de GPU.
-- GPU recomendadas: no disponibles para esta receta; el paquete no documenta despliegue en GPU.
-- Despliegue: llama.cpp parcheado con servidor HTTP local en 127.0.0.1:8090, alias `lfm3-1.7b`, cliente Pi 1.11.0; logs en `$XDG_STATE_HOME/lfm3-local-PORT.log`, datos de Pi en `~/.local/share/lfm3-pi`.
-- Throughput observado en decodificación: 22,5 a 32,5 tok/s en los tres prompts de referencia; media por defecto de 29,0 tok/s en CA.
-- Throughput de prefill (pp512): 54,0 tok/s en stock y 126,7 tok/s en parcheado con cabeza Q4_0; cae a 67,8 tok/s en batería.
-- Latencia de tareas de agente Pi: 6 a 25 segundos por tarea en las pruebas registradas.
-- Advertencia de rendimiento: en batería, DSpark fue más lento que la decodificación sin draft en el prompt de shell; la frecuencia y la refrigeración de la CPU influyen en la medición.
+- VRAM: no aplica; la receta es de inferencia en CPU. El repositorio ocupa 1,2 GB y la receta completa requiere unos 2,5 GiB para ficheros del modelo más espacio para el árbol de fuentes y la compilación.
+- CPU: x86-64 Linux con AVX2, FMA y F16C. El hardware de referencia es un Intel Core i5-10210U de cuatro núcleos con 31 GiB de RAM.
+- GPU: no se requiere ni se documenta soporte GPU en esta receta.
+- Despliegue: llama.cpp con soporte para LFM3 (`llama-server` con `--jinja`), wrapper `scripts/pi-lfm3` y agente Pi 1.11.0. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: 29,0 tokens/s de decodificación en promedio con la configuración por defecto; 32,5 tokens/s en código con DSpark y cabeza Q4_0; prefill pp512 de 126,7 tokens/s en la build parcheada. La frecuencia de CPU y la refrigeración afectan a los resultados.
+- El servidor local escucha en 127.0.0.1:8090 sin autenticación; los logs van a `$XDG_STATE_HOME/lfm3-local-PORT.log`.
 
 ## Comparativa con modelos similares
 
-| Aspecto | LFM3-1.7B-i5-CPU-recipe | LFM3-1.7B (LiquidAI, pesos base) | llama.cpp stock (misma revisión) | Build parcheado Q4_0 sin DSpark |
-|---|---|---|---|---|
-| Tipo | Receta + parche + scripts | Modelo GGUF y pesos | Motor de inferencia | Motor de inferencia modificado |
-| Parámetros | 1,7B (del modelo base) | 1,7B | no aplica | no aplica |
-| Contexto | 262.144 reservados; medido hasta 64.893 | no disponible | 262.144 con la misma asignación | 262.144 con la misma asignación |
-| Decodificación (código) | 32,5 tok/s con DSpark | no disponible | 17,2 tok/s | 21,2 tok/s |
-| Decodificación (prosa) | 26,2 tok/s con DSpark | no disponible | 17,2 tok/s | 21,1 tok/s |
-| Decodificación (shell) | 28,2 tok/s con DSpark | no disponible | 17,4 tok/s | 21,1 tok/s |
-| pp512 | 126,7 tok/s | no disponible | 54,0 tok/s | 126,7 tok/s |
-| Perplejidad (20 fragmentos) | 9,0593 | 8,9955 con QAD original | 8,9955 con QAD original | 9,0593 |
-| Licencia | MIT | condiciones de LiquidAI | MIT (llama.cpp) | MIT (llama.cpp) |
-| Disponibilidad | Hugging Face, 0 descargas | Hugging Face (LiquidAI) | GitHub de llama.cpp | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento en CPU | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM3-1.7B-i5-CPU-recipe (este) | 1.990.945.600 | 32.768 tokens configurados | 29,0 tok/s decodificación; 126,7 tok/s pp512 (i5-10210U) | lfm1.0 | GGUF en Hugging Face, 158 descargas |
+| LiquidAI/LFM3-1.7B (base) | 1.7B | no disponible | No medido en la información disponible | lfm1.0 | Hugging Face |
+| Otras alternativas de 1-2B en GGUF | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han identificado en la información disponible otros paquetes equivalentes de recetas de decodificación especulativa en CPU para modelos de 1,7B, por lo que la comparativa se limita a las variantes construidas y medidas por el propio autor.
+La única comparación documentada es frente al propio LFM3-1.7B sin parchear: la build stock rinde 17,2 tokens/s en decodificación y 54,0 tokens/s en pp512, frente a 32,5 y 126,7 tokens/s respectivamente en la configuración parcheada con cabeza Q4_0 y DSpark. No se proporcionan datos de otros modelos comparables.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: puede quedar inutilizable si el modelo o el draft dejan de estar disponibles en LiquidAI; las condiciones de uso del modelo base son las de LiquidAI y hay que revisarlas antes de la descarga.
-- El parche cambia la salida del modelo: con los pesos originales diverge del build stock en el token 33 (código) y el 74 (prosa); la divergencia es atribuible a la ruta de atención nueva y se anula con `GGML_FA_STOCK=1`.
-- La perplejidad empeora ligeramente con la cabeza Q4_0 (8,9955 a 9,0593 en 20 fragmentos) y el autor señala que la muestra no permite establecer equivalencia de calidad.
-- El servidor local no tiene autenticación y Pi puede ejecutar comandos y editar archivos sin confirmación; su directorio de configuración no aísla comandos. Se recomienda un espacio de trabajo desechable sin secretos y revisar instrucciones y extensiones antes de abrir repositorios no confiables.
-- El autor recomienda volver a usar el servidor warm y reutilizar prefijos, porque un reinicio pierde el estado en memoria; el rendimiento decae al llenar el contexto y ningún valor por encima de 64.893 tokens ha sido medido.
-- El rendimiento cae en batería y depende de frecuencia y refrigeración; DSpark puede ser más lento que la decodificación directa.
-- Es un modelo de 1,7B: en las pruebas de agente falló una tarea (archivo creado con el texto correcto pero sin salto de línea final, reportado como éxito) y las suite son demasiado pequeñas para inferir fiabilidad general.
-- Los datos de idiomas, sesgos, tasas de alucinación y benchmark estándar del modelo base no están en la información disponible.
-- No hay documentación de despliegue en GPU ni de integración con vLLM o TGI en esta receta.
-- Riesgo de licencia: la receta es MIT, pero los pesos descargados y los GGUF draft se rigen por las condiciones de su origen y no por la licencia del repositorio.
+- El GGUF contiene los pesos modificados, no las optimizaciones de runtime: descargarlo en otro runtime no incluye los kernels AVX2 parcheados ni la configuración DSpark, por lo que no se obtendrán los rendimientos medidos.
+- La decodificación especulativa DSpark puede degradar el rendimiento: con la build stock y vocabulario completo bajó de 17,2 a 14,8 tokens/s en código, y en batería el pp512 parcheado cayó de 126,7 a 67,8 tokens/s.
+- El rendimiento depende de la frecuencia de CPU y la refrigeración; los números son de un i5-10210U concreto y no son extrapolables sin medir.
+- Pi puede ejecutar comandos y editar archivos sin confirmación, y su directorio de configuración no aísla los comandos: debe usarse en un espacio de trabajo desechable sin secretos y revisar instrucciones y extensiones antes de abrir repositorios no confiables.
+- El servidor local no tiene autenticación y escucha en 127.0.0.1; debe elegirse un puerto libre de confianza.
+- La licencia lfm1.0 es `other` con términos propios en LICENSE y NOTICE; deben revisarse antes de cualquier uso comercial.
+- No hay información sobre idiomas soportados, sesgos, tasas de alucinación ni benchmarks de calidad; el modelo base no fue afinado en este repositorio.
+- La implementación Blood y su herramienta de preflight no se incluyen en el repositorio; solo existe la vía C++ AVX2.
+- El repositorio tiene 158 descargas y 0 likes, con creación y actualización en diciembre de 2026; el ecosistema de terceros y el soporte comunitario son mínimos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/MattBright/LFM3-1.7B-i5-CPU-recipe
-- Modelo base LiquidAI LFM3-1.7B: https://huggingface.co/LiquidAI/LFM3-1.7B
+- GGUF modificado: https://huggingface.co/MattBright/LFM3-1.7B-CPU-optimised/resolve/main/LFM3-1.7B-QAD-Q4_0-HEAD-Q4_0.gguf?download=true
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
 - Agente Pi: https://pi.dev/
-- Documentación del CLI de Hugging Face (hf): https://huggingface.co/docs/huggingface_hub/guides/cli
-- Mediciones registradas (`results/validation.json`): https://huggingface.co/MattBright/LFM3-1.7B-i5-CPU-recipe/blob/main/results/validation.json
-- Metodología de pruebas (`docs/VALIDATION.md`): https://huggingface.co/MattBright/LFM3-1.7B-i5-CPU-recipe/blob/main/docs/VALIDATION.md
+- Documentación de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Manifiesto GGUF (referenciado en la model card): gguf-manifest.json
+- Aviso de procedencia y licencia (referenciado en la model card): NOTICE

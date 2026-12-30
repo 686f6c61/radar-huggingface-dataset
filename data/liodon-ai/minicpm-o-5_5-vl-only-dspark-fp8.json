@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "liodon-ai/MiniCPM-o-5_5-VL-only-DSpark-FP8",
+  "slug": "liodon-ai-minicpm-o-5_5-vl-only-dspark-fp8",
+  "author": "liodon-ai",
+  "url": "https://huggingface.co/liodon-ai/MiniCPM-o-5_5-VL-only-DSpark-FP8",
+  "created_at": "2026-12-30T04:23:56.000Z",
+  "updated_at": "2026-12-30T04:38:04.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "fp8",
+    "compressed-tensors",
+    "vllm",
+    "quantized",
+    "base_model:openbmb/MiniCPM-o-5_5-VL-only-DSpark",
+    "base_model:quantized:openbmb/MiniCPM-o-5_5-VL-only-DSpark",
+    "license:other",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1257693696,
+  "parameters_human": "1.26B",
+  "storage_bytes": 2274420336,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": "openbmb/MiniCPM-o-5_5-VL-only-DSpark",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "2028 Honda CR-V Teaser Previews New Hybrid Model - Motor1.com",
+      "url": "https://www.motor1.com/news/815194/2028-honda-cr-v-hybrid-only/",
+      "snippet": "Nov 12, 2026 · The 2028 Honda CR-V will ditch its gas-only engine for a new hybrid powertrain, promising more power, improved …"
+    }
+  ]
+}

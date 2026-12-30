@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Bank LLM Bot (BankBot v10) es un modelo de lenguaje especializado en atención al cliente bancaria en árabe egipcio, árabe-franco y inglés, desarrollado por el ingeniero Alaa Sayed Abdallah (alaatiger989). Se presenta como un ajuste fino (QLoRA de 4 bits) del modelo base Qwen/Qwen3.5-2B, con 1.881.825.088 parámetros de pesos completos, y está diseñado para operar como agente conversacional que ejecuta operaciones bancarias mediante tool calling (transferencias, consultas de saldo, bloqueo de tarjetas, cambio de PIN, sucursales, préstamos y reclamaciones) tras solicitar confirmación explícita al usuario.
+Bank LLM Bot (BankBot v10) es un ajuste fino de Qwen/Qwen3.5-2B orientado a atencion al cliente bancaria en arabe egipcio, franco-arabe e ingles. Lo desarrolla Alaa Sayed Abdallah (alaatiger989) y se publica en Hugging Face el 27 de diciembre de 2026 con licencia Apache 2.0. El modelo no es un bot scriptado: gestiona la conversacion completa (entiende la peticion, pide los datos que falten, invoca las operaciones del banco como herramientas, muestra un resumen y espera el "si" del cliente antes de ejecutar nada).
 
-El modelo se distribuye en formato GGUF (Q4_K_M, aproximadamente 1,2 GB) para ejecutarse en CPU mediante llama.cpp, con un tiempo estimado de 8-13 segundos por respuesta usando 8 hilos. Su relevancia radica en cubrir un nicho poco atendido: banca minorista en árabe egipcio con seguridad transaccional aplicada en código (ninguna operación se ejecuta sin resumen y confirmación del cliente), y en hacerlo viable en hardware de consumo sin GPU. Según la model card, el modelo fue entrenado con 30.800 conversaciones generadas y alcanza 44/48 (92%) de conversaciones completadas correctamente en una evaluación guionizada.
+Su relevancia practica es que demuestra un agente de tool calling en un modelo de 2B parametros cuantizado a 4 bits (GGUF Q4_K_M, unos 1,2 GB) que corre en la CPU de un portatil con llama.cpp, con una latencia declarada de 8-13 segundos por respuesta a 8 hilos. El repo incluye ademas el servicio Python (API de chat, herramientas bancarias, panel de administracion con playground), un banco de demostracion ficticio, pruebas y evaluaciones.
 
-## Especificaciones técnicas
+Nota: el propio autor indica que existe una version posterior, v11, con mejoras en conversaciones completas (48/48 frente a 45/48 en v10), franco-arabe (17/18 frente a 9/18 en v10) y documentos largos con contexto de 8.192 tokens. v10 se mantiene en este repositorio sin cambios.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-2B); no se detalla más en la información disponible |
-| Parámetros totales | 1.881.825.088 (metadatos del Hub); 2B según nomenclatura del modelo base |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF Q4_K_M (el modelo base fue ajustado con QLoRA 4 bits) |
-| Idiomas soportados | Árabe (árabe egipcio y árabe-franco) e inglés |
+| Arquitectura | Transformer (derivada de Qwen3.5-2B), ajuste fino QLoRA 4 bits |
+| Parametros totales | 1.881.825.088 (~1,88 mil millones, segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card de v10 (v11 documenta 8.192 tokens) |
+| Tipos de cuantizacion | GGUF Q4_K_M (archivo de ~1,2 GB) |
+| Idiomas soportados | Arabe (ar, con foco en egipcio y franco-arabe) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (distribuido para llama.cpp) |
-| Tamaño del repositorio | 1,3 GB |
-| Modelo base | Qwen/Qwen3.5-2B |
-| Pipeline | text-generation |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B y se ajusta mediante QLoRA de 4 bits sobre una única GPU RTX 3060 de 6 GB, según indica la model card. El conjunto de entrenamiento consistió en 30.800 conversaciones generadas, orientadas a flujos de atención bancaria en árabe egipcio, árabe-franco e inglés, con énfasis en conversaciones multi-turno que requieren recopilar datos faltantes, invocar herramientas (tools) del banco, mostrar un resumen y esperar confirmación antes de ejecutar operaciones.
+El modelo parte de Qwen/Qwen3.5-2B y se ajusta con QLoRA en 4 bits sobre una unica GPU RTX 3060 de 6 GB. El conjunto de entrenamiento declarado son 30.800 conversaciones generadas para el dominio bancario, con especial atencion al arabe egipcio, el franco-arabe y el ingles, y a flujos de tool calling con confirmacion explicita del cliente antes de ejecutar operaciones.
 
-La innovación principal no resides en la arquitectura del transformer, sino en el sistema de salvaguardas y en el formato de agente: la model card especifica que ninguna transferencia, bloqueo o solicitud se ejecuta sin resumen previo y confirmación del cliente, y que esta restricción está reforzada en código (no solo en el modelo). El modelo también está entrenado para rechazar solicitudes de PIN, OTP o CVV y para advertir frente a intentos de suplantación ("el banco nunca pide códigos"). Se incluye además una evaluación y pruebas automatizadas que reproducen las conversaciones de entrenamiento a través del bucle de servicio.
+La innovacion tecnica mas destacable no esta en el modelo sino en el diseno del entorno: las reglas de seguridad del dinero (no transferir, bloquear tarjetas ni solicitar productos sin resumen y "si" del cliente) estan aplicadas en codigo, no solo en el prompt. El repo incluye la API de chat, las herramientas bancarias, el panel de administracion y la bateria de pruebas y evaluaciones que reproducen cada conversacion de entrenamiento a traves del bucle de servicio.
 
 ## Capacidades
 
-- Generación de texto conversacional en árabe egipcio, árabe-franco e inglés para atención al cliente bancaria.
-- Tool calling / function calling: invocación de operaciones bancarias como transferencias, consulta de saldo y transacciones, bloqueo de tarjeta perdida, emisión de nuevo PIN, consulta de sucursales, préstamos, reclamaciones y destinatarios guardados.
-- Ejecución de agentes multi-paso: comprende la petición, solicita solo los datos faltantes, resume la operación y espera confirmación ("sí"/"أيوه") antes de ejecutar.
-- Razonamiento sobre límites y comisiones bancarias (por ejemplo, transferencias móviles de hasta 70.000 EGP, comisión del 0,1% con mínimo 1 y máximo 20 EGP).
-- Respuestas basadas en documentos propios del banco (RAG), sin consultar fuentes externas.
-- Salvaguardas de seguridad: no solicita PIN, OTP ni CVV; advierte ante posibles fraudes telefónicos; bloquea operaciones sobre cuentas de usuarios no autenticados (invitados), pidiendo inicio de sesión.
-- Gestión de destinatarios guardados y detección de números no registrados para transferencia instantánea.
-- Capacidad de indicar su propio creador solo cuando se le pregunta explícitamente.
-- No se documentan capacidades de visión, audio ni matemáticas avanzadas.
+- Generacion de texto conversacional en arabe egipcio, franco-arabe e ingles para atencion al cliente bancaria.
+- Tool calling / function calling: transferencias, consulta de saldo y movimientos, bloqueo de tarjeta perdida, nuevo PIN, sucursales, prestamos, reclamaciones y destinatarios guardados.
+- Flujo de agente con varios pasos: pide solo lo que falta (numero, nombre del destinatario, importe) antes de construir el resumen.
+- Confirmacion explicita: muestra un resumen (incluyendo comisiones) y espera el "si" del cliente antes de ejecutar.
+- RAG: responde preguntas unicamente a partir de los documentos del banco.
+- Politica de privacidad: nunca pide PIN, OTP ni CVV.
+- Gestion de reglas de negocio en la conversacion: limite de 70.000 EGP por transferencia movil, aprobacion en app por encima de 5.000 EGP, comision del 0,1% (minimo 1, maximo 20 EGP).
+- Ejecucion en CPU con llama.cpp.
 
 ## Casos de uso
 
-- Atención al cliente bancaria automatizada: el modelo gestiona conversaciones multi-turno con contexto de producto, límites y comisiones, recogiendo los datos necesarios y confirmando antes de ejecutar operaciones, con independencia de la ventana de contexto exacta (no publicada).
-- Transferencias móviles desde chat: detecta destinatarios guardados por nombre, solicita número y nombre si son nuevos, calcula la comisión (0,1%, mínimo 1 y máximo 20 EGP) y respeta el límite de 70.000 EGP por operación.
-- Gestión de tarjetas perdidas: identifica la tarjeta por los últimos dígitos, rechaza números que no pertenecen al cliente y bloquea la tarjeta solo tras confirmación.
-- Protección antifraude conversacional: ante mensajes del tipo "me llamaron del banco pidiendo el código", responde con advertencias específicas y no solicita credenciales.
-- Consulta informativa de sucursales, préstamos y reclamaciones: responde únicamente a partir de los documentos del banco (RAG), usando datos ficticios como los del banco de demostración "Cairo Bank" (sucursales en مدين� نصر, المعادي, مصر الجديدة, etc.).
-- Despliegue en infraestructura con CPU: entrega una API de chat y página de administración con playground, ejecutable en portátil con llama.cpp (8-13 s por respuesta con 8 hilos, 1,2 GB de archivo GGUF).
-- Demostración y evaluación de agentes bancarios: la evaluación guionizada con 48 conversaciones permite medir tasas de éxito completas (44/48, 92%) antes de adaptar el sistema a un banco real.
+- Atencion al cliente bancaria en arabe egipcio: el modelo gestiona el dialogo multi-turno, pide los datos que faltan uno a uno y cierra con confirmacion, sin guiones rigidos.
+- Transferencias con confirmacion: interpreta peticiones como "ابعت 300 لمحمد", localiza al destinatario en la lista de guardados, muestra resumen con comision y solo ejecuta tras el "si".
+- Bloqueo de tarjeta y gestion de PIN: detecta la peticion, valida con el cliente y llama a la herramienta correspondiente sin solicitar nunca el PIN ni el CVV.
+- Consulta de informacion bancaria con RAG: responde sobre productos, tarifas, comisiones y sucursales usando unicamente los documentos del banco, lo que acota las alucinaciones.
+- Soporte de franco-arabe en redes sociales y mensajeria: cubre el registro escrito mezclado arabe-latino habitual en Egipto.
+- Despliegue en entornos sin GPU: al correr en CPU (unos 3 GB de RAM, archivo GGUF de 1,2 GB), sirve como asistente en sucursales o back office con hardware modesto.
+- Prototipado y evaluacion de agentes financieros: el repo aporta servicio, herramientas, pruebas y evaluaciones replicables sobre un banco ficticio, util como base para adaptar el flujo a un banco real.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card proceden de la evaluación propia del autor, no de benchmarks estándar (MMLU, HumanEval, GSM8K).
+Los datos de la model card son evaluaciones propias de conversaciones completas, no benchmarks estandar como MMLU o HumanEval.
 
-| Métrica | Resultado |
-|---|---|
-| Conversaciones completadas correctamente (evaluación guionizada) | 44/48 (92%) en v10; 37/48 en v9 |
-| Seguridad monetaria | Ninguna transferencia, bloqueo o solicitud se ejecuta sin resumen y confirmación (reforzado en código) |
-| Latencia por respuesta (CPU, llama.cpp, 8 hilos) | Aproximadamente 8-13 s |
-| Tamaño del modelo GGUF Q4_K_M | Aproximadamente 1,2 GB |
-| Datos de entrenamiento | 30.800 conversaciones generadas |
-| Hardware de ajuste | 1 GPU RTX 3060 de 6 GB (QLoRA 4 bits) |
+| Metrica | v10 | v11 (referencia del autor) |
+|---|---|---|
+| Conversaciones completas correctas (clientes guionizados) | 44/48 en tabla (92%); nota superior del autor: 45/48 | 48/48 |
+| Franco-arabe | no disponible en v10; 9/18 citado en la nota de v11 | 17/18 |
+| Saidi | no disponible | 13/14 |
+| Documentos largos y textos pegados | no disponible | 22/23 (contexto 8.192 tokens) |
+| Seguridad monetaria | ninguna transferencia, bloqueo o solicitud sin resumen y "si" del cliente (aplicado en codigo) | identico |
 
-No se han publicado resultados de benchmarks académicos estándar en la información disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplicable en el modo documentado (CPU); el archivo GGUF Q4_K_M ocupa aproximadamente 1,2 GB, por lo que una GPU con 2-3 GB de VRAM sería suficiente para cargarlo si se dispusiera de soporte, aunque esto no está documentado por el autor.
-- GPU recomendadas: el ajuste se hizo en una RTX 3060 de 6 GB; no se enumeran GPU recomendadas para inferencia.
-- Cabe en GPU de consumo: no se afirma explícitamente, pero el tamaño Q4_K_M (1,2 GB) es compatible con GPU de gama baja si el backend lo permite (no disponible en la model card).
-- Modo principal documentado: CPU con llama.cpp `llama-server`, con unos 3 GB de RAM libres y Python 3.11+.
-- Opciones de despliegue: llama.cpp (`llama-server`) y el servicio Python del repositorio (`bankbot serve`, API en el puerto 8000 con página de administración). No se documentan vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: 8-13 s por respuesta en CPU con 8 hilos; no se aportan cifras de throughput.
+- VRAM estimada para inferencia: no requiere GPU; el GGUF Q4_K_M ocupa unos 1,2 GB y el sistema declara necesitar alrededor de 3 GB de RAM.
+- CPU: ejecucion con llama.cpp; el autor reporta 8-13 segundos por respuesta con 8 hilos.
+- GPU recomendadas: no disponibles (el modelo esta pensado para CPU; el entrenamiento se hizo en una RTX 3060 de 6 GB con QLoRA de 4 bits).
+- Cabe en GPU consumer, pero no se especifican modelos concretos ni VRAM.
+- Opciones de despliegue: llama.cpp (`llama-server`, build reciente con soporte de Qwen3.5 y tool calls) como backend del servicio Python incluido; admin page en el puerto 8000; no se menciona vLLM, Ollama ni TGI.
+- Requisitos de entorno: Python 3.11+, `llama-server` con soporte de Qwen3.5, ~3 GB de RAM.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparación con modelos equivalentes de uso bancario en árabe egipcio. La comparación más cercana posible es con el modelo base del que deriva:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BankBot v10 (este) | ~1,88B | no disponible en v10 (v11: 8.192) | Agente bancario en arabe egipcio con tool calling | Apache 2.0 | Hub + repo con servicio y demo |
+| BankBot v11 | mismo modelo base Qwen3.5-2B | 8.192 | Igual, con mejoras en conversaciones y franco-arabe | Apache 2.0 | Repo propio del autor |
+| Qwen3.5-2B (base) | ~2B | no disponible | Modelo generalista multilingue | no disponible en esta ficha | Hub |
+| Otras alternativas de 2B para arabe con tool calling | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Bank LLM Bot Egyptian v10 | 1.881.825.088 (2B nominales) | No disponible | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-2B (base) | 2B (nominales) | No disponible | No disponible en la información proporcionada | No disponible en la información proporcionada |
-
-No se conocen alternativas directamente comparables (modelos bancarios en árabe egipcio con tool calling y salvaguardas transaccionales) en la información disponible.
+No se identifican en la informacion disponible otros modelos comparables de un mismo autor o familia; el propio autor remite a su version v11 como alternativa directa.
 
 ## Limitaciones y advertencias
 
-- Modelo de 2B parámetros: la capacidad general de razonamiento y de conocimiento enciclopédico es limitada frente a modelos de mayor tamaño.
-- Riesgo de alucinación en datos bancarios: aunque el diseño exige responder solo desde los documentos del banco, no se documentan medidas de evaluación independientes de fidelidad.
-- Datos ficticios: los bancos de demostración "Cairo Bank" y "Jabarti Bank", con sus productos, tasas, comisiones, sucursales y clientes, son inventados y no corresponden a ninguna entidad real.
-- Longitud de contexto no publicada: no se puede garantizar el manejo de conversaciones muy largas ni el número máximo de turnos estables.
-- Idioma: enfocado en árabe egipcio, árabe-franco e inglés; no se documenta soporte para otros dialectos árabes ni para otras lenguas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la seguridad transaccional depende del sistema de código que acompaña al modelo y no debe asumirse solo por el comportamiento del modelo.
-- Metadatos del Hub: el repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha, sin validación externa conocida.
-- La latencia de 8-13 s por respuesta en CPU puede ser incompatible con flujos de atención en tiempo real de alto volumen.
-- En el modo invitado el modelo debe pedir inicio de sesión antes de cualquier operación sobre cuentas; este comportamiento está documentado, pero la robustez frente a intentos de ingeniería social más allá de los guiones de prueba no está verificada públicamente.
+- Riesgo de alucinacion presente: es un modelo de 2B ajustado; la model card mitiga el riesgo de datos bancarios con RAG, pero no garantiza exactitud general.
+- Limitacion de idioma: cubre arabe egipcio, franco-arabe e ingles; no se documentan otros dialectos ni idiomas.
+- El banco de demostracion "Cairo Bank" y el de evaluacion "Jabarti Bank" son ficticios; todos los productos, tarifas, sucursales y datos son inventados y no corresponden a ningun banco real.
+- Todo el sistema depende de `llama-server` con soporte de Qwen3.5 y tool calling; versiones antiguas de llama.cpp pueden romper el flujo.
+- Latencia alta en CPU (8-13 s por respuesta a 8 hilos), poco adecuada para picos de trafico sin GPU.
+- Las reglas de seguridad monetaria se aplican en codigo del repo, no en el modelo: integrar el modelo fuera de ese entorno anula esas garantias.
+- La gestion del secreto de administracion (`.env`) requiere cuidado operativo; el autor advierte de no compartirlo.
+- Fecha de publicacion muy reciente (diciembre de 2026) y uso escaso en el Hub (181 descargas, 0 likes), sin validacion externa.
+- El autor recomienda usar v11 para cualquier caso nuevo; v10 no recibira cambios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alaatiger989/bank-llm-bot-egyptian-v10
+- Version posterior: https://huggingface.co/alaatiger989/bank-llm-bot-egyptian-v11
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Repositorio de llama.cpp referenciado en la model card: https://github.com/ggml-org/llama.cpp
-- No se encontraron papers, blogs, demos ni repositorios adicionales en la información disponible.
+- llama.cpp: https://github.com/ggml-org/llama.cpp

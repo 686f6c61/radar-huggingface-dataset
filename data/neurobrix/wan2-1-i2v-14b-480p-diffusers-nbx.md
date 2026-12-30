@@ -2,75 +2,98 @@
 
 ## Resumen
 
-Wan2.1-I2V-14B-480P-Diffusers-nbx es una conversión del modelo Wan2.1 de imagen a vídeo (image-to-video) de Wan-AI, empaquetada por Neurobrix en su formato propietario NBX y orientada a inferencia local con kernels Triton. Genera clips de vídeo a partir de una imagen de entrada y una descripción textual, con resolución 480P, utilizando el backbone de 14.000 millones de parámetros de Wan2.1. Es relevante ahora porque permite ejecutar localmente un generador de vídeo de gran tamaño sin depender de APIs cerradas, con cuantización de precisión reducida y kernels de atención optimizados para GPU doméstica.
+Wan2.1-I2V-14B-480P-Diffusers-nbx es una adaptación del modelo de generación de vídeo a partir de una imagen (image-to-video) de Wan-AI, en su variante de 14.000 millones de parámetros y resolución 480P, publicada por el usuario Neurobrix bajo el formato y la librería propios `neurobrix` / `nbx`. El modelo base es `Wan-AI/Wan2.1-I2V-14B-480P-Diffusers`, un modelo de difusión para vídeo condicionado por imagen, y esta versión se distribuye con etiquetas que apuntan a inferencia local acelerada con Triton.
 
-El repositorio ocupa 362,5 GB y está bajo licencia Apache 2.0, aunque el acceso en Hugging Face está restringido (gated) y requiere aceptar las condiciones del autor. La model card pública no publica idiomas soportados ni resultados de benchmarks propios, por lo que los datos de rendimiento del modelo base no están disponibles en esta ficha.
+La relevancia de esta publicación radica en que ofrece una ruta de ejecución local del modelo Wan2.1 en su configuración de 14B y 480P, con un repositorio de 90,6 GB, licencia Apache 2.0 y acceso restringido que exige aceptar condiciones en Hugging Face. Es una versión de ajuste fino (finetune) del modelo base, no un modelo entrenado desde cero.
 
-## Especificaciones técnicas
+La ficha se limita a los datos disponibles en la información proporcionada; los detalles de arquitectura interna, datos de entrenamiento y benchmarks del modelo base no se documentan en esta fuente y se marcan como no disponibles.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión de vídeo (image-to-video) basado en el backbone Wan2.1; no se detalla en la información disponible |
-| Parámetros totales | ~14.000 millones (según el identificador del modelo) |
-| Parámetros activos | No disponible (no consta que sea MoE) |
-| Longitud de contexto | No disponible (modelo de difusión, no de lenguaje) |
-| Tipos de cuantización | Formatos NBX del autor; se mencionan "cuantización de precisión mixta" y kernels Triton sin detallar tipos exactos |
-| Idiomas soportados | No disponible (soporta prompts e imágenes) |
+| Arquitectura | Modelo de difusion para generacion de video condicionada por imagen (image-to-video); detalles internos no disponibles |
+| Parametros totales | 14B (segun el nombre del modelo base: 14B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NBX (formato propietario de Neurobrix); no se ofrecen safetensors ni GGUF en este repo |
+| Formato de pesos | Formato propio de la libreria `neurobrix` (formato `nbx`); pesos originales en formato Diffusers en el modelo base |
+
+Datos adicionales del repositorio:
+
+| Parametro | Valor |
+|---|---|
+| ID en Hugging Face | Neurobrix/Wan2.1-I2V-14B-480P-Diffusers-nbx |
+| Autor | Neurobrix |
+| Pipeline | image-to-video |
+| Libreria | neurobrix |
+| Tamano del repositorio | 90.6 GB |
+| Modelo base | Wan-AI/Wan2.1-I2V-14B-480P-Diffusers |
+| Tipo de relacion con el base | finetune |
+| Acceso | Restringido (gated): requiere aceptar condiciones |
+| Descargas | 779 |
+| Likes | 0 |
+| Fecha de creacion | 2026-11-13 |
+| Ultima actualizacion | 2026-12-29 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del checkpoint Wan-AI/Wan2.1-I2V-14B-480P-Diffusers en el formato NBX de Neurobrix, diseñado para inferencia local en GPU con kernels Triton. La arquitectura subyacente corresponde al modelo Wan2.1 de imagen a vídeo, un modelo de difusión condicionado por imagen y texto con 14.000 millones de parámetros. El wrapper NBX empaqueta los pesos y añade kernels aten-like optimizados para reducir requisitos de VRAM y latencia.
+El modelo es una adaptacion de `Wan-AI/Wan2.1-I2V-14B-480P-Diffusers`, identificada en los metadatos como un finetune del modelo base y orientada al pipeline image-to-video. El nombre indica una variante de 14.000 millones de parametros y una resolucion objetivo de 480P, y las etiquetas del repositorio mencionan Triton y "local-inference", lo que sugiere que la adaptacion se centra en el empaquetado y la ejecucion local del modelo mediante la libreria `neurobrix`, no en un reentrenamiento desde cero.
 
-No se publican en la información disponible detalles del entrenamiento (número de tokens de vídeo, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas concretas del pipeline de conversión). El modelo base Wan2.1 fue entrenado por Wan-AI, pero los datos específicos de su entrenamiento no se recogen en la model card de este repositorio.
+No se dispone de informacion sobre el numero de tokens o fotogramas de entrenamiento, la composicion del conjunto de datos, el uso de RLHF/DPO ni innovaciones tecnicas concretas de la adaptacion. Tampoco se documentan en esta fuente los detalles de la arquitectura del difusor del modelo base (tipo de backbone, encoder de texto o mecanismo de condicionamiento por imagen), por lo que se marcan como no disponibles.
 
 ## Capacidades
 
-- Generación de vídeo a partir de una imagen de entrada (image-to-video).
-- Condicionamiento por prompt textual para controlar el contenido y el movimiento.
-- Salida a resolución 480P.
-- Optimizada para inferencia local en GPU con kernels Triton y precisión reducida.
-- Pensada para ejecutarse con la librería neurobrix (no compatible directamente con pipelines de diffusers estándar al usar formato NBX).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo (no aplica a un modelo de difusión).
+- Generacion de video a partir de una imagen de entrada (image-to-video) en resolucion 480P, segun la nomenclatura del modelo base.
+- Inferencia local mediante la libreria `neurobrix`, con etiquetas que indican soporte para Triton.
+- Integracion con el ecosistema Diffusers a traves del modelo base `Wan2.1-I2V-14B-480P-Diffusers`.
+- No se documenta soporte de tool calling, function calling, agentes, modo thinking, vision adicional, audio ni capacidades multilingues en la informacion disponible.
+- No se documenta generacion de texto, codigo ni matematicas; el modelo es exclusivamente de generacion de video.
 
 ## Casos de uso
 
-- Animación de fotografías para redes sociales: a partir de una imagen fija de producto o retrato, se genera un clip 480P de movimiento controlado por prompt, útil para crear contenido corto sin equipos de captura.
-- Prototipado de previsualizaciones de cine y publicidad: el modelo permite obtener animáticas de bajo coste antes de pasar a producción con herramientas 3D o captura real.
-- Reconstrucción de escenas para videojuegos e ilustración: se animan ilustraciones o conceptos de personajes a partir de un keyframe para validar dirección de arte.
-- Generación de material de formación y e-learning: a partir de fotografías de procesos o productos se generan clips explicativos con movimientos suaves, aptos para vídeos internos.
-- Creación de fondos animados para kioscos y señalización digital: el modelo produce bucles cortos a 480P que se pueden reescalar o integrar en pantallas sin recurrir a stock de pago.
-- Investigación académica en difusión de vídeo: permite reproducir y comparar experimentos de image-to-video en local, con pesos abiertos bajo Apache 2.0, útil para estudios de método y ablaciones.
+- Prototipado de animacion a partir de una imagen fija: el modelo toma una imagen de entrada y produce una secuencia de video a 480P, adecuado para previsualizar movimientos de camara o animaciones de personajes antes de pasar a produccion.
+- Creacion de contenido para redes sociales: generacion de clips cortos animados a partir de fotografias o ilustraciones, con la ventaja de ejecutarse en local y evitar el envio de material sensible a servicios externos.
+- Efectos y transiciones para montaje: animar fotogramas clave o stills para insertarlos como planos de relleno o transiciones en piezas audiovisuales.
+- Pruebas de concepto en investigacion sobre difusion de video: el modelo sirve como referencia reproducible de un I2V de 14B a 480P para experimentos comparativos.
+- Generacion de variaciones de producto: a partir de una imagen de producto se pueden generar pequenos clips de movimiento para catalogos o demostraciones, sujeto a revision humana del resultado.
+- Demostraciones y divulgacion tecnica: ejecucion local en entornos controlados para mostrar pipelines de difusion de video sin depender de APIs de terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; por el tamaño (~14B) y la mención de cuantización de precisión mixta, el modelo apunta a GPUs de 24 GB o superiores, pero no se confirma cifra exacta.
-- GPU recomendadas: no disponibles en la información proporcionada; se indican genéricamente GPUs NVIDIA con soporte Triton.
-- Capacidad en GPU de consumo: no confirmada; depende de la cuantización, no documentada aquí.
-- Despliegue: librería neuróbrix (NBX); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de difusión de vídeo).
+- El repositorio ocupa 90.6 GB, lo que da una referencia del espacio en disco necesario para descargar los pesos en su formato `nbx`; el espacio en VRAM depende del formato de pesos y de si se aplica cuantizacion, dato no disponible.
+- Con 14.000 millones de parametros, la inferencia en precision completa requiere GPU de datacenter; no se proporcionan cifras concretas de VRAM en la informacion disponible.
+- No se indica compatibilidad con GPU de consumo (RTX 4090 y similares) ni el modelo de GPU recomendado; no disponible.
+- Opciones de despliegue: la libreria `neurobrix` es la via documentada en el repositorio; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la informacion disponible. El modelo base es compatible con Diffusers.
 - Latencia y throughput: no disponibles.
+- El acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
 ## Comparativa con modelos similares
 
-No disponible en la información proporcionada. Este repositorio es una conversión del modelo Wan-AI/Wan2.1-I2V-14B-480P-Diffusers; la única alternativa directamente comparable es el checkpoint original de Wan-AI en formato diffusers, contra el cual no se publican métricas de rendimiento en este repo.
+| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Wan2.1-I2V-14B-480P-Diffusers-nbx (este) | 14B | 480P (image-to-video) | Apache 2.0 | Hugging Face, acceso gated, libreria `neurobrix` |
+| Wan-AI/Wan2.1-I2V-14B-480P-Diffusers (modelo base) | 14B | 480P (image-to-video) | No disponible en esta fuente | Hugging Face, ecosistema Diffusers |
+
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada, ni de metricas de rendimiento que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated en Hugging Face; requiere aceptar condiciones antes de descargar.
-- Formato NBX propietario: la inferencia está atada a la librería neurobrix, lo que dificulta la integración con pipelines estándar de diffusers.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las obligaciones de atribución del modelo base Wan2.1.
-- Sin benchmarks ni idiomas documentados: no hay datos objetivos de calidad, sesgos ni cobertura lingüística en este repo.
-- Riesgo de artefactos en vídeo generado por difusión (parpadeos, deformaciones de manos o texto) no cuantificado en esta ficha.
-- Resolución limitada a 480P; no se documenta soporte de audio, texto en escena ni control de cámara avanzado.
-- El tamaño del repositorio (362,5 GB) exige almacenamiento y ancho de banda considerables.
+- El acceso al repositorio es restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de la descarga.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `Wan-AI/Wan2.1-I2V-14B-480P-Diffusers`, cuyo regimen de licencia no se detalla en esta fuente.
+- No hay informacion sobre sesgos, calidad de generacion, artefactos ni riesgo de alucinacion visual del modelo; se recomienda validacion humana de los clips generados.
+- No se documentan idiomas soportados ni capacidad de condicionamiento por texto multilingue.
+- El formato de pesos es propio de la libreria `neurobrix` (`nbx`), lo que puede limitar la interoperabilidad con herramientas estandar como Diffusers o ComfyUI.
+- No se publican benchmarks ni cifras de latencia o VRAM, por lo que la planificacion de despliegue en produccion requiere pruebas propias.
+- El repositorio no tiene likes y registra 779 descargas en la fecha de consulta, lo que indica una adopcion limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/Wan2.1-I2V-14B-480P-Diffusers-nbx
-- Modelo base: https://huggingface.co/Wan-AI/Wan2.1-I2V-14B-480P-Diffusers
-- No se han encontrado papers, blogs, repos ni demos adicionales en la información disponible.
+- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/Wan2.1-I2V-14B-480P-Diffusers-nbx
+- Modelo base en Hugging Face: https://huggingface.co/Wan-AI/Wan2.1-I2V-14B-480P-Diffusers

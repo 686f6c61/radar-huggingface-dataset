@@ -2,85 +2,106 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, identificado como MonsterMMORPG/ResearchArticles, no contiene un modelo de inteligencia artificial sino una coleccion curada de publicaciones academicas del investigador Furkan Gozukara y colaboradores, con fechas que abarcan de 2012 a 2026. El repositorio recopila articulos de revista, un capitulo de libro, contribuciones a congresos y dos tesis (una de master y otra de doctorado), organizados por tematicas como busqueda de productos, enlazado de registros, rastreo web enfocado, analisis de sentimiento, vision por computador, IA generativa y forense cibernetica.
+El repositorio `MonsterMMORPG/ResearchArticles`, publicado por Furkan Gözükara (MonsterMMORPG), no es un modelo de inteligencia artificial sino un archivo documental: una colección curada de artículos de investigación, capítulos de libro, contribuciones a congresos y tesis (MSc y PhD) del autor y sus colaboradores, con un rango temporal declarado de 2012 a 2026. El repositorio ocupa 0,5 GB y contiene 17 entradas de publicación, 17 registros DOI distintos, dos libros editados en 2026 y cuatro colecciones de eventos y congresos con carpetas específicas para ponencias, actas, certificados, programas, pósteres y fotografías de pósteres.
 
-El contenido se distribuye en un repositorio de 0,4 GB con archivos PDF descargables, indices estructurados y carpetas especificas por evento. No es un modelo entrenado ni dispone de pesos, arquitectura o pipeline de inferencia, por lo que no puede utilizarse para tareas de generacion, clasificacion o cualquier otra funcion propia de un modelo de aprendizaje automatico.
+Los temas centrales declarados por el autor son la generación aumentada por recuperación (RAG), los modelos de lenguaje grandes, la búsqueda de productos, el enlazado de registros (record linkage), el rastreo web focalizado, el análisis de sentimiento, la visión por computador, la IA generativa, la informática forense y la interacción persona-ordenador. El contenido es fundamentalmente metodológico y de sistemas completos, con tesis que conectan rastreo, normalización, emparejamiento, ranking y evaluación.
 
-Su relevancia actual es documental: sirve como indice abierto de la produccion cientifica del autor, con enlaces a DOI, Google Scholar, ORCID y otros perfiles. Para desarrolladores e investigadores, resulta util como referencia bibliografica pero no como recurso tecnico de inferencia.
+Su relevancia práctica es la de un corpus de referencia y citación académica, no la de un artefacto desplegable: no hay pesos, arquitectura, tokenizador ni pipeline de inferencia. Cualquier evaluación como modelo debe descartarse; su utilidad se limita a consulta bibliográfica, verificación de DOIs y recuperación de PDFs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo de aprendizaje automatico) |
+| Arquitectura | no disponible (no es un modelo de IA; repositorio documental de PDFs) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible en la model card; el contenido incluye publicaciones en turco e inglés |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el contenido son archivos PDF y documentos) |
+| Formato de pesos | no aplica; artefactos en PDF |
+| Tamano del repositorio | 0,5 GB |
+| Pipeline de Hugging Face | no disponible |
+| Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-03-22 |
+| Ultima actualizacion | 2026-12-29 |
+| Entradas de publicacion | 17 (11 articulos de revista, 2 capitulos de libro, 2 contribuciones a congreso, 1 tesis MSc, 1 tesis PhD) |
+| Registros DOI | 17 (10 de articulo, 2 de capitulo, 2 de libro editado, 1 de actas, 2 de tesis en ResearchGate) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no describe arquitectura de red neuronal, datos de entrenamiento, proceso de RLHF/DPO ni innovaciones tecnicas de modelado. Se trata de un archivo documental con 16 entradas de publicaciones, 13 registros DOI distintos y 4 colecciones de eventos, segun la model card.
+No aplica. El repositorio no describe una arquitectura de red neuronal, un proceso de entrenamiento, un conjunto de datos de preentrenamiento ni fases de ajuste como RLHF o DPO. La información disponible corresponde a metadatos bibliográficos y a una tabla índice de publicaciones con tipo, venue, foco temático y DOI.
 
-La model card indica que los temas principales incluyen busqueda de productos, enlazado de registros, rastreo web enfocado, analisis de sentimiento para turco e ingles, deteccion de objetos, forense cibernetica, reconocimiento de escritura en el aire y personalizacion de modelos visuales generativos. No se proporcionan detalles sobre conjuntos de datos, metodos de entrenamiento ni hiperparametros.
+Los temas técnicos tratados en las publicaciones incluyen RAG empresarial con control de versiones, control de acceso y grounding de citas; personalización de modelos visuales generativos con énfasis en reproducibilidad y evaluación; detección de setas ostra mediante YOLOv8 con reconstrucción estructural de canales RGB; predicción de precios de vivienda con algoritmos de aprendizaje automático; y análisis de sentimiento en turco e inglés.
 
 ## Capacidades
 
-- No es un modelo de IA: no genera texto, no razona, no ejecuta codigo y no soporta tool calling.
-- Almacena y distribuye documentos PDF de investigacion academica.
-- Proporciona un indice estructurado con tablas por ano, titulo, tipo, venue, foco y DOI.
-- Incluye enlaces a perfiles academicos y profesionales del autor.
-- Organiza material de congresos en carpetas por evento con papers, proceedings, certificados, programas y posters.
-- No ofrece capacidades multilingues de procesamiento; los documentos estan en ingles y turco segun los titulos visibles.
+- El repositorio no ofrece generación de texto, razonamiento, código, matemáticas, visión, audio ni ninguna capacidad de inferencia.
+- No hay soporte de tool calling ni de function calling.
+- No hay soporte de agentes ni de razonamiento multi-paso.
+- Consulta bibliográfica: permite descargar PDFs de los trabajos y resolver sus DOIs.
+- Recuperación de metadatos: tabla índice con año, título, archivos, tipo, venue, foco y DOI.
+- Organización de material de congresos: carpetas por evento con ponencias, actas, certificados, programas, registros de participantes, pósteres y fotografías.
+- Indexado separado de estudios duplicados (resumen de congreso IMSEC y artículo de número especial asociado).
 
 ## Casos de uso
 
-- Consulta bibliografica: un investigador puede localizar rapidamente articulos sobre YOLOv8, enlazado de registros o analisis de sentimiento descargando los PDF indexados en la model card.
-- Revision de literatura sobre vision por computador aplicada a agricultura de precision: el repositorio incluye articulos sobre deteccion de setas ostra y regresion de cajas delimitadoras con YOLOv8, con DOI verificables.
-- Seguimiento de la produccion cientifica de Furkan Gozukara: los enlaces a Google Scholar, ORCID y LinkedIn permiten ampliar la consulta fuera del repositorio.
-- Referencia para trabajos sobre optimizacion de flujo de potencia con incertidumbres renovables: el articulo indexado en Biomimetics puede citarse directamente mediante su DOI.
-- Analisis de materiales de congresos: las carpetas por evento facilitan la localizacion de programas, certificados y posters de congresos como el 26th International Istanbul Scientific Research Congress.
-- Documentacion de tesis: las tesis de master y doctorado incluidas permiten estudiar sistemas completos que conectan rastreo, normalizacion, emparejamiento, ranking y evaluacion.
-- Reproduccion de experimentos: los articulos con DOI y PDF permiten a desarrolladores e investigadores verificar metodologias y resultados descritos.
+- Revisión sistemática de literatura: usar la tabla índice y los PDFs para localizar publicaciones sobre un tema concreto (por ejemplo, RAG empresarial) y citarlas por DOI. El repositorio está pensado precisamente como colección curada y citable.
+- Verificación de citas académicas: cada entrada incluye DOI resoluble, lo que permite comprobar la existencia del artículo en el venue declarado (Agriculture Vol. 16, No. 18, artículo 1985; capítulos en Vizetek Yayıncılık y BİDGE Yayınları).
+- Construcción de un corpus de evaluación de RAG: los capítulos y tesis centrados en RAG, grounding de citas y evaluación de sistemas LLM sirven como material de referencia para diseñar métricas y protocolos de evaluación.
+- Estudio de sistemas de detección de objetos en agricultura de precisión: el artículo sobre detección de setas ostra con YOLOv8 y reconstrucción estructural de canales RGB aporta ejemplos concretos de modificación de entradas para mejora de detección.
+- Análisis de sentimiento multilingüe turco-inglés: los trabajos de sentimiento sirven de base metodológica para tareas de procesado de texto en estos idiomas.
+- Documentación y preservación de material de congresos: las cuatro colecciones de eventos, con certificados, programas y pósteres, son útiles como archivo administrativo o como ejemplo de estructuración de repositorios documentales.
+- Referencia de enlazado de registros y normalización de datos ruidosos: las publicaciones sobre product identity clustering y record linkage aplican a proyectos de deduplicación de catálogos de comercio electrónico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable y la model card no incluye metricas de rendimiento de ningun sistema de IA.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay pesos ni artefactos de inferencia que evaluar. Los artículos pueden contener resultados experimentales propios (por ejemplo, en detección de objetos o predicción de precios), pero no se incluyen cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- No aplica inferencia: el repositorio no contiene pesos ni codigo de ejecucion.
-- Almacenamiento: aproximadamente 0,4 GB para descargar el repositorio completo con todos los PDF.
-- GPU: no requerida para consultar o descargar los documentos.
-- Despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; el acceso se realiza mediante la interfaz web de Hugging Face o descarga directa de archivos.
-- Latencia y throughput: no disponibles, al no existir un componente de inferencia.
+- VRAM para inferencia: no aplica; no hay pesos del modelo.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Despliegue: no procede usar vLLM, llama.cpp, Ollama ni TGI. El acceso se realiza descargando PDFs desde Hugging Face o mediante `git clone` del repositorio de 0,5 GB.
+- Latencia y throughput: no disponibles; dependen únicamente de la descarga de archivos.
+- Almacenamiento: aproximadamente 0,5 GB en disco para el repositorio completo.
+- Consulta alternativa: los contenidos también están referenciados en furkangozukara.com y en Google Scholar.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables porque el repositorio no es un modelo de IA, sino una coleccion de publicaciones academicas. Como referencia documental, podria compararse con repositorios de preprints o archivos institucionales, pero no se dispone de datos de comparacion en la informacion proporcionada.
+| Repositorio | Tipo | Tamano | Licencia | Disponibilidad | Uso como modelo |
+|---|---|---|---|---|---|
+| MonsterMMORPG/ResearchArticles | Archivo documental (PDFs) | 0,5 GB | no disponible | Hugging Face | No |
+| Modelos de lenguaje open weights (categoria generica) | Pesos de red neuronal | Variable | Variable | Hugging Face, GGUF | Si |
+| Repositorios de datasets academicos (categoria generica) | Datos y metadatos | Variable | Variable | Hugging Face Datasets | No (requieren otro modelo) |
+
+No se conocen modelos comparables en el mismo formato porque este repositorio no pertenece a la categoria de modelos; la comparativa con LLMs u otros modelos carece de sentido tecnico. No disponible como alternativa equivalente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: cualquier intento de usarlo como modelo de lenguaje o de vision fallara porque no contiene pesos ni arquitectura.
-- Licencia no disponible: no se especifica una licencia explicita, lo que genera incertidumbre sobre la reutilizacion de los PDF y su redistribucion.
-- Idiomas no declarados: la model card menciona textos en turco e ingles, pero el campo de idiomas del repositorio figura como no disponible.
-- Contenido de terceros: algunos articulos pertenecen a revistas y editoriales con derechos propios (MDPI, BIDGE Yayinlari), por lo que su reutilizacion puede estar restringida por las licencias de las revistas originales.
-- Fechas futuras: el repositorio incluye entradas con ano 2026 y fue creado en marzo de 2026, lo que debe tenerse en cuenta al citar documentos.
-- Sin pipeline declarado: el campo Pipeline aparece como no disponible, coherente con la ausencia de un modelo.
-- No apto para produccion como componente de software: no hay API, servidor de inferencia ni artefactos ejecutables.
+- No es un modelo de IA: no contiene pesos, configuracion, tokenizador ni pipeline. Integrarlo en un flujo de inferencia es un error conceptual.
+- Licencia no disponible: la model card no declara terminos de uso; el uso comercial o la redistribucion de los PDFs no esta autorizado explicitamente y debe verificarse con el autor o con cada editorial.
+- Sesgos: el corpus refleja la produccion de un autor concreto y sus colaboradores, con fuerte presencia de publicaciones propias y de un rango tematico acotado; no es representativo del estado del arte general.
+- Idiomas: la model card no declara idiomas soportados; el material visible esta en turco e ingles, lo que limita su uso en otros idiomas.
+- Calidad y trazabilidad: las cifras de publicaciones y DOIs provienen de la propia model card; conviene verificar los DOIs antes de citar.
+- Duplicidad intencionada: un mismo estudio aparece como resumen de congreso y como articulo de numero especial, por lo que puede contarse dos veces en analisis bibliometricos.
+- Descargas y likes en cero: no hay evidencia de uso de la comunidad ni de mantenimiento mas alla de la fecha de actualizacion indicada.
+- Alucinacion: no aplica al repositorio en si, pero cualquier sistema que lo indexe para RAG debe evaluar la recuperacion y el grounding de forma independiente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/MonsterMMORPG/ResearchArticles
-- Perfil en X: https://x.com/FurkanGozukara
+- Kaggle Models / perfil del autor: https://huggingface.co/MonsterMMORPG
+- Sitio del autor: https://furkangozukara.com/
+- Pagina de contacto academico: https://furkangozukara.com/about/
 - Google Scholar: https://scholar.google.com/citations?view_op=list_works&hl=en&hl=en&user=_2_KAUsAAAAJ
 - ORCID: https://orcid.org/0000-0001-9379-2163
 - LinkedIn: https://www.linkedin.com/in/furkangozukara/
-- YouTube: https://www.youtube.com/SECourses
+- YouTube: https://www.youtube.com/SECourses y https://www.youtube.com/@SECourses
 - Medium: https://medium.com/@furkangozukara
-- DOI del articulo en Agriculture: https://doi.org/10.3390/agriculture16181985
-- DOI del articulo en Applied Sciences: https://doi.org/10.3390/app16168286
-- DOI del proceedings book del congreso de Estambul: https://doi.org/10.30546/19023.978-9952-610-87-1.2026.100.1144.
+- X: https://x.com/FurkanGozukara
+- Patreon: https://www.patreon.com/c/SECourses
+- DOI capitulo 2026 (RAG empresarial): https://doi.org/10.54637/vizetek.9786253827281.15
+- DOI capitulo 2026 (modelos visuales generativos): https://doi.org/10.70269/10.70269/1683491473
+- DOI articulo 2026 (YOLOv8, setas ostra): https://doi.org/10.3390/agriculture16181985

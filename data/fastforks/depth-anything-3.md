@@ -2,112 +2,106 @@
 
 ## Resumen
 
-Depth Anything 3 es un modelo de estimación de profundidad monocular desarrollado por ByteDance (Lin et al., 2025) que combina un backbone DINOv2 ViT con cabeceras DPT para producir mapas de profundidad a partir de una única imagen RGB. La familia incluye variantes relativas (Mono), métricas (Metric) y de profundidad multivista con estimación de cámara (Large, Giant), además de una variante Nested que alinea Giant con Metric. Esta ficha corresponde al repositorio `fastforks/depth-anything-3`, que no aloja pesos: actúa como tarjeta de modelo y descargador verificado por SHA-256 de los pesos originales de ByteDance.
+Depth Anything 3 (DA3) es una familia de modelos de estimación de profundidad monocular y multivista desarrollada por ByteDance, publicada en 2025 (Lin et al.). La arquitectura combina un backbone DINOv2 ViT con cabezales tipo DPT para predecir mapas de profundidad a partir de una o varias imágenes RGB, con variantes que van desde profundidad relativa hasta profundidad métrica en metros con calibración de cámara.
 
-El repositorio es relevante porque unifica en un solo punto de entrada cinco variantes con licencias distintas, verifica la integridad de los pesos mediante hashes SHA-256 y ofrece dos backends de inferencia (`portable` y `kernels`) con aceleraciones documentadas de hasta 1,7x. Está pensado para desarrolladores que necesitan evaluar rápidamente qué variante de Depth Anything 3 encaja en su caso de uso, con datos concretos de memoria, latencia y licencia por variante.
+El repositorio `fastforks/depth-anything-3` no es un paquete de pesos: es una tarjeta de modelo que actúa como índice de las siete variantes oficiales (Small, Base, Large 1.1, Giant 1.1, Mono-Large, Metric-Large y Nested Giant-Large 1.1), descargando los pesos de los repositorios del autor y verificándolos mediante SHA-256. Es relevante ahora porque unifica en una sola interfaz tareas que antes requerían modelos distintos (profundidad relativa, métrica, multi-vista con intrínsecos de cámara y mapas de confianza), con salidas adicionales de máscara de cielo e intrínsecos estimados.
 
-La tarea principal es `depth-estimation`. El modelo acepta una imagen RGB de cualquier resolución (alto y ancho mayores o iguales que 8, redimensionada o rellenada internamente con parche ViT de 14) y devuelve mapas de profundidad o profundidad inversa, junto con confianza, intrínsecos de cámara, máscara y máscara de cielo.
+La disponibilidad comercial es desigual: las variantes Small, Base, Mono-Large y Metric-Large son Apache-2.0, mientras que Large 1.1, Giant 1.1 y Nested Giant-Large 1.1 se distribuyen bajo CC-BY-NC-4.0 y no admiten uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT DINOv2 con cabeceras DPT |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible; pruebas documentadas en fp16 |
-| Idiomas soportados | no aplica (modelo de vision, sin entrada de texto) |
-| Licencia | Mixta: Apache-2.0 (Mono y Metric), CC-BY-NC-4.0 (Large, Giant, Nested); codigo Apache-2.0 |
-| Formato de pesos | safetensors |
-| Entrada | Una imagen RGB, cualquier H x W >= 8 |
-| Salidas | depth, confidence, intrinsics, mask, sky |
-| Backends | `portable`, `kernels` |
-| Variantes | da3-giant-1.1, da3-large-1.1, da3metric-large, da3mono-large, da3nested-giant-large-1.1 |
+| Arquitectura | Vision Transformer DINOv2 con cabezales DPT para predicción de profundidad |
+| Parametros totales | No disponible de forma explícita; varía por variante (Small, Base, Large, Giant) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de entrada de imagen flexible: cualquier resolución H x W >= 1 (Small, Base) o >= 8 (resto), con parche ViT de 14 píxeles |
+| Tipos de cuantizacion | fp16 verificado en pruebas; no se documentan otros formatos |
+| Idiomas soportados | No disponible (modelo de visión, no de lenguaje) |
+| Licencia | Mixta por variante: Apache-2.0 (Small, Base, Mono-Large, Metric-Large) y CC-BY-NC-4.0 (Large 1.1, Giant 1.1, Nested Giant-Large 1.1); código Apache-2.0 |
+| Formato de pesos | safetensors (alojados en los repositorios del autor, no en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un transformer de visión DINOv2 (ViT) como backbone y cabeceras DPT para la predicción densa de profundidad. La variante Giant y la variante Nested-Giant-Large combinan un ViT de gran tamaño con las cabeceras DPT; la variante Large y las variantes Metric y Mono usan un ViT de tamaño grande. Las variantes Large y Giant estiman además la cámara (intrínsecos) y producen profundidad para múltiples vistas; la variante Nested alinea la salida de Giant con la escala métrica de Metric. La variante Metric requiere la longitud focal como entrada (`model(image, intrinsics=K)`, con K de forma [3, 3] en píxeles de la imagen de entrada) para producir metros correctos: sin `intrinsics=`, asume una focal de 300 px, lo cual es incorrecto para una cámara real.
+Cada variante está formada por un backbone ViT preentrenado estilo DINOv2 con un parche de 14 píxeles y cabezales DPT que reconstruyen un mapa de profundidad de la resolución deseada. El modelo acepta una imagen RGB (o, en las variantes any-view, múltiples vistas) y ofrece salidas de profundidad, confianza, intrínsecos de cámara, máscara y máscara de cielo. El campo `kind` de la salida determina la semántica numérica: `metric` (metros), `scale_invariant`, `affine_invariant`, `affine_invariant_log` o `affine_invariant_inverse` (profundidad relativa sin escala absoluta).
 
-Según la model card, el entrenamiento se realizó únicamente con conjuntos de datos académicos públicos, mediante entrenamiento profesor-alumno sobre datos multivista sintéticos y reales, conforme al artículo original. No se detalla el número de tokens ni la composición exacta del dataset. El repositorio `fastforks` no entrena ni modifica los pesos: descarga los archivos originales de ByteDance y los verifica contra los SHA-256 recogidos en `card.toml`.
+Según la tarjeta, el entrenamiento se realizó con datos académicos públicos y con entrenamiento profesor-alumno sobre datos sintéticos y reales multivista. Las variantes métricas que dependen de la distancia focal requieren pasar los intrínsecos de cámara `model(image, intrinsics=K)` con una matriz K de 3x3 en píxeles de la imagen de entrada; en `da3metric-large` la conversión es metros = salida x focal / 300, y sin `intrinsics=` se asume una focal de 300 píxeles, lo que produce errores en cámaras reales. Otras familiares comparables (UniDepth v2, UniK3D, Depth Pro, MoGe) estiman la cámara ellos mismos; Zoedepth-NK y las variantes relativas incluida `da3mono-large` no aceptan intrínsecos.
+
+El repositorio fastforks actúa como capa de orquestación: soporta backends `portable` y `kernels` (con kernels en `fastforks/kernel-libs`) y verifica integridad con SHA-256 de los pesos originales. El código original corresponde a ByteDance-Seed en el commit `3d835ec`.
 
 ## Capacidades
 
-- Estimación de profundidad monocular a partir de una única imagen RGB.
-- Producción de mapas de profundidad métrica (en metros) en las variantes Metric y Nested.
-- Producción de mapas de profundidad relativa (invariante a escala, afín o afín logarítmica) en las variantes Mono y relativas.
-- Estimación de intrínsecos de cámara (matriz K) en las variantes Large, Giant y Nested.
-- Salida de mapa de confianza, máscara y máscara de cielo junto con la profundidad.
-- Soporte de entrada a resolución arbitraria (redimensionado o rellenado interno con parche ViT de 14).
-- Dos backends de inferencia: `portable` (compatible con cualquier entorno PyTorch/CUDA) y `kernels` (kernels optimizados con aceleración de 1,6x a 1,7x).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Estimación de profundidad monocular relativa (escala y desplazamiento desconocidos) con las variantes Mono y relativas.
+- Estimación de profundidad métrica en metros con `da3metric-large` y la variante Nested Giant-Large 1.1 alineada a métrica, proporcionando intrínsecos de cámara cuando se requiera.
+- Profundidad multi-vista ("any-view") con predicción de intrínsecos y extrínsecos en las variantes Small, Base, Large y Giant.
+- Salidas auxiliares: mapa de profundidad, mapa de confianza, intrínsecos, máscara y máscara de cielo.
+- Soporte de resolución de entrada flexible hasta pruebas reales de 3000x4000 píxeles en fp16.
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, tool calling, agentes ni multilingüismo textual.
 
 ## Casos de uso
 
-- Reconstrucción 3D y fotogrametría: la variante Nested-Giant-Large-1.1 produce profundidad métrica alineada con la escala de Metric y estima intrínsecos de cámara, lo que permite generar nubes de puntos y mallas a partir de una sola imagen sin calibración previa.
-- Realidad aumentada en móvil: la variante Mono (Apache-2.0, uso comercial permitido) ofrece profundidad relativa con 24,1 ms por imagen a 994x1482 en backend portable, adecuada para inserción de objetos virtuales con oclusión aproximada.
-- Automoción y robótica: la variante Metric (Apache-2.0) proporciona distancias en metros a partir de la focal de la cámara, útil para detección de obstáculos y planificación de trayectorias en sistemas embebidos con GPU consumer.
-- Edición fotográfica y efecto bokeh: las variantes Mono y Metric generan mapas de profundidad densos que permiten desenfocar selectivamente el fondo; la máscara de cielo incluida simplifica el tratamiento de horizontes.
-- Segmentación asistida por profundidad: la salida de confianza y la máscara permiten filtrar píxeles poco fiables antes de alimentar pipelines de segmentación semántica o detección de objetos.
-- Generación de datos sintéticos para entrenamiento: la variante Giant-1.1, con 5,1 GiB de memoria pico a 3000x4000 en fp16, puede etiquetar grandes lotes de imágenes con profundidad de alta calidad para aumentar datasets de otros modelos.
-- Inspección industrial y medición: la variante Metric con intrínsecos reales permite medir dimensiones aproximadas de objetos a distancia conocida, útil en control de calidad con cámara calibrada.
+- Reconstrucción 3D de escenas a partir de una o varias fotos: usar `da3-base` o `da3-large-1.1` con varias vistas para obtener profundidad coherente junto con intrínsecos y extrínsecos, y alimentar una tubería de fotogrametría o NeRF/3DGS.
+- Realidad aumentada en móvil: `da3-small` (0,5 GiB de pico en 3000x4000, fp16) ofrece profundidad a baja latencia y cabe en GPUs de consumo, útil para superponer objetos con oclusión correcta.
+- Robótica y conducción autónoma: `da3metric-large` con intrínsecos de la cámara entrega profundidad en metros utilizable para planificación de trayectorias y evasión de obstáculos, a condición de pasar la focal real.
+- Segmentación asistida y edición fotográfica: la máscara de cielo y el mapa de profundidad permiten separar primer plano y fondo o reemplazar cielos de forma semiautomática.
+- Efectos de desenfoque de profundidad (bokeh sintético) en postproducción: la salida relativa de `da3mono-large` o `da3-small` es suficiente para generar mapas de desenfoque por píxel sin necesidad de calibración métrica.
+- Inspección de interiores y modelos digitales de edificios: `da3nested-giant-large-1.1` combina la precisión de Giant con alineación métrica para mediciones aproximadas en escaneos de viviendas, con la advertencia de licencia no comercial.
+- Dataset sintético para entrenamiento: usar las variantes relativas como etiquetador automático de vídeo o imágenes sin calibrar para preentrenar otros modelos de profundidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (como MMLU, HumanEval o GSM8K, no aplicables a un modelo de visión) en la información disponible. Los datos de rendimiento disponibles son de latencia y memoria:
-
-| Modelo | Entrada | Tiempo portable (ms) | Tiempo kernels (ms) | Aceleracion | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
-|---|---|---|---|---|---|---|
-| da3-giant-1.1 | 994x1482 | 71,5 | 45,2 | 1,6x | 2634 / 2728 | 2535 / 2590 |
-| da3-large-1.1 | 994x1482 | 30,0 | 17,3 | 1,7x | 988 / 1088 | 891 / 950 |
-| da3metric-large | 994x1482 | 24,3 | 15,0 | 1,6x | 811 / 868 | 802 / 848 |
-| da3mono-large | 994x1482 | 24,1 | 14,9 | 1,6x | 814 / 868 | 805 / 868 |
-| da3nested-giant-large-1.1 | 994x1482 | 92,5 | 59,5 | 1,6x | 3118 / 3194 | 3120 / 3198 |
-
-Pruebas a resolución completa 3000x4000 en fp16 con backend portable sobre RTX 5060 Ti de 16 GB: da3-giant-1.1 usa 5,1 GiB pico asignada (5,4 reservada); da3-large-1.1, da3metric-large y da3mono-large usan 1,9 GiB pico (2,1-2,2 reservada); da3nested-giant-large-1.1 usa 6,3 GiB pico (6,7 reservada).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 0,8 y 1,1 GiB para las variantes Large a 994x1482 en fp16; entre 2,5 y 3,2 GiB para las variantes Giant y Nested a la misma resolución.
-- GPU recomendadas: RTX 4090, RTX 5060 Ti, A100, H100. Las variantes Large caben holgadamente en cualquier GPU consumer con 8 GB o más; las variantes Giant requieren al menos 8 GB para resoluciones moderadas y 16 GB para resoluciones de 3000x4000.
-- Cabe en GPU consumer: sí, todas las variantes; la Giant y la Nested necesitan una GPU con 16 GB para imágenes de alta resolución.
-- Opciones de despliegue: PyTorch con CUDA a través de la librería `fastforks` (backends `portable` y `kernels`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: 14,9-17,3 ms por imagen a 994x1482 con backend `kernels` para las variantes Large; 45,2-59,5 ms para las variantes Giant y Nested. El backend `kernels` ofrece una aceleración de 1,6x a 1,7x frente al backend `portable`.
+- Pruebas realizadas en una RTX 5060 Ti de 16 GB, fp16, backend `portable`, con imágenes de 3000x4000 píxeles:
+  - `da3-small`: 0,5 GiB de pico asignado, 0,8 GiB reservado.
+  - `da3-base`: 0,7 GiB de pico, 1,1 GiB reservado.
+  - `da3-large-1.1`, `da3metric-large`, `da3mono-large`: 1,9 GiB de pico, ~2,1-2,2 GiB reservado.
+  - `da3-giant-1.1`: 5,1 GiB de pico, 5,4 GiB reservado.
+- Con estas cifras, todas las variantes caben en GPUs de consumo con 8-16 GB (RTX 3060 12 GB, RTX 4070, RTX 4090, RTX 5060 Ti), incluso a resoluciones 4K; las variantes Small y Base caben en GPUs de 4 GB.
+- GPUs de datacenter (A100, H100) no son necesarias salvo para lotes grandes o vídeo en tiempo real; la memoria declarada por instancia es baja.
+- Opciones de despliegue: backend `portable` (PyTorch CUDA) y backend `kernels` de fastforks; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, por ser un modelo de visión y no de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de profundidad | Licencia | Disponibilidad |
+| Modelo | Tipo | Profundidad métrica | Multi-vista | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Depth Anything 3 (este repo) | no disponible (ViT Large y Giant) | no aplica | Relativa, métrica y multivista con cámara | Mixta: Apache-2.0 y CC-BY-NC-4.0 | Hugging Face (pesos en repos de ByteDance) |
-| UniDepth v2 ViT-L/14 | no disponible | no aplica | Métrica con estimación propia de cámara | no disponible en esta ficha | Hugging Face |
-| Depth Pro | no disponible | no aplica | Métrica con estimación propia de cámara | no disponible en esta ficha | Hugging Face |
-| MoGe | no disponible | no aplica | Métrica con estimación propia de cámara | no disponible en esta ficha | Hugging Face |
-| ZoeDepth NK | no disponible | no aplica | Relativa | no disponible en esta ficha | Hugging Face |
+| DA3 Small / Base | ViT DINOv2 + DPT | No (relativa) | Sí (any-view) | Apache-2.0 | Pesos en HF (depth-anything) |
+| DA3 Metric-Large | ViT + DPT | Sí (requiere intrínsecos) | No documentado | Apache-2.0 | Pesos en HF |
+| DA3 Giant-1.1 / Nested Giant-Large 1.1 | ViT + DPT | Nested sí, Giant relativa | Sí | CC-BY-NC-4.0 | Pesos en HF, solo no comercial |
+| UniDepth v2 ViTL14 | ViT | Sí, estima la cámara | No | No disponible | Mencionado en la tarjeta |
+| UniK3D ViTL | ViT | Sí, estima la cámara | No | No disponible | Mencionado en la tarjeta |
+| Depth Pro | ViT | Sí, estima la cámara | No | No disponible | Mencionado en la tarjeta |
+| MoGe | ViT | Sí, estima la cámara | No | No disponible | Mencionado en la tarjeta |
+| ZoeDepth-NK | ViT | Relativa | No | No disponible | Mencionado en la tarjeta |
 
-La información disponible solo permite comparar cualitativamente: Depth Anything 3 se distingue por ofrecer variantes con y sin estimación de cámara, por la variante Nested que alinea escala métrica y Giant, y por publicar datos de latencia y memoria por backend. No se dispone de cifras de precisión comparativas en la información proporcionada.
+La ventaja diferencial de DA3 frente a los modelos de la tabla es el soporte multi-vista con predicción de intrínsecos y extrínsecos, además de salidas de confianza y máscara de cielo; su desventaja es que la profundidad métrica exige pasar los intrínsecos manualmente y que las variantes grandes no son de uso comercial.
 
 ## Limitaciones y advertencias
 
-- Licencia mixta: las variantes Giant, Large y Nested usan CC-BY-NC-4.0, que prohíbe el uso comercial. Solo las variantes Metric y Mono son Apache-2.0 y permiten uso comercial.
-- Los términos de los datos de entrenamiento de las variantes Mono y Metric están sin verificar según la propia model card, lo que introduce incertidumbre legal adicional incluso para uso comercial.
-- La variante Metric requiere la longitud focal real de la cámara para producir metros correctos; sin `intrinsics=` asume 300 px de focal, lo que produce medidas erróneas en cámaras reales.
-- Las variantes relativas (Mono y afines) no producen metros: la escala o el desplazamiento son desconocidos y no deben usarse para medición absoluta.
-- El repositorio `fastforks` no aloja pesos: depende de la disponibilidad de los repositorios de ByteDance y de que los SHA-256 sigan coincidiendo.
-- Riesgo de alucinación en regiones sin textura, superficies reflectantes o transparentes, y en escenas fuera de la distribución de los datos académicos de entrenamiento.
-- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- La resolución de entrada se redimensiona o rellena internamente con parche 14; imágenes con relaciones de aspecto extremas pueden degradar la calidad.
-- El rendimiento medido corresponde a una RTX 5060 Ti de 16 GB con fp16; otras GPU pueden variar en latencia y memoria.
+- Licencia mixta: `da3-large-1.1`, `da3-giant-1.1` y `da3nested-giant-large-1.1` son CC-BY-NC-4.0 y no permiten uso comercial; las variantes Apache-2.0 (Mono, Metric, Small, Base) tienen términos de datos de entrenamiento sin verificar, según nota de la propia tarjeta.
+- Discrepancia documentada en la licencia de `DA3-LARGE-1.1`: su tarjeta de Hugging Face indica Apache 2.0, mientras que la tabla del repositorio oficial indica CC BY-NC 4.0; la tarjeta de fastforks registra la tabla (no comercial).
+- En las variantes métricas que dependen de la focal, no pasar `intrinsics=` provoca asumir 300 píxeles de focal y produce medidas erróneas en cámaras reales.
+- Las variantes relativas devuelven mapas sin escala absoluta; no deben usarse para medición directa sin calibración posterior.
+- El repositorio no contiene pesos: sin acceso a los repositorios del autor o al backend fastforks, la tarjeta por sí sola no permite inferencia.
+- La model card original es de uso en investigación según sus propias advertencias; conviene revisar los términos antes de cualquier otro uso.
+- Riesgo de alucinación geométrica en superficies reflectantes, transparentes o sin textura, habitual en modelos de profundidad monocular; no se documentan métricas de error en la información disponible.
+- No se documentan sesgos por idioma o demografía porque el modelo no procesa texto; sí puede heredar sesgos de los datos visuales académicos empleados en el entrenamiento.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/fastforks/depth-anything-3
-- Codigo de fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Codigo original de Depth Anything 3: https://github.com/ByteDance-Seed/Depth-Anything-3
+- Código de fastforks: https://github.com/kleinicke/fastforks
+- Tarjeta de variantes y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/depth_anything_3/card.toml
+- Kernels de fastforks: https://huggingface.co/fastforks/kernel-libs
+- Código original (ByteDance-Seed, commit 3d835ec): https://github.com/ByteDance-Seed/Depth-Anything-3
 - Licencia original: https://github.com/ByteDance-Seed/Depth-Anything-3/blob/main/README.md
-- Pesos DA3-GIANT-1.1: https://huggingface.co/depth-anything/DA3-GIANT-1.1
+- Pesos DA3-SMALL: https://huggingface.co/depth-anything/DA3-SMALL
+- Pesos DA3-BASE: https://huggingface.co/depth-anything/DA3-BASE
 - Pesos DA3-LARGE-1.1: https://huggingface.co/depth-anything/DA3-LARGE-1.1
+- Pesos DA3-GIANT-1.1: https://huggingface.co/depth-anything/DA3-GIANT-1.1
 - Pesos DA3METRIC-LARGE: https://huggingface.co/depth-anything/DA3METRIC-LARGE
 - Pesos DA3MONO-LARGE: https://huggingface.co/depth-anything/DA3MONO-LARGE
 - Pesos DA3NESTED-GIANT-LARGE-1.1: https://huggingface.co/depth-anything/DA3NESTED-GIANT-LARGE-1.1
-- Hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/depth_anything_3/card.toml

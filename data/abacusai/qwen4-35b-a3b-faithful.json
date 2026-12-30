@@ -5,7 +5,7 @@
   "author": "abacusai",
   "url": "https://huggingface.co/abacusai/Qwen4-35B-A3B-Faithful",
   "created_at": "2026-12-23T20:04:24.000Z",
-  "updated_at": "2026-12-23T20:30:40.000Z",
+  "updated_at": "2026-12-29T18:09:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "summarization",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 48,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "dream-machine-ai/daughter-eim1-onnx",
+  "slug": "dream-machine-ai-daughter-eim1-onnx",
+  "author": "dream-machine-ai",
+  "url": "https://huggingface.co/dream-machine-ai/daughter-eim1-onnx",
+  "created_at": "2026-12-30T07:05:25.000Z",
+  "updated_at": "2026-12-30T07:36:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "onnx",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "onnx",
+    "character-level",
+    "poetry",
+    "interpretability",
+    "text-generation",
+    "zh",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5313498,
+  "storage_human": "5 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

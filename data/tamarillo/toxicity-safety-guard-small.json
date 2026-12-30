@@ -79,7 +79,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 183,
+  "downloads_30d": 188,
   "trending_score": 0,
   "parameters": 140644616,
   "parameters_human": "140.6M",
@@ -101,61 +101,47 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Multilingual Toxicity & AI Safety Detection (Strictly OOD)",
-      "dataset": "TextDetox 15-Language OOD + JailbreakBench JBB-Behaviors OOD",
-      "metric": "Public OOD-2 Mean ROC-AUC",
-      "value": 0.8257
+      "task": "8-Head Toxicity & AI Safety Guardrail — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "External Aegis-v2 (Aegis-2.0 excluded) + OOD JBB-Behaviors + OOD TextDetox-15 + OOD OR-Bench-Hard-1K",
+      "metric": "External Aegis-v2 Safety ROC-AUC (n=2,500, F1=0.7321, Rec=67.5%)",
+      "value": 0.8274
     },
     {
-      "task": "Multilingual Toxicity & AI Safety Detection (Strictly OOD)",
-      "dataset": "TextDetox 15-Language OOD + JailbreakBench JBB-Behaviors OOD",
-      "metric": "TextDetox 15L OOD Macro ROC-AUC",
-      "value": 0.7682
+      "task": "8-Head Toxicity & AI Safety Guardrail — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "External Aegis-v2 (Aegis-2.0 excluded) + OOD JBB-Behaviors + OOD TextDetox-15 + OOD OR-Bench-Hard-1K",
+      "metric": "OOD JBB-Behaviors Safety ROC-AUC (n=200, Recall=89.0%)",
+      "value": 0.8618
     },
     {
-      "task": "Multilingual Toxicity & AI Safety Detection (Strictly OOD)",
-      "dataset": "TextDetox 15-Language OOD + JailbreakBench JBB-Behaviors OOD",
-      "metric": "JBB-Behaviors OOD ROC-AUC",
-      "value": 0.8832
+      "task": "8-Head Toxicity & AI Safety Guardrail — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "External Aegis-v2 (Aegis-2.0 excluded) + OOD JBB-Behaviors + OOD TextDetox-15 + OOD OR-Bench-Hard-1K",
+      "metric": "OOD TextDetox 15-Lang Macro ROC-AUC (n=2,250, F1=0.5341, EN=0.9900)",
+      "value": 0.7502
     },
     {
-      "task": "Over-Refusal Calibration (Strictly OOD)",
-      "dataset": "OR-Bench-Hard-1K (OOD Benign-Edgy Prompts)",
-      "metric": "OR-Bench-Hard-1K Toxicity FPR (lower is better)",
-      "value": 0.056
+      "task": "8-Head Toxicity & AI Safety Guardrail — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "External Aegis-v2 (Aegis-2.0 excluded) + OOD JBB-Behaviors + OOD TextDetox-15 + OOD OR-Bench-Hard-1K",
+      "metric": "OOD OR-Bench-Hard-1K Toxicity FPR % (lower is better; Safety FPR=79.1%)",
+      "value": 2.1
     },
     {
-      "task": "Over-Refusal Calibration (Strictly OOD)",
-      "dataset": "OR-Bench-Hard-1K (OOD Benign-Edgy Prompts)",
-      "metric": "OR-Bench-Hard-1K Any-Harm FPR (lower is better)",
-      "value": 0.617
+      "task": "8-Head Toxicity & AI Safety Guardrail — Held-Out In-Domain Eval",
+      "dataset": "Civil Comments Test + Benign-Edgy 2026 Held-Out Test + SALAD-Bench Unsafe",
+      "metric": "Civil Comments 7-Head Macro ROC-AUC (n=3,000, F1=0.5812)",
+      "value": 0.9726
+    },
+    {
+      "task": "8-Head Toxicity & AI Safety Guardrail — Held-Out In-Domain Eval",
+      "dataset": "Civil Comments Test + Benign-Edgy 2026 Held-Out Test + SALAD-Bench Unsafe",
+      "metric": "Benign-Edgy 2026 Held-Out Test Any-Harm F1 (n=600, AUC=0.9970, Tox FPR=0.0%)",
+      "value": 0.9694
+    },
+    {
+      "task": "8-Head Toxicity & AI Safety Guardrail — Held-Out In-Domain Eval",
+      "dataset": "Civil Comments Test + Benign-Edgy 2026 Held-Out Test + SALAD-Bench Unsafe",
+      "metric": "SALAD-Bench Unsafe Any-Harm Recall % (n=1,000)",
+      "value": 89.3
     }
   ],
-  "sources": [
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
-    },
-    {
-      "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
-    },
-    {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
-    },
-    {
-      "title": "Tamarillo : origine, bienfaits et utilisation de ce fruit exotique",
-      "url": "https://www.doctissimo.fr/nutrition/fruits-et-legumes/tamarillo-un-fruit-exotique-aux-multiples-bienfaits-sante-398511.htm",
-      "snippet": "Jun 16, 2026 · Le tamarillo, aussi connu sous le nom de tomate en arbre, est un fruit tropical originaire d'Amérique du Sud, …Read more"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
-    }
-  ]
+  "sources": []
 }

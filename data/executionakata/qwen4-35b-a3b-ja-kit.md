@@ -1,106 +1,102 @@
 # executionakata/Qwen4-35B-A3B-ja-kit
 
 ## Resumen
+Qwen4-35B-A3B-ja-kit es un conjunto de artefactos ligeros de optimizacion para el idioma japones construido sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen4. Lo publica el usuario executionakata en Hugging Face bajo licencia Apache 2.0, con version v0.6.1 publicada el 6 de diciembre de 2026 y actualizada el 29 de diciembre de 2026.
 
-Qwen4-35B-A3B-ja-kit es un kit de artefactos ligeros publicados por el usuario executionakata para adaptar el modelo base Qwen/Qwen4-35B-A3B a japonés. No se trata de un conjunto completo de pesos del modelo, sino de una colección de cabezales de salida en formato GGUF (familia Strata), adaptadores LoRA, sondas calibradas en `.npz`, tablas de `logit_bias` en tiempo de ejecución y scripts de línea de comandos. La versión 0.6.0 se centra en eliminar fugas de chino (`no-zh-leak`) mediante la anulación de 53.510 filas del vocabulario (248K filas verificadas) y añade 18 palabras chinas adicionales respecto a versiones previas.
+No se trata de un modelo completo, sino de un kit de componentes para llama.cpp: seis cabezas de salida (output head) en formato Strata Q8_0 de 515,32 MiB cada una, seis LoRA F32 de rango 1 de 0,96 MiB, tres sondas en formato .npz de 37 KiB y scripts CLI sincronizados con cinco presets de logit_bias. El objetivo declarado es la adaptacion al japones sin fuga de chino (tag no-zh-leak), cubriendo variantes con y sin censura (SC117, Heretic-v2), y se evalua mediante pruebas de loop-invariant AUROC, perplejidad en novela japonesa y ejecucion de codigo y tool calling.
 
-El modelo base es un MoE de la familia Qwen4 con 35B de parámetros totales y aproximadamente 3B activos, según la nomenclatura `35B-A3B`. El kit está pensado para usarse junto con los repositorios hermanos de GGUF completos (por ejemplo, `Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF`), que contienen los pesos cuantizados en 9 niveles (`UD-Q4_K_S` a `UD-Q8_K_XL`) para `llama.cpp`, LM Studio y Ollama. La licencia declarada es Apache-2.0 y los idiomas soportados son japonés e inglés.
-
-Su relevancia estriba en que aborda un problema conocido de los modelos Qwen en tareas en japonés: la contaminación del vocabulario de salida por token chinos. El kit proporciona cabezales de salida Q8_0 (515,32 MiB) para los perfiles `coding` y `novel`, tanto en versión estándar como en la variante sin censura `SC117`, con sondas de detección de bucle (`lp1` AUROC 0.999982 y 0.999991) y un script de fusión de LoRA sobre GGUF con redondeo estocástico `Q8_0`.
+Es relevante para desarrolladores que despliegan Qwen4-35B-A3B en llama.cpp, LM Studio u Ollama y necesitan reforzar el rendimiento en japones sin reentrenar el modelo completo, aplicando LoRA de rango 1 o sustituyendo la cabeza de salida. El repositorio ocupa 9,2 GB y acumula 1945 descargas.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (modelo base Qwen4-35B-A3B); el kit es un conjunto de artefactos sobre el base |
-| Parametros totales | 35B (segun nomenclatura del base `Qwen4-35B-A3B`); tamaño exacto no disponible |
-| Parametros activos | A3B, aproximadamente 3B activos (segun nomenclatura del base) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Cabezales en Q8_0 (515,32 MiB) y Q6_K (397,85 MiB); los GGUF hermanos cubren UD-Q4_K_S a UD-Q8_K_XL, IQ2_S a IQ3_S y Q4_K_S |
-| Idiomas soportados | `ja`, `en` |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (cabezales y kits), `.npz` (sondas), LoRA F32 rank-1 compatible con `llama.cpp` |
+| Arquitectura | Mezcla de expertos (MoE) segun tags; transformer no detallado |
+| Parametros totales | 35B nominales segun nomenclatura del modelo base (recuento sin verificar) |
+| Parametros activos | 3B nominales segun nomenclatura A3B del modelo base (sin verificar) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Strata Q8_0 (cabezas de salida); LoRA F32 rango 1; GGUF en repositorios hermanos |
+| Idiomas soportados | japones (ja), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cabezas Strata y LoRA), .npz (sondas) |
 
 ## Arquitectura y entrenamiento
+El kit se distribuye sobre Qwen/Qwen4-35B-A3B, un modelo MoE segun los tags del repositorio, sin que la model card proporcione detalles de arquitectura interna, numero de capas, dimensiones ni composicion del dataset de entrenamiento. El ajuste se realiza en dos vias: LoRA de rango 1 en F32 compatible con la opcion `--lora` de llama.cpp y cabezas de salida Strata Q8_0 independientes que incorporan 53.534 filas puestas a cero, con proteccion de prefijos UTF-8 de la primera division JIS (135 de 142 entradas) y diez palabras en modo zh_soft.
 
-El modelo base Qwen4-35B-A3B es un mezcla de expertos (MoE) de 35B parámetros con unos 3B activos, de la familia Qwen4. El kit en sí no es un modelo entrenado de cero: se compone de cabezales de salida Strata (`output-head-*.gguf`) que sustituyen parcialmente el `lm_head` original para restringir la generación a japonés e inglés, un adaptador LoRA `F32` de rango 1 operable en `llama.cpp`, y sondas calibradas de detección de bucles en `.npz` (37 KiB). La versión 0.6.0 añade un CLI de fusión de LoRA sobre GGUF (`merge_lora_gguf.py`) que soporta reordenamiento de vectores GDN de Qwen4, redondeo estocástico `Q8_0` y guardas de colisión.
-
-En el plano de entrenamiento, la model card no detalla el número de tokens del base ni la composición del dataset. El kit emplea técnicas sin entrenamiento (`v0.5.0`) y entrenadas (`v0.6.0`): la anulación de filas del vocabulario mediante una lista negra de 53.510 tokens (con 252 prefijos UTF-8 estáticos) verifica las 248K filas completas, y los cabezales incorporan `Allowlist` invertida para cerrar rutas alternativas de fuga hacia el chino. Se dispone de presets de `logit_bias` en tiempo de ejecución (`ja-strict`, `ja-zh-only`, `ja-novel`) con 53.510 términos.
+Las variantes cubren tres bases: Stock (Unsloth sin reentrenar, compatible con Unsloth Dynamic 3.5), Self Clean v2 u65 y SC117 sin censura. Las cabezas reportan AUROC de loop-invariant lp1/lp2 entre 0,999969 y 0,999985, validacion de 248K con bad=0, KL de codigo de 0,00077 en la variante stock y perplejidad de novela japonesa de 28,400 en Self Clean v2 u65, con 0,37 a 0,43 palabras inglesas por 1000 caracteres. Las sondas .npz almacenan la estructura paired loop-invariant y el segundo momento activo v_j = E[h_j²].
 
 ## Capacidades
-
-- Generación de texto y conversación en japonés e inglés sobre el modelo base.
-- Ajuste fino ligero mediante adaptador LoRA F32 de rango 1 y fusión directa sobre GGUF con `merge_lora_gguf.py`.
-- Cabezales especializados por perfil: `coding` (generación de código) y `novel` (prosa y ficción).
-- Reducción de fugas al chino (`no-zh-leak`) mediante anulación de filas y `logit_bias` en tiempo de ejecución.
-- Detección de bucles mediante sondas calibradas (Paired Loop-Invariant, AUROC reportado).
-- Compatibilidad con `llama.cpp`, LM Studio y Ollama mediante los repositorios hermanos de GGUF completos.
-- Variante sin censura `SC117` y `CHiPS-Abliterated` para casos que requieren replicar texto sin rechazos del modelo base.
-- Soporte de cuantización amplio gracias a los GGUF hermanos (de `IQ2_S` a `UD-Q8_K_XL`).
+- Generacion de texto en japones e ingles con supresion de fuga de caracteres chinos.
+- Ejecucion y generacion de codigo: la variante SC117 reporta HumanEval 245/250 y 602-606 de 620 ejercicios en cinco rondas externas.
+- Tool calling: 120 de 120 llamadas correctas en las variantes stock y SC117.
+- Aplicacion de LoRA de rango 1 mediante `--lora` sin parchear el GGUF base.
+- Sustitucion de la cabeza de salida (lm-head) en llama.cpp con precision Q8_0.
+- Control de sesgo de logits con cinco presets incluidos.
+- Variante sin censura (SC117 / Heretic-v2) para generacion sin filtros.
+- Generacion de prosa japonesa evaluada por perplejidad y tasa de fuga inglesa.
 
 ## Casos de uso
-
-- Aplicaciones japonesas con garantía de no contaminación por chino: sustituir el `lm_head` con el cabezal `Self Clean v2 u65` y aplicar `logit_bias` de `ja-strict` para forzar que las respuestas eviten vocabulario chino.
-- Asistentes de código en japonés: usar la variante `coding` con `UD-Q4_K_S` o superior para completado de código con instrucciones en japonés, reduciendo el riesgo de salida en idioma incorrecto.
-- Generación literaria y prosa en japonés: perfil `novel` con cabezal específico y la lista `ja-novel` para permitir ciertas palabras chinas solo cuando la tarea lo exija.
-- Investigación reproducible sobre mitigación de fuga lingüística: las sondas `probe_v060_*.npz` y los scripts permiten replicar la evaluación de bucles y la composición del vocabulario anulado.
-- Fine-tuning ligero sobre `llama.cpp`: aplicar el LoRA rank-1 F32 a pesos GGUF cuantizados para adaptar el modelo a un dominio concreto sin servidor GPU.
-- Despliegue local en estación de trabajo con Ollama o LM Studio: los GGUF hermanos `UD-Q4_K_S` y `UD-Q4_K_XL` permiten inferencia sin API externa para prototipos y notebooks locales.
-- Experimentación con modelos sin censura: variante `SC117` para tareas de filtrado de contenido o análisis que requieren que el modelo no rehúse producir texto marcado.
+- Generacion de novela y prosa en japonés: las cabezas `novel` reducen la fuga a chino y controlan el uso de inglés (0,37-0,43 por 1000 caracteres), lo que las hace adecuadas para pipelines editoriales largos.
+- Asistentes de programación en japones: la variante SC117 obtiene 245/250 en HumanEval y 604/620 en pruebas externas, útil para completar código y documentación en japonés.
+- Integración de tool calling en agentes: 120/120 llamadas correctas permiten usar el el modelo en flujos de automatización con funcionamiento de herramientas.
+- Despliegue local con llama.cpp, LM Studio u Ollama: los LoRA de 0,96 MiB se aplican sin recompilar y sin reentrenar, ideal para equipos que ya sirven Qwen4-35B-A3B.
+- Personalización de modelos GGUF ya cuantizados: la cabeza Q8_0 se instala en GGUF existentes para reforzar japonés sin modificar otros pesos.
+- Evaluación de calidad lingüística: las sondas .npz y los AUROC permiten comparar variantes antes de desplegar en producción.
+- Generación creativa sin restricciones: la variante SC117 elimina filtros para casos de ficción adulta o textos sensibles.
 
 ## Benchmarks y rendimiento
+| Modelo / variante | Metrica | Resultado |
+|---|---|---|
+| Stock base | AUROC lp1/lp2 | 0,999980 / 0,999985 |
+| Stock base | Ejecución externa (5 rondas) | 606/620 (97,7%) |
+| Stock base | ToolCall | 120/120 |
+| Stock base | KL de código | 0,00077 |
+| Self Clean v2 u65 | AUROC lp1/lp2 | 0,999982 / 0,999982 |
+| Self Clean v2 u65 | eval_v060 | 39/46 (84,8%, F=0) |
+| Self Clean v2 u65 | Ejecución externa | 602/620 (97,1%) |
+| Self Clean v2 u65 | PPL novela ja | 28,400 |
+| Self Clean v2 u65 | EN/1k caracteres | 0,43 |
+| SC117 u65 | AUROC lp1/lp2 | 0,999969 / 0,999979 |
+| SC117 u65 | Ejecución externa | 604/620 (97,4%) |
+| SC117 u65 | HumanEval | 245/250 |
+| SC117 u65 | ToolCall | 120/120 |
+| SC117 u65 | EN/1k caracteres | 0,37 |
 
-No se han publicado resultados de benchmarks en la informacion disponible para el modelo base ni para los cabezales del kit en la model card. Sí se reportan métricas internas de las sondas:
-
-| Métrica | Valor reportado |
-|---|---|
-| Paired Loop-Invariant `lp1` AUROC (Coding, estándar) | 0.999982 |
-| Paired Loop-Invariant `lp1` AUROC (Coding, SC117) | 0.999991 |
-| `code_in_ja` p95 (SC117 Coding) | 0.4194 |
-| Filas del vocabulario anuladas | 53.510 (de 248K verificadas) |
-| Prefijos UTF-8 estáticos | 252 |
-| Palabras chinas añadidas en v0.6.0 | 18 |
+No hay tabla comparativa contra MMLU, GSM8K u otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible en la información proporcionada para los cabezales del kit. Como referencia aproximada para el modelo base de 35B totales y 3B activos, la VRAM depende del GGUF seleccionado (desde `IQ2_S` hasta `UD-Q8_K_XL`); la model card no incluye cifras.
-- GPU recomendadas: no disponible. Para un MoE de 35B totales suele requerirse GPU con al menos 24 GB para cuantizaciones bajas y 48-80 GB para cuantizaciones altas, pero es una estimación no verificada con datos del autor.
-- Compatibilidad con consumer GPU: los repositorios hermanos incluyen `UD-Q4_K_S` e `IQ2_S`, lo que permitiría en principio cargar en GPUs tipo RTX 4090 (24 GB) o superiores; no disponible con confirmación del autor.
-- Opciones de despliegue: `llama.cpp`, LM Studio y Ollama (según la model card para el repositorio completo); el kit en sí se integra con `llama.cpp` y los scripts `merge_lora_gguf.py`, `generate_ban_list.py`, `build_conditional_head.py`, `extract_probe.py` y `patch_lm_head_ja.py`.
-- Latencia y throughput: no disponibles. Las sondas reportan AUROC y un p95 de 0.4194 para `code_in_ja`, pero no hay datos de tokens/s.
+- VRAM estimada: no disponible; el kit solo contiene cabezas de 515,32 MiB y LoRA de 0,96 MiB, no los pesos completos.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; depende del GGUF base Qwen4-35B-A3B y de su cuantización.
+- Opciones de despliegue: llama.cpp (soporte de `--lora` y cabeza Strata), LM Studio, Ollama y las variantes GGUF de los repositorios hermanos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | No disponible | Apache-2.0 | HF | Modelo base sin ajuste japonés ni control de fuga al chino |
-| Qwen4-35B-A3B-ja-kit | Artefactos sobre el base | No disponible | Apache-2.0 | HF y GitHub | Kit de cabezales, LoRA, sondas y `logit_bias` |
-| Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF | 35B / ~3B activos | No disponible | Apache-2.0 (heredada) | HF | GGUF completos en 9 cuantizaciones para LM Studio/Ollama |
-| Qwen4-35B-A3B-ja-coding-GGUF (v0.5.0) | 35B / ~3B activos | No disponible | Apache-2.0 | HF | Variante sin entrenamiento con foco en código |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-ja-kit (este) | 35B MoE (nominal, sin verificar) | no disponible | Apache 2.0 | Kit de adaptación ja, cabezas y LoRA |
+| Qwen/Qwen4-35B-A3B | 35B MoE (nominal) | no disponible | no disponible | Modelo base sin adaptación ja |
+| Variantes GGUF hermanas de executionakata | 35B MoE (nominal) | no disponible | Apache 2.0 | GGUF completos con cuantizaciones UD-Q4_K_S a UD-Q8_K_XL y GSQ-RCO |
+| Modelos ja comparables | no disponible | no disponible | no disponible | No hay referencias en la información disponible |
 
 ## Limitaciones y advertencias
-
-- El kit no contiene los pesos completos del modelo: requiere emparejarlo con los GGUF hermanos (`*-SelfCleanV2-u65-GGUF` y similares) y con los perfiles adecuados (`coding` o `novel`).
-- El recuento de parámetros indicado por Hugging Face está sin verificar; las cifras de 35B y 3B provienen de la nomenclatura del modelo base, no de una medición explícita.
-- No hay datos publicados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni de latencia o throughput.
-- La anulación de 53.510 filas del vocabulario puede eliminar tokens legítimos para contextos técnicos o nombres propios en japonés; conviene revisar las listas de bloqueo.
-- Las variantes `SC117` y `CHiPS-Abliterated` eliminan censura: su uso conlleva responsabilidad legal y ética del operador.
-- El modelo base puede presentar sesgos y alucinaciones; el kit no reporta evaluación específica de sesgo ni de seguridad.
-- El soporte lingüístico declarado se limita a `ja` y `en`; no hay garantías para otros idiomas.
-- La documentación original está en japonés y en inglés; el kit no incluye documentación en castellano.
-- Licencia Apache-2.0 permite uso comercial del kit, pero las condiciones reales dependen además de la licencia del modelo base `Qwen/Qwen4-35B-A3B`, no detallada en la información proporcionada.
+- El recuento de parámetros no está verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- No se ofrecen datos de contexto máximo, MMLU ni benchmarks estándar para comparar con modelos generalistas.
+- La variante SC117 / Heretic-v2 elimina la censura; requiere revisión de uso y cumplimiento en producción.
+- Los LoRA no deben aplicarse sobre GGUF que ya lleven la cabeza incorporada, según advierte la propia model card.
+- El modelo base es un MoE de 35B nominales; los requisitos reales de memoria dependen de la cuantización del GGUF, no incluido en este repositorio.
+- La licencia Apache 2.0 cubre los artefactos del kit, pero conviene verificar la licencia del modelo base antes de uso comercial.
+- La documentación y los benchmarks están redactados por el autor sin validación externa publicada.
 
 ## Enlaces
-
-- Hugging Face del kit: https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-kit
-- GitHub del proyecto: https://github.com/executionakata/Qwen4-35B-A3B-ja-kit
-- GGUF hermano estándar: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF
-- GGUF hermano sin censura SC117: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GGUF
-- GGUF GSQ-RCO estándar: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GSQ-RCO-GGUF
-- GGUF GSQ-RCO sin censura: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GSQ-RCO-GGUF
-- Strata estándar: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-Strata
-- Strata sin censura: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-Strata
-- CHiPS-Abliterated: https://huggingface.co/executionakata/Qwen4-35B-A3B-CHiPS-JA-SelfCleanV2-u65-GGUF
-- Track A coding v0.5.0: https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-coding-GGUF
-- Track B Heretic v0.5.0: https://huggingface.co/executionakata/Qwen4-35B-A3B-Heretic-v2-ja-chat-GGUF
+- Hugging Face: https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-kit
+- GitHub: https://github.com/executionakata/Qwen4-35B-A3B-ja-kit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF Self Clean v2 u65 estándar: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF
+- GGUF SC117 sin censura: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GGUF
+- GGUF GSQ-RCO estándar: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GSQ-RCO-GGUF
+- GGUF GSQ-RCO SC117: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GSQ-RCO-GGUF
+- Strata estándar: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-Strata
+- Strata SC117: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-Strata
+- GGUF CHiPS-Abliterated: https://huggingface.co/executionakata/Qwen4-35B-A3B-CHiPS-JA-SelfCleanV2-u65-GGUF
+- GGUF coding v0.5.0: https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-coding-GGUF
+- GGUF Heretic-v2 chat v0.5.0: https://huggingface.co/executionakata/Qwen4-35B-A3B-Heretic-v2-ja-chat-GGUF

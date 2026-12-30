@@ -2,112 +2,120 @@
 
 ## Resumen
 
-Nemotron 3.5 Bolt E2B es un modelo de generacion de texto desarrollado por NVIDIA como continuacion del entrenamiento de Gemma 4 E2B de Google, orientado a asistentes de voz y de dispositivo, uso de herramientas y seguimiento de instrucciones. Este repositorio concreto, publicado por goldnode, no es un fine-tune sino una cuantizacion GGUF del modelo base en precision completa (BF16), con dos variantes: `Q4_K_S` (mas rapida) y `Q4_K_M` (mas precisa).
+Nemotron 3.5 Bolt E2B es un modelo de lenguaje de NVIDIA derivado de Gemma 4 E2B, reentrenado para asistentes de voz y dispositivo, uso de herramientas (tool calling) y seguimiento de instrucciones. Esta ficha cubre la cuantizacion GGUF "gnde" publicada por el usuario goldnode, que ofrece dos variantes optimizadas para equilibrar velocidad y fidelidad respecto al modelo original en BF16.
 
-El modelo cuenta con 4.647.450.147 parametros segun los metadatos del Hub, un tamano de repo de 5,8 GB y una arquitectura basada en Gemma 4 (etiquetada como `gemma4` en los tags). Las cuantizaciones emplean una matriz de importancia (`imatrix`) derivada de los primeros 600 KB de WikiText-103 y un esquema de formatos denominado "gnde" que el autor optimiza por medicion para acercarse al modelo original a igual tamano que las cuantizaciones estandar.
+El repo contiene dos ficheros GGUF: Q4_K_S (2,45 GB) orientado a velocidad y Q4_K_M (3,35 GB) orientado a precision. Ambos son mas pequenos que las cuantizaciones estandar con la misma denominacion (3,37 GB y 3,43 GB) y que la cuantizacion oficial de NVIDIA (4,09 GB), pero mantienen una divergencia KL menor y una mayor tasa de coincidencia en el siguiente token respecto al modelo completo.
 
-Su relevancia actual radica en que ofrece, en 2,45 GB y 3,35 GB respectivamente, una fidelidad al modelo original superior a la propia cuantizacion 4-bit de NVIDIA (4,09 GB), con un 93,3% y un 97,7% de coincidencia en el siguiente token frente a la BF16. Esto lo hace atractivo para despliegue en CPU o en GPU de consumo, especialmente en asistentes de voz donde la latencia es critica.
+El modelo trabaja exclusivamente con texto, segun la model card, y esta pensado para ejecutarse en CPU o en GPU consumer de 4 GB o mas mediante llama.cpp, LM Studio, Ollama o tensrun. Su relevancia actual radica en que permite desplegar un modelo conversacional derivado de Gemma 4 con tool calling y calidad cercana al BF16 en hardware muy modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiquetada como gemma4; no se detalla mas en la informacion disponible) |
-| Parametros totales | 4.647.450.147 (aproximadamente 4,65 mil millones) |
-| Parametros activos | No es MoE segun la informacion disponible |
-| Longitud de contexto | No disponible (las mediciones de memoria se realizan con contexto de 8k) |
-| Tipos de cuantizacion | Q4_K_S (gnde, 2,45 GB) y Q4_K_M (gnde, 3,35 GB) |
-| Idiomas soportados | No disponible (el modelo base se entrenó a partir de Gemma 4 E2B; se incluyen pruebas de conocimiento general en espanol) |
-| Licencia | OpenMDW License Agreement 1.1 (`openmdw-1.1`), con licencia "other" en el Hub |
-| Formato de pesos | GGUF (safetensors en el modelo base BF16) |
+| Arquitectura | no disponible (derivado de Gemma 4 E2B, tag `gemma4`; el repo incluye tensores `embed_tokens_per_layer`, `per_layer_input_gate` y `per_layer_projection`) |
+| Parametros totales | 4.647.450.147 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se midio con ventanas de 512 tokens y 8k de contexto en las pruebas de memoria) |
+| Tipos de cuantizacion | GGUF mixta con matriz de importancia (`imatrix`): Q4_K_S (gnde) y Q4_K_M (gnde); internamente mezcla Q8_0, Q6_K, Q5_K e IQ4_XS por tensor |
+| Idiomas soportados | no disponible (las pruebas incluyen conocimiento general en espanol) |
+| Licencia | openmdw-1.1 (`other` en el Hub) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que este modelo es una cuantizacion GGUF del modelo `nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16`, que a su vez es un entrenamiento adicional de NVIDIA sobre Gemma 4 E2B de Google. Los tags del repositorio incluyen `gemma4` y `nemotron-3.5`, lo que situa la arquitectura en la familia Gemma 4. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si se emplearon tecnicas como RLHF o DPO.
+La model card no detalla la arquitectura interna del modelo base. Los metadatos y el script de cuantizacion indican que procede de Gemma 4 E2B y que NVIDIA lo sometio a un entrenamiento adicional ("further training") orientado a asistentes de voz y dispositivo, tool use y seguimiento de instrucciones. El modelo base indicado es `nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16` (9,28 GB en BF16). No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas como RLHF o DPO.
 
-La innovacion tecnica principal de esta publicacion es el metodo de cuantizacion. El autor denomina "gnde" a un conjunto de formatos por matriz elegidos experimentalmente sobre Gemma 4 E2B y verificados sobre Nemotron 3.5 Bolt E2B. Se usa una matriz de importancia (`Nemotron-3.5-Bolt-E2B-gnde.imatrix.gguf`) generada a partir de los primeros 600 KB de WikiText-103 (Merity et al., CC BY-SA 4.0). El autor advierte que cerca de 1 GB de cada archivo corresponde a una tabla de la que solo se lee una pequena parte por token, por lo que el tamano del archivo no determina directamente la velocidad.
+La innovacion principal de esta publicacion es la metodologia de cuantizacion: los formatos de cada tensor se eligieron mediante medicion sobre Gemma 4 E2B y se validaron sobre Nemotron 3.5 Bolt E2B, usando una matriz de importancia (`Nemotron-3.5-Bolt-E2B-gnde.imatrix.gguf`) que indica que numeros importan mas. El resultado es una mezcla por bloques (por ejemplo, Q6_K en `q_proj` de los bloques 0-3 y 4-12, Q6_K en `gate_proj` de los bloques 13-21, y Q6_K en las cuatro proyecciones de los bloques 22-34) con Q8_0 como formato por defecto, `embed_tokens` en Q6_K y `embed_tokens_per_layer` en IQ4_XS. La model card advierte de que aproximadamente 1 GB de cada fichero corresponde a una tabla de la que solo se lee una pequena parte por token, por lo que el tamano del fichero no predice directamente la velocidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Orientado a asistentes de voz y de dispositivo, segun la descripcion del modelo base.
-- Uso de herramientas (tool calling) y seguimiento de instrucciones, segun la descripcion del autor de la ficha.
-- El modelo acepta solo texto ("The model takes text only").
-- Soporta etiquetas think (mencionadas en la model card como "thinking", que el autor desactiva en sus mediciones).
-- Multilingue: no se detalla el listado de idiomas; las pruebas del autor incluyen conocimiento general en espanol.
-- No dispone de capacidades de vision ni audio segun la informacion disponible.
+- Generacion de texto conversacional en modo chat.
+- Seguimiento de instrucciones y respuesta a preguntas con respuesta verificable (la evaluacion incluye 400 preguntas de instrucciones).
+- Aritmetica y conocimiento general (400 preguntas de cada tipo en la evaluacion del autor).
+- Conocimiento general en espanol (400 preguntas en la evaluacion).
+- Uso de herramientas y llamadas a funciones, segun la descripcion de NVIDIA del modelo base ("tool use").
+- Orientado a asistentes de voz y dispositivo, aunque esta variante GGUF procesa solo texto ("The model takes text only").
+- Modo de razonamiento (thinking) desactivable: la evaluacion del autor se hizo "with thinking off".
+- Capacidades multilingues: no disponibles como lista oficial; el autor solo documenta pruebas en espanol.
 
 ## Casos de uso
 
-- Asistente de voz local: el modelo puede ejecutarse en CPU a 19 tokens por segundo (Q4_K_S) y con GPU a 203 tokens por segundo, lo que permite respuestas con baja latencia en aplicaciones de voz sin depender de la nube.
-- Asistente en dispositivo con recursos limitados: con 2,45 GB de peso y 1,6 GB de VRAM para contexto de 8k, cabe en tarjetas de 4 GB o en portatiles sin GPU dedicada.
-- Chat conversacional en escritorio: con la variante Q4_K_M (3,35 GB) se obtiene un 97,7% de coincidencia con el modelo original, adecuado para asistentes locales en LM Studio u Ollama.
-- Automatizacion de seguimiento de instrucciones: las pruebas del autor sobre 1.600 preguntas verificables incluyen seguimiento de instrucciones, con un 75,9% de acierto en la variante precisa.
-- Integracion en pipelines de codigo con llama.cpp: el servidor `llama-server` expone una API compatible con endpoints, permitiendo su uso como backend de texto en aplicaciones existentes.
-- Investigacion de cuantizacion: el repositorio sirve como caso de estudio reproducible de metodos gnde frente a cuantizaciones estandar, con metricas de divergencia KL publicadas.
-- Prototipado rapido de agentes con tool calling: el modelo soporta uso de herramientas segun su descripcion, aunque las pruebas publicadas no cubren conversaciones largas ni tool use.
+- Asistente de voz en dispositivo local: el fichero Q4_K_S (2,45 GB) genera 19 tokens/s en CPU sin GPU (i7-10700K, 8 hilos) y 203 tokens/s en RTX 5060 Ti, lo que permite respuestas de baja latencia en un asistente embebido o de escritorio.
+- Atencion al cliente conversacional en hardware modesto: el modelo base esta entrenado para conversacion y seguimiento de instrucciones, y el Q4_K_M conserva el 97,7% de coincidencia en el siguiente token respecto al BF16 con solo 3,35 GB.
+- Agente con tool calling en entornos con GPU de 4 GB: la descripcion de NVIDIA del modelo base incluye tool use; el Q4_K_M usa 2,2 GB de memoria con contexto de 8k, dejando margen para otras tareas en la misma GPU.
+- Extraccion y respuesta a preguntas de conocimiento general, incluido en espanol: la evaluacion del autor cubre 400 preguntas de conocimiento general y 400 en espanol, con un 75,9% de acierto para Q4_K_M frente al 76,5% del BF16.
+- Prototipado rapido en portatil o estacion sin GPU: Q4_K_S a 19 tokens/s en CPU permite iterar en prompts y flujos conversacionales sin infraestructura.
+- Integracion en pipelines locales con Ollama o LM Studio: el repo es compatible con endpoint y se carga con `ollama run hf.co/goldnode/Nemotron-3.5-Bolt-E2B-gnde-GGUF:Q4_K_M` o `llama-server -hf ...`, lo que facilita pruebas A/B de cuantizacion en desarrollo.
+- Evaluacion comparativa de calidad de cuantizacion: util para investigadores que quieran reproducir la comparativa (KL 0,006 y 0,043 frente a 0,065 de las Q4_K estandar) o generar sus propios ficheros con `tenspile`.
 
 ## Benchmarks y rendimiento
 
-| Archivo | Tamano | Divergencia KL media | Mismo siguiente token |
+Datos publicados en la model card del repo (no son resultados de benchmarks estandar tipo MMLU o HumanEval, sino evaluaciones propias del autor).
+
+Fidelidad frente al modelo BF16 (120 conversaciones propias, ventanas de 512 tokens):
+
+| Fichero | Tamano | Divergencia KL media | Mismo siguiente token |
 |---|---|---|---|
 | gnde Q4_K_S (rapida) | 2,45 GB | 0,043 | 93,3% |
-| gnde Q4_K_M (precisa) | 3,35 GB | 0,006 | 97,7% |
+| gnde Q4_K_M (mas precisa) | 3,35 GB | 0,006 | 97,7% |
 | Q4_K_S estandar | 3,37 GB | 0,073 | 91,8% |
 | Q4_K_M estandar | 3,43 GB | 0,065 | 92,3% |
 | Q4_K_M de NVIDIA | 4,09 GB | 0,065 | 92,1% |
 
-| Archivo | Tamano | Acierto en 1.600 preguntas verificables |
+Precision en 1.600 preguntas con respuesta verificable (400 de aritmetica, 400 de conocimiento general, 400 de conocimiento general en espanol y 400 de seguimiento de instrucciones, con thinking desactivado):
+
+| Fichero | Tamano | Correctas |
 |---|---|---|
 | Original (BF16) | 9,28 GB | 76,5% |
-| gnde Q4_K_M (precisa) | 3,35 GB | 75,9% |
+| gnde Q4_K_M (mas precisa) | 3,35 GB | 75,9% |
 | gnde Q4_K_S (rapida) | 2,45 GB | 75,4% |
 | Q4_K_M de NVIDIA | 4,09 GB | 74,2% |
 
-Las pruebas se realizaron sobre 120 conversaciones (ventanas de 512 tokens) para la divergencia KL y sobre 1.600 preguntas (400 de aritmetica, 400 de conocimiento general, 400 de conocimiento general en espanol y 400 de seguimiento de instrucciones, con modo thinking desactivado). El autor advierte que diferencias inferiores a 2 puntos pueden ser casuales y que estas pruebas no informan sobre conversaciones largas, uso de herramientas ni escritura. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
+El propio autor advierte de que diferencias inferiores a unos 2 puntos pueden deberse al azar y que estas preguntas cortas no dicen nada sobre conversaciones largas, tool use ni redaccion.
+
+Rendimiento medido en llama.cpp bajo Linux (RTX 5060 Ti y CPU i7-10700K de 8 nucleos con 8 hilos):
+
+| Fichero | Tokens/s sin GPU | Tokens/s con GPU | Memoria GPU con contexto 8k |
+|---|---|---|---|
+| gnde Q4_K_S | 19 | 203 | 1,6 GB (tensrun: 1,9 GB) |
+| gnde Q4_K_M | 14 | 155 | 2,2 GB (tensrun: 2,5 GB) |
 
 ## Requisitos de hardware
 
-- Velocidad y memoria medidas por el autor (llama.cpp, 8 hilos en Intel i7-10700K y GPU RTX 5060 Ti, Linux):
-
-| Archivo | Tam. archivo | Tokens/s sin GPU | Tokens/s con GPU | Memoria GPU (contexto 8k) |
-|---|---|---|---|---|
-| Q4_K_S | 2,45 GB | 19 | 203 | 1,6 GB (1,9 GB en tensrun) |
-| Q4_K_M | 3,35 GB | 14 | 155 | 2,2 GB (2,5 GB en tensrun) |
-
-- Cabe en tarjetas consumer de 4 GB o mas: el autor indica que, con cualquier GPU de 4 GB o superior, ambas variantes son rapidas y recomienda Q4_K_M.
-- Sin GPU, la variante Q4_K_S es preferible por su mayor velocidad (19 tokens/s frente a 14).
-- Opciones de despliegue: llama.cpp (`llama-server -hf ...`), Ollama (`ollama run hf.co/...`), LM Studio, tensrun y cualquier programa que lea GGUF.
-- Latencia estimada: no se proporcionan datos de latencia por token ni de throughput en batch; solo las cifras de generacion anteriores.
+- VRAM estimada: 1,6 GB con Q4_K_S y 2,2 GB con Q4_K_M para contexto de 8k (en tensrun, 1,9 GB y 2,5 GB respectivamente). Tamanos de fichero en disco: 2,45 GB y 3,35 GB.
+- GPU recomendadas: el autor indica que con cualquier GPU de 4 GB o mas ambos ficheros van rapidos y recomienda Q4_K_M; con menos de 4 GB o sin GPU, Q4_K_S. Las mediciones se hicieron en una RTX 5060 Ti.
+- Cabe en GPU consumer: si, en tarjetas de 4 GB o superiores ("4 GB" entendido como 4 GiB segun la notacion del autor).
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama (`ollama run hf.co/...:Q4_K_M`), tensrun (`tensrun chat -m ... --download`) y cualquier programa compatible con GGUF. No se mencionan vLLM ni TGI.
+- Latencia y throughput: 19 tokens/s (Q4_K_S) y 14 tokens/s (Q4_K_M) en CPU i7-10700K con 8 hilos; 203 y 155 tokens/s en RTX 5060 Ti, medidos escribiendo una respuesta en llama.cpp.
+- Almacenamiento: el repo ocupa 5,8 GB en total (incluye ambos ficheros GGUF y la matriz de importancia). No se requiere GPU ni PyTorch para generar cuantizaciones con `tenspile`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano 4-bit | Contexto | Licencia | Rendimiento publicado |
+| Modelo / fichero | Parametros | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron 3.5 Bolt E2B gnde Q4_K_M (este) | 4,65 mil millones | 3,35 GB | No disponible | OpenMDW 1.1 | 75,9% en 1.600 preguntas; KL 0,006 |
-| Nemotron 3.5 Bolt E2B gnde Q4_K_S (este) | 4,65 mil millones | 2,45 GB | No disponible | OpenMDW 1.1 | 75,4%; KL 0,043 |
-| Cuantizacion Q4_K_M de NVIDIA | No disponible | 4,09 GB | No disponible | OpenMDW 1.1 | 74,2%; KL 0,065 |
-| Gemma 4 E2B-it (modelo origen, Google) | No disponible | No disponible | No disponible | Apache 2.0 | No disponible |
-| Nemotron 3.5 Bolt E2B BF16 (original) | 4,65 mil millones | 9,28 GB | No disponible | OpenMDW 1.1 | 76,5% |
+| gnde Q4_K_S (este repo) | 4.647.450.147 totales | 2,45 GB | no disponible (probado a 8k) | openmdw-1.1 | Hugging Face, 638 descargas, 0 likes |
+| gnde Q4_K_M (este repo) | 4.647.450.147 totales | 3,35 GB | no disponible (probado a 8k) | openmdw-1.1 | Hugging Face |
+| Q4_K_M oficial de NVIDIA (base) | 4.647.450.147 totales | 4,09 GB | no disponible | openmdw-1.1 | Hugging Face |
+| Original BF16 `nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16` | 4.647.450.147 totales | 9,28 GB | no disponible | openmdw-1.1 | Hugging Face |
+| Q4_K_S / Q4_K_M estandar | 4.647.450.147 totales | 3,37 GB / 3,43 GB | no disponible | openmdw-1.1 | Generables con la misma receta |
 
-No se dispone de datos de benchmarks comparables frente a otros modelos de la misma categoria (por ejemplo, Qwen o Llama de 4 a 5 mil millones de parametros) en la informacion proporcionada.
+Frente a las mismas cuantizaciones en formato estandar y a la oficial de NVIDIA, las versiones gnde obtienen menor divergencia KL (0,006 y 0,043 frente a 0,065) y mayor coincidencia en el siguiente token (97,7% y 93,3% frente a 92,1-92,3%), con un 75,9% de acierto en la evaluacion de 1.600 preguntas frente al 74,2% de la oficial.
 
 ## Limitaciones y advertencias
 
-- Solo texto: no procesa imagenes ni audio, a pesar de estar orientado a asistentes de voz.
-- Los benchmarks publicados son cuestionarios cortos (1.600 preguntas) y no evalúan conversaciones largas, tool use ni escritura; los resultados no deben extrapolarse a esos usos.
-- Riesgo de alucinacion: no se aportan datos especificos; el modelo hereda el comportamiento del modelo original, incluidas sus guardrails de seguridad.
-- Idiomas: no se detalla el listado de idiomas soportados; las pruebas en espanol son de conocimiento general y no de conversacion.
-- Licencia OpenMDW 1.1: es una licencia abierta con condiciones; conviene revisar el texto completo antes de un uso comercial. El modelo deriva de Gemma 4 E2B (Apache 2.0).
-- La matriz de importancia se genero con WikiText-103 (CC BY-SA 4.0), lo que puede implicar obligaciones de atribucion segun el uso.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni validacion independiente de las mediciones del autor.
-- El autor advierte que diferencias inferiores a 2 puntos en las pruebas pueden deberse al azar.
-- No se documenta la longitud de contexto real del modelo; solo se menciona el uso de ventanas de 512 tokens en las evaluaciones y de contexto 8k en las mediciones de memoria.
+- El modelo procesa solo texto en esta variante ("The model takes text only"); no hereda capacidades de vision o audio aunque el modelo base este orientado a asistentes de voz.
+- La licencia openmdw-1.1 no es una licencia permisiva clasica (Apache 2.0, MIT); conviene revisar sus terminos antes de uso comercial o redistribucion.
+- La evaluacion del autor usa ventanas de 512 tokens y preguntas cortas; no hay datos sobre conversaciones largas, tool use ni redaccion de textos largos.
+- La model card no detalla datos de entrenamiento del modelo base (tokens, composicion, RLHF/DPO), por lo que no se pueden evaluar sesgos ni riesgos de alucinacion con datos concretos.
+- Las diferencias de precision de menos de 2 puntos en la tabla de 1.600 preguntas pueden deberse al azar.
+- La longitud de contexto real del modelo no figura en la documentacion disponible; solo se documenta que el contexto de 8k consume 1,6-2,5 GB.
+- La matriz de importancia y los formatos se ajustaron sobre Gemma 4 E2B y se validaron sobre este modelo; cambios de version del modelo base invalidarian la receta.
+- Repositorio con 0 likes y pocas descargas (638); no es una cuantizacion oficial de NVIDIA.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/goldnode/Nemotron-3.5-Bolt-E2B-gnde-GGUF
+- Repositorio GGUF: https://huggingface.co/goldnode/Nemotron-3.5-Bolt-E2B-gnde-GGUF
 - Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16
-- Modelo origen (Gemma 4 E2B-it): https://huggingface.co/google/gemma-4-E2B-it
 - Licencia OpenMDW 1.1: https://github.com/OpenMDW/OpenMDW/blob/main/1.1/LICENSE.OpenMDW-1.1
-- Herramienta tensrun: https://github.com/goldnode/tensrun
+- tensrun (runtime del autor): https://github.com/goldnode/tensrun
+- tenspile (generacion de GGUF): https://github.com/tenslib/tenspile-python

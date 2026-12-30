@@ -2,112 +2,111 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Aether es una cuantización del modelo multimodal Muse-Glimmer-1.5-30B (desarrollado por Meta Models) publicada por Hadrian Labs el 24 de diciembre de 2026. El objetivo es ejecutar un modelo de 30.000 millones de parámetros con capacidades de texto, razonamiento y visión en una única GPU de consumo con 16 GB de memoria, algo impensable sin cuantización agresiva.
+Muse-Glimmer-1.5-30B-Aether es una cuantización NVFP4 del modelo base meta-models/Muse-Glimmer-1.5-30B (30.000 millones de parámetros) desarrollada por HadrianLabs bajo licencia Apache 2.0. Su objetivo es ejecutar un modelo multimodal de 30B en una única GPU consumer de la serie RTX 50 (Blackwell) con tan solo 16 GB de VRAM, reduciendo el peso del checkpoint a 15,90 GB (texto) o 17,63 GB (visión) frente a los 29,6 GB de la versión 8-bit del mismo modelo.
 
-El modelo emplea un esquema de cuantización propietario denominado STQ-Pair1 con formato de pesos NVFP4, orientado específicamente a las GPU Blackwell de NVIDIA (RTX 50-series y RTX PRO). Además integra un borrador de decodificación especulativa DFlash 2 embebido en el propio archivo de pesos, lo que según el autor reduce la latencia sin necesidad de un modelo auxiliar externo.
+El paquete incluye el motor de decodificación especulativa DFlash 2 (drafter) integrado en los propios ficheros de pesos, lo que permite tasas de generación de entre 63 y 171 tokens por segundo en una RTX 5060 Ti. Según el autor, la cuantización mantiene el 88,2 % de la precisión agregada de la suite de pruebas frente al 88,6 % de la versión 8-bit, un compromiso de pérdida mínima a cambio de una huella de memoria un 46 % menor.
 
-Su relevancia actual radica en dos factores: la aparición de NVFP4 como formato nativo en Blackwell y la publicación de un motor de inferencia propio (Aether, fork de Basalt) que permite servirlo mediante API compatible con OpenAI y Anthropic. El autor reporta puntuaciones de Excelencia cercanas a la versión 8-bit de 29,6 GB (88,2% frente a 88,6% en su batería propia de pruebas).
+Es relevante ahora porque demuestra que la cuantización de 4 bits en formato NVFP4 nativo de Blackwell, combinada con un drafter especulativo del mismo checkpoint y un motor propio (Aether, fork de Basalt), hace viable la inferencia local de un modelo de razonamiento y visión de 30B en hardware de gama media de escritorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base multimodal image-text-to-text) |
-| Parametros totales | 30.000 millones (nomenclatura del modelo) |
-| Parametros activos | No disponible |
-| Longitud de contexto | Hasta 131.072 tokens sin pantalla activa; 32.768 tokens recomendado con uso de escritorio (según pruebas del autor) |
-| Tipos de cuantizacion | NVFP4 (STQ-Pair1), cuantización de KV cache en int8 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.aether` (propietario); versión GGUF disponible en otro repositorio |
+| Arquitectura | Transformer (detalles internos no disponibles); decodificacion especulativa DFlash 2 integrada en el checkpoint |
+| Parametros totales | 30B (segun nombre del modelo y modelo base meta-models/Muse-Glimmer-1.5-30B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | 32.768 tokens en la configuracion de ejemplo de servicio; maximo real no disponible |
+| Tipos de cuantizacion | NVFP4 (nativo de Blackwell), KV cache en int8; GGUF disponible en repo aparte |
+| Idiomas soportados | no disponible (la model card no declara idiomas; el modelo base tampoco lo indica en la informacion proporcionada) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.aether` (formato propio del motor Aether); text-only 15,90 GB (14,81 GiB) y con vision 17,63 GB (16,42 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Muse-Glimmer-1.5-30B (transformer, MoE, híbrido, etc.). Lo que sí se explicita es que el modelo base es multimodal de tipo image-text-to-text, derivado de Meta Models, y que esta versión es una cuantización del mismo.
+La informacion disponible no detalla la arquitectura interna del modelo base: no se indica si emplea atención estándar o variantes lineales, ni el numero de capas, cabezales o dimensiones. Si se especifica la estrategia de cuantizacion: los pesos se almacenan en NVFP4, un formato de 4 bits con escalado por bloques y precisión de activaciones en FP4/FP8 diseñado para los Tensor Cores de quinta generación de NVIDIA (Blackwell). El checkpoint incorpora además un drafter DFlash 2 para decodificación especulativa, derivado del modelo base `meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant`, de modo que la propuesta de tokens y la verificación ocurren dentro del mismo fichero cargado.
 
-La innovación técnica más destacable es el empaquetado STQ-Pair1 con pesos en formato NVFP4, que aprovecha las unidades de cuantización de 4 bits nativas de Blackwell. A esto se suma la inclusión del drafter DFlash 2 de decodificación especulativa dentro del propio archivo (`model-index` y tags lo confirman), lo que permite acelerar la generación sin modelo auxiliar. El cuantizador usa el modelo base `Muse-Glimmer-1.5-30B-NVFP4-assistant` como referencia para el drafter.
-
-Los datos de entrenamiento del modelo base no están disponibles. El autor indica también que el modelo tiene "modo de pensamiento" (etiquetas think en la model card) con nivel de esfuerzo configurable (`low`, `medium`, `high`, `xhigh` o `none`).
+No hay datos publicados en esta ficha sobre el numero de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otros métodos de alineación. Si se documenta el mecanismo de razonamiento: el modelo emite etiquetas think antes de responder, controlables mediante el parámetro `reasoning_effort` con valores `none`, `low`, `medium`, `high` y `xhigh` (por defecto en aplicaciones). Todos los benchmarks declarados se midieron con `effort=low`.
 
 ## Capacidades
 
-- Generación de texto en conversaciones multi-turno con contexto de hasta 131.072 tokens en escenarios sin uso gráfico simultáneo.
-- Razonamiento científico, matemático y de conocimiento general (según benchmarks: GPQA, MATH-500, MMLU-Pro).
-- Generación de código en múltiples lenguajes (HumanEval, MBPP+).
-- Seguimiento de instrucciones estricto (IFEval 91,13% en prompt-level strict accuracy).
-- Visión imagen-a-texto mediante el archivo `Muse-Glimmer-1.5-30B-Vision.aether` y la opción `--vision dynamic` de Aether; no soporta vídeo.
-- Soporte de tool calling y function calling (tag explícito `tool-calling`).
-- Modo de razonamiento configurable mediante `reasoning_effort` con los niveles low, medium, high, xhigh y desactivación total (`none`).
-- Decodificación especulativa incorporada vía DFlash 2.
-- Compatibilidad de API con OpenAI y Anthropic para integración con aplicaciones cliente.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento multi-paso con modo de pensamiento configurable (`reasoning_effort`).
+- Razonamiento matemático avanzado y científico (GPQA Diamond, MATH-500, MMLU-Pro con esfuerzo bajo).
+- Generacion y completado de codigo en Python y otros lenguajes (HumanEval, HumanEval+, MBPP+).
+- Capacidades de visión en modalidad image-text-to-text, solo en el fichero Vision y activando `--vision dynamic`; no soporta vídeo.
+- Tool calling / function calling mediante etiquetas propias de la familia Muse-Glimmer; con herramientas activas puede seguir emitiendo razonamiento aunque `reasoning_effort=none`.
+- Seguimiento de instrucciones a nivel de prompt (IFEval 91,13 % con esfuerzo bajo).
+- Integración con agentes y bucles multi-paso mediante la API HTTP expuesta por Aether (`serve` en 127.0.0.1:8090 con alias compatible).
+- Decodificacion especulativa transparente al usuario gracias al drafter DFlash 2 incluido en el checkpoint.
+- Ejecución de un solo flujo concurrente recomendada (`--max-running 1`) en configuraciones de 16 GB.
 
 ## Casos de uso
 
-- Asistente técnico en un PC con GPU RTX 50 de 16 GB: el usuario puede desplegar el modelo localmente con Aether y usar la API compatible con OpenAI para conversaciones con contexto de hasta 32.768 tokens mientras usa el escritorio; adecuado por el bajo consumo de VRAM (15,9 GB para texto, 17,6 GB para visión).
-- Generación de código en IDE local: soporta tool calling y dobla la generación especulativa, con HumanEval 98,78% pass@1 según el autor; útil para autocompletado, refactorizaciones y generación de tests sin enviar código a la nube.
-- Análisis de imágenes en flujo de preproducción: el archivo Vision permite pasar prompts con imágenes (capturas, diagramas, documentos escaneados) mediante `--vision dynamic`; apropiado para depuración visual o clasificación de contenido.
-- Razonamiento matemático y científico asistido: MATH-500 al 96,6% y GPQA Diamond al 81,12% en effort=low, lo que permite usarlo como tutor en problemas de nivel universitario en local.
-- Agentes multi-paso con function calling: para pipelines que requieren invocar herramientas externas (búsqueda, cálculos, APIs), el soporte nativo de tool calling y las APIs compatible con OpenAI/Anthropic permiten integrarlo con frameworks tipo LangChain o similares.
-- Prototipado en un único nodo para investigación: con 30B parámetros comprimidos a 15,9 GB cabe en un servidor con una RTX PRO Blackwell de 16 GB, evitando costes de A100/H100 para tareas de evaluation o fine-tuning ligero de prompts.
+- **Asistente de investigación científica en un PC local**: el modelo obtiene 81,12 % en GPQA Diamond (esfuerzo bajo), por lo que puede verificar hipótesis y responder preguntas de dominio experto sin enviar datos a la nube; útil en entornos con restricciones de confidencialidad.
+- **Programación asistida en escritorio**: con 98,78 % en HumanEval y 93,90 % en HumanEval+, el modelo puede generar, completar y revisar código directamente en el IDE a través de la API HTTP de Aether en localhost, reduciendo coste y latencia de red frente a APIs externas.
+- **Procesamiento de documentos con imágenes**: usando el fichero Vision (`--vision dynamic`) el modelo transcribe capturas, diagramas o pantallazos y responde sobre ellos; útil enflujos de digitalización de informes técnicos sin conexión.
+- **Agentes de automatización con herramientas**: el soporte de tool calling y la ventana de 32K permiten cadenas largas de llamadas (consulta a base de datos, cálculo, resumen) en tareas de operaciones internas.
+- **Evaluación de cuantizaciones y motores de inferencia**: este checkpoint sirve como referencia pública para medir el impacto de NVFP4 frente a 8-bit (88,2 % vs 88,6 % de precisión agregada) y validar el rendimiento de DFlash 2 en tarjetas Blackwell de 16 GB.
+- **Asistencia matemática técnica**: con 96,6 % en MATH-500 (esfuerzo bajo) es adecuado para resolver ejercicios de cálculo, derivadas e integrales en herramientas educativas con inferencia local.
+- **Chatbot interno con razonamiento controlado**: permite ajustar el esfuerzo de razonamiento por petición (`low` para respuestas rápidas, `xhigh` para consultas complejas) y sirve como backend de un asistente corporativo desplegado en una única RTX 5060 Ti.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados independientemente; todos con `effort=low`):
+Resultados declarados por el autor en la model card (todos con `effort=low`, sin verificación independiente):
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Razonamiento cientifico | GPQA Diamond (n=196) | Accuracy | 81,12 |
-| Razonamiento matematico | MATH-500 | Accuracy | 96,60 |
-| Conocimiento general | MMLU-Pro (estratificado n=700) | Accuracy | 81,57 |
-| Seguimiento de instrucciones | IFEval | Prompt-level strict accuracy | 91,13 |
-| Generacion de codigo | HumanEval | pass@1 | 98,78 |
-| Generacion de codigo (EvalPlus) | HumanEval+ | pass@1 | 93,90 |
-| Generacion de codigo (EvalPlus) | MBPP+ | pass@1 | 81,48 |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| GPQA Diamond (n=196) | Accuracy | 81,12 |
+| MATH-500 | Accuracy | 96,60 |
+| MMLU-Pro (estratificado n=700, 50/area x 14, seed=42) | Accuracy | 81,57 |
+| IFEval | Prompt-Level Strict Accuracy | 91,13 |
+| HumanEval | pass@1 | 98,78 |
+| HumanEval+ (EvalPlus) | pass@1 | 93,90 |
+| MBPP+ (EvalPlus) | pass@1 | 81,48 |
 
-No se han publicado resultados adicionales de benchmarks en la información disponible.
+Dato agregado de rendimiento publicado por el autor: 88,2 % en su suite de pruebas frente al 88,6 % de la versión 8-bit de 29,6 GB del mismo modelo. Velocidad en una RTX 5060 Ti: entre 63 y 171 tokens por segundo. No se han publicado resultados de benchmarks comparativos con otros modelos de referencia en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU obligatoria: RTX 50-series o RTX PRO Blackwell con al menos 16 GB de VRAM. Las RTX 5060 Ti de 8 GB no son compatibles.
-- VRAM estimada: ~15,9 GB (texto, archivo `Muse-Glimmer-1.5-30B.aether`) o ~17,6 GB (visión, `Muse-Glimmer-1.5-30B-Vision.aether`).
-- Disco: 16-18 GB libres.
-- Contexto máximo: 131.072 tokens sin pantalla conectada; 32.768 tokens cuando el escritorio consume hasta ~1 GB de VRAM.
-- Cuantización de KV cache: int8 (`--kv int8`) según la línea de comandos de ejemplo.
-- No funciona en llama.cpp, Ollama ni LM Studio: requiere el motor Aether (v1.1.0+ para visión, v1.0.4+ para texto). Existe una versión GGUF separada para otros motores.
-- Dependencias del motor: Python 3.12+, cuBLAS de CUDA Toolkit 13.
-- Throughput declarado por el autor: 43 a 128 tokens/s en una RTX 5060 Ti.
-- Servicio expuesto en `http://127.0.0.1:8090` vía API compatible con OpenAI y Anthropic.
+- **VRAM mínima**: 16 GB obligatorios para el fichero de texto; el fichero Vision (17,63 GB en disco) requiere el mismo límite de GPU pero deja menos margen para el KV cache con contexto largo, recomendando la opción `--kv int8` mostrada en la documentación.
+- **GPU compatibles**: exclusivamente NVIDIA RTX 50 (Blackwell) y RTX PRO Blackwell. Las RTX 5060 Ti y similares vendidas con 8 GB no son viables.
+- **Disco**: 16 a 18 GB libres según la variante descargada.
+- **Restricción de motor**: los ficheros `.aether` solo se abren con Aether v1.0.4+ (texto) o v1.1.0+ (visión). No funcionan en llama.cpp, Ollama ni LM Studio; para esos motores el autor publica GGUF aparte.
+- **Dependencias**: Python 3.12 o superior y cuBLAS de NVIDIA incluida en CUDA Toolkit 13.
+- **Throughput medido**: 63–171 tokens/s en una RTX 5060 Ti con un único flujo; la latencia concreta no está publicada.
+- **Configuración de ejemplo**: `--gpu 0 --kv int8 --max-context 32768 --max-running 1 --temperature 1.0 --top-p 0.95 --top-k 64`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Aether (cuantizado NVFP4) | 30B | 131.072 tokens (según pruebas) | Apache-2.0 | Hugging Face (HadrianLabs) |
-| Muse-Glimmer-1.5-30B (versión 8-bit) | 30B | No disponible | Apache-2.0 | Hugging Face (meta-models) |
-| Muse-Glimmer-1.5-30B-Hadrian-GGUF | 30B | No disponible | Apache-2.0 | Hugging Face (HadrianLabs) |
+| Modelo | Parametros | Cuantizacion | Peso en disco | Hardware minimo | Licencia | Motor |
+|---|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Aether (texto) | 30B | NVFP4 | 15,90 GB | GPU Blackwell 16 GB | Apache 2.0 | Aether |
+| Muse-Glimmer-1.5-30B-Aether (vision) | 30B | NVFP4 | 17,63 GB | GPU Blackwell 16 GB | Apache 2.0 | Aether |
+| Muse-Glimmer-1.5-30B (8-bit, mismo autor) | 30B | 8-bit | 29,6 GB | GPU con ~30 GB o multi-GPU | Apache 2.0 | Aether |
+| Muse-Glimmer-1.5-30B-Hadrian-GGUF | 30B | GGUF (varias) | no disponible | depende de cuantizacion | Apache 2.0 | llama.cpp, Ollama, LM Studio |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en los datos proporcionados.
+No se dispone en la información proporcionada de comparativas con otros modelos de la misma categoría (por ejemplo, familias Qwen, Llama o Mistral de tamaño similar).
 
 ## Limitaciones y advertencias
 
-- Solo se ejecuta en el motor Aether; no es compatible con llama.cpp, Ollama, LM Studio ni vLLM sin usar la versión GGUF separada.
-- Requiere hardware Blackwell con 16 GB o más de VRAM: no es posible ejecutarlo en A100, H100 ni RTX 4090.
-- La versión Vision no procesa vídeo; solo imágenes.
-- Los benchmarks están marcados como `verified: false`: proceden del autor y todos con `reasoning_effort=low`; el comportamiento con otros niveles puede variar.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no disponible; el modelo base incluye modo de pensamiento configurable.
-- Idiomas soportados no documentados en la model card; precaución antes de desplegarlo en producción multilingüe.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Meta Models y del motor Aether (fork de Basalt).
-- El modelo tiene tags `single-gpu` y `16gb`: no está diseñado para despliegues multiproceso ni batching, con `--max-running 1` en el ejemplo de lanzamiento.
-- El archivo de pesos es propietario (`.aether`); la portabilidad a otras herramientas exige conversión o usar la versión GGUF.
+- **Restricción de hardware severa**: solo funciona en GPUs NVIDIA Blackwell con 16 GB o más; queda excluida la generación anterior (RTX 40, A100, H100).
+- **Restricción de motor**: los ficheros `.aether` no son portables a llama.cpp, Ollama, LM Studio, vLLM ni TGI; el ecosistema disponible es únicamente Aether (fork de Basalt).
+- **Idiomas no documentados**: la model card no declara soporte multilingüe, por lo que el comportamiento en español no está verificado.
+- **Riesgo de alucinación**: los benchmarks declarados son de esfuerzo `low` y ninguno mide tasa de alucinación o veracidad factual en abierto.
+- **Benchmarks no verificados**: todos los resultados del model-index figuran con `verified: false`, además con muestreos reducidos (n=196 en GPQA Diamond, n=700 en MMLU-Pro), lo que amplía el intervalo de confianza.
+- **Visión limitada**: solo imágenes estáticas, sin soporte de vídeo; requiere el fichero específico Vision (17,63 GB) y la opción `--vision dynamic` con Aether ≥ v1.1.0.
+- **Razonamiento con herramientas**: aunque `reasoning_effort=none` desactiva el pensamiento en chat ordinario, con tool calling el modelo puede seguir emitiendo etiquetas think, incrementando tokens consumidos.
+- **Concurrencia reducida**: la configuración recomendada en 16 GB (`--max-running 1`) serializa las peticiones, con lo que el despliegue en producción debe apilar peticiones o usar varias GPUs.
+- **Licencia Apache 2.0**: permite uso comercial y modificación, sin restricciones adicionales declaradas, aunque no se ofrecen garantías ni soporte por parte del autor.
+- **Repositorio con 0 descargas y 0 likes**: el modelo es reciente (creado el 24 de diciembre de 2026), carece de validación independiente de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/HadrianLabs/Muse-Glimmer-1.5-30B-Aether
-- Repositorio GGUF: https://huggingface.co/HadrianLabs/Muse-Glimmer-1.5-30B-Hadrian-GGUF
-- Motor Aether (GitHub): https://github.com/hadrian-labs/aether
-- Releases de Aether: https://github.com/hadrian-labs/aether/releases
-- Fork origen (Basalt): https://github.com/jesdga95/basalt
-- Modelo base: meta-models/Muse-Glimmer-1.5-30B (repositorio Hugging Face)
-- Modelo base NVFP4-assistant: meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant (repositorio Hugging Face)
+- Repositorio en Hugging Face: https://huggingface.co/HadrianLabs/Muse-Glimmer-1.5-30B-Aether
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B
+- Modelo base del drafter: meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
+- Motor Aether (repositorio): https://github.com/hadrian-labs/aether
+- Repositorio de releases de Aether: https://github.com/hadrian-labs/aether/releases
+- Instalador Windows: https://raw.githubusercontent.com/hadrian-labs/aether/main/install.ps1
+- Instalador Linux: https://raw.githubusercontent.com/hadrian-labs/aether/main/install.sh
+- Motor Base del que deriva Aether (Basalt): https://github.com/jesdga95/basalt
+- Version GGUF del modelo: https://huggingface.co/HadrianLabs/Muse-Glimmer-1.5-30B-Hadrian-GGUF

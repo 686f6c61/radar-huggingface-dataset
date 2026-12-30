@@ -2,89 +2,89 @@
 
 ## Resumen
 
-Solod-TTS-CosyVoice3-UK-lora es un adaptador LoRA de tipo PEFT (rango 16, alpha 32) para el modelo oficial CosyVoice3 de 0,5B parámetros, desarrollado por Volodymyr Knyshuk (usuario knyshukvova) para la síntesis de voz en ucraniano con etiquetas emocionales y ejecución local. En lugar de publicar una versión generalista, el autor ajusta el bloque LLM del modelo base (Qwen2) y además reemplaza la cabeza de decodificación de habla (`llm_decoder.weight`) mediante el fichero `speech_head.safetensors`, que acompaña al adaptador.
+Solod-TTS-CosyVoice3-UK-lora es un adaptador LoRA (PEFT) sobre el modelo base FunAudioLLM/Fun-CosyVoice3-0.5B-2512 para sintesis de voz en ucraino con etiquetas de emocion. Lo desarrolla Volodymyr Knyshuk (usuario knyshukvova) y constituye la version Beta 2 de la linea Solod-TTS, un proyecto destinado a ejecutar sintesis de voz en local, sin APIs en la nube ni envio de datos a terceros. El adaptador tiene rango 16 y alpha 32, y se complementa con cabezales y ficheros de tokenizer adicionales incluidos en el mismo repositorio.
 
-El adaptador se distribuye como la versión Beta 1 de la línea Solod-TTS y su relevancia radica en dos factores: por un lado, ofrece TTS ucraniano de calidad ajustable con once estilos emocionales (`neutral`, `happy`, `sad`, `angry`, `fearful`, `surprised`, `calm`, `excited`, `sarcastic`, `whispering`, `shouting`) sin depender de APIs en la nube; por otro, el repo del adaptador ocupa apenas 0,1 GB, lo que facilita su aplicación sobre el modelo base por parte de la comunidad. La licencia Apache-2.0 del modelo base y del adaptador permite uso comercial y modificación, aunque el autor impone restricciones éticas explícitas sobre clonación de voces sin consentimiento.
+El modelo sobrescribe parcialmente el LLM de CosyVoice3 (basado en Qwen2, 0,5B de parametros) para incorporar once etiquetas de estilo insertables en el texto, como `[happy]` o `[whispering]`, que pueden cambiar dinamicamente a lo largo de una misma locucion. La relevancia actual radica en que cubre un nicho de TTS ucraino con control emocional y despliegue local, con licencia Apache-2.0 y un conjunto de datos de entrenamiento documentado de 51,43 horas y 39.868 clips repartidos entre 28 voces.
+
+El repositorio ocupa 0,1 GB y no contiene los pesos completos del modelo base, sino el adaptador LoRA, el tensor `speech_head.safetensors`, los embeddings de etiquetas (`tag_embeddings.safetensors`) y los ficheros del tokenizer. Existe tambien una version fusionada en PyTorch (`knyshukvova/Solod-TTS-CosyVoice3-UK`) y otra en MLX (`knyshukvova/Solod-TTS-CosyVoice3-UK-mlx`) para simplificar el despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre CosyVoice3 (LLM Qwen2 con cabeza de decodificación de habla) |
-| Parametros totales | No disponible para el adaptador; el modelo base Fun-CosyVoice3-0.5B-2512 tiene 0,5B |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre el LLM Qwen2 de CosyVoice3; pipeline TTS basado en Matcha-TTS |
+| Parametros totales | No disponible (el adaptador LoRA es de rango 16 sobre un modelo base de 0,5B de parametros) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el autor menciona una variante MLX fusionada en otro repo) |
-| Idiomas soportados | Ucraniano (uk) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ucraino (uk) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA y `speech_head.safetensors`); el modelo base en PyTorch (`llm.pt`) y MLX en repositorios derivados |
+| Formato de pesos | Safetensors (adaptador PEFT), mas `llm_decoder.weight` y `tag_embeddings.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre el módulo LLM de CosyVoice3, que internamente usa bloques Qwen2 en las capas `llm.model.model.layers.*` con las proyecciones `q, k, v, o, gate, up, down_proj`. El LoRA entrenado es de rango 16 con alpha 32 y, adicionalmente, se ha ajustado `llm_decoder.weight`, almacenado aparte en `speech_head.safetensors`, que debe sustituirse al cargar el modelo base. El modelo base (`FunAudioLLM/Fun-CosyVoice3-0.5B-2512`) es un sistema TTS de CosyVoice3 que combina un LLM de Qwen2 con módulos de habla (tokenizer acústico y flujo/decoder) para generar audio condicionado por una referencia de voz y una instrucción de estilo.
+El modelo es un adaptador LoRA de rango 16 y alpha 32 aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` de las capas del LLM Qwen2 de CosyVoice3 (0,5B). Ademas del adaptador, el repositorio incluye el tensor `llm_decoder.weight` en `speech_head.safetensors`, once filas de embeddings de etiquetas de estilo en `tag_embeddings.safetensors` y los ficheros de tokenizer que registran esas etiquetas como tokens unicos. La arquitectura completa sigue el diseño de CosyVoice3, con runtime basado en Matcha-TTS (MIT).
 
-El entrenamiento se realizó sobre 39.868 clips (51,43 horas) que cubren 28 voces, repartidos en dos mitades: 19.934 clips emocionales (30,78 horas) y 19.934 clips de estudio (20,65 horas). Las fuentes son tres: `Solod-TTS-UK-OpenTTS-Voices-Emotions` (4 voces, 8.000 clips emocionales, 8,06 h), `Solod-TTS-UK-Synthetic-Voices-Emotions` (24 voces sintéticas, 14.880 clips emocionales, 26,75 h, de los cuales 12.158 clips / 23,10 h entraron en el pool emocional) y lecturas de estudio de Lada, Mykyta, Oleksa y Tetiana de `Yehor/opentts-uk` (17.870 clips únicos, 18,38 h). No se indica en la información disponible si hubo etapas de RLHF o DPO; el autor describe el proceso como "trained by hand" con atención a la fonética ucraniana y la emoción. No se reportan innovaciones técnicas propias más allá del ajuste del LoRA y de la cabeza de decodificación.
+El entrenamiento uso tres fuentes de audio en ucraino. La primera, `knyshukvova/Solod-TTS-UK-OpenTTS-Voices-Emotions`, con 4 voces (Lada, Mykyta, Oleksa y Tetiana), 8.000 fragmentos emocionales y 8,06 horas. La segunda, `knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions`, con 24 voces sinteticas, 14.880 fragmentos emocionales y 26,75 horas (de las que se usaron 12.158 fragmentos y 23,10 horas). La tercera, `Yehor/opentts-uk`, con lecturas de estudio de las cuatro voces mencionadas: 17.870 fragmentos y 18,38 horas. El conjunto final contiene 28 voces, 39.868 fragmentos y 51,43 horas, con 19.934 fragmentos emocionales (30,78 horas) y 19.934 fragmentos de estudio (20,65 horas). No se documenta el uso de RLHF, DPO ni fases de alineacion adicionales.
 
 ## Capacidades
 
-- Síntesis de voz en ucraniano con once estilos emocionales seleccionables mediante instrucción natural: `neutral`, `happy`, `sad`, `angry`, `fearful`, `surprised`, `calm`, `excited`, `sarcastic`, `whispering`, `shouting`.
-- Clonación de voz condicionada por un clip de referencia corto (el propio autor advierte que un clip corto o ruidoso degrada la identidad del hablante).
-- Control de estilo mediante prompt de sistema en el formato `You are a helpful assistant. Speak Ukrainian, style happy.<|endofprompt|>`.
-- Ejecución local sin APIs remotas ni envío de datos fuera del dispositivo.
-- Compatibilidad con flujos PyTorch/Windows/Linux (aplicando el LoRA sobre `llm.pt`) y con una variante MLX fusionada para Apple Silicon (repo distinto del autor).
-- Soporte de marcas de acentuación ucranianas (U+0301) para mejorar la lectura de nombres raros y estrés léxico.
-- No se menciona soporte de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso; es un modelo exclusivamente TTS.
+- Sintesis de voz en ucraino a partir de texto con una breve grabacion de referencia (clonacion de voz).
+- Control emocional mediante once etiquetas de estilo insertables en el texto: `neutral`, `happy`, `sad`, `angry`, `fearful`, `surprised`, `calm`, `excited`, `sarcastic`, `whispering` y `shouting`.
+- Composicion de varias etiquetas en una misma solicitud, permitiendo cambios de emocion durante la locucion.
+- Ejecucion local sin dependencias de API en la nube ni envio de datos fuera del dispositivo.
+- Soporte de instrucciones en texto (por ejemplo, "You are a helpful assistant. Speak Ukrainian.").
+- Compatibilidad con cargas de referencia breves y preservacion de marcas de acento del ucraino (U+0301).
+- No se documentan capacidades de tool calling, razonamiento multi-paso ni vision.
 
 ## Casos de uso
 
-- Locuciones y audiolibros en ucraniano: el modelo puede narrar texto largo con distintos estilos emocionales seleccionables por instrucción, útil para editoriales o creadores que necesitan una voz consistente sin recurrir a TTS en la nube.
-- Asistentes de voz locales en sistemas Windows/Linux: al ejecutarse íntegramente en local y sin APIs remotas, es adecuado para aplicaciones de escritorio donde la privacidad o la ausencia de red son requisitos.
-- Audiodescripción y accesibilidad: generación de narraciones con matices (`calm`, `excited`, `whispering`) para contenidos educativos o interfaces para personas con discapacidad visual.
-- Prototipado de personajes en videojuegos y multimedia: los once estilos permiten asignar emociones distintas a un mismo personaje con un único clip de referencia, sin necesidad de grabar cada variante.
-- Anuncios y avisos dinámicos con control de tono: por ejemplo, mensajes de alerta en estilo `shouting` o avisos informativos en `neutral`, integrables en sistemas de megafonía o notificaciones.
-- Evaluación de fonética y datos sintéticos en ucraniano: el propio dataset de entrenamiento combina voces sintéticas, lo que permite usar el adaptador para generar corpus de audio etiquetado por emoción destinado a entrenar o evaluar otros sistemas TTS/ASR.
-- Integración con la variante MLX en Apple Silicon: demos y prototipos locales en equipos Mac donde no se desea depender de CUDA ni de servicios externos.
+- Narracion de audiolibros en ucraino con cambios de emocion por parrafo: el modelo permite insertar etiquetas de estilo en el texto de entrada para ajustar el tono a la trama, con una grabacion de referencia que define el timbre del narrador.
+- Asistentes de voz locales para aplicaciones de escritorio en Windows: al ejecutarse sin conexion y sin API, encaja en aplicaciones que deben funcionar sin red y respetar la privacidad del usuario.
+- Accesibilidad: generacion de voz en ucraino para personas con dificultades de lectura, empleando voces autorizadas y etiquetas para adaptar el ritmo o el volumen percibido (por ejemplo, `[whispering]` o `[calm]`).
+- Produccion de contenido para medios y educacion: sintesis de locuciones para videos, cursos o notas de prensa en ucraino con control de emocion, siempre con voces propias o autorizadas.
+- Prototipado de interfaces conversacionales en ucraino: integracion en asistentes de atencion al cliente o sistemas de IVR donde se requiere una voz coherente por personaje y variacion emocional segun el contexto.
+- Investigacion en TTS multilingue y control prosodico: el adaptador y los conjuntos emocionales permiten estudiar el efecto de etiquetas de estilo en la prosodia del ucraino, comparandolo con el modelo base CosyVoice3.
+- Generacion de doblajes y audiodescripciones locales: el funcionamiento en el dispositivo facilita el procesado de guiones sin subir material sensible a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor no incluye métricas objetivas (MOS, WER, UTMOS, etc.) ni comparaciones numéricas con otros TTS ucranianos; únicamente menciona clips de ejemplo en el repositorio MLX fusionado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. El modelo base tiene 0,5B parámetros y el adaptador ocupa 0,1 GB; en FP16 el bloque LLM de 0,5B rondaría el orden de 1 GB, pero no hay datos oficiales del autor sobre consumo total (incluyendo el decoder y el vocoder de CosyVoice3).
-- GPU recomendadas: no disponibles; el autor menciona explícitamente Windows y Linux con PyTorch, y una variante MLX para Apple Silicon, sin listar GPUs concretas.
-- ¿Cabe en GPU de consumo? No confirmado por el autor; por el tamaño del modelo base (0,5B) es esperable que sí, pero no hay medición oficial.
-- Opciones de despliegue: aplicación manual del LoRA sobre `FunAudioLLM/Fun-CosyVoice3-0.5B-2512` en PyTorch (reemplazando `llm_decoder.weight` con `speech_head.safetensors`), o uso de las versiones fusionadas `knyshukvova/Solod-TTS-CosyVoice3-UK` (PyTorch) y `knyshukvova/Solod-TTS-CosyVoice3-UK-mlx` (MLX). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el modelo base es de 0,5B de parametros, por lo que se espera un consumo bajo en GPU, pero la model card no publica mediciones.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; existe una variante MLX (`knyshukvova/Solod-TTS-CosyVoice3-UK-mlx`) orientada a hardware Apple, lo que sugiere ejecucion local en equipos de consumo.
+- Opciones de despliegue: ejecucion local con el runtime oficial de CosyVoice y las instrucciones manuales para Windows/Linux; version fusionada en PyTorch (`knyshukvova/Solod-TTS-CosyVoice3-UK`); version MLX (`knyshukvova/Solod-TTS-CosyVoice3-UK-mlx`). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Solod-TTS-CosyVoice3-UK-lora (este) | Adaptador LoRA sobre 0,5B; adaptador 0,1 GB | No disponible | Sin benchmarks publicados | Apache-2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (base) | 0,5B | No disponible | No disponible | Apache-2.0 | Hugging Face (modelo oficial de referencia) |
-| knyshukvova/Solod-TTS-CosyVoice3-UK (fusión PyTorch) | 0,5B fusionado | No disponible | No disponible | Apache-2.0 | Hugging Face (variante del mismo autor) |
-| knyshukvova/Solod-TTS-CosyVoice3-UK-mlx (fusión MLX) | 0,5B fusionado | No disponible | No disponible | Apache-2.0 | Hugging Face (variante del mismo autor) |
-
-No se identifican en la información disponible otros modelos TTS ucranianos comparables con datos de benchmarks; la referencia natural es el modelo base CosyVoice3 y las variantes fusionadas del mismo autor.
+| Solod-TTS-CosyVoice3-UK-lora | Adaptador LoRA sobre base de 0,5B | No disponible | Apache-2.0 | Hugging Face (repo 0,1 GB) | TTS ucraino con 11 etiquetas de emocion; requiere modelo base |
+| FunAudioLLM/Fun-CosyVoice3-0.5B-2512 | 0,5B | No disponible | Apache-2.0 | Hugging Face | Modelo base multilingue; sin las etiquetas de emocion especificas en ucraino |
+| knyshukvova/Solod-TTS-CosyVoice3-UK | No disponible (fusionado) | No disponible | Apache-2.0 | Hugging Face | Version fusionada en PyTorch del mismo proyecto; despliegue mas sencillo en Windows |
+| knyshukvova/Solod-TTS-CosyVoice3-UK-mlx | No disponible (fusionado) | No disponible | Apache-2.0 | Hugging Face | Version MLX con ejemplos de audio; orientada a Apple Silicon |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; caben sesgos derivados de las cuatro voces humanas de estudio y de las 24 voces sintéticas del dataset emocional.
-- Riesgo de alucinación acústica: no documentado, pero el propio autor advierte que nombres raros o estrés no marcado pueden pronunciarse mal; recomienda mantener las marcas de acento ucraniano (U+0301).
-- Degradación con referencias de voz: un clip de referencia corto o ruidoso debilita la identidad del hablante.
-- Idioma: solo ucraniano (`uk`); no se anuncia soporte multilingüe.
-- Licencia: Apache-2.0 en el adaptador y en el modelo base, pero el autor impone restricciones de uso prohibido que no son condiciones de licencia formal: no clonar voces sin consentimiento, no suplantar personas reales, no generar audio fraudulento, de acoso o ilegal.
-- Estado de producto: es una release "Beta 1", sin benchmarks, sin métricas de calidad y con 0 descargas en el momento de la consulta, por lo que su madurez en producción no está verificada.
-- Atribución obligatoria a las fuentes de datos de voz (`Yehor/opentts-uk`, Apache-2.0, copyright 2022 Yehor Smoliakov) según el apartado de atribución de la model card.
-- Requiere reemplazar manualmente `llm_decoder.weight` al aplicar el LoRA sobre el modelo base; una incorrecta integración produce salida degradada.
+- Uso etico de la clonacion: la model card prohibe clonar voces de terceros sin consentimiento, suplantar personas reales o generar discursos que induzcan a error sobre quien habla, asi como el uso para fraude, acoso o grabaciones ilicitas.
+- Identidad del hablante: una referencia breve o ruidosa puede debilitar la identidad de la voz.
+- Pronunciacion: los nombres raros y los acentos no marcados pueden leerse de forma incorrecta; se recomienda conservar las marcas de acento del ucraino (U+0301).
+- Cobertura linguistica: solo ucraino (uk); no se documentan otros idiomas.
+- Contexto y longitud: no se documenta la longitud maxima de texto por peticion.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base y los datos de terceros mantienen sus propias atribuciones (por ejemplo, `Yehor/opentts-uk` y Matcha-TTS, MIT).
+- Version Beta 2: se trata de una version beta, por lo que la estabilidad en produccion no esta garantizada.
+- Requiere el modelo base CosyVoice3 para aplicar el adaptador; el repositorio no incluye los pesos completos.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/knyshukvova/Solod-TTS-CosyVoice3-UK-lora
+- Repositorio Hugging Face: https://huggingface.co/knyshukvova/Solod-TTS-CosyVoice3-UK-lora
 - Modelo base: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
-- Fusión PyTorch: https://huggingface.co/knyshukvova/Solod-TTS-CosyVoice3-UK
-- Fusión MLX: https://huggingface.co/knyshukvova/Solod-TTS-CosyVoice3-UK-mlx
-- Dataset `knyshukvova/Solod-TTS-UK-OpenTTS-Voices-Emotions`: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-OpenTTS-Voices-Emotions
-- Dataset `knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions`: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions
-- Dataset `Yehor/opentts-uk`: https://huggingface.co/datasets/Yehor/opentts-uk
+- Version fusionada en PyTorch: https://huggingface.co/knyshukvova/Solod-TTS-CosyVoice3-UK
+- Version MLX: https://huggingface.co/knyshukvova/Solod-TTS-CosyVoice3-UK-mlx
+- Dataset de voces emocionales: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-OpenTTS-Voices-Emotions
+- Dataset de voces sinteticas: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions
+- Dataset OpenTTS ucraino: https://huggingface.co/datasets/Yehor/opentts-uk

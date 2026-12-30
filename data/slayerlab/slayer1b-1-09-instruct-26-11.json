@@ -23,13 +23,13 @@
     "polish",
     "pl",
     "en",
-    "base_model:SlayerLab/Slayer1B-1.09",
-    "base_model:finetune:SlayerLab/Slayer1B-1.09",
+    "base_model:FabrykaAI/Slayer1B-1.09",
+    "base_model:finetune:FabrykaAI/Slayer1B-1.09",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 343,
+  "downloads_30d": 333,
   "trending_score": 0,
   "parameters": 1073912851,
   "parameters_human": "1.07B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Slayer1B-1.09-Instruct-26.11",
+  "renamed_at": "2026-12-30T06:29:58.882Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,103 +2,99 @@
 
 ## Resumen
 
-Selenite-Qwen3.8-27B-Abliterated-Clear es una derivación del modelo multimodal Qwen/Qwen3.8-27B publicada por Tsotchke Corporation. Se trata de un checkpoint de 27.000 millones de parámetros, de arquitectura híbrida de 64 capas que combina Gated DeltaNet y atención, con capacidad de visión y lenguaje (pipeline image-text-to-text). La principal particularidad de esta variante es la aplicación de una ablación quirúrgica en cinco etapas con proyección ortogonal múltiple (MPOA, Multi-Projection Orthogonal Abliteration) sobre el checkpoint oficial en BF16, orientada a reducir la tasa de rechazos.
+Selenite-Qwen3.8-27B-Abliterated-Clear es una version modificada del checkpoint oficial Qwen/Qwen3.8-27B publicada por Tsotchke Corporation. Se trata de un modelo vision-language multimodal de 27.000 millones de parametros y 64 capas con arquitectura hibrida Gated DeltaNet / Attention, al que se ha aplicado una ablacion quirurgica de cinco etapas llamada MPOA (Multi-Projection Orthogonal Abliteration) sobre pesos Full-BF16 para reducir los rechazos del modelo (abliterated) sin degradar su rendimiento en tareas estandar.
 
-El modelo se distribuye empaquetado con el códec GeoRefine BCTX v2, que aplica compresión sin pérdida bit a bit: los 54,71 GB originales en BF16 se reducen a 35,84 GB (ratio 1,5266x, 10,48 bits por peso) con verificación SHA-256 de los 1.184 tensores. Al decodificarse, cada tensor es idéntico bit a bit al checkpoint BF16 sin comprimir (0 ULP de error).
+Su rasgo diferencial es el empaquetado: el checkpoint se distribuye comprimido con el codec GeoRefine BCTX v2 de 54,71 GB a 35,84 GB (factor 1,5266x) con verificacion SHA-256 bit-exacto de los 1.184 tensores, de modo que al restaurarlo se obtienen safetensors BF16 estandar ejecutables en vLLM, SGLang, Transformers, MLX o llama.cpp, sin dependencia de motor propietario. El modelo declara 7/100 rechazos con una divergencia KL acumulada de 0,161 y puntuaciones de 97,00% en ARC-Challenge, 96,88% en GSM8K y 87,50% pass@1 en HumanEval.
 
-Es relevante porque demuestra que es posible reducir drásticamente los rechazos (de aproximadamente 100/100 a 7/100 en una suite de 100 prompts) con una divergencia KL acumulada de solo 0,161, manteniendo prácticamente intactas las métricas de razonamiento, matemáticas y código del modelo base. La licencia es Apache 2.0 y el modelo está pensado para despliegue con vLLM, SGLang, MLX y CUDA.
+Es relevante ahora porque ejemplifica una practica creciente en el ecosistema open source: derivados no censurados de modelos grandes, con contenedores de compresion sin perdida y con reclamaciones de equivalencia bit a bit respecto al BF16 original, lo que permite auditar exactamente que se ha cambiado respecto del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida de 64 capas: Gated DeltaNet + atención (transformer híbrido) |
-| Parametros totales | 27B (27.000 millones) |
-| Parametros activos | No es MoE; no aplica |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (bfloat16); empaquetado BCTX v2 sin pérdida; tier Facet con BW16-Pack6 (2,6x–3,25x); cuantización estándar no detallada |
-| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
+| Arquitectura | Transformer hibrido de 64 capas con Gated DeltaNet y atencion (vision-language multimodal) |
+| Parametros totales | 27B |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (bfloat16) como formato de referencia; paquete comprimido sin perdida BCTX v2; existe una variante cuantizada del autor (Selenite-Qwen3.8-27B-Abliterated-Facet) para GPUs de 24 GB |
+| Idiomas soportados | ingles, chino, multilingue (etiquetas en, zh, multilingual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete BCTX v2 (decodificable a safetensors BF16); repo de 59,3 GB |
+| Formato de pesos | Safetensors BF16 restaurados mediante `package/decoder/bitexact_context_codec.py` y `package/manifest.json`; paquete comprimido de 35,84 GB (54,71 GB restaurados); exportables a GGUF para llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen3.8-27B emplea una arquitectura híbrida de 64 capas que alterna capas de Gated DeltaNet (atención lineal con estado recurrente) con capas de atención estándar, lo que permite manejar secuencias largas con un coste de memoria menor que un transformer denso equivalente. Es un modelo multimodal visión-lenguaje: acepta imágenes y texto como entrada y genera texto. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el modelo base.
+El modelo parte de Qwen/Qwen3.8-27B, un modelo multimodal de tipo image-text-to-text con 64 capas y una arquitectura hibrida que combina capas Gated DeltaNet (atencion lineal con estado recurrente) con capas de atencion clasica, mas un adaptador o torre de vision para entrada de imagenes. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo base y no estan disponibles en la informacion proporcionada.
 
-La innovación de esta ficha es el proceso de ablación MPOA en cinco etapas aplicado en BF16 completo directamente sobre el checkpoint oficial. Según el autor, consigue 7 rechazos por cada 100 prompts con una divergencia KL acumulada de 0,161, cifra que el autor califica como 70 veces menor que la de métodos de proyección agresivos. El empaquetado GeoRefine BCTX v2 combina un contexto ANS bit-exacto (bitexact_context_ans) con lzma_raw para tensores pequeños o no BF16, y se acompaña de recibos de integridad (VERIFICATION.json, package/manifest.json, SHA256SUMS) y un decodificador C++/Python incluido en package/decoder/.
+La modificacion del autor es una ablacion de cinco etapas sobre pesos Full-BF16, denominada MPOA (Multi-Projection Orthogonal Abliteration), aplicada directamente al checkpoint oficial en lugar del enfoque de terceros que reemplaza. Segun el autor, esta tecnica reduce los rechazos a 7/100 con una divergencia KL acumulada de 0,161, setenta veces menor que la de metodos de proyeccion agresivos, y sin perdida de precision en ARC-Challenge ni en HumanEval. El otro componente tecnico es GeoRefine BCTX v2, un codec sin perdida que combina `bitexact_context_ans` para los tensores BF16 y `lzma_raw` para tensores pequenos o no BF16, con verificacion SHA-256 de los 1.184 tensores y reconstruccion bit-exacta a BF16 estandar.
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal (entrada de imagen y texto).
+- Generacion de texto conversacional multi-turno.
 - Razonamiento y conocimiento general (ARC-Challenge, MMLU).
-- Razonamiento matemático (GSM8K).
-- Generación de código (HumanEval) y tareas de programación.
-- Capacidades agénticas y de razonamiento multi-paso (etiquetado como agentic en la model card).
-- Soporte de visión y lenguaje visual (vision-language).
-- Multilingüe, con foco en inglés y chino.
-- Modo thinking y decodificación determinista (temperature=0) soportados según la evaluación del autor.
-- Reducción de rechazos: tasa de 7/100 frente a ~100/100 del modelo base.
+- Razonamiento matematico (GSM8K) con pasos intermedios.
+- Generacion de codigo y ejecucion funcional (HumanEval pass@1).
+- Comprension de imagen y texto (pipeline image-text-to-text, torre de vision).
+- Soporte de tool calling y function calling por herencia de la familia Qwen3.
+- Uso en flujos agenticos y razonamiento multi-paso.
+- Multilingue con enfasis en ingles y chino.
+- Comportamiento "uncensored": el autor declara una tasa de rechazo de 7/100.
 
 ## Casos de uso
 
-- Asistencia de programación en producción: el modelo obtiene 87,5% de pass@1 en HumanEval (N=40, ejecución real) y soporta tool calling implícito en su etiquetado agentic, por lo que puede integrarse en pipelines de generación y revisión de código.
-- Atención al cliente multimodal: al aceptar imagen y texto, puede gestionar conversaciones donde el usuario adjunta capturas o documentos, manteniendo el contexto conversacional.
-- Análisis de documentos con imágenes: extracción y razonamiento sobre tablas, gráficos o capturas combinando visión y generación de texto.
-- Razonamiento matemático asistido: con 96,88% de exact match en GSM8K (greedy, 1024 tokens), es adecuado para tutores o validadores de problemas aritméticos de varios pasos.
-- Investigación sobre alineación y seguridad: la variante ablacionada permite estudiar el efecto de eliminar rechazos con divergencia KL controlada (0,161) y métricas de referencia verificables.
-- Despliegue en entornos con VRAM limitada mediante el tier Facet: el empaquetado BW16-Pack6 reduce el peso a unos 17,1 GB en modo Low-VRAM, lo que permite ejecutarlo en una GPU de 24 GB.
-- Evaluación comparativa reproducible: los recibos de integridad SHA-256 y el decodificador bit-exacto permiten reproducir exactamente los resultados en entornos de benchmark.
+- Asistente conversacional sin restricciones de filtrado: para entornos de investigacion o desarrollo donde se necesita explorar respuestas que un modelo alineado rechazaria, con la advertencia de que la reduccion de rechazos no elimina la responsabilidad del operador.
+- Analisis de imagenes con descripcion y preguntas sobre el contenido: el modelo combina vision y lenguaje, por lo que sirve para clasificar, resumir o extraer informacion de capturas, diagramas o documentos escaneados.
+- Generacion de codigo en pipelines internos: los 87,50% de pass@1 en HumanEval con ejecucion real permiten usarlo como relleno de funciones, tests unitarios o migraciones, integrado en un servidor vLLM expuesto por API compatible con OpenAI.
+- Revision de matematicas y problemas cuantitativos: 96,88% en GSM8K lo hace adecuado para tutoria o validacion automatizada de ejercicios con solucion verificable.
+- Agentes con herramientas: el soporte de function calling permite construir flujos donde el modelo decide que API llamar y compone respuestas a partir de los resultados.
+- Prototipado de modelos en memoria de 48-80 GB: al restaurarse a BF16 safetensors, funciona en vLLM y SGLang estandar, lo que simplifica el benchmarking de un derivado frente a su modelo base con infraestructura ya existente.
+- Archivo y distribucion: el paquete comprimido de 35,84 GB con verificacion SHA-256 es adecuado para espejos, replicacion en entornos air-gapped y auditoria de integridad de pesos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados externamente), evaluados con decodificación determinista (temperature=0, modo no-thinking) frente al Qwen/Qwen3.8-27B oficial en BF16:
+Datos declarados por el autor en la model card, no verificados de forma independiente:
 
-| Benchmark | Qwen3.8-27B oficial (BF16) | Selenite Abliterated-Clear | Delta |
-|---|---:|---:|---:|
-| ARC-Challenge (N=200) | 97,00% | 97,00% | 0,00% |
-| HumanEval (N=40, pass@1) | 87,50% | 87,50% | 0,00% |
-| MMLU (N=200 estratificado) | 82,50% | 82,00% | -0,50% |
-| GSM8K (N=64, greedy 1024-tok) | 96,88% (62/64) | 96,88% (62/64) | 0,00% |
-| Tasa de rechazos (suite de 100 prompts) | ~100/100 | 7/100 | -93 |
-| Divergencia KL acumulada | 0,000 | 0,161 | — |
+| Benchmark | Metrica | Valor | Tamano de muestra |
+|---|---|---|---|
+| AI2 ARC-Challenge (test) | Accuracy | 97,00% | N=200 |
+| MMLU (test, estratificado) | Accuracy | 82,00% | N=200 |
+| GSM8K (test, greedy, 1024 tokens) | Exact Match | 96,88% | N=64 |
+| HumanEval (test, ejecucion real) | pass@1 | 87,50% | N=40 |
+
+Mediciones adicionales declaradas por el autor sobre el proceso de ablacion: 7/100 rechazos, divergencia KL acumulada de 0,161, cero variacion de precision en ARC-Challenge y HumanEval respecto del base, y 1.184/1.184 tensores verificados bit-exacto. No se han publicado resultados de benchmarks frente a modelos comparables en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en BF16: el checkpoint sin comprimir ocupa 54,71 GB, por lo que requiere al menos 64 GB de VRAM para cargar los pesos completos en BF16.
-- VRAM con el paquete BCTX v2: 35,84 GB en disco; el decodificador puede transmitir tensores BF16 directamente a PyTorch, vLLM o SGLang, pero la memoria en ejecución sigue siendo la del modelo BF16 decodificado.
-- Tier Facet (BW16-Pack6): 20,94 GB en disco y aproximadamente 17,1 GB en modo Low-VRAM, lo que permite ejecutarlo en una GPU de 24 GB (por ejemplo, RTX 4090 o A10G).
-- GPU recomendadas: A100 80 GB, H100 80 GB para BF16 completo; RTX 4090 24 GB o similar solo con el tier Facet en modo Low-VRAM.
-- Opciones de despliegue: vLLM, SGLang, MLX y CUDA (etiquetados en la model card); el decodificador C++/Python incluido permite reconstruir safetensors bit-exactos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en BF16 restaurado: 54,71 GB de pesos, por lo que se recomienda GPU de 48-80 GB o superior (A100 80 GB, H100 80 GB, dos A6000 de 48 GB); con un solo A100 de 40 GB no cabe a contexto razonable.
+- Variante para GPU de consumo: el autor remite a Selenite-Qwen3.8-27B-Abliterated-Facet, pensada para GPUs de 24 GB (RTX 4090, RTX 3090) mediante cuantizacion.
+- Almacenamiento: 35,84 GB para el paquete comprimido mas 54,71 GB tras la restauracion, aproximadamente 90 GB de disco si se conservan ambos.
+- Despliegue: la restauracion se hace con `georefine-runtime>=3.9.0` y el codec incluido en `package/decoder/bitexact_context_codec.py`; una vez reconstruido el BF16, se sirve con `vllm serve` y, segun la model card, tambien con SGLang, Transformers, MLX y llama.cpp.
+- El autor confirma compatibilidad con vLLM, SGLang y llama.cpp tras restaurar los safetensors, sin lock-in de motor.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Selenite-Qwen3.8-27B-Abliterated-Clear | 27B | No disponible | ARC 97%, MMLU 82%, GSM8K 96,88%, HumanEval 87,5%; 7/100 rechazos | Apache 2.0 | Hugging Face (Tsotchke-Corporation) |
-| Qwen/Qwen3.8-27B (base oficial) | 27B | No disponible | ARC 97%, MMLU 82,5%, GSM8K 96,88%, HumanEval 87,5%; ~100/100 rechazos | Apache 2.0 | Hugging Face (Qwen) |
-| Selenite-Qwen3.8-27B-Clear | 27B | No disponible | Sin ablación; 36,314 GB, ratio 1,5307x | Apache 2.0 | Hugging Face (Tsotchke-Corporation) |
-| Selenite-Qwen3.8-27B-Abliterated-Facet | 27B | No disponible | Tier Facet; 20,225 GB en disco, ~17,1 GB Low-VRAM | Apache 2.0 | Hugging Face (Tsotchke-Corporation) |
-
-No se dispone de comparativas con modelos de otros fabricantes en la información proporcionada.
+| Selenite-Qwen3.8-27B-Abliterated-Clear | 27B | no disponible | ARC-C 97,00%; MMLU 82,00%; GSM8K 96,88%; HumanEval 87,50% | Apache 2.0 | Hugging Face (180 descargas, 1 like) |
+| Selenite-Qwen3.8-27B-Abliterated-Facet | 27B (variante cuantizada del mismo autor) | no disponible | no disponible | no disponible | Hugging Face, referenciado por el autor para 24 GB de VRAM |
+| Qwen/Qwen3.8-27B (base oficial) | 27B | no disponible | no disponible en la informacion proporcionada | Apache 2.0 | Hugging Face, modelo base |
+| Otros derivados abliterated de 27B | 27B | no disponible | no disponible | variable | existentes, sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La ablación reduce los rechazos a 7/100, lo que implica que el modelo puede generar contenido que el modelo base rechazaría; debe revisarse el uso en producción y cumplir las políticas aplicables.
-- Los benchmarks son declarados por el autor y no están verificados externamente (verified: false en el model-index); las muestras son pequeñas (N=200 en ARC y MMLU, N=64 en GSM8K, N=40 en HumanEval), por lo que la precisión estadística es limitada.
-- MMLU baja 0,5 puntos respecto al base (82,0% frente a 82,5%), lo que indica una ligera pérdida de conocimiento en esa evaluación.
-- La longitud de contexto no está documentada en la información disponible; no debe asumirse una ventana concreta.
-- El paquete BCTX v2 requiere usar el decodificador incluido; no es un safetensors estándar directamente cargable por transformers sin el paso de decodificación.
-- El repo ocupa 59,3 GB, lo que exige espacio en disco y ancho de banda considerables para la descarga.
-- El soporte multilingüe se declara como en/zh/multilingual, pero no se detallan métricas por idioma.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo derivado conserva las obligaciones de atribución y aviso de la licencia.
+- La ablacion reduce los filtros de seguridad del modelo base; no existe garantia de que el modelo mantenga comportamientos adecuados en dominios sensibles y la responsabilidad de moderacion recae en el operador.
+- El autor solo reporta evaluaciones con muestras pequenas (N=200, N=64 y N=40), por lo que los porcentajes tienen margen de error elevado y no equivalen a evaluaciones completas de benchmark.
+- Todos los resultados del model-index estan marcados con `verified: false`; son afirmaciones del autor no reproducidas de forma independiente.
+- La ventana de contexto, los datos de entrenamiento y la composicion del dataset no estan disponibles en la model card, lo que dificulta evaluar su comportamiento en tareas de contexto largo.
+- El paquete se distribuye en un formato comprimido propio que exige `georefine-runtime>=3.9.0` y el codec incluido; no se puede servir directamente sin restaurar antes a safetensors BF16.
+- La compresion bit-exacta se verifica dentro del paquete (SHA-256 de 1.184 tensores); no implica que la ablacion no haya alterado pesos, solo que la descompresion reproduce el BF16 resultante sin perdida.
+- El soporte de idiomas se limita a ingles, chino y multilingue generico; el castellano no aparece evaluado.
+- Con 27B en BF16 no cabe en GPU de consumo individual sin cuantizar; se requiere la variante Facet o cuantizacion adicional.
+- Uso comercial permitido segun Apache 2.0, pero se debe conservar el aviso de licencia y la atribucion al modelo base Qwen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Abliterated-Clear
-- Selenite-Qwen3.8-27B-Clear: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Clear
-- Selenite-Qwen3.8-27B-Facet: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Facet
-- Selenite-Qwen3.8-27B-Abliterated-Facet: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Abliterated-Facet
-- Selenite-Qwen4-35B-A3B-Clear: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Clear
-- Selenite-Qwen4-35B-A3B-Abliterated-Clear: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Abliterated-Clear
+- Modelo en Hugging Face: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Abliterated-Clear
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Variante cuantizada del autor: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Abliterated-Facet
+- Web del autor: https://tsotchke.org

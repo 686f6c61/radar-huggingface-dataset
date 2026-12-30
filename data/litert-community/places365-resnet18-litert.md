@@ -2,102 +2,104 @@
 
 ## Resumen
 
-Places365-ResNet18-LiteRT es una conversión a LiteRT (el formato de ejecución on-device de Google, sucesor de TFLite) de la red ResNet18 entrenada por CSAILVision sobre el dataset Places365, orientada a clasificación de escenas y lugares en 365 categorías (playa, cocina, bosque, oficina, restaurante, etc.). A diferencia de los modelos de clasificación de objetos, su tarea es reconocer el entorno completo de una imagen, lo que lo hace útil en aplicaciones de contexto ambiental en dispositivos móviles y embebidos.
+Places365-ResNet18-LiteRT es una version convertida y cuantizada en fp16 del modelo ResNet18 entrenado por CSAILVision sobre el dataset Places365 para clasificacion de escenas y lugares en 365 categorias (playa, cocina, bosque, oficina, restaurante, etc.). Lo publica la organizacion `litert-community` y esta pensado para inferencia on-device en Android, con residencia total del grafo en la GPU mediante el acelerador `CompiledModel` de LiteRT (ML Drift) y compatibilidad con NPU Hexagon de Snapdragon.
 
-El modelo lo publica la organización comunitaria litert-community y deriva del checkpoint CSAILVision/places365 con licencia MIT. Está cuantizado a fp16 y pesa 22,8 MB, con una entrada fija de 224x224 píxeles en formato NCHW normalizado con media y desviación estándar de ImageNet. Su relevancia actual radica en que se ejecuta íntegramente en aceleradores móviles (GPU ML Drift, NPU Hexagon, WebGPU en navegador y CPU XNNPACK en Raspberry Pi 5) con latencias de milisegundos, y con una correlación de 1.0 frente a la implementación original en PyTorch.
+El modelo es relevante porque demuestra un pipeline de conversion numericanmente exacto desde PyTorch (`litert-torch`) que elimina operadores problematicos para los delegados de GPU moviles, logrando 61 de 61 nodos en GPU y correlacion 1.0 frente al modelo original. Ocupa 22,8 MB en fp16, lo que lo hace viable en dispositivos con recursos limitados: inferencias de 3,49 ms en GPU y 0,918 ms en NPU sobre un Galaxy S26, 34,0 ms en CPU (4 hilos) en una Raspberry Pi 5 y 2,72 ms en WebGPU en un navegador.
 
-La conversión se hizo con litert-torch mediante dos reescrituras numéricamente exactas del grafo para evitar operaciones no delegables en GPU Mali/Adreno, lo que permite que los 61 nodos del modelo residan al completo en el acelerador GPU en Android.
+No es un modelo generativo: es un clasificador de imagenes de 365 clases que se usa como componente de reconocimiento de contexto, no como sustituto de un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet18 (CNN residual), convertida a LiteRT |
-| Parametros totales | no disponible (el repositorio ocupa 0.0 GB; el fichero fp16 pesa 22,8 MB) |
+| Arquitectura | CNN ResNet18 (variante torcida para LiteRT) |
+| Parametros totales | no disponible (tamano de archivo fp16: 22,8 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada fija 1x3x224x224) |
-| Tipos de cuantizacion | fp16 (fichero places_fp16.tflite) |
-| Idiomas soportados | no disponible (modelo de imagen, sin componente de texto) |
-| Licencia | MIT |
-| Formato de pesos | LiteRT / TFLite (tflite), entrada NCHW normalizada con estadísticos de ImageNet |
+| Longitud de contexto | no aplica; entrada fija 1x3x224x224, salida 1x365 |
+| Tipos de cuantizacion | fp16 (archivo publicado); no se mencionan otras variantes |
+| Idiomas soportados | no disponible (no aplica; etiquetas en ingles) |
+| Licencia | other / cc-by (terminos en CSAILVision/places365) |
+| Formato de pesos | tflite / LiteRT (CompiledModel) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una ResNet18 clásica con 18 capas y conexiones residuales, entrenada por CSAILVision sobre Places365, un dataset de escenas con 365 clases. La salida son 365 logits de escena que se convierten en probabilidades mediante softmax. No se dispone en la información proporcionada de detalles sobre el número de tokens o imágenes de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de refuerzo o preferencia; el modelo base es el checkpoint público CSAILVision/places365.
+La arquitectura es ResNet18, una red neuronal convolucional de 18 capas con conexiones residuales, tomada del repositorio Places365 de CSAILVision. El modelo se ha convertido a LiteRT aplicando dos reescrituras equivalentes numericamente: la pooling global `AdaptiveAvgPool2d(1)` se sustituye por `mean(3).mean(2)` (pooling multieje), y el stem `MaxPool2d(3, s2, p1)` se reemplaza por padding a cero mas max-pool valido, porque el padding con `-inf` de PyTorch genera un operador `PADV2` que el delegado de Mali no puede delegar. Como el pooling va despues de una ReLU (entradas no negativas), el padding a cero es exactamente equivalente.
 
-La conversión a LiteRT introduce dos cambios técnicos relevantes para la delegación en GPU: la capa global `AdaptiveAvgPool2d(1)` se sustituye por `mean(3).mean(2)` mediante una corrección de pooling multi-eje, y el `MaxPool2d(3,s2,p1)` del stem de ResNet se reescribe como zero-pad más max-pool válido, ya que el padding con `-inf` de PyTorch generaba una operación `PADV2` no delegable que partía el grafo. Como el pooling sigue a una ReLU (entradas no negativas), el zero-pad es exactamente equivalente. El resultado es un grafo sin operaciones prohibidas, tensores de dimensión menor o igual a 4 y una correlación de 1.0 frente a PyTorch tanto en tflite como en dispositivo.
+Los datos de entrenamiento corresponden al dataset Places365 de CSAILVision; la model card no detalla numero de imagenes, composicion ni proceso de ajuste. El resultado de la conversion es un grafo con todos los tensores de dimensiones menores o iguales a 4 y sin operadores prohibidos, con correlacion 1.0 frente a PyTorch tanto en tflite como en dispositivo.
 
 ## Capacidades
 
-- Clasificación de escenas en 365 categorías (playa, cocina, bosque, oficina, restaurante, etc.).
-- Inferencia íntegra en GPU móvil mediante el acelerador CompiledModel (ML Drift) de LiteRT, con 61/61 nodos residentes en GPU.
-- Aceleración en NPU Snapdragon Hexagon v81 (compilación JIT en dispositivo en 508 ms en el primer arranque; carga cacheada de 104 ms).
-- Ejecución en CPU con XNNPACK (4 hilos) en Raspberry Pi 5 y en navegador con LiteRT.js sobre WebGPU.
-- Entrada de imagen fija 224x224 RGB, normalizada con media y desviación estándar de ImageNet y en formato NCHW.
-- No dispone de tool calling, generación de texto, capacidades de agentes ni multilingües por ser un modelo exclusivamente de visión.
+- Clasificacion de escenas y lugares en 365 categorias (beach, kitchen, forest, office, restaurant, entre otras).
+- Salida de logits `[1, 365]` sobre los que aplicar softmax y argmax para top-k.
+- Inferencia totalmente en GPU movil (61/61 nodos en `LITERT_CL`), con aceleracion en NPU Hexagon de Snapdragon.
+- Ejecucion en CPU via XNNPACK y en navegador via WebGPU con LiteRT.js.
+- Preprocesado documentado: recorte central cuadrado, redimension 224x224, division por 255, normalizacion ImageNet (mean/std) y formato NCHW.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No incluye vision generativa, audio ni capacidades multimodales de chat.
 
 ## Casos de uso
 
-- Reconocimiento de contexto en aplicaciones de cámara en Android: clasificar la escena capturada (interior, exterior, parque, estadio) para ajustar automáticamente la exposición, el modo HDR o los filtros de la cámara.
-- Indexado y búsqueda de fotografías personales: etiquetar automáticamente miles de imágenes del carrete en el propio dispositivo con 365 categorías de escena, sin enviar datos a la nube.
-- Asistentes de accesibilidad: describir el entorno de una persona con discapacidad visual mediante una etiqueta de escena rápida (menos de 1 ms en NPU) complementaria a modelos de descripción en lenguaje natural.
-- Automatización de hogar y domótica: detectar si una cámara ve una cocina, un garaje o un jardín para activar reglas de automatización, aprovechando la inferencia en Raspberry Pi 5 a 34 ms por imagen.
-- Gestión inteligente de contenido: filtrar y clasificar lotes de fotos en servidores de galerías o plataformas inmobiliarias para agrupar inmuebles por tipo de habitación o exterior/interior.
-- Clasificación de escenas en aplicaciones web sin backend: usar LiteRT.js con WebGPU en un navegador Chromium para procesar imágenes localmente (2,72 ms en M4 Max) y reducir costes de servidor y latencia.
-- Selección de modelos de visión más pesados: usar la clasificación de escena como filtro previo para decidir si una imagen requiere análisis adicional de objetos o OCR.
+- Etiquetado automatico de fotos en galerias moviles: el modelo clasifica la escena de cada imagen en 365 categorias en 0,918 ms en NPU, permitiendo organizar y filtrar fotos por lugar (playa, montana, interior) sin enviar datos al servidor.
+- Precategorizacion en aplicaciones de realidad aumentada: usandolo como modulo de contexto para decidir que interfaz o contenido mostrar segun el entorno detectado, con coste energetico bajo gracias a la residencia total en GPU.
+- Filtrado y moderacion automatica de imagenes subidas: clasificar escenas potencialmente sensibles o no deseadas antes de pasar a modelos mas costosos, reduciendo el coste computacional en el dispositivo.
+- Deteccion de contexto en robots y dispositivos IoT con Raspberry Pi 5: el modelo logra 34,0 ms por inferencia en CPU (4 hilos, XNNPACK), suficientemente rapido para navegacion reactiva o disparo de eventos por entorno.
+- Clasificacion en navegador sin backend: con LiteRT.js 2.5.3 y WebGPU obtiene 2,72 ms p50 en un M4 Max, lo que permite demostraciones web o aplicaciones privadas que nunca envian la imagen al servidor.
+- Analisis de escenas en proyectos de vision clasica: como punto de partida para sistemas de monitoreo de espacios (oficinas, tiendas, parking) donde basta una etiqueta de entorno a bajo coste.
+- Reconocimiento de lugar en aplicaciones de accesibilidad: describir el tipo de entorno al usuario mediante la etiqueta de escena, sin modelos de lenguaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (top-1, top-5) en la información disponible para este artefacto LiteRT; la model card solo reporta latencias y correlaciones. Los datos de rendimiento medidos son:
+No se han publicado resultados de benchmarks academicos (top-1/top-5 sobre Places365) en la informacion disponible. Los datos de rendimiento publicados son de inferencia en dispositivo:
 
-| Plataforma | Runtime / backend | Latencia p50 | Notas |
+| Dispositivo / backend | Precision | Tiempo p50 | Notas |
 |---|---|---|---|
-| Samsung Galaxy S26 (Snapdragon 8 Elite Gen 5, Hexagon v81) | LiteRT 2.2.0, NPU (QNN/HTP) | 0,92 ms (min 0,900 ms) | Carga 104 ms en caché; primer JIT 508 ms |
-| Samsung Galaxy S26 (Adreno) | LiteRT 2.2.0, GPU | 3,49 ms (min 3,16 ms) | Carga 507 ms; NPU 3,80x más rápida |
-| Raspberry Pi 5 (8 GB, 4 hilos) | LiteRT nightly, CPU XNNPACK | 34,0 ms | Medido con benchmark_model |
-| Navegador Chromium 151 sobre M4 Max | LiteRT.js 2.5.3, WebGPU | 2,72 ms | Salida idéntica a CPU |
-| Pixel 8a (Tensor G3, Android 16) | CompiledModel GPU (LITERT_CL) | no disponible | 61/61 nodos en GPU; correlación 1.0 con PyTorch |
+| Galaxy S26, NPU QNN/HTP (Hexagon v81) | 0,918 ms (min 0,900 ms) | Carga en cache 104 ms; carga inicial con JIT 508 ms | 3,80x mas rapido que GPU; 4,86x carga mas rapida |
+| Galaxy S26, GPU ML Drift (`LITERT_CL`) | 3,49 ms (min 3,16 ms) | Carga 507 ms | LiteRT 2.2.0, un acelerador por proceso, N=50 tras 5 warm-up |
+| Galaxy S26, GPU Adreno | 3,49 ms | — | Adreno, status termico NONE, headroom 0,80 |
+| Pixel 8a (Tensor G3) | no reportado | 61/61 nodos en GPU con `LITERT_CL` y con `TfLiteGpuDelegateV2` | Correlacion dispositivo-vs-PyTorch 1.0, top-1 match |
+| Raspberry Pi 5 Model B Rev 1.1 (8 GB), CPU XNNPACK 4 hilos | no reportado | 34,0 ms p50 | LiteRT 2.2.0.dev20260804 |
+| Navegador Chromium 151 en M4 Max, LiteRT.js 2.5.3 WebGPU | no reportado | 2,72 ms p50 | Salida coincide con CPU |
 
 ## Requisitos de hardware
 
-- El fichero fp16 ocupa 22,8 MB, por lo que cabe holgadamente en cualquier GPU móvil, NPU o microordenador actual.
-- GPU móviles: Adreno y Mali con delegación LiteRT; en Mali es necesaria la reescritura del MaxPool para mantener la residencia completa en GPU.
-- NPU: Snapdragon Hexagon v81 (SM8850) con compilación JIT en dispositivo; también se ha verificado en Tensor G3.
-- CPU: funciona en Raspberry Pi 5 con XNNPACK a 4 hilos (34 ms por inferencia).
-- Navegador: Chrome/Chromium con WebGPU, mediante LiteRT.js.
-- No requiere GPU de escritorio (A100, H100, RTX 4090) para su despliegue objetivo, aunque puede ejecutarse con el intérprete de LiteRT en Python para validación en escritorio.
-- Aceleradores soportados: CompiledModel GPU (ML Drift), delegado GPU OpenCL clásico de TFLite (más lento), NPU Hexagon/QNN y CPU XNNPACK.
-- Throughput orientativo: en NPU Hexagon v81, alrededor de 1.000 inferencias por segundo en condiciones térmicas sin throttling (headroom 0.80).
+- Huella de disco: 22,8 MB en fp16, sin necesidad de VRAM dedicada al ser un modelo on-device.
+- Moviles Android con GPU Mali/Adreno compatibles con `CompiledModel` GPU (ML Drift): residencia completa 61/61 nodos. Verificado en Pixel 8a (Tensor G3).
+- Moviles con Snapdragon 8 Elite Gen 5 (SM8850) y Hexagon v81: ejecucion en NPU tras compilacion JIT en dispositivo (508 ms la primera vez, 104 ms en cargas posteriores).
+- Raspberry Pi 5 con 8 GB y Raspberry Pi OS 64-bit: CPU con XNNPACK a 4 hilos, 34,0 ms p50.
+- Navegador de escritorio con WebGPU (Chromium 151 sobre M4 Max): LiteRT.js 2.5.3, 2,72 ms.
+- Opciones de despliegue: LiteRT `CompiledModel` (Android, Kotlin), TFLite `benchmark_model` con `TfLiteGpuDelegateV2` o CPU XNNPACK, `ai_edge_litert.interpreter.Interpreter` en Python para verificacion en escritorio, y LiteRT.js en web.
+- No requiere GPU de servidor (A100, H100, RTX 4090); no aplica despliegue con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de lenguaje.
+- Throughput estimado: no disponible en la informacion proporcionada; los tiempos citados corresponden a inferencias individuales tras 5 warm-up y N=50 ejecuciones cronometradas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parámetros | Entrada | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada / salida | Contexto/entrada | Licencia | Disponibilidad | Notas de rendimiento |
 |---|---|---|---|---|---|---|
-| Places365-ResNet18-LiteRT (este modelo) | 365 escenas | no disponible (22,8 MB fp16) | 224x224 NCHW | LiteRT | MIT | Hugging Face, litert-community |
-| CSAILVision/places365 (modelo base) | 365 escenas | ResNet18 | 224x224 | PyTorch | MIT (según el repositorio base) | Hugging Face / web CSAIL |
-| Clasificadores ImageNet ResNet18 LiteRT | 1.000 objetos | ResNet18 | 224x224 | LiteRT | MIT | Múltiples repositorios LiteRT |
-| Modelos de escenas basados en MobileNet / EfficientNet | 365 escenas | variable | 224x224 | tflite | variable | Hugging Face / TF Hub |
+| Places365-ResNet18-LiteRT | ResNet18 (22,8 MB fp16) | 1x3x224x224 a 365 logits | Entrada fija 224x224 | cc-by | LiteRT / tflite / LiteRT.js | 0,918 ms NPU, 3,49 ms GPU, 34,0 ms CPU RPi5 |
+| CSAILVision/places365 (original PyTorch) | ResNet18 | 1x3x224x224 a 365 logits | Entrada fija 224x224 | Terminos CSAILVision (ver enlace) | Pesos PyTorch | Sin versiones moviles optimizadas; no mide en dispositivo en esta informacion |
+| Otros clasificadores de escena on-device (por ejemplo, variantes MobileNet LiteRT) | no disponible | no disponible | no disponible | no disponible | no disponible | No hay datos en la informacion proporcionada para comparar numericamente |
 
-No se dispone en la información proporcionada de comparativas de precisión top-1/top-5 entre este artefacto LiteRT y el checkpoint original CSAILVision/places365 ni con alternativas de escenas; la model card solo verifica que la salida coincide con PyTorch (correlación 1.0).
+Los datos de benchmark del original Place365 (top-1/top-5) no figuran en la informacion proporcionada, por lo que la comparativa se limita a la existencia de una version PyTorch base y a la version LiteRT publicada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de visión: no procesa texto, no tiene capacidades conversacionales ni de tool calling.
-- Entrada rígida de 224x224 en NCHW normalizada con estadísticos de ImageNet; cualquier uso fuera de ese preprocesamiento degrada la precisión.
-- Solo 365 categorías de escena, sin detección de objetos ni localización de instancias; imágenes con múltiples objetos o escenas ambiguas pueden clasificarse de forma errónea.
-- No se han publicado métricas de precisión top-1/top-5 en la información disponible, por lo que conviene validar en datos propios antes de usarlo en producción.
-- La licencia MIT del artefacto no exime de revisar las condiciones del dataset Places365 (uso académico/investigación según CSAILVision), que puede restringir el uso comercial.
-- Las latencias medidas dependen del dispositivo, del runtime LiteRT y del estado térmico; el primer arranque en NPU implica una compilación JIT de 508 ms.
-- Se trata de una conversión cuantizada a fp16: puede existir una leve pérdida de precisión frente al modelo en fp32, aunque la correlación reportada con PyTorch es 1.0.
-- El repositorio ocupa 0.0 GB según Hugging Face, pero el fichero fp16 tiene 22,8 MB; conviene verificar la integridad de los pesos al descargar.
+- Clasificador cerrado de 365 categorias: cualquier imagen fuera de Places365 se asigna a la etiqueta mas cercana; no hay clase "desconocida" ni puntuacion de confianza calibrada publicada.
+- Sin evaluacion publicada de top-1/top-5 en la informacion disponible: no se puede asegurar la precision final del modelo convertido mas alla de la equivalencia numerica 1.0 frente a PyTorch.
+- Preprocesado fijo y sensible: recorte central cuadrado y normalizacion ImageNet son obligatorios; un preprocesado distinto degrada la salida sin aviso.
+- Licencia `cc-by` con terminos enlazados por CSAILVision: es necesario revisar el enlace de licencia (reconocimientos y condiciones de uso del dataset Places365) antes de uso comercial, en especial la atribucion.
+- Al ser una version cuantizada en fp16, la equivalencia con PyTorch se reporta como correlacion 1.0 pero no se acompaña de error absoluto por clase.
+- Dependencia de backend: la residencia total en GPU depende de LiteRT y de los delegados del dispositivo; en dispositivos no verificados puede haber particiones de grafo afectando a la latencia.
+- Etiquetas en ingles: los nombres de clase provienen de `categories_places365.txt`; cualquier localizacion a otro idioma es responsabilidad de la aplicacion cliente.
+- No apto para generacion de texto, codigo, razonamiento ni tareas multimodales; no expone etiquetas think ni modos de pensamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/Places365-ResNet18-LiteRT
-- Modelo base CSAILVision/places365: https://huggingface.co/CSAILVision/places365
-- Places365 (dataset y web): http://places2.csail.mit.edu/
-- Etiquetas de categorías: https://raw.githubusercontent.com/CSAILVision/places365/master/categories_places365.txt
-- Tarjeta edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/places365-resnet18/CARD.md
-- Guía de NPU en Android: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-npu.md
-- Guía de GPU en Android: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-gpu.md
+- Modelo en Hugging Face: https://huggingface.co/litert-community/Places365-ResNet18-LiteRT
+- Modelo base: https://huggingface.co/CSAILVision/places365
+- Dataset Places365: http://places2.csail.mit.edu/
+- Licencia y reconocimientos de Places365: https://github.com/CSAILVision/places365#acknowledgements-and-license
+- Lista de categorias: https://raw.githubusercontent.com/CSAILVision/places365/master/categories_places365.txt
+- Ficha de edge-compat con mediciones: https://github.com/john-rocky/edge-compat/blob/main/cards/places365-resnet18/CARD.md
+- Guia de GPU en Android: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-gpu.md
+- Guia de NPU en Android: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-npu.md
 - Herramienta benchmark_model de LiteRT: https://ai.google.dev/edge/litert/models/measurement

@@ -1,97 +1,115 @@
 # StickmanCharles/Aiken-Coder-7B-v2.2
 
 ## Resumen
-Aiken-Coder-7B-v2.2 es un ajuste fino de Qwen2.5-Coder-7B-Instruct desarrollado por Charles Tao (StickmanCharles, EchoForge) para escribir Aiken, el lenguaje de contratos inteligentes de Cardano. El modelo se obtiene mediante QLoRA (NF4, rango 32, alpha 64) sobre 1.906 ejemplos de codigo Aiken que compilan bajo Aiken v1.1.24 y stdlib v2.2.1, procedentes en su mayoria del dataset AmiBening/cardano-aiken-stdlib-v2-1 y de repositorios oficiales de aiken-lang.
 
-El problema que aborda es la escasez de codigo abierto actualizado para Aiken v1.1 y la stdlib v2: la mayor parte del codigo Aiken disponible en linea corresponde a versiones anteriores de la biblioteca estandar, y el modelo base sin ajustar no escribe sintaxis Aiken valida en ningun caso (0 aciertos de 30 en el examen del autor). El ajuste consigue que el modelo produzca codigo que compila en algunos casos, pero con un rendimiento modesto: pasa 6 de 30 tareas del examen privado de Aiken, incluso por debajo de las 7 de la version v1.
+Aiken-Coder-7B-v2.2 es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-7B-Instruct orientado a la generacion de codigo en Aiken, el lenguaje de contratos inteligentes de la red Cardano. Lo desarrolla Charles Tao (StickmanCharles, EchoForge) y se distribuye con licencia Apache 2.0. El modelo emplea QLoRA sobre el modelo base de 7B parametros, con una ventana de contexto heredada del original (el autor no publica un valor especifico en la informacion disponible).
 
-Es relevante ahora como caso de estudio de un ajuste muy especializado sobre un modelo de 7B y de sus limites: el autor publica los numeros de forma transparente y detiene el entrenamiento en esta version. La model card advierte explicitamente de que es un lanzamiento de investigacion y no debe utilizarse para desplegar contratos que manejen fondos reales sin revision y auditoria.
+Su relevancia radica en que cubre un nicho muy concreto: Aiken es un lenguaje joven y con escaso corpus publico. El autor entrenó sobre 1.906 ejemplos de codigo que compilan con el compilador real (Aiken v1.1.24, stdlib v2.2.1) y documenta los resultados con transparencia, incluida la conclusion de que la version v2 no supera a la v1 (6 aciertos de 30 frente a 7).
+
+La ficha es util para desarrolladores que evalúen asistencia de codigo para Cardano y quieran saber exactamente que esperar: el modelo mejora al base sin ajustar (0/30) y al v0, pero todavia no resuelve validadores complejos (nivel 3) ni compila la mayoria de tareas del examen.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B-Instruct); ajuste fino QLoRA NF4 (rango 32, alpha 64) sobre proyecciones de atencion y MLP |
-| Parametros totales | 7B (modelo base Qwen2.5-Coder-7B-Instruct; pesos del adaptador no detallados) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-7B-Instruct) |
-| Tipos de cuantizacion | GGUF Q4_K_M; adaptador LoRA en PEFT |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adapter/ en PEFT) y GGUF (Aiken-Coder-7B-v2.2-Q4_K_M.gguf); incluye Modelfile para Ollama |
+| Arquitectura | Transformer (decoder-only), derivado de Qwen2.5-Coder-7B-Instruct |
+| Parametros totales | 7B (segun el nombre del modelo; alcance del recuento de parametros sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF Q4_K_M; adaptador LoRA en PEFT (formato de pesos completo del modelo base en safetensors) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors, GGUF, LoRA/PEFT (adaptador) |
+| Modelo base | Qwen/Qwen2.5-Coder-7B-Instruct |
+| Metodo de ajuste | QLoRA (NF4), rango 32, alpha 64, todas las proyecciones de atencion y MLP, perdida solo sobre respuestas, 2 epocas |
+| Dataset de entrenamiento | AmiBening/cardano-aiken-stdlib-v2-1 (MIT), aiken-lang/stdlib (Apache-2.0), aiken-lang/aiken (Apache-2.0) |
+| Version objetivo | Aiken v1.1, stdlib v2.2.1 |
+| Tamano del repositorio | 5,0 GB |
+| Estado | Lanzamiento de investigacion (ultima version) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7.000 millones de parametros, y se ajusta con QLoRA en cuantizacion NF4, rango 32 y alpha 64, aplicando los adaptadores a todas las proyecciones de atencion y MLP. La perdida se calcula solo sobre las respuestas (loss on answers only) durante 2 epocas. El objetivo declarado es Aiken v1.1 con la biblioteca estandar v2.2.1.
 
-El conjunto de datos consta de 1.906 ejemplos de entrenamiento y 211 de validacion, divididos por pregunta, con el codigo verificado por el compilador (Aiken v1.1.24, stdlib v2.2.1). Las fuentes son: 1.473 ejemplos de AmiBening/cardano-aiken-stdlib-v2-1 (MIT) filtrados por compilacion correcta; 106 de aiken-lang/stdlib; 90 de aiken-lang/aiken; 41 de aiken-lang/site; y 180 de arreglo de errores (codigo valido roto con un cambio pequeno y el error del compilador como senal). La regeneracion de v2.2 respecto a la vista previa v2.1 elimina el codigo de proyectos que importan paquetes de terceros (vodka, mocktail, modulos propios de FluidTokens) porque el modelo aprendia esas dependencias como si fueran de la biblioteca estandar y fallaba al importarlas.
+El modelo parte de Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7B parametros. Sobre el se aplica un ajuste QLoRA en precision NF4 con rango 32 y alpha 64, actualizando todas las proyecciones de atencion y MLP. El entrenamiento dura 2 epocas con la perdida calculada unicamente sobre los tokens de respuesta.
+
+El conjunto de datos consta de 1.906 ejemplos de entrenamiento y 211 de validacion, separados por pregunta. Todos los ejemplos de codigo fueron verificados con el compilador Aiken v1.1.24 y stdlib v2.2.1. Las fuentes son: 1.473 respuestas compilables del dataset AmiBening/cardano-aiken-stdlib-v2-1 (MIT), 106 ejemplos del propio codigo fuente de aiken-lang/stdlib, y 237 ejemplos de los repositorios del equipo de Aiken para v1.1 y stdlib v2 (segun el autor). Una leccion documentada es que la version intermedia v2.1, que incluia codigo que importaba paquetes externos (vodka, mocktail, modulos propios de FluidTokens), aprendio nombres de modulos como si fueran de la libreria estandar y fallo en 4 respuestas del examen; v2.2 restringe el entrenamiento a codigo que compila solo con stdlib v2.2.1. No se mencionan tecnicas de RLHF o DPO; el ajuste es por aprendizaje supervisado con LoRA.
 
 ## Capacidades
-- Generacion de codigo Aiken para funciones, validadores simples y validadores con varias comprobaciones.
-- Generacion de texto y conversacion multiturno en ingles (etiqueta conversational y pipeline text-generation).
-- Ajuste especifico para errores de compilacion: el conjunto incluye 180 pares de correccion de errores con el diagnostico del compilador.
-- Soporte de despliegue local via GGUF Q4_K_M y Modelfile para Ollama; adaptadores LoRA en PEFT.
-- Capacidad de tool calling, agentes o vision: no disponible en la informacion proporcionada (el modelo hereda el formato de chat de Qwen2.5-Coder-7B-Instruct, pero no se documenta uso de herramientas en la ficha).
-- Capacidades multilingues: limitadas al ingles segun la metadata.
+
+- Generacion de codigo en Aiken para contratos inteligentes de Cardano (validadores, funciones y modulos).
+- Conocimiento de la libreria estandar de Aiken v2.2.1 (tipos, funciones y modulos).
+- Generacion de codigo supervisada, con perdida entrenada solo sobre respuestas, lo que favorece respuestas completas.
+- Conversacion multirronda (etiqueta conversacional en los metadatos del repo).
+- Soporte para despliegue en Ollama mediante `Modelfile`.
+- Ajuste ligero disponible como adaptador LoRA/PEFT, para aplicar sobre el modelo base.
+- Capacidad multilingue limitada: el repo declara solo ingles como idioma soportado.
+- No se han documentado capacidades de tool calling, funciones de agente, vision, audio ni modo de razonamiento en la informacion proporcionada.
 
 ## Casos de uso
-- Asistente de desarrollo en Aiken dentro de un editor: completar funciones y validadores sencillos en ingles, aprovechando que el modelo compila en tasas superiores al modelo base (6 de 30 frente a 0 de 30).
-- Generacion de borradores de validadores Cardano: el modelo produce plantillas de validadores con comprobaciones basicas que el desarrollador revisa y audita antes de llevarlas a produccion.
-- Correccion de errores de compilacion: dado un codigo Aiken roto y el mensaje del compilador, el modelo ha sido entrenado con ese formato de par entrada-salida, adecuado para un asistente de depuracion.
-- Educacion y ejemplos: generar fragmentos didacticos de Aiken v1.1 y stdlib v2.2.1 en documentacion o talleres, donde el coste de un error es bajo.
-- Evaluacion de pipelines QLoRA: el repositorio incluye la curva de perdida y las metricas del examen, por lo que sirve como referencia para experimentos de ajuste fino de codigo en lenguajes poco representados.
-- Prototipado rapido en entornos locales: el GGUF Q4_K_M y el Modelfile permiten ejecutarlo con Ollama en una maquina de desarrollo sin GPU de gran capacidad.
-- No se recomienda para generacion automatica de contratos que gestionen fondos reales sin revision humana y auditoria, tal como advierte el autor.
+
+- Asistente de desarrollo para Cardano: el modelo puede proponer funciones y validadores en Aiken a partir de una descripcion, usando los nombres de la stdlib v2.2.1, lo que ayuda a evitar errores de importacion o de tipos.
+- Generacion de plantillas de validadores: para validadores simples de nivel 2 (comprobacion de firmas, condiciones basicas), el modelo puede dar un punto de partida que el desarrollador revisa y completa.
+- Educacion y tutoriales: como modelo de ayuda para aprender Aiken, explicando o completando ejemplos de codigo del libro de la stdlib.
+- Reescritura de codigo legado: el autor documenta que gran parte del codigo Aiken publico usa una stdlib antigua; el modelo puede servir para traducir fragmentos antiguos a la sintaxis y la stdlib v2.2.1.
+- Integracion en pipelines de revision: pese a que no hay datos de tool calling, por su formato conversacional puede usarse como generador de candidatos de codigo en herramientas de revision que apliquen el compilador real como filtro.
+- Pruebas de investigacion en ajuste de modelos para lenguajes de dominio: su publicacion con metricas transparentes (examen de 30 tareas, compilacion y perdida de test) lo convierte en un punto de comparacion para experimentos de QLoRA en nichos con poco corpus.
 
 ## Benchmarks y rendimiento
-Los unicos datos publicados son los de un examen privado de Aiken: 30 tareas con tests ocultos, corregidas con el compilador real (Aiken v1.1.24, stdlib v2.2.1), decodificacion greedy, un prompt por tarea, hasta 1.024 tokens nuevos, evaluado el 2026-12-04.
 
-| Modelo | Aciertos (de 30) | Nivel 1 / 2 / 3 | Compilaciones | Perdida de test |
-|---|:-:|:-:|:-:|:-:|
-| Aiken-Coder 7B v1 | 7 | 7 / 0 / 0 | 7 | 0.342 |
-| Aiken-Coder 7B v2.1 (vista previa, no publicada) | 7 | 7 / 0 / 0 | 8 | 0.257 |
-| Aiken-Coder 7B v2.2 (este modelo) | 6 | 5 / 1 / 0 | 6 | 0.438 |
-| v0 (3B), tal como se entreno | 2 | 2 / 0 / 0 | 2 | 0.540 |
-| v0, tal como se publico | 0 | 0 / 0 / 0 | 0 | 0.754 |
-| Qwen2.5-Coder-7B-Instruct sin ajuste | 0 | 0 / 0 / 0 | 0 | 0.798 |
+El autor publica resultados sobre el llamado "examen de Aiken": 30 tareas de programacion con pruebas ocultas, evaluadas con el compilador real (Aiken v1.1.24, stdlib v2.2.1). Una respuesta aprueba solo si compila y supera todas las pruebas de la tarea. Los prompts se mantienen privados.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor senala que perdida de test mas baja no implica mas aciertos (v2.1 tiene la menor perdida y empata con v1), que los 24 fallos de v2.2 son de compilacion (19 por nombres desconocidos de tipos, modulos o campos; 5 por errores de parseo) y que ninguna version ha superado una tarea de nivel 3.
+| Modelo | Aprobadas (de 30) | Nivel 1 / 2 / 3 | Compila | Perdida de test |
+|---|---|---|---|---|
+| Aiken-Coder 7B v1 | 7 | 7 / 0 / 0 | 7 | 0,342 |
+| Aiken-Coder 7B v2.1 (no publicado) | 7 | 7 / 0 / 0 | 8 | 0,257 |
+| Aiken-Coder 7B v2.2 (este modelo) | 6 | 5 / 1 / 0 | 6 | 0,438 |
+| v0 (3B), tal como se entrenó | 2 | 2 / 0 / 0 | 2 | 0,540 |
+| v0, tal como se publicó | 0 | 0 / 0 / 0 | 0 | 0,754 |
+| Qwen2.5-Coder-7B-Instruct (sin ajustar) | 0 | 0 / 0 / 0 | 0 | 0,798 |
+
+Notas publicadas por el autor: la evaluacion se realizo el 2026-12-04 en Colab, con un prompt por tarea y decodificacion codiciosa, permitiendo hasta 1.024 tokens nuevos (frente a 640 en la evaluacion de v1). La perdida de test se calcula sobre 69 preguntas reservadas, contando solo los tokens de respuesta. El autor advierte que con 30 tareas una diferencia de una o dos es ruido. No hay cifras publicadas de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible en la informacion proporcionada; el autor no publica estimaciones. El repositorio ocupa 5,0 GB; el unico cuantizado publicado es Q4_K_M.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el autor indica que la evaluacion se realizo en Colab, sin detallar el acelerador.
-- Opciones de despliegue: Ollama mediante el Modelfile incluido; llama.cpp u otros motores compatibles con GGUF para el archivo Q4_K_M; PEFT/LoRA con el modelo base Qwen2.5-Coder-7B-Instruct para cargar adapter/. La etiqueta endpoints_compatible aparece en la metadata, pero no se detalla una configuracion concreta.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+
+- VRAM para inferencia: no se ha publicado una estimacion oficial en la informacion disponible; el repositorio incluye una cuantizacion GGUF Q4_K_M orientada a despliegue local.
+- El tamano del repositorio es de 5,0 GB (pesos base mais ficheros auxiliares). La nota del recuento de parametros sin verificar impide inferir VRAM a partir de el; como orientacion general, un modelo de la clase 7B en Q4 requiere del orden de 5-6 GB de VRAM, aunque no se confirma en la informacion proporcionada.
+- GPUs recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion proporcionada; la existencia de GGUF Q4_K_M sugiere despliegue en equipos de gama media o alta, sin garantia.
+- Opciones de despliegue documentadas: Ollama (con `Modelfile` incluido en el repo), llama.cpp (via GGUF) y PEFT/LoRA sobre el modelo base.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Aciertos en el examen de Aiken | Licencia | Disponibilidad |
-|---|---|:-:|:-:|---|---|
-| Aiken-Coder 7B v2.2 | 7B | no disponible | 6/30 | Apache-2.0 | Hugging Face (GGUF, LoRA, Modelfile) |
-| Aiken-Coder 7B v1 | 7B | no disponible | 7/30 | Apache-2.0 | Hugging Face |
-| Cardano-Aiken-by-Charles-Tao v0 | 3B | no disponible | 2/30 (0/30 publicado) | no disponible | Hugging Face |
-| Qwen2.5-Coder-7B-Instruct | 7B | no disponible | 0/30 | Apache-2.0 | Hugging Face (modelo base) |
 
-No se dispone de comparativas con otros modelos especializados en Aiken en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Examen Aiken (de 30) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Aiken-Coder 7B v2.2 | 7B | No disponible | 6 | Apache 2.0 | Hugging Face (este repo) |
+| Aiken-Coder 7B v1 | 7B | No disponible | 7 | Apache 2.0 (segun repo v1) | Hugging Face |
+| Qwen2.5-Coder-7B-Instruct (base) | 7B | No disponible | 0 | Apache 2.0 | Hugging Face |
+| v0 (3B), tal como se entrenó | 3B | No disponible | 2 | No disponible | Hugging Face |
+
+La comparativa se limita a las versiones de la misma familia porque no se han documentado modelos comparables de otros autores para Aiken en la informacion proporcionada. El resultado notable es que v2.2 no supera a v1 en el examen (6 frente a 7), pese a entrenarse solo con codigo compilable y tener una perdida de test mayor (0,438 frente a 0,342).
 
 ## Limitaciones y advertencias
-- Rendimiento bajo: solo supera 6 de 30 tareas del examen, todas de nivel 1 o 2; ningun modelo de la familia ha pasado nunca una tarea de nivel 3 (validadores con multiples comprobaciones).
-- No mejora a la version anterior: v2.2 obtiene 6 aciertos frente a los 7 de v1, y el autor reconoce que "v2 no es mejor que v1".
-- Principal modo de fallo: codigo que no compila, sobre todo por el uso de nombres inexistentes de tipos, modulos o campos de la stdlib v2.2.1; un modelo de 7B no llega a retener la ubicacion de cada simbolo de la biblioteca con tan pocos ejemplos.
-- Datos escasos: solo 1.906 ejemplos de entrenamiento; los repositorios oficiales de aiken-lang aportaron 237, y la mayor parte del codigo Aiken disponible en linea apunta a la biblioteca estandar antigua.
-- Sesgos: no se documentan sesgos especificos; al entrenarse solo con codigo Aiken y en ingles, las respuestas fuera de dominio o en otros idiomas no han sido evaluadas.
-- Riesgo de alucinacion: alto en lo relativo a la API de la stdlib; el modelo puede inventar funciones o campos plausibles que no existen en stdlib v2.2.1.
-- Restriccion de licencia: Apache-2.0 permite uso comercial, pero el autor indica explicitamente que no se deben desplegar contratos generados que manejen fondos reales sin revision y auditoria.
-- Estado del proyecto: lanzamiento de investigacion y ultima version; el entrenamiento se ha detenido, por lo que no cabe esperar actualizaciones.
-- Metodologia de evaluacion del autor: examen privado de 30 tareas, evaluado en Colab con decodificacion greedy y un solo prompt por tarea; no se han publicado resultados en benchmarks estandar.
+
+- Calidad insuficiente para produccion: la mitad o menos de las tareas del examen fallan; en v2.2, 24 de 30 respuestas fallidas ni siquiera compilan (19 por nombres desconocidos: tipos, modulos o campos; 5 por errores de analisis sintactico).
+- Ningun nivel 3 (validadores complejos) aprobado en ninguna version de la familia.
+- El autor recomienda no desplegar el codigo que genere en contratos con fondos reales sin revision y auditoria.
+- Sesgo de dominio: el entrenamiento solo cubre stdlib v2.2.1; los paquetes externos (vodka, mocktail, etc.) no se aprenden correctamente, como demuestra el fallo de v2.1.
+- Riesgo de alucinacion de API: la principal causa de fallo son nombres inexistentes de tipos, funciones o campos en la libreria estandar.
+- El corpus publico de Aiken para v1.1 y stdlib v2 es escaso (237 ejemplos del equipo de Aiken), lo que limita la generalizacion.
+- Idiomas: solo ingles declarado; no se garantiza soporte de espanol.
+- Estado de investigacion: lanzamiento final de la familia, pero no un modelo de produccion; las cifras de perdida de test no se correlacionan con aprobados (v2.1 tiene la perdida mas baja y empata con v1).
+- Con 30 tareas de evaluacion, las diferencias de uno o dos aciertos no son significativas; las comparaciones entre tablas de evaluacion ajenas al repo no son validas segun el autor.
+- Restricciones de licencia: Apache 2.0, uso comercial permitido con atribucion; los datos del dataset AmiBening son MIT y las fuentes de Aiken, Apache-2.0.
 
 ## Enlaces
-- Hugging Face (modelo): https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v2.2
-- Hugging Face (version v1): https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v1
-- Hugging Face (v0, 3B): https://huggingface.co/StickmanCharles/Cardano-Aiken-by-Charles-Tao-v0
+
+- Modelo en Hugging Face: https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v2.2
+- Version v1: https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v1
+- Version v0 (3B): https://huggingface.co/StickmanCharles/Cardano-Aiken-by-Charles-Tao-v0
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
 - Dataset: https://huggingface.co/datasets/AmiBening/cardano-aiken-stdlib-v2-1
-- Aiken (lenguaje): https://aiken-lang.org
+- Lenguaje Aiken: https://aiken-lang.org
 - Repositorio aiken-lang/stdlib: https://github.com/aiken-lang/stdlib
 - Repositorio aiken-lang/aiken: https://github.com/aiken-lang/aiken
-- Repositorio aiken-lang/site: https://github.com/aiken-lang/site
-- Sitio del autor: https://stickmancharles.com
-- Sitio de EchoForge: https://echoforgeef.com
+- Autor: https://stickmancharles.com
+- Proyecto EchoForge: https://echoforgeef.com

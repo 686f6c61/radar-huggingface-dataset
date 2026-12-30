@@ -2,86 +2,91 @@
 
 ## Resumen
 
-ra2-ice-8m (denominado "Ice 8M | Iraq | v0036" en la model card) es un checkpoint de entrenamiento de un agente de aprendizaje por refuerzo orientado a partidas locales y headless de Yuri's Revenge, la expansion de Command & Conquer: Red Alert 2. Lo publica el usuario azuss2 en Hugging Face y se apoya en el codigo de entrenamiento RA2 Training y la infraestructura RA Arena. El modelo actua como un "jugador estrategico hibrido": combina observaciones escalares y de entidades con caracteristicas espaciales para emitir comandos de estrategia, mientras unos scripts en C++ gestionan las ordenes de unidades.
+`ra2-ice-8m` es un checkpoint de entrenamiento de un agente de refuerzo (RL) para jugar partidas de estrategia en tiempo real en el motor de Command & Conquer: Yuri's Revenge, concretamente en el mapa Ice, en modo local y sin interfaz gráfica (headless). Lo publica el usuario azuss2 con el código de entrenamiento RA2 (Lapotron/ra2training) y el entorno RA Arena, y corresponde a la ronda de self-play 47 de una liga propia (v0047), con 1.504 partidas verificadas y 1.044 actualizaciones del optimizador acumuladas.
 
-La red tiene 7.847.173 parametros y se entrena con PPO en partidas de autojuego emparejado sobre el mapa Ice, con niebla de guerra, tecnologia y superarmas activadas. El snapshot corresponde a la ronda 36 de una liga de autojuego (1.152 partidas verificadas) y a 846 actualizaciones del optimizador, contando el entrenamiento heredado. No es un modelo de lenguaje ni un modelo de vision generalista: es un checkpoint de politica de RL especializado en un unico dominio y un unico mapa, con una libro de aperturas asociado y checksums de integridad.
+El modelo resuelve el problema de control de un jugador híbrido de estrategia: recibe observaciones visibles para el jugador (features escalares, entidades agrupadas por pooling y dos mapas espaciales) y emite decisiones a través de cuatro cabezas de estrategia enmascaradas más una estimación de valor, que consume un controlador en C++. Los scripts del propio entrenamiento gestionan los comandos de unidad.
 
-Su relevancia ahora es limitada fuera de ese nicho: no hay datos de benchmarks, ni licencia declarada, ni metricas de tasa de victoria frente a la IA Brutal del juego. Resulta util como referencia reproducible para quien investigue RL aplicado a juegos de estrategia en tiempo real con la base de codigo citada, pero no constituye un modelo listo para produccion ni para tareas generales.
+Es relevante para investigadores de IA en videojuegos porque documenta un pipeline completo y reproducible de self-play PPO sobre un RTS clásico, con book de aperturas y verificación de checksums, aunque su alcance es muy acotado: un único mapa, un único bando (Iraq) y sin métricas de tasa de victoria publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red hibrida de RL: caracteristicas escalares, embeddings de entidades con pooling, dos convoluciones espaciales y GRU de 1.536 unidades ocultas, con cuatro cabezas de estrategia enmascaradas y una cabeza de estimacion de valor |
+| Arquitectura | Red híbrida: features escalares, pooling de embeddings de entidades, dos convoluciones espaciales y una GRU de 1.536 unidades ocultas; 4 cabezas de estrategia enmascaradas + cabeza de valor |
 | Parametros totales | 7.847.173 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica; el agente consume observaciones de estado del juego y mantiene estado recurrente via GRU) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (modelo de politica de juego, no de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (memoria recurrente vía GRU de 1.536 unidades; sin ventana de contexto de tipo LLM) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch en precisión de entrenamiento; no se documentan versiones cuantizadas) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`ice-8m.pt`), acompanado de `ice-8m.book` (libro de aperturas) y `SHA256SUMS` |
+| Formato de pesos | PyTorch (`.pt`, con pesos, estado de Adam, RNG y contador de actualizaciones) más archivo de libro de aperturas `.book` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-La red procesa las observaciones del jugador en varios flujos: caracteristicas escalares del estado global, embeddings de entidades agregados mediante pooling y dos capas convolucionales sobre representaciones espaciales, todo ello combinado con una GRU de 1.536 unidades ocultas que aporta memoria temporal entre pasos. Cuatro cabezas de estrategia enmascaradas y una cabeza de valor alimentan al controlador escrito en C++; las ordenes concretas de unidades se delegan a scripts. El libro `ice-8m.book` cubre seis contextos de apertura.
+La red tiene 7.847.173 parámetros y combina tres tipos de entrada: características escalares del estado de juego, embeddings de entidades agregados mediante pooling y dos capas convolucionales sobre representaciones espaciales del mapa. La secuencia de decisiones la mantiene una GRU con 1.536 unidades ocultas. Sobre esa representación se aplican cuatro cabezas de estrategia con enmascaramiento (para restringir acciones no válidas) y una cabeza de valor que alimenta al controlador en C++ encargado de ejecutar los comandos; los scripts auxiliares resuelven las órdenes de unidad. El agente solo utiliza observaciones visibles para un jugador humano, con niebla de guerra (shroud), tecnología y superarmas activadas, en el mapa estándar Ice.
 
-El entrenamiento usa PPO en autojuego emparejado ("paired self-play") sobre el mapa Ice en Yuri's Revenge headless, con observaciones visibles al jugador y con niebla de guerra, tecnologia y superarmas habilitadas. El snapshot se guarda tras 36 rondas de la liga (1.152 partidas verificadas) y 846 actualizaciones del optimizador incluyendo entrenamiento heredado. El checkpoint incluye pesos, estado de Adam, estado del generador aleatorio, semilla de entrenamiento y contador de actualizaciones. No se documenta numero de tokens (no aplica), composicion del dataset (no aplica) ni fases de RLHF o DPO.
+El entrenamiento emplea PPO en self-play emparejado. En el momento del guardado se habían completado 47 rondas y 1.504 partidas verificadas en la liga, con 1.044 actualizaciones del optimizador incluyendo el entrenamiento heredado. El checkpoint incluye el estado del optimizador Adam, el estado del generador aleatorio, la semilla de entrenamiento y el contador de actualizaciones, lo que permite reanudar. El repositorio no incluye los oponentes congelados, las builds del controlador ni los registros de partidas necesarios para reproducir la liga original, y excluye los datos del juego comercial.
 
 ## Capacidades
 
-- Generacion de decisiones de estrategia en partidas de Yuri's Revenge mediante cuatro cabezas de estrategia enmascaradas.
-- Estimacion de valor del estado mediante cabeza dedicada, usada durante el entrenamiento PPO.
-- Memoria temporal entre pasos gracias a la GRU de 1.536 unidades.
-- Procesamiento de caracteristicas espaciales del mapa mediante dos convoluciones.
-- Gestion de comandos de unidades delegada a scripts en C++ del controlador.
-- Consumo de observaciones de jugador con niebla de guerra activa.
-- Uso de libro de aperturas para seis contextos de inicio.
-- Reanudacion de entrenamiento: el checkpoint conserva optimizador, estado RNG, semilla y contador de actualizaciones.
-- No dispone de generacion de texto, codigo, matematicas, vision generalista, tool calling, agentes multi-paso fuera del juego ni capacidades multilingues.
+- Jugar partidas completas de Yuri's Revenge en modo headless como bando Iraq sobre el mapa Ice, emitiendo decisiones de estrategia a través de cuatro cabezas enmascaradas.
+- Aperturas guiadas por libro: el archivo `ice-8m.book` cubre seis contextos iniciales.
+- Memoria temporal de decisiones mediante GRU de 1.536 unidades, apta para fases de macrogestión y respuesta a eventos secuenciales.
+- Gestión de comandos de unidad delegada a scripts del pipeline de entrenamiento.
+- Verificación integrada: el script `ice_start.py --check` juega 512 frames contra un oponente Brutal nativo, verifica la repetición y compara las decisiones del controlador con la salida de la red PyTorch.
+- Capacidad de continuación de entrenamiento mediante `--resume` o inicio de experimentos PPO nuevos a partir del checkpoint.
+- No soporta generación de texto, visión general, tool calling, agentes multi-paso ni multilingüismo: es exclusivamente un agente de control.
 
 ## Casos de uso
 
-- Investigacion en RL para juegos de estrategia en tiempo real: usar el checkpoint como inicializacion (`--init`) para nuevos experimentos PPO contra la IA Brutal de las tres facciones, partiendo de una politica ya entrenada en autojuego.
-- Reproduccion de experimentos de autojuego: lanzar `Start-SelfPlay.cmd --workers 32 --minutes 480` con el checkpoint v0036 para continuar la liga y comparar curvas de aprendizaje con las del autor.
-- Validacion de integridad del pipeline: ejecutar `ice_start.py --device cuda --check --init runs\hf-v0036\ice-8m.pt`, que juega 512 frames contra un oponente Brutal nativo, verifica la repeticion y compara las decisiones del jugador con la red PyTorch.
-- Estudio de arquitecturas hibridas para agentes de juego: analizar el rendimiento de la combinacion escalar + embeddings de entidades + convoluciones espaciales + GRU frente a alternativas puramente convolucionales o recurrentes.
-- Benchmark interno de controladores: usar el checkpoint como referencia fija mientras se evaluan cambios en el controlador C++ o en los scripts de unidades.
-- Docencia y practicas de PPO: el repositorio permite estudiar un caso real de PPO con cabezas enmascaradas y cabeza de valor, aunque requiere ficheros del juego original que no se distribuyen.
+- Investigación en self-play PPO para RTS: partir de este checkpoint para reproducir o extender la liga con `ice_start.py --resume`, manteniendo el estado del optimizador y el contador de actualizaciones.
+- Benchmarking de agentes de estrategia en Ice: usar la comprobación de 512 frames contra Brutal como test de regresión determinista tras cambios en el controlador C++.
+- Desarrollo de controladores híbridos red + script: integrar las cuatro cabezas enmascaradas con el controlador C++ existente para estudiar cómo cambia el comportamiento al modificar el mapeo de acciones.
+- Estudio de arquitecturas híbridas CNN + GRU para observaciones espaciales dispersas: la combinación de pooling de entidades, dos convoluciones espaciales y GRU de 1.536 unidades es un punto de partida concreto para ablaciones de arquitectura.
+- Evaluación de libros de aperturas: analizar el efecto de los seis contextos iniciales de `ice-8m.book` sobre la varianza de resultados en las primeras fases de la partida.
+- Formación en pipelines de RL industrial: el repositorio sirve como ejemplo documentado de gestión de checkpoints con checksums SHA-256, carga restringida de pesos (`weights_only`) y verificación de repeticiones.
+- Experimentos comparativos de reanudación frente a reinicio: el README documenta que el entrenador independiente conserva red y optimizador pero reinicia el historial de partidas, lo que permite medir el impacto de esa decisión en curvas de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el numero de rondas mide actividad de entrenamiento y no establece una tasa de victoria frente a Brutal ni generalizacion a mapas o inicios no vistos.
+No se han publicado resultados de benchmarks en la informacion disponible. El README advierte explícitamente de que el número de rondas mide actividad de entrenamiento y no establece una tasa de victoria frente a Brutal ni generalización a mapas o posiciones iniciales no vistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 7,85 M de parametros el modelo es muy pequeno y cabe con holgura en cualquier GPU moderna, aunque no se documenta el consumo real del entorno de juego.
-- GPU recomendadas: la model card menciona ejecucion con `--device cuda` y `--workers 32`, sin listar modelos concretos de GPU.
-- Cabe en GPU de consumo: si, por tamano de red; no se especifica un modelo minimo.
-- Opciones de despliegue: el checkpoint se carga con el cargador del repositorio `Lapotron/ra2training` (`superai/learner.py`) usando la carga restringida de solo pesos de PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
-- Requiere ficheros del juego original (no incluidos en el repositorio) y, para Windows, seguir las instrucciones de instalacion del repositorio de entrenamiento.
+- VRAM estimada: no disponible en la documentación. Con 7.847.173 parámetros, el peso en precisión de entrenamiento ocupa decenas de MB; el repositorio completo ocupa 0,7 GB. El cuello de botella real no es la inferencia sino el motor del juego y la generación de partidas.
+- GPU recomendadas: no disponibles. El README usa `--device cuda` en sus ejemplos, por lo que se asume GPU NVIDIA.
+- Cabe en GPU de consumo: previsiblemente sí por tamaño de red (unos 31 MB en fp32 solo en pesos), aunque no se documenta ni el requisito de VRAM ni el consumo real del proceso de entrenamiento.
+- Opciones de despliegue: no procede vLLM, llama.cpp, Ollama ni TGI. El despliegue se hace con el repositorio `Lapotron/ra2training` (Python + PyTorch + controlador C++), mediante `ice_start.py` o `Start-Checkpoint.cmd` en Windows.
+- Latencia y throughput: no disponibles. Se mencionan ejemplos de configuración de entrenamiento (`--workers 32 --minutes 480`, `--rounds 1 --minutes 90`) sin datos de rendimiento.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (agentes de RL para Yuri's Revenge o Red Alert 2 con checkpoint publico en Hugging Face).
+| Modelo | Parámetros | Dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `azuss2/ra2-ice-8m` | 7,85 M | Yuri's Revenge (mapa Ice, bando Iraq) | no disponible | Hugging Face, repo 0,7 GB |
+| Checkpoint previo incluido en `azuss2/ra2-training-data` | no disponible | mismo dominio | no disponible | Hugging Face (dataset) |
+| Alternativas comparables publicadas | no disponible | no disponible | no disponible | no disponible |
+
+No se conocen otros agentes RA2 publicados comparables con los que contrastar parámetros, contexto o rendimiento; la única referencia dentro de la propia documentación es el checkpoint más antiguo empaquetado en el bundle de entrenamiento para Windows.
 
 ## Limitaciones y advertencias
 
-- Entrenado en autojuego emparejado sobre un unico mapa (Ice); no hay evidencia de generalizacion a mapas o posiciones iniciales no vistas.
-- El numero de rondas (36) y partidas (1.152) mide actividad de entrenamiento, no tasa de victoria ni calidad de la politica.
-- Reproducir la liga original exige oponentes congelados, versiones concretas del controlador y registros de partidas que no se incluyen en el repositorio.
-- El repositorio excluye datos del juego original y repeticiones personales; es necesario disponer de ficheros propios de Yuri's Revenge.
-- Licencia no declarada: no hay autorizacion explicita para uso comercial ni para redistribucion.
-- El checkpoint incluye estado del optimizador, estado RNG y semilla; conviene tratarlo como material de entrenamiento y no como artefacto de produccion.
-- Riesgo de alucinacion no aplica en el sentido habitual (no es un modelo de lenguaje), pero si existe riesgo de sobreajuste al escenario de entrenamiento.
-- No se documentan sesgos, idiomas ni cuantizaciones; cualquier afirmacion al respecto seria especulativa.
-- El libro de aperturas `ice-8m.book` debe mantenerse junto al checkpoint `ice-8m.pt`; separarlos puede alterar el comportamiento.
+- El entrenamiento se hizo en un único mapa (Ice) con un único bando (Iraq); no hay evidencia de generalización a mapas o posiciones iniciales no vistas.
+- El recuento de rondas (47) y de partidas (1.504) mide actividad de entrenamiento, no calidad: no hay tasa de victoria publicada frente a Brutal.
+- Reproducir la liga original exige oponentes congelados, builds del controlador y registros de partidas que no están en el repositorio.
+- El repo excluye los datos del juego comercial y las repeticiones personales; el usuario debe aportar sus propios archivos de juego, con las implicaciones legales que ello conlleva.
+- La licencia no está declarada, por lo que no puede asumirse permiso de uso comercial ni redistribución de los pesos.
+- El formato `.pt` contiene estado del optimizador y RNG, no solo pesos; el autor recomienda la carga restringida (`weights_only`) de PyTorch, lo que implica riesgo de ejecución arbitraria si se carga sin esa precaución.
+- Los archivos `.pt` y `.book` deben mantenerse juntos y verificarse contra `SHA256SUMS` antes de cargar.
+- Sesgos específicos: al derivar de self-play sobre un mapa y facción fijos, el agente reproducirá las regularidades de esa liga en lugar de estrategias generales; no disponible más detalle sobre sesgos.
+- Riesgo de alucinación no aplica, pero sí el riesgo de sobreajuste al entorno de entrenamiento y a los scripts del controlador C++.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/azuss2/ra2-ice-8m
-- Repositorio de entrenamiento RA2 Training: https://github.com/Lapotron/ra2training
-- Instrucciones de instalacion en Windows: https://github.com/Lapotron/ra2training/tree/main#install-on-a-windows-training-machine
-- Cargador de checkpoint (`learner.py`): https://github.com/Lapotron/ra2training/blob/a0bb70ddafb4ab4d59c91bd8fea251ea0bc166a6/superai/learner.py
-- Checkpoint `ice-8m.pt`: https://huggingface.co/azuss2/ra2-ice-8m/resolve/main/ice-8m.pt
-- Libro de aperturas `ice-8m.book`: https://huggingface.co/azuss2/ra2-ice-8m/resolve/main/ice-8m.book
+- Modelo en Hugging Face: https://huggingface.co/azuss2/ra2-ice-8m
+- Datos de entrenamiento (bundle Windows): https://huggingface.co/datasets/azuss2/ra2-training-data
+- Repositorio de entrenamiento RA2: https://github.com/Lapotron/ra2training
+- Instrucciones de instalación en Windows: https://github.com/Lapotron/ra2training/tree/main#install-on-a-windows-training-machine
+- Cargador de checkpoints (`learner.py`): https://github.com/Lapotron/ra2training/blob/30309ecbd4cbbddcf6ebbbc7056ff9a9c3d76a63/superai/learner.py
+- Descarga directa del checkpoint: https://huggingface.co/azuss2/ra2-ice-8m/resolve/main/ice-8m.pt
+- Descarga directa del libro de aperturas: https://huggingface.co/azuss2/ra2-ice-8m/resolve/main/ice-8m.book

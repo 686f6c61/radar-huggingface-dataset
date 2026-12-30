@@ -2,108 +2,113 @@
 
 ## Resumen
 
-Hy4.1-flash ROCmFPX es una distribucion cuantizada en GGUF del modelo Hy4.1-flash de Tencent, creada por el usuario Harsha001 y optimizada especificamente para maquinas AMD Strix Halo (Radeon 8060S) con 64, 96 o 128 GB de memoria unificada. El modelo base es un MoE de 218.938.416.721 parametros orientado a agentes de codigo y tool calling, y esta version aplica recetas de cuantizacion ROCmIQ y StrixFast con un fichero de pesos de tipo imatrix.
+Hy4.1-flash-ROCmFPX es una cuantizacion del modelo Hy4.1-flash de Tencent, publicada por el usuario Harsha001 en Hugging Face. Se trata de una familia de pesos GGUF optimizada para equipos con GPU integradas AMD Strix Halo (Radeon 8060S) con 64, 96 o 128 GB de memoria, con el objetivo de ejecutar un modelo MoE de gran tamano (218.938.416.721 parametros en los metadatos del Hub, ~590.9 GB de repo) en hardware de consumo con memoria unificada.
 
-La relevancia de esta ficha reside en que permite ejecutar localmente un MoE de gran tamano en hardware de consumo AMD mediante una tabla Engram (en torno a 36 GB) que permanece en SSD y no consume RAM, y mediante una receta que reduce el consumo a 43,2 GB en la build de 2 bits o 83,8 GB en la build de 4 bits. El repo pesa 590,9 GB y contiene dos variantes principales: IQ2_XXS_ROCMIQ (para 64 y 96 GB) y Q4_0_STRIXFAST (para 128 GB). La fecha de actualizacion es el 27 de diciembre de 2026, momento en que se migro de Hy4-flash a Hy4.1-flash.
+El modelo base esta orientado a agentes de codigo, tool calling y razonamiento multi-paso. La cuantizacion incluye dos variantes: `IQ2_XXS_ROCMIQ` (para 64 y 96 GB, con 43.2 GB en memoria y una velocidad prevista de 28 tokens/s) y `Q4_0_STRIXFAST` (para 128 GB, 83.8 GB en memoria, 24 tokens/s previstos). Ambas emplean un esquema ROCmFPX/ROCMIQ con imatrix y mantienen la tabla de lookup Engram (~36 GB) en SSD, fuera de la RAM del sistema.
 
-Es una ficha de interes para desarrolladores que quieran desplegar agentes de codigo con tool calling en equipos sin GPUs de datacenter, siempre que acepten las restricciones de licencia tencent-hy-license y el uso de un fork de llama.cpp denominado ROCmFPX.
+Es relevante porque demuestra que un modelo MoE de ~219B parametros puede ejecutarse con cuantizacion 2 bits y un esquema de offload especifico en una GPU integrada de 64-128 GB, manteniendo una divergencia KL de 0.207 frente al BF16 original en el build de 2 bits y 0.081 en el de 4 bits, medidos en chats agenticos held-out.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), segun etiquetas del repo; detalles internos no disponibles |
-| Parametros totales | 218.938.416.721 (metadatos del Hub) |
+| Arquitectura | MoE (mixture of experts), segun tags del repositorio; arquitectura transformer detallada no disponible |
+| Parametros totales | 218.938.416.721 (~219B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 65.536 tokens en la build Q4_0_STRIXFAST (128 GB); entre 8.192 y 16.384 en la build IQ2_XXS_ROCMIQ (64 GB); 65.536 en 96 GB con thinking activado |
-| Tipos de cuantizacion | IQ2_XXS_ROCMIQ (aprox. 2 bits), Q4_0_STRIXFAST (4 bits); capas de atencion y shared en 5 y 6 bits en la receta actualizada del 27 de diciembre |
+| Longitud de contexto | Hasta 65.536 tokens en el build Q4_0_STRIXFAST (128 GB); 16.384 recomendado en IQ2_XXS_ROCMIQ (64/96 GB), ampliable a 65.536 en 96 GB |
+| Tipos de cuantizacion | IQ2_XXS_ROCMIQ (2 bits), Q4_0_STRIXFAST (4 bits); capas de atencion y compartidas a 5 y 6 bits |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (other) |
-| Formato de pesos | GGUF (multi-shard: 2 ficheros en IQ2_XXS_ROCMIQ, 3 ficheros en Q4_0_STRIXFAST) |
+| Licencia | tencent-hy-license (Other) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Hy4.1-flash de Tencent, un MoE con 218.938.416.721 parametros totales segun los metadatos del Hub. La model card no detalla el numero de expertos, los parametros activos por token ni la composicion del dataset de entrenamiento; estos datos figuran como no disponibles. Si se documenta la existencia de una tabla Engram de gran tamano (unos 36 GB) que se mantiene en SSD y de la que solo se leen las filas necesarias por token, lo que permite que el modelo no consuma RAM para ese componente.
+El modelo base `tencent/Hy4.1-flash` es un MoE segun los tags del repositorio, con 218.938.416.721 parametros totales. La model card de esta cuantizacion no detalla el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO; esa informacion no esta disponible en la informacion proporcionada. El modelo ha sido actualizado por el autor el 27 de diciembre de 2026 desde Hy4-flash a Hy4.1-flash, manteniendo los nombres de fichero con el prefijo `Hy4-flash` por compatibilidad con scripts existentes.
 
-La cuantizacion es el principal trabajo tecnico de esta ficha. Se usa una importance matrix (imatrix) derivada de texto agentico y no se elimino ningun experto. La receta del 27 de diciembre rebajo las capas de atencion y shared de 8 a 5 y 6 bits, lo que segun el autor aumenta la velocidad en torno al 25 % con una ligera perdida de calidad. Las builds se ejecutan sobre ROCmFPX, un fork de llama.cpp con soporte Vulkan o ROCm/HIP, con parametros especificos como `-lm dio -lzm on` y `-ot "per_layer_token_embd=CPU"` para mover la tabla Engram a CPU/SSD.
+La innovacion tecnica destacable esta en el esquema de cuantizacion ROCmFPX/ROCMIQ: un fork de llama.cpp (github.com/HV3002/ROCmFPX) con soporte Vulkan y ROCm/HIP que sustituye el offload a mmap por un modo `-lm dio -lzm on` (las instrucciones originales indican que `-lm mmap` puede provocar cuelgues del driver de GPU). La tabla de lookup Engram (~36 GB) permanece en SSD y solo se leen las filas necesarias por token, con lo que no computa contra la memoria del sistema. La receta de cuantizacion se aligero el 27 de diciembre: atencion y capas compartidas pasan de 8 a 5 y 6 bits, un ~25% mas rapido segun calculos del autor con una perdida pequena de calidad. Para el build de 2 bits se usa imatrix.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional (pipeline text-generation).
-- Razonamiento agentico: la model card documenta un modo thinking que puede consumir entre 33.000 y 49.000 tokens en tareas de generacion de una pagina web animada; se puede desactivar con `reasoning_effort: no_think`.
-- Tool calling y function calling (etiquetas `tool-calling` y `agentic` del repo).
-- Generacion de codigo, en particular HTML/JavaScript autocontenido segun la prueba del pelican.
-- Razonamiento multi-paso en un contexto amplio (hasta 65.536 tokens en la build de 4 bits).
-- Multilenguaje: no disponible.
-- Capacidades de vision o audio: la model card indica explicitamente "Text only for now", por lo que no estan soportadas.
+- Generacion de texto conversacional (pipeline `text-generation`).
+- Razonamiento con modo de pensamiento (etiquetas think) activable; el autor indica que el pensamiento puede consumir entre 33.000 y 49.000 tokens en una tarea de generacion de pagina HTML animada.
+- Tool calling / function calling, con la etiqueta explicita `tool-calling` y ejemplo de configuracion `--jinja`.
+- Modo agente con razonamiento multi-paso (`agentic`), con chats agenticos usados para la evaluacion de calidad.
+- Generacion de codigo (el test del pelican genera HTML/CSS/JS autocontenido con animacion 2D).
+- Solicitud de esfuerzo de razonamiento configurable mediante `--chat-template-kwargs '{"reasoning_effort":"no_think"}'`.
+- Capacidades multilingues no documentadas (campo de idiomas no disponible).
+- Solo texto: la model card indica explicitamente "Text only for now".
 
 ## Casos de uso
 
-- Agentes de codigo en local sobre Strix Halo: usar la build Q4_0_STRIXFAST en maquinas de 128 GB con `-c 65536` para tareas que requieran razonamiento largo (por ejemplo, generar aplicaciones web autocontenidas con planes detallados de decenas de miles de tokens) y tool calling heredado del modelo base.
-- Atencion al cliente con tool calling en 64 GB: con la build IQ2_XXS_ROCMIQ a `-c 16384` y modo `no_think`, el modelo puede gestionar conversaciones multi-turno con invocacion de funciones sin superar los 43,2 GB de memoria.
-- Generacion de codigo asistida en pipelines de CI/CD: el soporte de tool calling y el formato GGUF permiten integrar el modelo detras de `llama-server` con `--jinja` y plantillas de chat, ejecutando agentes que editan y validan codigo en entornos sin GPU de datacenter.
-- Pruebas de agentica offline en un portatil o mini-PC con GPU integrada AMD Radeon 8060S: gracias al mapeo del Engram a SSD con `-ot "per_layer_token_embd=CPU"` y `-lm dio -lzm on`, el modelo puede ejecutarse en al menos 43,2 GB de memoria.
-- Evaluacion de cuantizaciones en produccion: el autor publica metricas KL y perplejidad frente al BF16 original sobre chats agenticos, por lo que sirve como referencia para decidir entre 2 y 4 bits segun presupuesto de memoria.
-- Generacion de prototipos interactivos (paginas HTML animadas, demos de tutoriales) donde el modelo puede razonar con thinking durante decenas de miles de tokens y producir un resultado autocontenido funcional.
+- Agentes de codigo en local sobre Strix Halo: el modelo soporta tool calling y razonamiento multi-paso, y con el build IQ2_XXS_ROCMIQ ocupa 43.2 GB, lo que permite ejecutarlo en un portatil o mini-PC con 64 GB de memoria unificada sin GPU dedicada.
+- Generacion de paginas HTML/CSS/JS autocontenidas: la model card demuestra este flujo con el test del pelican, donde el modelo planifica y luego escribe codigo funcional en una sola respuesta; adecuado para prototipos de frontend generativos en local.
+- Asistentes de terminal y automatizacion de shell: con `-c 8192` y `reasoning_effort=no_think` se obtienen respuestas rapidas sin el coste de los 30-50K tokens de pensamiento, util para autocompletar comandos o corregir errores en scripts.
+- Automatizacion de tareas largas de analisis de repositorio: en equipos de 96 GB o 128 GB se puede activar un contexto de 65.536 tokens con pensamiento habilitado, apropiado para refactorizaciones y revisiones de varios ficheros.
+- Despliegue en entornos con privacidad estricta: todo el modelo corre en local con llama-server; los datos y el codigo no salen de la maquina, lo que encaja en entornos donde no se puede usar un API externo.
+- Evaluacion comparativa de cuantizaciones por desarrolladores e investigadores: el autor publica metricas de KL, acierto del top token y perplejidad para los builds de 2 y 4 bits frente al BF16, lo que permite decidir que cuantizacion usar segun la memoria disponible.
+- Fines educativos y experimentacion con cuantizacion agresiva: el repositorio documenta la receta (5-6 bits en atencion, offload Engram a SSD), reutilizable como referencia para cuantizar otros modelos MoE.
 
 ## Benchmarks y rendimiento
 
-| Build | KL divergence (menor es mejor) | Acierto top token | Perplejidad |
-|---|---|---|---|
-| 8-bit referencia (no subida) | 0.042 | 98.4% | 1.962 |
+Metricas de calidad frente al modelo BF16 original en chats agenticos held-out, solo tokens del asistente, medidas en CPU (KL menor es mejor):
+
+| Build | Divergencia KL | Mismo top token | Perplejidad |
+|---|---:|---:|---:|
+| Referencia 8 bits (no subida) | 0.042 | 98.4% | 1.962 |
 | Q4_0_STRIXFAST (128 GB) | 0.081 | 97.1% | 1.820 |
-| Q4_0_STRIXFAST, receta 8 bits antigua | 0.061 | 97.5% | 1.866 |
+| Mismos expertos, receta antigua de 8 bits | 0.061 | 97.5% | 1.866 |
 | IQ2_XXS_ROCMIQ (64 y 96 GB) | 0.207 | 94.1% | 1.787 |
-| IQ2_XXS_ROCMIQ, receta 8 bits antigua | 0.185 | 93.8% | 1.836 |
+| Mismos expertos, receta antigua de 8 bits | 0.185 | 93.8% | 1.836 |
 
-Prueba del pelican (HTML animado, thinking activado, hasta 120.000 tokens):
+Test de pagina web ("Generate a single self-contained HTML file with a 2D animation of a pelican riding a bicycle", pensamiento activado, hasta 120.000 tokens):
 
-| Build | Tokens usados | Paro por si mismo | Pagina funcional |
-|---|---|---|---|
-| 8-bit referencia, intento 1 | 43.920 | si | si |
-| 8-bit referencia, intento 2 | 33.401 | si | si |
+| Build | Tokens usados | Se detuvo solo | La pagina funciona |
+|---|---:|---:|---:|
+| Referencia 8 bits, intento 1 | 43.920 | si | si |
+| Referencia 8 bits, intento 2 | 33.401 | si | si |
 | IQ2_XXS_ROCMIQ, intento 1 | 48.764 | si | si, algo mas simple |
+| IQ2_XXS_ROCMIQ, intento 2 | 33.210 | si | si |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las velocidades previstas (28 tokens/s en IQ2_XXS_ROCMIQ y 24 tokens/s en Q4_0_STRIXFAST) estan calculadas a partir de tempos de kernel en una Radeon 8060S, no medidas con este modelo.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 43,2 GB para IQ2_XXS_ROCMIQ (64 o 96 GB de sistema) y 83,8 GB para Q4_0_STRIXFAST (128 GB). El contexto consume memoria adicional.
-- Almacenamiento: mucho, ya que el repo ocupa 590,9 GB; se recomienda NVMe rapido para leer la tabla Engram (aprox. 36 GB) bajo demanda.
-- GPU objetivo: AMD Strix Halo con Radeon 8060S. La velocidad estimada por el autor es de 28 tokens por segundo en la build de 2 bits y 24 tokens por segundo en la de 4 bits (calculada a partir de temporizaciones de kernel, no medida aun en este modelo).
-- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) en ninguna de las dos builds.
-- Opciones de despliegue: llama.cpp (fork ROCmFPX de HV3002) con Vulkan o ROCm/HIP, usando `llama-server` con `--jinja`, `--temp 0.9`, `--top-p 1.0` y `-ngl 99`; los flags obligatorios son `-lm dio -lzm on` (no usar `-lm mmap`, que puede colgar el driver). En 64 GB conviene `-c 8192` o `-c 16384`; en 96 GB, `-c 65536`; en 128 GB, `-c 65536`.
-- Latencia y throughput: 28 tok/s (2 bits) y 24 tok/s (4 bits) segun estimacion del autor en Strix Halo.
+- Memoria: 43.2 GB para IQ2_XXS_ROCMIQ (64 y 96 GB de RAM unificada) y 83.8 GB para Q4_0_STRIXFAST (128 GB). La tabla Engram (~36 GB) se queda en SSD y no cuenta contra la memoria; el contexto anade memoria adicional.
+- GPU objetivo: AMD Strix Halo con Radeon 8060S. El fork ROCmFPX se compila con Vulkan (`-DGGML_VULKAN=ON`) o ROCm/HIP.
+- Almacenamiento: NVMe rapido obligatorio, ya que las filas de Engram se leen de SSD por token.
+- No hay informacion sobre ejecucion en A100, H100 o RTX 4090; el modelo base de ~219B parametros no cabe en GPUs de consumo de 24 GB.
+- Despliegue: llama-server del fork ROCmFPX con `-ngl 99 -lm dio -lzm on -ot "per_layer_token_embd=CPU"` y contexto `-c 16384` (64 GB) o `-c 65536` (96/128 GB). En 64 GB se recomienda cerrar otras aplicaciones y dar el maximo de VRAM al modelo.
+- Rendimiento esperado: 28 tokens/s (IQ2_XXS_ROCMIQ) y 24 tokens/s (Q4_0_STRIXFAST), valores calculados; la tercera iteracion de la receta es un ~25% mas rapida que la antigua segun el autor.
+- El autor solicita a los usuarios que publiquen mediciones reales en la pestana Community.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento relevante |
-|---|---|---|---|---|
-| Harsha001/Hy4.1-flash-ROCmFPX (IQ2_XXS_ROCMIQ) | 218,9 B totales | 8.192-16.384 en 64 GB | tencent-hy-license | KL 0.207 frente a 8-bit de referencia |
-| Harsha001/Hy4.1-flash-ROCmFPX (Q4_0_STRIXFAST) | 218,9 B totales | 65.536 | tencent-hy-license | KL 0.081 frente a 8-bit de referencia |
-| tencent/Hy4.1-flash (BF16 original) | 218,9 B totales | no disponible | tencent-hy-license | referencia KL 0.042 (con la 8-bit) |
-| Hy4-flash (version anterior del mismo repo) | 218,9 B totales | no disponible | tencent-hy-license | numeros no comparables segun el autor |
+| Modelo | Parametros | Contexto | Cuantizacion disponible | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4.1-flash-ROCmFPX (esta ficha) | 218.938.416.721 | hasta 65.536 (build de 128 GB) | IQ2_XXS_ROCMIQ, Q4_0_STRIXFAST | tencent-hy-license | Hub, 7.978 descargas |
+| tencent/Hy4.1-flash (base) | 218.938.416.721 | no disponible | BF16 (original) | tencent-hy-license | Hub |
+| Referencia 8 bits del autor | no disponible | no disponible | 8 bits (no subida) | tencent-hy-license | No disponible |
 
-Otras alternativas del mismo tamano y categoria cuantizada para hardware AMD no estan documentadas en la informacion disponible.
+El autor indica que las cifras de KL de esta version no son comparables con las de la version anterior Hy4-flash porque cambiaron la referencia de evaluacion. No se dispone de otros modelos comparables de misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia es tencent-hy-license (other); no se detalla en la ficha si permite uso comercial, por lo que conviene revisar el fichero LICENSE antes de desplegar en produccion.
-- El modelo es solo texto ("Text only for now"); no hay soporte de vision ni audio.
-- El razonamiento thinking puede consumir decenas de miles de tokens (caso documentado: 48.764 tokens en una generacion), por lo que en 64 GB con contexto de 16K sera necesario usar `no_think`.
-- Riesgo de alucinacion: no hay datos especificos; el autor advierte de que "un pelican raro no significa un modelo malo", ya que las cuantizaciones bajas pueden degradar la ejecucion manteniendo el plan.
-- En la build de 2 bits, la KL se duplica respecto a la de 4 bits (0.207 vs 0.081) y el porcentaje de acierto de top token baja al 94,1 %.
-- Uso obligatorio de un fork de llama.cpp (ROCmFPX); `-lm mmap` puede colgar el driver de la GPU y debe sustituirse por `-lm dio -lzm on`.
-- La tabla Engram (36 GB) se lee desde SSD; un almacenamiento lento degradara la latencia.
-- Los datos de velocidad (28 y 24 tok/s) son estimaciones del autor, no mediciones sobre este modelo.
-- La model card avisa de que las build de 4 bits no han realizado la prueba del pelican, solo la de 2 bits.
-- El idioma de salida no esta documentado en los metadatos.
+- Solo texto: la model card indica "Text only for now", sin vision, audio ni otras modalidades.
+- Los idiomas soportados no estan documentados; no se puede asumir un rendimiento multilingue equivalente al de modelos con datos explicitos.
+- Riesgo de alucinacion no cuantificado; las metricas publicadas miden solo la fidelidad respecto al BF16, no la correccion factual.
+- El modo de pensamiento puede consumir 33.000-49.000 tokens en tareas complejas; con contexto de 16K hay que usar `no_think`, con la consiguiente perdida de calidad en razonamiento.
+- La cuantizacion a 2 bits implica una divergencia KL de 0.207 y un 94.1% de mismo top token; el autor recomienda el build de 4 bits si se dispone de 128 GB.
+- Uso de `-lm mmap` puede colgar el driver de GPU; hay que usar `-lm dio -lzm on`.
+- La licencia es `tencent-hy-license` (no Apache ni MIT); las condiciones de uso comercial deben revisarse en el fichero LICENSE, no se detallan en la model card.
+- El modelo depende de un fork no oficial de llama.cpp (ROCmFPX); el ecosistema de soporte y actualizaciones es reducido.
+- El repositorio ocupa 590.9 GB, lo que exige almacenamiento abundante y descarga selectiva por subcarpeta.
+- Las velocidades son estimaciones por tempos de kernel y no mediciones reales del modelo; el test del pelican se ejecuto en CPU, no en la Radeon 8060S.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Harsha001/Hy4.1-flash-ROCmFPX
+- Modelo en Hugging Face: https://huggingface.co/Harsha001/Hy4.1-flash-ROCmFPX
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Repositorio ROCmFPX (fork de llama.cpp): https://github.com/HV3002/ROCmFPX
-- Foro de discusion del repo: https://huggingface.co/Harsha001/Hy4.1-flash-ROCmFPX/discussions
-- Licencia: https://huggingface.co/Harsha001/Hy4.1-flash-ROCmFPX/resolve/main/LICENSE
-- GIF de prueba: https://huggingface.co/Harsha001/Hy4.1-flash-ROCmFPX/resolve/main/pelican/pelican-2bit-vs-8bit.gif
+- Repositorio del fork ROCmFPX: https://github.com/HV3002/ROCmFPX
+- Pestana Community / discusiones: https://huggingface.co/Harsha001/Hy4.1-flash-ROCmFPX/discussions
+- GIF comparativo intento 1: https://huggingface.co/Harsha001/Hy4.1-flash-ROCmFPX/resolve/main/pelican/pelican-2bit-vs-8bit.gif
+- GIF comparativo intento 2: https://huggingface.co/Harsha001/Hy4.1-flash-ROCmFPX/resolve/main/pelican/pelican-2bit-try2-vs-8bit.gif

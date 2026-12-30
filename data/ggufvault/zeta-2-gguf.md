@@ -2,61 +2,62 @@
 
 ## Resumen
 
-zeta-2-GGUF es la version cuantizada en formato GGUF del modelo zed-industries/zeta-2, un modelo de lenguaje de 8.250.462.208 parametros (8,25 B) orientado a generacion de texto y, segun las etiquetas del repositorio, a prediccion y sugerencia de ediciones de codigo. La cuantizacion la realiza ggufvault mediante llama.cpp con el metodo estatico K-Quant, generando ficheros Q6_K, Q5_K_M y Q4_K_M listos para ejecutarse localmente en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+zeta-2-GGUF es la distribucion cuantizada en formato GGUF del modelo zeta-2, publicado por el usuario ggufvault a partir del modelo base zed-industries/zeta-2. El modelo original es un transformer de tipo causal (LlamaForCausalLM) de 8,25 mil millones de parametros que hereda linaje de ByteDance-Seed/Seed-Coder-8B-Base, orientado a generacion de texto y con enfasis en codigo y prediccion de ediciones (next-edit-suggestion).
 
-El modelo subyacente emplea la arquitectura LlamaForCausalLM con una ventana de contexto maxima de 32.768 tokens y declara una unica lengua soportada: ingles. Su linaje aguas arriba se remonta a ByteDance-Seed/Seed-Coder-8B-Base, lo que explica la orientacion a tareas de codigo. La licencia es Apache 2.0, tanto en el modelo base como en esta cuantizacion.
+Esta version GGUF esta pensada para despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI, y ofrece tres cuantizaciones estaticas K-quant (Q6_K, Q5_K_M y Q4_K_M). Con un contexto maximo de 32.768 tokens, 8,25B de parametros y licencia Apache 2.0, se posiciona como una opcion ligera y permisiva para tareas de asistencia de codigo y generacion de texto en hardware de consumo o una sola GPU.
 
-La relevancia practica de este repositorio es que traduce un modelo de 8,25 B a ficheros de entre 5,59 GB y 7,12 GB, de modo que puede desplegarse en GPU de consumo con 8 a 12 GB de VRAM, algo imposible con los pesos en precision completa.
+La relevancia actual radica en que permite ejecutar un modelo derivado de un coder de 8B en equipos con entre 6,8 y 8,7 GB de memoria disponible, sin renunciar a un contexto de 32K y manteniendo una licencia sin restricciones de uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer causal, segun el autor de la cuantizacion) |
-| Parametros totales | 8.250.462.208 (8,25 B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | LlamaForCausalLM (transformer causal) |
+| Parametros totales | 8.250.462.208 (8,25B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (K-Quant estatico via llama.cpp); variantes iQuant en repositorio aparte |
+| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (K-quant estatico); IQ4_NL, IQ4_XS, IQ3_M en el repo ggufvault/zeta-2-i1-GGUF |
 | Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien transformers como libreria declarada) |
-| Tamano del repositorio | 19,0 GB en total |
-| Modelo base | zed-industries/zeta-2 |
-| Linaje aguas arriba | ByteDance-Seed/Seed-Coder-8B-Base |
-| Etiquetas/pipeline | text-generation, edit-prediction, next-edit-suggestion |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 19,0 GB con todos los ficheros) |
+
+Ficheros disponibles en el repositorio:
+
+| Cuantizacion | Tamanio | RAM/VRAM minima | Notas |
+|---|---:|---:|---|
+| Q6_K | 7,12 GB | ~8,7 GB | Alta retencion de calidad en razonamiento y codigo |
+| Q5_K_M | 6,33 GB | ~7,7 GB | Equilibrio entre calidad y huella de memoria |
+| Q4_K_M | 5,59 GB | ~6,8 GB | Opcion recomendada (~4,85 bpw) |
 
 ## Arquitectura y entrenamiento
 
-La model card cuantizada describe el modelo como LlamaForCausalLM con 8,25 B de parametros y 32.768 tokens de contexto. Es, por tanto, un transformer causal denso de la familia Llama, sin mezcla de expertos. No se documentan en la informacion proporcionada detalles sobre el numero de tokens de entrenamiento, la composicion del dataset del modelo original ni si se aplicaron etapas de RLHF o DPO al modelo base; los datos disponibles del linaje indican que parte de Seed-Coder-8B-Base de ByteDance.
+El modelo subyacente es un transformer causal de clase LlamaForCausalLM con 8,25B de parametros y una ventana de contexto de 32.768 tokens. Su linaje se remonta a ByteDance-Seed/Seed-Coder-8B-Base, pero no se proporcionan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo zed-industries/zeta-2.
 
-La informacion disponible si detalla el procedimiento de cuantizacion: conversion estatica K-Quant mediante llama.cpp con niveles Q8_0, Q6_K, Q5_K_M y Q4_K_M. El corpus de calibracion es "bartowski_v6" en su variante GGUFVault v6 Hybrid, con mezcla estratificada de chat, herramientas, codigo y cadena de pensamiento (chat + tool + code + CoT), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal, y tampoco hay informacion sobre las etiquetas think en la model card proporcionada.
+La contribucion tecnica de esta ficha es la cuantizacion: ggufvault ha generado los ficheros con llama.cpp mediante conversion K-quant estatica. El corpus de calibracion es el denominado "bartowski_v6 — GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)", compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Esta mezcla busca preservar la precision en chat multi-turno, function/tool calling, razonamiento matematico de cadena de pensamiento y fragmentos de codigo tras la cuantizacion. Existe ademas un repositorio separado con cuantizaciones ponderadas iMatrix (IQ4_NL, IQ4_XS, IQ3_M) para quien necesite cuantizaciones mas agresivas.
 
 ## Capacidades
 
-- Generacion de texto en ingles con contexto de hasta 32.768 tokens.
-- Generacion y completado de codigo, heredado del linaje Seed-Coder-8B-Base.
-- Prediccion de ediciones y sugerencia de la siguiente edicion (etiquetas edit-prediction y next-edit-suggestion), orientada a asistentes de edicion en IDE.
-- Razonamiento matematico de tipo cadena de pensamiento, segun el uso de openai/gsm8k en la calibracion (el repo no confirma explicitamente un modo de razonamiento dedicado).
-- Uso en pipelines de chat multi-turno.
-- Compatibilidad con endpoints y runtimes de inferencia local: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y KoboldCpp.
-- Soporte de tool calling o function calling: no documentado explicitamente en la informacion disponible (el corpus de calibracion incluye datos de herramientas, pero no se garantiza una interfaz de function calling).
-- Capacidades de agentes multi-paso: no documentadas.
-- Vision, audio u otras modalidades: no disponibles.
-- Multilingue: limitado a ingles segun el campo language.
+- Generacion de texto autoregresiva en ingles con contexto de hasta 32.768 tokens.
+- Generacion de codigo y tareas derivadas de un modelo coder de 8B (HumanEval, MBPP, MultiPL-E, cruxeval-O como referencia del modelo base).
+- Prediccion de ediciones y sugerencia de siguiente edicion (tags edit-prediction y next-edit-suggestion), orientada a editores e IDEs.
+- Conversacion multi-turno y chat; el corpus de calibracion incluye datos de chat y tool calling.
+- Compatibilidad declarada con endpoints (tag endpoints_compatible), lo que facilita integrarlo tras una API compatible con OpenAI mediante llama-server.
+- Despliegue en runtimes de inferencia local: llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- No se declara soporte multimodal (vision ni audio) ni un "thinking mode" explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Autocompletado y sugerencia de ediciones en IDE: el modelo esta etiquetado como edit-prediction y next-edit-suggestion y desciende de un modelo de codigo, por lo que puede integrarse como motor local de predicciones sobre el fichero abierto sin enviar codigo a la nube, con un Q4_K_M de 5,59 GB.
-- Asistente de programacion en local para desarrolladores con GPU de consumo: con Q4_K_M (~6,8 GB de RAM/VRAM minimos) o Q5_K_M (~7,7 GB) se puede ejecutar en Ollama o LM Studio y mantener el conocimiento del codigo propietario dentro de la maquina.
-- Revision automatizada de codigo en CI/CD: la ventana de 32.768 tokens permite pasar ficheros completos o diffs extensos al modelo y generar comentarios de revision; el elevado nivel HumanEval del linaje (77,4) indica una base solida para tareas de codigo.
-- Generacion de pruebas unitarias y snippets de Python: el corpus de calibracion incluye python_code_instructions_18k_alpaca y el modelo base es de codigo, lo que lo hace util para generar funciones y tests a partir de especificaciones en ingles.
-- Chat tecnico en ingles y asistencia en documentacion: el contexto de 32K admite conversaciones multi-turno con manuales o documentos extensos pegados en el prompt, aunque solo en ingles.
-- Razonamiento matematico y resolucion de problemas paso a paso: el uso de gsm8k en la calibracion sugiere cierta capacidad para problemas aritmeticos simples, util como apoyo educativo en ingles.
-- Despliegue embebido en herramientas de escritorio (Jan, Open WebUI, KoboldCpp): al ser GGUF estatico con ficheros de 5,59 a 7,12 GB, encaja en aplicaciones de escritorio que ofrecen inferencia local sin dependencias de GPU de datacenter.
+- Autocompletado y sugerencia de ediciones en IDE: el modelo se especializa en prediccion de ediciones (next-edit-suggestion), por lo que puede integrarse en editores como motor de sugerencias sobre el bloque de codigo actual con un contexto de 32K.
+- Asistente de codigo en local para desarrolladores: con Q4_K_M (5,59 GB) y 6,8 GB de memoria minima, se ejecuta en portatiles o estaciones con una GPU de consumo y funciona sin enviar codigo a servicios externos.
+- Servicio interno de generacion de texto via API OpenAI-compatible: llama-server expone un endpoint en el puerto 8080 con contexto configurable a 32.768 tokens, adecuado para prototipos y herramientas internas.
+- Generacion de codigo en pipelines de desarrollo: puede usarse para generar fragmentos de codigo y pruebas en scripts de automatizacion, dado su linaje de coder de 8B y su licencia Apache 2.0 sin restricciones comerciales.
+- Chat con contexto largo sobre repositorios o documentacion tecnica en ingles: la ventana de 32K permite introducir varios ficheros o fragmentos extensos en una misma solicitud.
+- Razonamiento matematico basico en entornos educativos o de analisis: el corpus de calibracion incluye gsm8k, lo que apunta a cierta retencion de habilidades aritmeticas de cadena de pensamiento.
+- Evaluacion y experimentacion en investigacion: el repositorio ofrece tres niveles de cuantizacion para medir la degradacion de calidad frente al modelo base en un entorno reproducible con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados corresponden al linaje aguas arriba ByteDance-Seed/Seed-Coder-8B-Base (cifras previas a la cuantizacion) y a los modelos comparados por ByteDance. No se han publicado resultados de benchmarks especificos para zed-industries/zeta-2 ni para los ficheros GGUF cuantizados en la informacion disponible.
+Las cifras siguientes las aporta la model card como referencia del modelo base ByteDance-Seed/Seed-Coder-8B-Base antes de cuantizar; no son mediciones de la version GGUF:
 
 | Benchmark | DeepSeek-Coder-6.7B-Base | OpenCoder-8B-Base | Qwen2.5-Coder-7B | Seed-Coder-8B-Base |
 |---|---:|---:|---:|---:|
@@ -65,47 +66,46 @@ Los unicos datos publicados corresponden al linaje aguas arriba ByteDance-Seed/S
 | MultiPL-E | 44,7 | 61,0 | 58,8 | 67,6 |
 | cruxeval-O | 41,0 | 43,9 | 56,0 | 54,8 |
 
+No se han publicado resultados de benchmarks en la informacion disponible para el modelo zed-industries/zeta-2 ni para las cuantizaciones GGUF de ggufvault.
+
 ## Requisitos de hardware
 
-- Q6_K: fichero de 7,12 GB; minimo estimado de 8,7 GB de RAM o VRAM segun la model card.
-- Q5_K_M: fichero de 6,33 GB; minimo estimado de 7,7 GB.
-- Q4_K_M: fichero de 5,59 GB (~4,85 bpw); minimo estimado de 6,8 GB; opcion recomendada para uso diario.
-- Cabe en GPU de consumo: si, en tarjetas con 8 a 12 GB de VRAM (por ejemplo, RTX 3060 Ti/3070/4060 Ti de 8 GB para Q4_K_M con descarga parcial o total, y RTX 3080/3090/4070/4080 para Q6_K con offload completo). No se dispone de medidas especificas de latencia o throughput para A100, H100 u otras GPUs de datacenter en la informacion proporcionada.
-- Opciones de despliegue: llama.cpp (`llama serve`, `llama-cli`, `llama-server` con servidor compatible OpenAI), Ollama (`ollama run hf.co/ggufvault/zeta-2-GGUF:Q4_K_M`), LM Studio, Jan, Open WebUI y KoboldCpp. La model card recomienda `-ngl 99` (offload completo a GPU) y `-fa auto` (Flash Attention automatica).
-- Con `llama-server` se puede fijar el contexto con `-c 32768` para aprovechar la ventana maxima.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM/RAM minima segun cuantizacion: ~6,8 GB para Q4_K_M, ~7,7 GB para Q5_K_M y ~8,7 GB para Q6_K; a esas cifras hay que anadir el espacio de la cache KV para la longitud de contexto deseada (hasta 32K tokens).
+- GPU de consumo: cabe en tarjetas de 8 GB usando Q4_K_M o Q5_K_M con contexto moderado, y en tarjetas de 12 GB en adelante con Q6_K y contexto amplio. No se especifican modelos concretos en la informacion disponible.
+- GPU de datacenter: A100, H100 y similares no son necesarias para un modelo de 8,25B; el modelo esta pensado para despliegue compacto en una sola GPU.
+- Despliegue: llama.cpp (llama-cli, llama-server, llama serve), Ollama (`ollama run hf.co/ggufvault/zeta-2-GGUF:Q4_K_M`), LM Studio, Jan, KoboldCpp y Open WebUI. Los comandos de la model card recomiendan `-ngl 99 -fa auto` para descarga completa en GPU con Flash Attention automatico.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y de la cuantizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval (base del linaje) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| zeta-2-GGUF (cuantizacion de zed-industries/zeta-2) | 8,25 B | 32.768 | no disponible (linaje Seed-Coder: 77,4) | Apache 2.0 | GGUF en este repo; base en zed-industries/zeta-2 |
-| Seed-Coder-8B-Base | 8 B (aproximado segun denominacion) | no disponible en esta ficha | 77,4 | no disponible en la informacion proporcionada | Hugging Face (ByteDance-Seed) |
-| Qwen2.5-Coder-7B | 7 B (aproximado) | no disponible en esta ficha | 72,0 | no disponible en la informacion proporcionada | Hugging Face |
-| OpenCoder-8B-Base | 8 B (aproximado) | no disponible en esta ficha | 66,5 | no disponible en la informacion proporcionada | Hugging Face |
-| DeepSeek-Coder-6.7B-Base | 6,7 B | no disponible en esta ficha | 47,6 | no disponible en la informacion proporcionada | Hugging Face |
+| Modelo | Parametros | Contexto | HumanEval (base) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| zeta-2-GGUF (cuantizado de zed-industries/zeta-2) | 8,25B | 32.768 | 77,4 (referencia Seed-Coder-8B-Base) | apache-2.0 | GGUF en HF, ejecutable en local |
+| Qwen2.5-Coder-7B | 7B (aprox.) | no disponible en la informacion | 72,0 | no disponible en la informacion | HF |
+| OpenCoder-8B-Base | 8B (aprox.) | no disponible en la informacion | 66,5 | no disponible en la informacion | HF |
+| DeepSeek-Coder-6.7B-Base | 6,7B | no disponible en la informacion | 47,6 | no disponible en la informacion | HF |
+
+La comparativa se limita a los datos del modelo base recogidos en la model card; no hay cifras propias del modelo zeta-2 ya ajustado ni de la version GGUF.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; cualquier uso en castellano u otros idiomas no esta respaldado por la model card.
-- Al ser una cuantizacion de tipo "static K-Quants", puede existir una perdida de calidad frente a los pesos originales en tareas de razonamiento o codigo; la documentacion afirma "near-perfect retention" para Q6_K, pero no aporta mediciones.
-- Riesgo de alucinacion habitual en modelos de 8 B: el contexto de 32.768 tokens no elimina la posibilidad de inventar APIs, librerias o hechos.
-- No se documentan sesgos conocidos ni estudios de seguridad del modelo.
-- El repositorio no documenta soporte explicito de tool calling, function calling, agentes multi-paso ni un modo de razonamiento dedicado, aunque el corpus de calibracion incluya datos de herramientas.
-- Las cifras de benchmarks publicadas corresponden al linaje Seed-Coder-8B-Base antes de cuantizar, no a zeta-2 ni a estos GGUF; hay que tratarlas como referencia orientativa.
-- La licencia es Apache 2.0, permisiva para uso comercial, pero conviene verificar que el modelo base zed-industries/zeta-2 y el linaje Seed-Coder no imponen condiciones adicionales no recogidas en esta ficha.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni de validacion por la comunidad.
-- El repositorio ocupa 19,0 GB en total (incluye los tres ficheros); conviene descargar solo el fichero necesario.
+- Las cifras de benchmarks mostradas corresponden al linaje Seed-Coder-8B-Base antes de cuantizar; no hay mediciones del modelo zeta-2 tras su ajuste ni del efecto de la cuantizacion.
+- Modelo declarado solo para ingles (en); el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera inferior.
+- Riesgo de alucinacion en generacion de codigo y texto, no cuantificado en la informacion disponible.
+- La cuantizacion Q4_K_M y Q5_K_M introduce perdida de precision respecto a los pesos originales; la model card recomienda Q6_K cuando la calidad de razonamiento y codigo es critica.
+- Licencia Apache 2.0 permisiva para uso comercial, sin clausulas de restriccion adicionales declaradas.
+- Repositorio de terceros (ggufvault) sobre un modelo base de zed-industries/zeta-2; conviene verificar que el modelo base mantiene la misma licencia antes de uso en produccion.
+- No se declare soporte de tool calling ni de agentes en la model card; solo se infiere del corpus de calibracion que incluye datos de tool calling.
+- El repositorio ocupa 19,0 GB en total; su descarga completa exige espacio en disco considerable frente a la descarga de un unico fichero.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/zeta-2-GGUF
 - Modelo base: https://huggingface.co/zed-industries/zeta-2
-- Linaje aguas arriba: https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Base
-- Variante iQuant: https://huggingface.co/ggufvault/zeta-2-i1-GGUF
+- Linaje upstream: https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Base
+- Repositorio de cuantizaciones iMatrix: https://huggingface.co/ggufvault/zeta-2-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- Fichero Q6_K: https://huggingface.co/ggufvault/zeta-2-GGUF/resolve/main/zeta-2-Q6_K.gguf
-- Fichero Q5_K_M: https://huggingface.co/ggufvault/zeta-2-GGUF/resolve/main/zeta-2-Q5_K_M.gguf
-- Fichero Q4_K_M: https://huggingface.co/ggufvault/zeta-2-GGUF/resolve/main/zeta-2-Q4_K_M.gguf
-- Proyecto llama.cpp: https://github.com/ggml-org/llama.cpp
-- Imagen de rendimiento citada por el autor: https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Base/resolve/main/imgs/seed-coder_intro_performance.png
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Descarga directa Q4_K_M: https://huggingface.co/ggufvault/zeta-2-GGUF/resolve/main/zeta-2-Q4_K_M.gguf
+- Fichero Q6_K: https://huggingface.co/ggufvault/zeta-2-GGUF/blob/main/zeta-2-Q6_K.gguf
+- Fichero Q5_K_M: https://huggingface.co/ggufvault/zeta-2-GGUF/blob/main/zeta-2-Q5_K_M.gguf

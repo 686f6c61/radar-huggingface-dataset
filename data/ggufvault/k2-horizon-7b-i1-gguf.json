@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/K2-Horizon-7B-i1-GGUF",
   "created_at": "2026-12-15T09:16:01.000Z",
-  "updated_at": "2026-12-28T07:50:56.000Z",
+  "updated_at": "2026-12-29T21:03:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4379,
+  "downloads_30d": 5194,
   "trending_score": 0,
   "parameters": 8999178240,
   "parameters_human": "9.00B",

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Kolerr-Lab/Blazle-Guard-Lite-Prompt-Injection",
+  "slug": "kolerr-lab-blazle-guard-lite-prompt-injection",
+  "author": "Kolerr-Lab",
+  "url": "https://huggingface.co/Kolerr-Lab/Blazle-Guard-Lite-Prompt-Injection",
+  "created_at": "2026-12-30T05:42:39.000Z",
+  "updated_at": "2026-12-30T05:42:46.000Z",
+  "license": "blazle-guard-lite-license",
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "en",
+    "multilingual"
+  ],
+  "tags": [
+    "onnx",
+    "prompt-injection",
+    "jailbreak",
+    "ai-agent-security",
+    "mcp",
+    "llm-security",
+    "text-classification",
+    "en",
+    "multilingual",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 158848188,
+  "storage_human": "159 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

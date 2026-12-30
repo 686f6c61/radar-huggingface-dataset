@@ -1,78 +1,100 @@
 # sarveshkk05/contractlens-qwen3-4b-lora
 
 ## Resumen
-`contractlens-qwen3-4b-lora` es un adaptador LoRA publicado por el usuario `sarveshkk05` sobre el modelo base `Qwen3-4B-Instruct-2507`, en su variante pre-cuantizada a 4 bits de Unsloth (`unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit`). El repositorio es un artefacto de PEFT que contiene únicamente los pesos del adaptador (tamaño total del repo: 0,1 GB), no el modelo completo; para usarlo es necesario cargar el modelo base y aplicar el adaptador encima.
 
-El entrenamiento declarado en las etiquetas es SFT (supervised fine-tuning) mediante las librerías Unsloth, TRL y Transformers. El nombre del repositorio sugiere un ajuste orientado a análisis o revisión de contratos, aunque la model card no documenta el conjunto de datos ni la tarea concreta. Se trata de un artefacto recién creado (26 de diciembre de 2026) con cero descargas y cero "likes", y con la model card sin cumplimentar en la mayoría de sus secciones.
+ContractLens es un adaptador LoRA (entrenado con QLoRA en 4 bits) sobre el modelo base `unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit`, publicado por el usuario sarveshkk05. Su propósito es especializar un modelo de 4.000 millones de parámetros en la extracción estructurada de cláusulas contractuales: recibe fragmentos de aproximadamente 1.000 tokens de contratos comerciales en inglés y devuelve un JSON que indica cuáles de siete tipos de cláusula están presentes, junto con evidencia textual literal para cada una.
+
+El adaptador se entrenó con el corpus CUAD v1 (CC BY 4.0) y cubre las categorías Governing Law, Anti-Assignment, Cap On Liability, License Grant, Audit Rights, Termination For Convenience y Renewal Term. Los niveles de riesgo no los predice el modelo, sino una tabla de consulta escrita a mano. El proyecto incluye código, evaluación y demo en un repositorio de GitHub.
+
+Es relevante porque demuestra que un ajuste LoRA de bajo coste (62 minutos en una T4 gratuita de Colab, 116 pasos, una época) sobre un modelo de 4B puede mejorar sustancialmente la precisión de extracción de cláusulas frente al modelo base, con un incremento de micro F1 de +0,21 en test. No obstante, se trata de una herramienta de triaje, no de asesoramiento legal.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen3-4B-Instruct-2507; arquitectura del modelo base: transformer decoder-only |
-| Parametros totales | No disponible (adaptador LoRA de 0,1 GB; el modelo base Qwen3-4B tiene 4.000 millones de parámetros según su nombre) |
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3-4B-Instruct-2507); rango r=16, alpha=32 |
+| Parametros totales | No disponible para el adaptador; el modelo base tiene 4.000 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card; el modelo base Qwen3-4B-Instruct-2507 soporta contexto largo según el fabricante |
-| Tipos de cuantizacion | El modelo base referenciado está cuantizado en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors |
-| Idiomas soportados | No disponibles |
+| Longitud de contexto | 2.048 tokens (longitud máxima de entrenamiento) |
+| Tipos de cuantizacion | QLoRA 4-bit (entrenamiento); el adaptador se carga sobre el base en 4 bits |
+| Idiomas soportados | Inglés (contratos estadounidenses de EDGAR) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Formato de pesos | PEFT / safetensors (tamaño del repo: 0,1 GB) |
 
 ## Arquitectura y entrenamiento
-El artefacto es un adaptador LoRA de bajo rango entrenado con PEFT 0.22.0 sobre el checkpoint `unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit`, una versión de Qwen3-4B-Instruct-2507 cuantizada a 4 bits para entrenamiento e inferencia con Unsloth. El método de ajuste indicado en las etiquetas es SFT (supervised fine-tuning) con TRL y Transformers. No se documentan el rango del adaptador, los módulos objetivo, la tasa de aprendizaje ni la duración del entrenamiento.
 
-No hay información sobre el conjunto de datos utilizado, su composición, el número de tokens de entrenamiento ni si se aplicó RLHF, DPO u otro método posterior de alienación. Tampoco se describe ninguna innovación técnica adicional más allá de la combinación estándar Unsloth + LoRA + TRL. Las etiquetas mencionan el artículo `arxiv:1910.09700` (Lacoste et al., 2019), que aparece en la plantilla de la model card como referencia para el cálculo de emisiones de carbono, no como descripción de la arquitectura.
+El adaptador se construye sobre Qwen3-4B-Instruct-2507, cargado en cuantización de 4 bits mediante Unsloth, y se entrena con QLoRA (r=16, alpha=32, learning rate 2e-4, batch efectivo de 16, longitud máxima de 2048 tokens, pérdida calculada solo sobre los tokens de respuesta). El entrenamiento emplea Unsloth y TRL, con una época y 116 pasos sobre 1.958 fragmentos de entrenamiento, de los cuales el 35 % no contiene ninguna cláusula objetivo. La partición de datos se realiza por contrato, reservando el split oficial de test de 102 contratos de CUAD v1.
+
+La innovación principal no es arquitectónica sino de aplicación: el modelo aprende a devolver JSON con evidencia literal (verbatim) para siete categorías de cláusula, y la evaluación mide tanto la detección como la exactitud de la evidencia extraída. El adaptador referencia en su configuración la copia 4-bit de Unsloth del modelo base.
 
 ## Capacidades
-- Generación de texto conversacional en inglés (etiqueta `conversational` y `text-generation`), heredada del modelo base Qwen3-4B-Instruct-2507.
-- Ajuste específico aparente para tareas de contratos o documentos legales, inferido únicamente del nombre `contractlens`; no confirmado en la model card.
-- Soporte de razonamiento y código: depende del modelo base Qwen3-4B-Instruct-2507; no se documentan cambios específicos en el adaptador.
-- Soporte de tool calling / function calling: no documentado; heredable del modelo base.
-- Capacidades multilingües: no documentadas para este adaptador; dependen del modelo base.
-- Modo "thinking": no documentado en la información disponible.
-- Capacidades de visión o audio: no disponibles; el modelo base es solo texto.
+
+- Extracción estructurada de cláusulas contractuales en formato JSON a partir de fragmentos de contrato de unos 1.000 tokens.
+- Detección de siete categorías: Governing Law, Anti-Assignment, Cap On Liability, License Grant, Audit Rights, Termination For Convenience y Renewal Term.
+- Generación de evidencia textual literal (verbatim) para cada cláusula detectada.
+- Generación de texto conversacional heredada del modelo base Qwen3-4B-Instruct-2507.
+- Capacidad de devolver fragmentos sin cláusula (el 35 % del entrenamiento no tenía cláusula objetivo).
+- No predice niveles de riesgo: estos se asignan mediante una tabla de consulta externa.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la documentación.
 
 ## Casos de uso
-- Análisis de cláusulas contractuales: el adaptador podría emplearse para identificar y explicar cláusulas en documentos legales en inglés, aprovechando el ajuste aparente a contratos y el contexto del modelo base.
-- Revisión de borradores de contratos: generación de resúmenes y avisos de riesgos en borradores, útil para equipos legales que quieran un asistente de primera línea antes de revisión humana.
-- Extracción de datos estructurados de contratos: en combinación con pipelines de RAG o extracción de entidades, para poblar bases de datos con partes, fechas y condiciones.
-- Asistente jurídico interno: integrado en intranets corporativas para responder preguntas sobre un corpus documental propio, con la advertencia de que la licencia no está declarada.
-- Clasificación de contratos por tipo: análisis previo de contenido para enrutar documentos (arrendamiento, servicios, empleo) en un gestor documental.
-- Evaluación comparativa de modelos: como caso de estudio para investigadores que quieran comparar LoRA SFT sobre Qwen3-4B frente al modelo base, si bien no se han publicado métricas.
-- Prototipado experimental: útil para desarrolladores que quieran probar el patrón Unsloth + LoRA + TRL con un modelo de 4 bits en GPU de consumo (el modelo base en 4 bits cabe en GPU de 8-12 GB).
+
+- Triaje inicial de contratos comerciales: el modelo procesa fragmentos de ~1.000 tokens y devuelve qué cláusulas relevantes aparecen, permitiendo a un equipo legal priorizar qué documentos requieren revisión humana antes.
+- Extracción de evidencia para revisión asistida: al devolver citas verbatim, un revisor puede localizar directamente el texto exacto de cada cláusula en el contrato sin buscarlo manualmente.
+- Construcción de pipelines de análisis documental: la salida JSON se integra en sistemas de gestión contractual (CLM) para indexar cláusulas de gobernanza, cesión, responsabilidad o renovación.
+- Detección de cláusulas de renovación automática: útil para alertar sobre contratos con renovación tácita antes de su vencimiento.
+- Auditoría de licencias y derechos de auditoría: identificación de cláusulas de License Grant y Audit Rights en acuerdos de software o servicios.
+- Prototipado en entornos con recursos limitados: al ser un adaptador de 0,1 GB sobre un base de 4B cuantizado, puede desplegarse en una GPU de consumo para validar flujos de extracción antes de escalar a modelos mayores.
+- Investigación sobre ajuste eficiente: sirve como referencia reproducible de QLoRA con Unsloth sobre un corpus legal anotado (CUAD).
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+Evaluación sobre muestras fijas de 200 fragmentos (semilla 42) del split de test y validación; las filas principales usan fragmentos sin cláusulas cortadas por límites de chunk (test: 186 fragmentos de 62 contratos). "Lenient" elimina entradas con evidencia vacía antes de puntuar.
+
+| Test | Base, strict | Base, lenient | Fine-tuned |
+|---|---:|---:|---:|
+| Micro precision | 0,52 | 0,69 | 0,90 |
+| Micro recall | 0,65 | 0,65 | 0,86 |
+| Micro F1 | 0,58 | 0,67 | 0,88 |
+| Evidence exact match | 0,37 | 0,37 | 0,82 |
+| Non-verbatim evidence | 35/113 | 8/86 | 3/102 |
+
+Mejora en micro F1 sobre el baseline lenient, con bootstrap sobre contratos: test +0,21 (intervalo del 95 %: +0,11 a +0,30); validación +0,22 (+0,11 a +0,34).
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el adaptador solo no se puede desplegar; el modelo base `Qwen3-4B-Instruct-2507` en cuantización de 4 bits requiere aproximadamente 3-4 GB de VRAM para los pesos, más la caché KV según la longitud de contexto (no especificada).
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM; RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4090, A10, L4, A100 y H100 son suficientes para inferencia 4 bits. El propio adaptador no exige VRAM específica.
-- En consumer GPU: sí cabe en GPUs de consumo con 8 GB o más de VRAM si el modelo base se mantiene cuantizado en 4 bits.
-- Opciones de despliegue: `transformers` + `peft` (cargando base y adaptador), Unsloth para carga optimizada, `llama.cpp` u Ollama si se fusionan el adaptador y el modelo base y se convierte a GGUF (requiere pasos manuales no documentados), vLLM o TGI con soporte LoRA si se usa el base cuantizado a 4 bits (soporte variable). No se ha confirmado ninguno de estos despliegues en la card.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; al cargar el base en 4 bits con `load_in_4bit=True`, un modelo de 4B requiere del orden de 4-6 GB de VRAM, aunque este dato no está confirmado en la documentación.
+- GPU recomendadas: el entrenamiento se realizó en una T4 gratuita de Colab (62 minutos), lo que indica que el ajuste cabe en GPUs de gama media con 16 GB.
+- GPU de consumo: viable en tarjetas con al menos 8 GB en cuantización 4-bit (no confirmado explícitamente).
+- Opciones de despliegue: Unsloth (`FastLanguageModel.from_pretrained` con `load_in_4bit=True`), PEFT; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `contractlens-qwen3-4b-lora` | Adaptador sobre base de 4B | No disponible | No disponible | Repo HF con 0 descargas |
-| `Qwen3-4B-Instruct-2507` | 4B | Según modelo base (no disponible aquí) | Según modelo base (Apache 2.0 habitualmente para Qwen3) | Ampliamente disponible |
-| `unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit` | 4B cuantizado 4 bits | Según base | Según base | Disponible en HF |
-| Adaptadores LoRA similares de Unsloth en HF | Variable | Variable | Variable | Muchos con documentación |
 
-La comparación de rendimiento con alternativas no está disponible: no hay benchmark publicado para este adaptador.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ContractLens (este) | 4B base + LoRA | 2.048 | Extracción de 7 cláusulas CUAD | No disponible | Hugging Face, 19 descargas |
+| Qwen3-4B-Instruct-2507 (base) | 4B | No disponible | Modelo generalista | No disponible | Hugging Face |
+| Modelos legales especializados en CUAD | No disponible | No disponible | Extracción de cláusulas | No disponible | No disponible |
+
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada para establecer una comparativa cuantitativa frente a alternativas.
 
 ## Limitaciones y advertencias
-- Model card vacía: casi todas las secciones relevantes (datos, licencia, idiomas, uso) contienen `[More Information Needed]`.
-- Licencia no declarada: no se puede usar comercialmente con seguridad; existe riesgo legal en producción hasta que el autor indique la licencia.
-- Riesgo de alucinación: heredado del modelo base y agravado si el conjunto de datos SFT es pequeño; no se documenta presión de RLHF/DPO.
-- Sesgos: desconocidos; el adaptador puede haber aprendido sesgos del dataset de contratos (jurisdicción, idioma, tipo de empresa) no documentado.
-- Uso legal: no debe usarse como sustituto de asesoramiento jurídico; el nombre sugiere ese ámbito y conviene advertirlo.
-- Cero tracción: repositorio con 0 descargas y 0 "likes", sin validación pública ni discusiones comunitarias.
-- Reproducibilidad: no hay información sobre hiperparámetros, rango del LoRA, datos ni semilla; no se puede replicar el entrenamiento.
-- Producir con este modelo requiere gestionar la carga combinada base+adaptador; no hay scripts de carga en la card.
+
+- Cobertura parcial: solo 7 de las 41 categorías de CUAD; no detecta el resto de tipos de cláusula.
+- Idioma y dominio: entrenado únicamente con contratos estadounidenses en inglés procedentes de EDGAR; su rendimiento fuera de ese dominio no está validado.
+- Evaluación parcial: se evaluó sobre una muestra del split de test, no sobre su totalidad, y los recuentos por categoría son pequeños.
+- Validez del JSON: la validez del JSON ya era de aproximadamente el 99 % en el modelo base y no mejoró; alrededor del 1,5 % de las salidas del modelo ajustado entraron en un bucle de espacios en blanco ante artefactos de salto de página, produciendo salidas inválidas.
+- Falsos positivos: la mejora en fragmentos sin cláusula no fue clara (test de 11 a 5 de 117; validación de 9 a 7 de 118).
+- Riesgo: los niveles de riesgo son heurísticas aproximadas, no evaluaciones legales.
+- Uso profesional: el propio autor advierte que no es asesoramiento legal y que toda salida debe ser revisada por una persona.
+- Licencia: no disponible, por lo que no se puede confirmar si permite uso comercial.
+- Sesgos: no se documentan sesgos específicos en la información proporcionada.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/sarveshkk05/contractlens-qwen3-4b-lora
-- Modelo base referenciado: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit
-- Artículo de Lacoste et al. (2019) citado en las etiquetas: https://arxiv.org/abs/1910.09700
-- Librería PEFT: https://huggingface.co/docs/peft
-- Librería Unsloth: https://github.com/unslothai/unsloth
+
+- Hugging Face: https://huggingface.co/sarveshkk05/contractlens-qwen3-4b-lora
+- Repositorio GitHub (código, evaluación y demo): https://github.com/Sarveshkk05/contractlens
+- Paper CUAD (arXiv:2103.06268): https://arxiv.org/abs/2103.06268
+- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit

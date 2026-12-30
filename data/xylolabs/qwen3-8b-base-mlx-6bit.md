@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Qwen3-8B-Base-MLX-6bit es una version cuantizada a 6 bits del modelo base Qwen3-8B de Alibaba Qwen, publicada por Xylolabs en formato MLX para su ejecucion en hardware Apple Silicon. El proceso de cuantizacion combina tecnicas de GPTQ con un mapa de precision heterogeneo: las capas de atencion y MLP usan 6 bits con group_size=64, mientras que los embeddings y el `lm_head` se mantienen en 8 bits y las normativas en BF16.
+Xylolabs/Qwen3-8B-Base-MLX-6bit es una cuantizacion de 6 bits en formato MLX del modelo base Qwen3-8B-Base de Qwen (Alibaba), publicada por Xylolabs. El modelo original es un transformer causal denso de 8,2 mil millones de parametros (6,95 mil millones sin embeddings) con 36 capas y una ventana de contexto de 32.768 tokens. Esta version cuantizada empaqueta los pesos en safetensors para su ejecucion con la libreria mlx-lm, disenada para hardware de Apple (Apple Silicon).
 
-El modelo subyacente Qwen3-8B-Base es un transformer causal denso de 8.200 millones de parametros totales (6.950 millones sin embeddings), 36 capas, atencion con GQA (32 cabezas Q, 8 KV) y una ventana de contexto de 32.768 tokens. Fue preentrenado sobre 36 billones de tokens en 119 idiomas con un pipeline de tres etapas (conocimiento general, razonamiento STEM/codigo y contexto largo).
+El modelo base Qwen3-8B-Base fue preentrenado sobre 36 billones de tokens en 119 idiomas, con un mix de datos de codigo, STEM, razonamiento, libros y datos multilingues y sinteticos. La cuantizacion de Xylolabs aplica un esquema mixto: capas de atencion y MLP en 6 bits con grupo de cuantizacion de 64, embeddings y lm_head en 8 bits, y pesos RMSNorm en BF16.
 
-La relevancia de esta version reside en que ofrece un equilibrio entre precision y tamano: el repo ocupa 7,0 GB frente a los aproximadamente 16 GB del BF16 original, manteniendo una divergencia KL de 0,004402 frente a BF16 en WikiText-2 y un 96,67 % de acuerdo top-1. Permite ejecutar un modelo de 8B en Macs con 16-24 GB de memoria unificada mediante `mlx-lm`.
+La relevancia de esta ficha reside en que ofrece un punto de equilibrio entre tamano en disco (6,967 GB, frente a los 8,703 GB de la variante de 8 bits y los 4,997 GB de la de 4 bits) y fidelidad respecto al modelo PyTorch BF16 de referencia, medida en divergencia KL y acuerdo top-1 sobre WikiText-2 y texto no visto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con GQA (32 cabezas Q, 8 KV), qk layernorm |
-| Parametros totales | 8,2B (6,95B sin embeddings) |
+| Arquitectura | Transformer causal denso (familia Qwen3), con GQA y qk layernorm |
+| Parametros totales | 8,2 mil millones (6,95 mil millones sin embeddings) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | 6 bits GTPQ/MLX para atencion y MLP; 8 bits affine (group_size=64) para embeddings y `lm_head`; BF16 para RMSNorm |
-| Idiomas soportados | 119 idiomas en el modelo base (Qwen3); idiomas concretos no disponibles en la ficha cuantizada |
+| Tipos de cuantizacion | 6 bits en atencion y MLP (group_size=64), 8 bits en embeddings y lm_head (group_size=64), RMSNorm en BF16 |
+| Idiomas soportados | No disponible en la informacion de esta ficha (el modelo base Qwen3 se entrena en 119 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (MLX); tamano del repo 7,0 GB |
+| Formato de pesos | Safetensors MLX (libreria mlx); tamano del repo: 7,0 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al Qwen3 base descrito en el informe tecnico arXiv:2505.09388: transformer causal de 36 capas, GQA con 32 cabezas de consulta y 8 de clave/valor, y qk layernorm aplicado en todas las capas. La cuantizacion realizada por Xylolabs es de tipo GPTQ/MLX (referida como OBS/GPTQ en la model card) y aplica precision diferenciada: capas de atencion y MLP en 6 bits con group_size=64, embeddings y `lm_head` en 8 bits affine y pesos RMSNorm en BF16. Los embeddings estan desatados (`untied`).
+El modelo subyacente, Qwen3-8B-Base, es un transformer causal denso con 36 capas, 32 cabezas de atencion para Q y 8 para KV (GQA), y qk layernorm en todas las capas. Fue preentrenado en tres fases: una primera fase de modelado de lenguaje general y conocimiento, una segunda centrada en razonamiento STEM, codigo y razonamiento logico, y una tercera que extiende las secuencias de entrenamiento hasta 32.000 tokens para mejorar la comprension de contexto largo. El corpus de preentrenamiento alcanza los 36 billones de tokens en 119 idiomas, con datos de codigo, STEM, razonamiento, libros, contenido multilingue y datos sinteticos. Los hiperparametros se ajustaron mediante estudios de scaling law especificos para modelos densos.
 
-El entrenamiento lo realizo el equipo de Qwen en tres etapas con 36 billones de tokens sobre datos que incluyen codigo, STEM, razonamiento, libros, contenido multilingue y datos sinteticos. La tercera etapa extiende la longitud de secuencia hasta 32k tokens para potenciar la comprension de contexto largo. No se documenta en la informacion disponible si el modelo base recibio RLHF o DPO posterior (es una version pretraining, no instruct); los parametros como learning rate y batch size se ajustaron mediante estudios de scaling laws especificos para modelos densos y MoE.
+Esta version concreta no modifica la arquitectura: es una conversion y cuantizacion de los pesos del modelo base (commit `49e3418fbbbc`) mediante un esquema OBS/GPTQ implementado en MLX. La precision se organiza por grupos de capas: `embed_tokens` y `lm_head` (no atados) en 8 bits afines con grupo de 64, proyecciones de atencion (`q,k,v,o`) y de MLP (`gate,up,down`) en 6 bits afines con grupo de 64, y pesos RMSNorm en BF16. No se documenta en esta ficha ningun proceso de RLHF, DPO ni fine-tuning posterior: se trata del checkpoint base (pretraining), no de la variante instruct o thinking.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con contexto de hasta 32.768 tokens.
-- Razonamiento, conocimiento general, matematicas y generacion de codigo (heredados del preentrenamiento en codigo y STEM).
-- Modelo base: puede usarse para divergacion de texto, completado y fine-tuning; no incorpora por defecto el modo de pensamiento del Qwen3 instructivo.
-- Capacidades multilingues amplias (119 idiomas segun el modelo base).
-- Recomendado para fine-tuning y ajuste posterior en aplicaciones especificas.
-- No incluye tool calling nativo ni modo think configurado en esta version base (no es instruct).
-- Posible uso como modelo de base para agentes tras fine-tuning o alineacion.
+- Generacion de texto autoregresiva en modo completion puro (modelo base, no ajustado para instrucciones).
+- Razonamiento y conocimiento general adquiridos en el preentrenamiento sobre 36 billones de tokens.
+- Capacidad de codigo y matrices STEM gracias al mix de datos de las fases 2 y 3 del preentrenamiento.
+- Procesamiento de contexto largo de hasta 32.768 tokens, extendido durante la fase 3 de entrenamiento.
+- Ejecucion local en Apple Silicon mediante mlx-lm, con generacion greedy y muestreada.
+- No se documenta en la informacion disponible soporte de tool calling, function calling, agentes, vision, audio ni modo thinking para esta variante base.
+- Multilingue segun el modelo original (119 idiomas en preentrenamiento), aunque los idiomas concretos no estan listados en la ficha.
 
 ## Casos de uso
 
-- Completado de codigo y prose en macOS: ejecutable con `mlx_lm` en un Mac con memoria unificada, util para autocompletado en IDE local sin depender de la nube.
-- Fine-tuning de dominio especializado: partir de un modelo base en 6 bits para LoRA o adaptadores de dominio en hardware Apple Silicon, con un coste de memoria de 7 GB de pesos.
-- Generacion offline para herramientas editoriales: redactar borradores con contexto de 32k tokens en un portatil Apple Silicon sin conexion.
-- Base para asistentes conversacionales tras alineacion: se parte del modelo base y se aplica SFT/DPO para obtener un asistente en espanol; la ventana de contexto permite conversaciones multi-turno extensas.
-- Investigacion en cuantizacion MLX: este repo sirve como referencia de cuantizacion GPTQ en MLX con precision diferenciada, evaluada con KL y top-1 frente a BF16.
-- Razonamiento de contexto largo: analisis de documentos de hasta ~32k tokens (informes, notas, registros) ejecutado localmente en Macs.
-- Prototipos de generacion multilingue: apoyandose en la cobertura de 119 idiomas del preentrenamiento base, aunque sin garantia de calidad en todos.
+- Experimentacion y prototipado en Mac con Apple Silicon: ejecutar `mlx_lm.generate` para evaluar completions de un modelo de 8B sin salir del ecosistema MLX; la cuantizacion de 6 bits reduce el peso en disco a 6,967 GB manteniendo un acuerdo top-1 del 96,67% respecto a BF16.
+- Fine-tuning o LoRA local como punto de partida: al ser un checkpoint base con licencia Apache 2.0 y pesos MLX, sirve como base para adaptaciones especificas de dominio en portatiles o equipos de escritorio con memoria unificada amplia (16-32 GB).
+- Comparacion de fidelidad de cuantizaciones: usar este modelo frente a las variantes de 8, 4 y 3 bits de Xylolabs para medir el compromiso entre tamano y divergencia KL en un corpus propio.
+- Generacion de texto en pipelines offline de MLX: integracion en scripts de procesamiento por lotes o generacion de continuaciones en entornos de investigacion sin GPU dedicada.
+- Evaluacion de modelos base en benchmarks propios: al ser el checkpoint de preentrenamiento sin ajuste instruccional, es adecuado para medir capacidad pura de modelado de lenguaje y completions sobre WikiText-2 o corpus propios.
+- Base para investigacion sobre cuantizacion OBS/GPTQ en MLX: la precision map documentada permite reproducir y comparar el impacto de 6 bits con group_size=64 frente a esquemas alternativos.
 
 ## Benchmarks y rendimiento
 
-Resultados de fidelidad de la cuantizacion frente al BF16 de referencia en PyTorch, medidos por Xylolabs (WikiText-2 con 80x512 y prose reservado con 40x512):
+Los datos de fidelidad frente al modelo PyTorch BF16 de referencia (8 bits evaluado en fp16) se midieron en WikiText-2 (80x512) y en texto no visto (40x512). El chequeo de completions greedy en mlx-lm da 7/7 para el BF16.
 
-| Quant | Tamano (GB) | WikiText-2 KL | top-1 | Held-out KL | top-1 | Answer check |
-|---|---:|---:|---:|---:|---:|---:|
-| **Xylolabs MLX 6-bit** | 6,967 | 0,004402 | 96,67 % | 0,002395 | 97,52 % | 7/7 |
-| Xylolabs MLX 8-bit | 8,703 | 0,003066 | 95,96 % | 0,001345 | 97,83 % | no disponible |
-| Xylolabs MLX 4-bit | 4,997 | 0,028978 | 92,09 % | 0,018921 | 93,77 % | 7/7 |
-| Xylolabs MLX 3-bit | 3,531 | 0,140719 | 82,96 % | 0,101262 | 85,29 % | 7/7 |
+| Cuantizacion | Tamano (GB) | WikiText-2 KL | Top-1 | Texto no visto KL | Top-1 |
+|---|---:|---:|---:|---:|---:|
+| Xylolabs MLX 6-bit | 6,967 | 0,004402 | 96,67% | 0,002395 | 97,52% |
+| Xylolabs MLX 8-bit | 8,703 | 0,003066 | 95,96% | 0,001345 | 97,83% |
+| Xylolabs MLX 4-bit | 4,997 | 0,028978 | 92,09% | 0,018921 | 93,77% |
+| Xylolabs MLX 3-bit | 3,531 | 0,140719 | 82,96% | 0,101262 | 85,29% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion proporcionada para esta version cuantizada. Los datos del modelo base Qwen3-8B-Base se remiten al blog y al informe tecnico de Qwen, no incluidos aqui.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible para esta version cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: ~7 GB para los pesos en 6 bits mas overhead de activaciones y KV cache; en Apple Silicon se recomienda una memoria unificada de al menos 16 GB y 24 GB para contexto largo.
-- Hardware principal: Apple Silicon (M1/M2/M3/M4) mediante `mlx`; no esta disenado para CUDA/GPU NVIDIA.
-- GPU recomendadas: no aplica para esta version MLX; para GPU NVIDIA o AMD se deberia usar la version original en transformers/GGUF.
-- Otras opciones: `mlx-lm` (una sola linea para generar), `mlx-lm` server para servir via API, y frameworks compatibles con MLX.
-- Opciones de despliegue: `mlx-lm` (recomendado segun la model card), MLX server; vLLM, llama.cpp, Ollama y TGI no son compatibles directamente con formato MLX.
-- Latencia y throughput: no disponibles en la informacion proporcionada; se remite al Model Zoo de Xylolabs para medidas concretas.
+- Entorno objetivo: Apple Silicon con MLX y la libreria mlx-lm (no es ejecutable con llama.cpp, vLLM ni TGI en su formato actual).
+- Peso en disco y en memoria: 6,967 GB para la variante de 6 bits; la de 8 bits ocupa 8,703 GB y la de 4 bits 4,997 GB.
+- Memoria unificada estimada: los pesos de 6,967 GB mas el overhead de inferencia (KV cache para hasta 32.768 tokens, buffers de ejecucion y activaciones); no se proporcionan cifras de pico de memoria en la documentacion disponible.
+- Equipos compatibles: Mac con Apple Silicon (M-series) con memoria unificada suficiente; no se documentan GPUs NVIDIA o AMD porque el formato es MLX.
+- Opciones de despliegue: mlx-lm (`pip install mlx-lm`; `mlx_lm.generate --model Xylolabs/Qwen3-8B-Base-MLX-6bit --prompt "Hello"`). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano | Licencia | Notas |
-|---|---:|---:|---:|---|---|
-| Xylolabs Qwen3-8B-Base MLX 6-bit | 8,2B (6,95B sin emb.) | 32k | 6,97 GB | Apache 2.0 | Version analizada |
-| Xylolabs Qwen3-8B-Base MLX 8-bit | 8,2B | 32k | 8,70 GB | Apache 2.0 | Mayor fidelidad KL, mas memoria |
-| Xylolabs Qwen3-8B-Base MLX 4-bit | 8,2B | 32k | 5,00 GB | Apache 2.0 | Menos memoria, peor top-1 (92,09 %) |
-| Xylolabs Qwen3-8B-Base MLX 3-bit | 8,2B | 32k | 3,53 GB | Apache 2.0 | Caida notable de calidad (82,96 %) |
-| Qwen3-8B-Base (BF16 original) | 8,2B | 32k | ~16 GB (seg. Qwen) | Apache 2.0 | Referencia de precision, prevalentemente para CUDA/transformers |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+|---|---|---:|---|---|---|
+| Xylolabs/Qwen3-8B-Base-MLX-6bit (esta ficha) | 8,2 B | 32.768 | 6-bit (atencion/MLP) + 8-bit (embeddings) | Apache 2.0 | Safetensors MLX |
+| Xylolabs/Qwen3-8B-Base-MLX-8bit | 8,2 B | 32.768 | 8-bit | Apache 2.0 | Safetensors MLX |
+| Xylolabs/Qwen3-8B-Base-MLX-4bit | 8,2 B | 32.768 | 4-bit | Apache 2.0 | Safetensors MLX |
+| Qwen/Qwen3-8B-Base | 8,2 B | 32.768 | BF16 | Apache 2.0 | Safetensors (transformers) |
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no instruct: no sigue instrucciones por defecto ni tiene alineacion RLHF/DPO; requiere SFT o prompt engineering para tareas de asistente.
-- Solo compatible con `mlx` y Apple Silicon; no usarlo en entornos CUDA sin re-cuantizar.
-- Riesgo de alucinacion y sesgos propios de un modelo preentrenado sobre 36T tokens multilingues; el preentrenamiento no elimina sesgos de genero, idioma o dominio.
-- La cuantizacion a 6 bits introduce perdida de precision (KL 0,004402 frente a BF16); no es recomendable para tareas de altisima sensibilidad numerica.
-- Idiomas concretos soportados no estan enumerados en la model card cuantizada; asumir la lista del Qwen3 base (119 idiomas) pero verificar calidad por idioma.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conservar los avisos de licencia del autor original y de Xylolabs.
-- No se han verificado ni benchmarks estandar ni throughput/latencia de esta version cuantizada.
+- Es el checkpoint de preentrenamiento (base), no la variante instruct ni thinking: no sigue instrucciones de forma fiable sin ajuste o prompt de completions.
+- Riesgo de alucinacion inherente al preentrenamiento con 36 billones de tokens, agravado por la cuantizacion a 6 bits (KL de 0,004402 en WikiText-2 y 0,002395 en texto no visto respecto a BF16); la divergencia crece de forma notable en 4 bits (KL 0,028978) y especialmente en 3 bits (0,140719).
+- La cuantizacion introduce perdida de acuerdo top-1 del 3,33% en WikiText-2 frente a BF16.
+- Solo es ejecutable en el ecosistema MLX (Apple Silicon); no hay compatibilidad documentada con GPUs NVIDIA ni con motores de inferencia como vLLM o llama.cpp.
+- Los idiomas soportados no estan listados en la informacion de esta ficha; la cobertura de 119 idiomas corresponde al modelo original y no se documenta una evaluacion especifica tras la cuantizacion.
+- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de los terminos; al derivar de Qwen/Qwen3-8B-Base se mantienen las obligaciones de la licencia original.
+- No se publican benchmarks estandar (MMLU, HumanEval, GSM8K) ni cifras de latencia o throughput, por lo que no hay evidencia de rendimiento en tareas downstream para esta cuantizacion concreta.
+- El tamano del recuento de parametros de la ficha de Hugging Face no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-8B-Base-MLX-6bit
-- Modelo base Qwen3-8B-Base: https://huggingface.co/Qwen/Qwen3-8B-Base
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-8B-Base-MLX-6bit
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B-Base
 - Variante 8-bit: https://huggingface.co/Xylolabs/Qwen3-8B-Base-MLX-8bit
 - Variante 4-bit: https://huggingface.co/Xylolabs/Qwen3-8B-Base-MLX-4bit
 - Variante 3-bit: https://huggingface.co/Xylolabs/Qwen3-8B-Base-MLX-3bit/tree/31b66f115e325e376b8efe188793805ae78b9b5d
-- Benchmark detallado (BENCHMARKS.md en el repo): https://huggingface.co/Xylolabs/Qwen3-8B-Base-MLX-6bit/blob/main/BENCHMARKS.md
-- Guia Model Zoo Xylolabs: https://modelzoo.xylolabs.com/m/qwen3-8b-base-mlx-6bit/
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-8b-base-mlx-6bit/
 - ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- Paper Qwen3 Technical Report: https://arxiv.org/abs/2505.09388
-- Blog Qwen3: https://qwenlm.github.io/blog/qwen3/
-- GitHub Qwen3: https://github.com/QwenLM/Qwen3
-- Documentacion Qwen: https://qwen.readthedocs.io/en/latest/
+- Repositorio del esquema de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Qwen3 Technical Report (arXiv): https://arxiv.org/abs/2505.09388
+- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
+- Repositorio Qwen3: https://github.com/QwenLM/Qwen3
+- Documentacion de Qwen: https://qwen.readthedocs.io/en/latest/
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

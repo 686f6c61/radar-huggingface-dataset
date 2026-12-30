@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "JackHsieh/standard-CPT.Qwen3-4B-Base.80M.peS2o-humanities.best",
+  "slug": "jackhsieh-standard-cpt-qwen3-4b-base-80m-pes2o-humanities-best",
+  "author": "JackHsieh",
+  "url": "https://huggingface.co/JackHsieh/standard-CPT.Qwen3-4B-Base.80M.peS2o-humanities.best",
+  "created_at": "2026-11-10T12:14:58.000Z",
+  "updated_at": "2026-12-30T07:28:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "trip",
+    "conversational",
+    "en",
+    "dataset:JackHsieh/peS2o-humanities.train-160M.test-20M",
+    "dataset:JackHsieh/dclm-replay.32B-tokens",
+    "arxiv:2612.05253",
+    "base_model:Qwen/Qwen3-4B-Base",
+    "base_model:finetune:Qwen/Qwen3-4B-Base",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 10,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 16101340478,
+  "storage_human": "16.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Microsoft Office Standard 2007 : Microsoft : Free Download, Borrow, …",
+      "url": "https://archive.org/details/microsoft-office-standard-2007",
+      "snippet": "Addeddate 2021-01-08 07:36:59 Identifier microsoft-office-standard-2007 Reviews allowed none Scanner Internet Archive HTML5 …"
+    }
+  ]
+}

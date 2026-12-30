@@ -2,87 +2,89 @@
 
 ## Resumen
 
-`getwavery/madlad-400` es un repositorio de espejo que redistribuye una conversión GGUF cuantizada a 4 bits (Q4_K_M) del modelo de traducción automática `google/madlad400-3b-mt` de Google. No es un modelo nuevo ni un ajuste fino: el archivo publicado es una copia byte a byte de la conversión realizada por MisterAI, alojada en un repositorio controlado por Wavery Studio para garantizar la disponibilidad de la descarga.
+getwavery/madlad-400 es una redistribución en formato GGUF del modelo de traducción automática google/madlad400-3b-mt, desarrollado originalmente por Google. Se trata de un transformer encoder-decoder de 2.940.374.016 parámetros (aproximadamente 2,9B) orientado a traducción multilingüe mediante el esquema de prefijos de idioma característico de la familia MADLAD-400. El repositorio publicado por getwavery contiene un único archivo cuantizado a Q4_K_M, derivado a su vez de la conversión realizada por MisterAI.
 
-El modelo subyacente, MADLAD-400-3B-MT, es un transformer de traducción multitarea de aproximadamente 2.940 millones de parámetros, entrenado para traducir entre un conjunto muy amplio de idiomas (la familia MADLAD-400 cubre más de 400 idiomas). La versión GGUF Q4_K_M reduce el peso del modelo a unos 1,86 GB, lo que permite ejecutarlo en hardware de consumo mediante llama.cpp y runtimes compatibles.
+La relevancia de esta ficha es práctica: permite ejecutar un modelo de traducción de casi 3B parámetros en hardware de consumo mediante llama.cpp y compatibles, con un repositorio de solo 1,9 GB. Es una alternativa de despliegue local frente a servicios de traducción en la nube, y su licencia Apache 2.0 facilita el uso comercial.
 
-Su relevancia práctica radica en que ofrece traducción multilingüe de alta cobertura idiomática en un único archivo portable de menos de 2 GB, sin necesidad de GPU de datacenter ni de infraestructura de inferencia compleja. La licencia Apache-2.0 del modelo original facilita su uso comercial.
+Conviene señalar que el autor no publica notas de versión, parámetros de generación recomendados ni evaluación propia; toda la información técnica disponible proviene del modelo base de Google y de los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (familia T5/MADLAD-400) |
-| Parametros totales | 2.940.374.016 (~2,94 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (incluida en el repo); otras cuantizaciones GGUF no disponibles en este repositorio |
-| Idiomas soportados | No disponible en la ficha del repo; el modelo base MADLAD-400-3B-MT está orientado a traducción multilingüe de amplia cobertura |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (archivo `madlad400-3b-mt-q4_k_m.gguf`, 1.858.130.016 bytes) |
+| Arquitectura | Transformer encoder-decoder (arquitectura del modelo base google/madlad400-3b-mt; detalles finos no disponibles en la información proporcionada) |
+| Parametros totales | 2.940.374.016 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (único archivo publicado en este repo); el repositorio de origen MisterAI ofrece la conversión Q4_K_M |
+| Idiomas soportados | no disponible en los metadatos del repo; el modelo base MADLAD-400-3B-MT está diseñado para traducción multilingüe (el listado concreto no se detalla en la información proporcionada) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `google/madlad400-3b-mt`, un modelo de traducción de la familia MADLAD-400 de Google, con arquitectura transformer encoder-decoder de aproximadamente 2.940 millones de parámetros. Está diseñado específicamente para traducción automática multitarea y multilingüe, con una cobertura declarada de más de 400 idiomas en la familia MADLAD-400.
+El modelo es una conversión a GGUF del checkpoint google/madlad400-3b-mt de Google, un transformer encoder-decoder de aproximadamente 2,9B de parámetros. La familia MADLAD-400 emplea el enfoque de "prefijo de idioma destino" para la traducción: se antepone al texto de entrada un token o etiqueta que indica el idioma de salida y el modelo genera la traducción. Esta familia combina un modelo de lenguaje multilingüe entrenado sobre datos web masivos con un objetivo de traducción supervisada.
 
-La conversión a GGUF y la cuantización Q4_K_M fueron realizadas por MisterAI (repositorio `MisterAI/madlad400-3b-mt-Q4_K_M-GGUF`, commit `9526a1349b77`). El repositorio de Wavery Studio no modifica esos pesos: publica un espejo byte a byte con SHA-256 `f3680b035fe1ee1d5c990ba953d68d8fb815075ca2d3c670ea6b4c0012d252c2`.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en la información proporcionada.
+No se dispone en la información proporcionada de detalles sobre el número exacto de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO o innovaciones concretas del checkpoint 3B-MT. La model card del repo no incluye ninguna de estas cifras. Lo que sí se documenta es el proceso de conversión: MisterAI convirtió los pesos originales a GGUF y los cuantizó a 4 bits (Q4_K_M), y getwavery publica una copia sin modificar de ese archivo. La cuantización a 4 bits puede alterar el comportamiento respecto al original, como advierte la propia model card.
 
 ## Capacidades
 
-- Traducción automática multilingüe entre un conjunto amplio de idiomas (cobertura de la familia MADLAD-400: más de 400 idiomas).
-- Traducción de texto plano en modo encoder-decoder, adecuada para pipelines de traducción por lotes.
-- Ejecución local en CPU o GPU mediante runtimes GGUF (llama.cpp y compatibles).
-- No se documenta soporte de tool calling, function calling ni agentes.
-- No se documenta modo de razonamiento (thinking), visión ni audio.
-- No se documenta generación de código ni capacidades matemáticas específicas.
+- Traducción automática de texto entre múltiples idiomas mediante prefijos de idioma destino, según el diseño del modelo base.
+- Generación de texto condicionada a un prefijo de idioma (no es un chatbot conversacional).
+- Inferencia local en CPU y GPU mediante GGUF y llama.cpp.
+- Compatibilidad con endpoints (tag endpoints_compatible en los metadatos del Hub).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modalidad de visión o audio.
+- Capacidades multilingües: presentes en el modelo base, pero el listado de idiomas concretos no está disponible en la información proporcionada.
+- No se documenta un modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Traducción de documentación técnica en pipelines de CI/CD: el archivo GGUF de 1,86 GB puede integrarse en un paso de build que traduzca páginas de documentación a varios idiomas antes de publicar el sitio, con coste de infraestructura mínimo.
-- Traducción local de contenido en aplicaciones de escritorio: al caber en un archivo de menos de 2 GB, se puede distribuir junto a una aplicación de escritorio y traducir textos sin enviar datos a servicios externos.
-- Procesamiento de corpus multilingües en investigación: útil para normalizar o traducir datasets de cientos de idiomas antes de análisis comparativos, ejecutando la inferencia en una estación de trabajo con GPU de consumo.
-- Atención al cliente multilingüe en entornos con requisitos de privacidad: el modelo puede traducir mensajes entrantes y salientes en local, evitando exponer conversaciones a APIs de terceros.
-- Traducción de subtítulos y transcripciones: el modelo puede traducir segmentos de texto de transcripciones por lotes, con la ventaja de que el formato GGUF permite usar llama.cpp en servidores sin GPU dedicada.
-- Traducción de correos y comunicaciones internas en organizaciones con plantilla internacional: despliegue en un servicio interno con llama.cpp o un wrapper HTTP, con coste de licencia nulo gracias a Apache-2.0.
-- Prototipado rápido de sistemas de traducción: al ser un único archivo Q4_K_M con checksum verificable, es adecuado para pruebas de concepto y comparativas de calidad frente a otros modelos multilingües.
+- Traducción de documentación técnica en local: el modelo puede traducir README, guías y artículos con un flujo por lotes usando un prefijo de idioma destino, sin enviar el contenido a servicios externos; su tamaño de 1,9 GB en Q4_K_M facilita incluirlo en una imagen de contenedor.
+- Localización de aplicaciones: integrar la traducción de cadenas de recursos en el pipeline de compilación mediante llama.cpp, de forma que cada release traduzca las cadenas nuevas a los idiomas de destino definidos por el equipo.
+- Procesamiento de datos multilingües en investigación: normalizar y traducir corpus heterogéneos a un idioma común antes de análisis o entrenamiento, ejecutando el modelo en una única GPU de consumo.
+- Soporte a la revisión de contenido en entornos aislados: traducir informes o tickets en instalaciones sin salida a internet, aprovechando la licencia Apache 2.0 y la ausencia de dependencia de APIs.
+- Traducción de correos o mensajes en herramientas internas: incorporar un microservicio de traducción bajo demanda con llama.cpp o un servidor compatible con endpoints, para intranet corporativa.
+- Generación de subtítulos y textos en aplicaciones de medios: traducir transcripciones en lote con un throughput controlado por el hardware local, sin coste por carácter.
+- Prototipado de sistemas de traducción: servir como baseline reproducible frente al que comparar ajustes finos propios, dado su peso reducido y su formato abierto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Ni la model card del repo ni los metadatos del Hub incluyen MMLU, WMT, BLEU o cualquier otra métrica. Tampoco se publican comparativas propias del cuantizado Q4_K_M frente al modelo original.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2 a 2,5 GB con la cuantización Q4_K_M (archivo de 1,86 GB más overhead de contexto y runtime).
-- GPU recomendadas: cualquier GPU con al menos 3 GB de VRAM (por ejemplo, GTX 1050 Ti, RTX 3050, RTX 4060); también funciona en CPU.
-- Cabe en GPU de consumo: sí, en modelos con 3 GB o más de VRAM; en CPU funciona con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama (mediante importación del GGUF), servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 1,9 GB de pesos en Q4_K_M; en la práctica, unos 2,5-3 GB en total contando contexto y overhead de llama.cpp (estimación orientativa, no publicada por el autor).
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más (por ejemplo, RTX 3050, GTX 1660 Super, RTX 4060 y superiores).
+- GPU recomendadas por rendimiento: RTX 3090, RTX 4090, A10G, L4 para servir varios flujos concurrentes; A100/H100 solo si se busca throughput alto con batching.
+- CPU: ejecutable en CPU exclusivamente con llama.cpp, con latencia mayor y throughput menor; no se publican cifras concretas.
+- Opciones de despliegue: llama.cpp (formato nativo), servidores compatibles con GGUF (por ejemplo, llama-server, Ollama con importación del GGUF), y cualquier runtime que admita GGUF con arquitectura T5/MADLAD-400 (la compatibilidad exacta de la arquitectura T5 en cada runtime no está detallada en la información disponible).
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `getwavery/madlad-400` (Q4_K_M de MADLAD-400-3B-MT) | ~2,94 B | No disponible | Apache-2.0 | GGUF | Hugging Face |
-| `google/madlad400-3b-mt` (original) | ~2,94 B | No disponible | Apache-2.0 | Pesos originales (safetensors/checkpoint) | Hugging Face |
-| `MisterAI/madlad400-3b-mt-Q4_K_M-GGUF` | ~2,94 B | No disponible | Apache-2.0 | GGUF | Hugging Face |
-| NLLB-200 (Meta) | 600 M / 1,3 B / 3,3 B / 54 B | No disponible | CC-BY-NC (variantes) | Pesos originales | Hugging Face |
+| getwavery/madlad-400 (Q4_K_M) | 2,94B | no disponible | no disponible | Apache 2.0 | GGUF en Hugging Face (350 descargas) |
+| google/madlad400-3b-mt (original) | 2,94B | no disponible | no disponible | Apache 2.0 | Pesos originales en Hugging Face |
+| MisterAI/madlad400-3b-mt-Q4_K_M-GGUF | 2,94B (Q4_K_M) | no disponible | no disponible | Apache 2.0 | GGUF en Hugging Face (repositorio de origen) |
+| Alternativas de traducción neuronal de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a variantes del mismo modelo base y a la familia NLLB como alternativa de traducción multilingüe; no se dispone de datos de benchmarks para comparar rendimiento real.
+La única comparación posible con los datos dados se reduce al mismo modelo en distintos repositorios: getwavery/madlad-400 es una réplica sin modificar del GGUF de MisterAI y no aporta diferencias de arquitectura, parámetros ni licencia frente al original de Google, salvo el propio formato cuantizado. Para modelos de traducción alternativos no hay datos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q4_K_M puede degradar la calidad de traducción respecto a los pesos originales en fp32/bf16; el propio autor advierte de que los pesos cuantizados pueden traducir de forma distinta a los originales.
-- El repositorio es un espejo de terceros (Wavery Studio) y no está respaldado por Google; Google no avala a Wavery Studio.
-- No se documenta la longitud de contexto del modelo en esta ficha, por lo que no se puede garantizar el manejo de documentos largos.
-- No se documenta la lista exacta de idiomas soportados en este repositorio; la cobertura debe verificarse en la página del modelo base.
-- Riesgo de alucinación en traducciones de idiomas de bajos recursos o textos muy especializados; no se han publicado evaluaciones de calidad en esta información.
-- No se documenta soporte de tool calling ni de modo de razonamiento, por lo que no es adecuado para tareas de agente.
-- Licencia Apache-2.0: permite uso comercial, pero debe conservarse la atribución a Google y a los autores de la conversión.
+- La cuantización Q4_K_M altera el comportamiento respecto al modelo original; la model card advierte explícitamente de que la traducción puede diferir de los resultados del modelo de Google.
+- No se documenta la lista de idiomas soportados ni la calidad por idioma; el rendimiento en idiomas de bajos recursos o con formas de escritura no latina no está verificado en este repo.
+- No se publican parámetros de inferencia recomendados (temperatura, longitudes máximas, prefijos de idioma válidos), lo que añade trabajo de validación al desarrollador.
+- Riesgo de alucinación típico de modelos secuencia-a-secuencia entrenados sobre datos web masivos: posibles omisiones, repeticiones o inventos en textos largos y ruidosos.
+- Es un modelo de traducción, no un asistente conversacional: no debe asumirse soporte de instrucciones, chat templates ni tool calling.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y respetar las condiciones de redistribución.
+- Repositorio con 350 descargas, 0 likes y creado recientemente (20/12/2026): sin mantenimiento ni soporte declarado por el autor.
+- Etiquetas idioma no disponibles en los metadatos del Hub, lo que complica el filtrado automatizado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/getwavery/madlad-400
+- Repositorio: https://huggingface.co/getwavery/madlad-400
 - Modelo base: https://huggingface.co/google/madlad400-3b-mt
-- Repositorio de la conversión GGUF original: https://huggingface.co/MisterAI/madlad400-3b-mt-Q4_K_M-GGUF/tree/9526a1349b777d9b817a1427a3ac15f9cf83f0a9
+- Repositorio de origen de la cuantización: https://huggingface.co/MisterAI/madlad400-3b-mt-Q4_K_M-GGUF/tree/9526a1349b777d9b817a1427a3ac15f9cf83f0a9
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

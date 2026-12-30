@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Solod-TTS-Chatterbox-Multilingual-UK-mlx es un modelo de síntesis de voz (text-to-speech) en ucraniano, afinado sobre la versión multilingüe v3 de Chatterbox de ResembleAI y convertido a formato MLX para su ejecución local en hardware Apple Silicon. Lo desarrolla Volodymyr Knyshuk (usuario knyshukvova en Hugging Face) como un proyecto individual, y se publica en su primera versión Beta 1.
+Solod-TTS-Chatterbox-Multilingual-UK-mlx es un modelo de síntesis de voz (text-to-speech) en ucraniano con control de emociones mediante etiquetas de estilo, publicado como conversión y ajuste fino (fine-tune) en formato MLX para Apple Silicon. Lo desarrolla Volodymyr Knyshuk (knyshukvova) y parte de Chatterbox Multilingual v3 de ResembleAI, convertido a MLX por la comunidad mlx-community. Su propósito es ejecutar síntesis de voz local en hardware propio, sin depender de APIs en la nube ni enviar datos fuera del dispositivo.
 
-El modelo resuelve la generación de voz ucraniana con control emocional mediante etiquetas de estilo, sin depender de API en la nube: la inferencia se realiza enteramente en el dispositivo del usuario. Incorpora clonación de voz a partir de un clip de referencia corto y once estilos emocionales (`neutral`, `happy`, `sad`, `angry`, `fearful`, `surprised`, `calm`, `excited`, `sarcastic`, `whispering`, `shouting`).
+La versión publicada corresponde a la Beta 1 de la línea Solod-TTS. Los pesos MLX ya llevan fusionadas las actualizaciones LoRA y una tabla ampliada de tokens para el código de idioma `[uk]` y para las etiquetas de estilo. El modelo permite insertar varias etiquetas en una misma petición (por ejemplo `[happy]`, `[sad]`, `[angry]`, `[whispering]`), de modo que la emoción puede cambiar a lo largo de una frase, siempre con un clip de referencia de voz corto que condiciona el timbre del hablante.
 
-Es relevante ahora porque cubre un nicho poco atendido —TTS ucraniano emocional local— y porque los pesos MLX fusionados (LoRA y tabla ampliada de tokens `[uk]`/estilo ya integrados) simplifican su uso en Macs con Apple Silicon mediante la librería `mlx_audio`.
+El modelo tiene 693.256.959 parámetros en total y un repositorio de 2,8 GB. Se publica bajo licencia Apache-2.0 (los pesos originales de Chatterbox siguen bajo MIT) y está orientado a desarrolladores que quieran integrar TTS ucraniano emocional en aplicaciones locales sobre Mac con chip Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tune de Chatterbox Multilingual v3; pesos convertidos a MLX) |
-| Parametros totales | 693.256.959 (según metadatos del Hub) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos MLX en safetensors; no se detallan variantes cuantizadas) |
-| Idiomas soportados | ucraniano (`uk`) |
-| Licencia | Apache-2.0 (nota MIT de los pesos originales de Chatterbox incluida en NOTICE) |
-| Formato de pesos | safetensors (MLX) |
+| Arquitectura | No disponible en detalle; derivada de Chatterbox Multilingual v3 (modelo TTS basado en transformer con tokenizer de texto ampliado) |
+| Parametros totales | 693.256.959 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repositorio publica pesos MLX en safetensors; no se listan variantes cuantizadas) |
+| Idiomas soportados | Ucraniano (uk); el modelo base es multilingüe |
+| Licencia | Apache-2.0 (pesos base bajo MIT, Copyright (c) 2025 Resemble AI) |
+| Formato de pesos | safetensors en formato MLX (`mlx` library) |
 
 ## Arquitectura y entrenamiento
 
-No se detalla la arquitectura interna en la model card; se indica que el modelo parte de Chatterbox Multilingual v3 de ResembleAI (licencia MIT), convertido a MLX por `mlx-community/chatterbox-multilingual-v3`, y que sobre esa base se aplicó un afinado con actualizaciones LoRA y una tabla ampliada de tokens `[uk]` y de estilo, ya fusionadas en los pesos publicados. El `tokenizer.json` del repositorio incluye los tokens extra, y `config.json` fija `vocab_size` y `text_tokens_dict_size` en 2466.
+El modelo es un fine-tune de tipo LoRA fusionado sobre Chatterbox Multilingual v3 de ResembleAI, convertido a MLX por mlx-community. El `tokenizer.json` incluido incorpora tokens adicionales, y `config.json` fija `vocab_size` y `text_tokens_dict_size` en 2466. El runtime antepone el token de idioma `[uk]` y admite etiquetas de estilo entre corchetes dentro del texto de entrada.
 
-El entrenamiento usó tres fuentes de audio en ucraniano: el conjunto `Solod-TTS-UK-OpenTTS-Voices-Emotions` (4 voces, 8.000 clips emocionales, 8,06 horas), el conjunto `Solod-TTS-UK-Synthetic-Voices-Emotions` (24 voces sintéticas, 14.880 clips emocionales, 26,75 horas, de las cuales el grupo emocional usó 12.158 clips y 23,10 horas) y lecturas de estudio de las voces Lada, Mykyta, Oleksa y Tetiana procedentes de `Yehor/opentts-uk` (17.870 clips únicos, 18,38 horas). La mezcla total abarca 28 voces, 39.868 clips y 51,43 horas, repartidas en 19.934 clips emocionales (30,78 horas) y 19.934 clips de estudio (20,65 horas). No se mencionan datos sobre RLHF, DPO ni número de pasos de entrenamiento.
+El conjunto de entrenamiento combina tres fuentes ucranianas: `knyshukvova/Solod-TTS-UK-OpenTTS-Voices-Emotions` (4 voces, 8.000 clips emocionales, 8,06 horas), `knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions` (24 voces sintéticas, 14.880 clips emocionales, 26,75 horas; del grupo emocional se usaron 12.158 clips, 23,10 horas) y lecturas de estudio de Lada, Mykyta, Oleksa y Tetiana procedentes de `Yehor/opentts-uk` (17.870 clips únicos, 18,38 horas). En total son 28 voces y una lista de entrenamiento de 39.868 clips y 51,43 horas (19.934 clips emocionales, 30,78 horas, y 19.934 clips de estudio, 20,65 horas). No se detalla si hubo etapas de RLHF o DPO; no disponible.
 
 ## Capacidades
 
-- Síntesis de voz en ucraniano a partir de texto, con prefijo de token de idioma `[uk]` aplicado por el runtime.
-- Clonación de voz condicionada por un clip de referencia corto (`ref_audio`).
-- Control emocional mediante once etiquetas de estilo: neutral, happy, sad, angry, fearful, surprised, calm, excited, sarcastic, whispering y shouting.
-- Soporte de marcas de acento ucranianas (U+0301) para mejorar la pronunciación en nombres raros y estrés no marcado.
-- Ejecución local en Apple Silicon mediante MLX, sin envío de datos a servicios externos.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada o razonamiento multi-paso.
+- Síntesis de voz en ucraniano a partir de texto, condicionada a un clip de referencia corto de la voz deseada.
+- Control emocional mediante etiquetas de estilo: `neutral`, `happy`, `sad`, `angry`, `fearful`, `surprised`, `calm`, `excited`, `sarcastic`, `whispering`, `shouting`.
+- Varias etiquetas en una misma petición, permitiendo cambios de emoción a lo largo de una locución.
+- Soporte para marcas de acento ucraniano (U+0301) para mejorar la pronunciación.
+- Ejecución local en Apple Silicon mediante la librería MLX (`mlx_audio.tts.generate`), sin llamadas a servicios en la nube.
+- Voces de demostración asignadas a distintos hablantes (Mykyta, Tetiana, Oleksa, Lada, Oliver, Emily, Martina, Hugo); algunas referencias provienen de clips de Voice Design en inglés o español, pero la salida hablada es ucraniana.
+- No dispone de capacidad de generación de texto, razonamiento, visión, tool calling ni agentes; es un modelo exclusivamente TTS.
 
 ## Casos de uso
 
-- Audiolibros y narración en ucraniano: el modelo permite narrar capítulos largos con voces estables y alternar estilos emocionales según el pasaje, todo en local y sin coste por API.
-- Asistentes de voz locales en Mac: integrar la generación con MLX en una aplicación de escritorio para leer notificaciones, correos o resúmenes en voz alta sin enviar contenido sensible a la nube.
-- Prototipado de interfaces conversacionales en ucraniano: probar diálogos multi-etiqueta (por ejemplo, `[sad]` en una frase y `[excited]` en la siguiente) usando los audios de referencia del repositorio como base de evaluación.
-- Doblaje y contenido para creadores: grabar locuciones con un clip de referencia propio y aplicar etiquetas de estilo para ajustar el tono entre escenas, manteniendo la identidad vocal en todo el proyecto.
-- Accesibilidad: convertir texto de aplicaciones o documentos en ucraniano a voz con una voz personal autorizada, útil para usuarios con dificultades de lectura.
-- Investigación en TTS y fonética ucraniana: el modelo sirve como punto de partida para experimentos de prosodia y manejo de acentos (U+0301), con pesos fusionados fáciles de cargar en MLX.
-- Generación de diálogos y guiones: el repositorio incluye una muestra de diálogo con cambios de emoción (`samples/story/dialogue.wav`) que ilustra la composición de escenas con varias voces y estilos.
+- Narración de contenidos en ucraniano: lectura de artículos, audiolibros o newsletters con cambios de emoción marcados mediante etiquetas, pensado para productos que necesitan audio local sin subir textos a la nube.
+- Asistentes de voz en aplicaciones macOS: integración en apps nativas de Apple Silicon usando MLX para responder al usuario con voz ucraniana expresiva y latencia baja al no depender de red.
+- Doblaje y locución de material formativo: generar explicaciones con tono calmado o entusiasta según el segmento del curso, usando múltiples etiquetas en una misma locución.
+- Prototipado de interfaces conversacionales: pruebas de UX con distintos hablantes (28 voces en el conjunto de entrenamiento) y estilo emocional sin coste de API externa.
+- Accesibilidad: conversión de texto a voz para usuarios con discapacidad visual o lectora, con control de matiz (whispering, calmado) para mayor naturalidad.
+- Producción de avisos y notificaciones habladas: mensajes breves en aplicaciones de escritorio o herramientas internas con tono sorpresa, alegría o urgencia según el evento.
+- Investigación en fonética y prosodia ucraniana: experimentación con modelos locales que respetan acentos gráficos (U+0301) y variación emocional en un entorno reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia pensada para Apple Silicon con la librería MLX (`mlx_audio.tts.generate.generate_audio`); no se documentan soportes para GPU CUDA ni CPU genéricas.
-- Tamaño del repositorio: 2,8 GB; los pesos suman 693.256.959 parámetros, de modo que la carga completa requiere del orden de 2,8 GB de memoria unificada en precisión de los pesos publicados, sin que la model card detalle cuantizaciones alternativas.
-- No se indican GPU recomendadas concretas ni VRAM mínima; el uso está orientado a equipos Apple Silicon de memoria unificada.
-- No hay datos de latencia ni throughput publicados.
-- Opciones de despliegue: únicamente MLX (`mlx_audio`) según la documentación; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Repositorio de pesos de 2,8 GB en safetensors MLX; la VRAM/unified memory estimada para inferencia no está publicada, pero el tamaño del repositorio da una referencia del pico de memoria necesaria en Apple Silicon.
+- Diseñado para Apple Silicon (entorno MLX); no se indican GPUs NVIDIA recomendadas.
+- No aplica directamente el despliegue en GPUs de consumo tipo RTX 4090, porque el formato de pesos es MLX, no GGUF ni safetensors de arquitectura estándar para vLLM.
+- Opciones de despliegue: librería `mlx_audio.tts.generate` de MLX; llama.cpp, Ollama, vLLM o TGI no se mencionan como compatibles.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Control emocional | Licencia | Formato / despliegue |
-|---|---|---|---|---|---|
-| Solod-TTS-Chatterbox-Multilingual-UK-mlx | 693.256.959 | uk | 11 etiquetas de estilo | Apache-2.0 (base MIT) | MLX / safetensors |
-| mlx-community/chatterbox-multilingual-v3 | no disponible | multilingúe | no documentado en la ficha | MIT (según la model card) | MLX |
-| ResembleAI/chatterbox (Multilingual v3) | no disponible | multilingüe | no documentado en la ficha | MIT (según la model card) | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Solod-TTS-Chatterbox-Multilingual-UK-mlx | 693 M | No disponible | Apache-2.0 | Hugging Face (MLX) |
+| ResembleAI/chatterbox (base, Multilingual v3) | No disponible | No disponible | MIT | Hugging Face |
+| mlx-community/chatterbox-multilingual-v3 | No disponible | No disponible | Licencia del upstream (MIT) | Hugging Face (MLX) |
 
-La comparativa se limita a los eslabones de la cadena de origen, ya que no se han proporcionado datos de otros modelos TTS comparables en ucraniano. El diferencial de Solod-TTS es el ajuste al ucraniano con voces emocionales y la fusión de LoRA más la tabla de tokens extra en unos pesos MLX listos para usar.
+No se dispone de datos de rendimiento cuantitativo para comparar los tres modelos; la diferencia principal es que este modelo es un fine-tune con control emocional específico para ucraniano, mientras que los otros son la base multilingüe sin especialización ucraniana.
 
 ## Limitaciones y advertencias
 
-- No se debe clonar la voz de otra persona sin su consentimiento; tampoco usar el modelo para suplantar a una persona real ni para generar habla que engañe sobre quién habla.
-- Prohibido el uso para fraude, acoso o cualquier grabación ilícita según la model card.
-- Un clip de referencia corto o con ruido debilita la identidad del hablante.
-- Los nombres raros y el estrés no marcado pueden pronunciarse mal; conviene conservar las marcas de acento ucraniano (U+0301).
-- El modelo está en fase Beta 1 y no publica benchmarks ni métricas objetivas de calidad.
-- Solo soporta ucraniano; las voces de referencia en inglés o español sirven para condicionar el timbre, pero la salida hablada es ucraniana.
-- Riesgo de alucinación en TTS no cuantificado: no hay datos publicados sobre errores de pronunciación o artefactos.
-- Uso comercial permitido por Apache-2.0, pero deben respetarse los avisos de atribución a `Yehor/opentts-uk` (Apache-2.0, copyright 2022 Yehor Smoliakov) y la nota MIT de los pesos originales de Chatterbox.
+- No clonar la voz de otra persona sin su consentimiento; el autor prohíbe explícitamente la suplantación de personas reales, el fraude, el acoso y cualquier grabación ilícita.
+- Una referencia corta o ruidosa degrada la identidad del hablante.
+- Los nombres poco frecuentes y los acentos no marcados pueden pronunciarse mal; se recomienda mantener las marcas de acento ucraniano (U+0301).
+- El paquete se publica como Beta 1; puede contener inestabilidades o cambios.
+- Está restringido en práctica al idioma ucraniano (aunque el base es multilingüe y hay referencias en inglés y español que producen salida ucraniana); no se garantiza calidad en otros idiomas de salida.
+- Licencia Apache-2.0 con atribución obligatoria a los conjuntos de datos y al modelo base (MIT, Copyright (c) 2025 Resemble AI); revisar `LICENSE` y `NOTICE` antes de redistribuir.
+- No apto para tareas distintas de TTS (no es un LLM ni está pensado para razonamiento, generación de texto o tool calling).
+- Los clips de demostración del repositorio son voz sintética generada por este mismo fine-tune.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/knyshukvova/Solod-TTS-Chatterbox-Multilingual-UK-mlx
-- Modelo base MLX: https://huggingface.co/mlx-community/chatterbox-multilingual-v3
-- Dataset de voces emocionales: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-OpenTTS-Voices-Emotions
-- Dataset de voces sintéticas emocionales: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions
-- Dataset de referencia de estudio: https://huggingface.co/datasets/Yehor/opentts-uk
-- Base original (ResembleAI/chatterbox Multilingual v3): no se proporciona el enlace en la información disponible
+- Dataset emocional OpenTTS-Based: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-OpenTTS-Voices-Emotions
+- Dataset sintético emocional: https://huggingface.co/datasets/knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions
+- Dataset base OpenTTS-UK: https://huggingface.co/datasets/Yehor/opentts-uk
+- Modelo base ResembleAI/chatterbox: https://huggingface.co/ResembleAI/chatterbox
+- Conversión MLX de referencia: https://huggingface.co/mlx-community/chatterbox-multilingual-v3

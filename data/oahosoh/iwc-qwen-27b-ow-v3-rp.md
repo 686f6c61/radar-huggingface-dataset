@@ -2,107 +2,107 @@
 
 ## Resumen
 
-IWC-Qwen-27B-OW-V3-RP es un artefacto de investigación publicado por Y.Y.N. Li (usuario oahosoh) que explora el *weight-space programming*: la idea de que los pesos congelados de una red preentrenada puedan actuar como operadores computacionales reutilizables capaces de seleccionar una instrucción lógica sin modificar el prompt. El trabajo se construye sobre un experimento controlado con un Qwen de 27B de parámetros, en el que un estado de pesos compartido y congelado (capas L7–L47) consigue 375/432 aciertos de dirección–operando (86,81 %) frente a 56/432 (12,96 %) de una línea base histórica R179 y 64/432 (14,81 %) de un control aleatorio emparejado.
+IWC OW-V3 (Frozen Weight-Space Logical Semantic Addressing) es una publicación de investigación de Y.Y.N. Li, distribuida en el repositorio de Hugging Face `oahosoh/IWC-Qwen-27B-OW-V3-RP`, que explora si una red neuronal preentrenada puede seleccionar una instrucción lógica distinta sin modificar el prompt, mediante estados de pesos congelados instalados externamente. El experimento se realiza sobre un modelo Qwen de 27.000 millones de parámetros, manteniendo fijos Q, K y el resto de pesos, y modificando únicamente un estado de pesos escribible designado.
 
-El modelo no es un modelo generativo nuevo ni un ajuste fino convencional: el repositorio contiene pesos y documentación asociados a un experimento de edición de pesos con estado congelado, orientado a la reproducibilidad científica. Los propios autores advierten de que el criterio M3 no está certificado (solo 3/36 grupos de mapeo superan todas las condiciones, frente al umbral preregistrado de 22/36) y que el rendimiento depende del contexto lingüístico, por lo que no debe interpretarse como una mejora de razonamiento general.
+El resultado principal reportado (ejecución R229) es de 375/432 decisiones correctas de dirección y operando (86,81%) frente a 56/432 (12,96%) de la línea base histórica R179 y 64/432 (14,81%) de un control aleatorio emparejado. No obstante, el propio autor advierte de que el criterio M3 no se ha certificado: solo 3 de 36 grupos de mapeo superaron todas las condiciones evaluadas, por debajo del umbral prerregistrado de 22/36, y la protección histórica de capacidades (shard A) tampoco se superó.
 
-Su relevancia actual es metodológica: propone una vía distinta de condicionar el comportamiento de un LLM (mediante estados de pesos instalados por el host) frente al condicionamiento por prompt o por LoRA, y publica el protocolo, las mediciones y un script de verificación en CPU para que terceros puedan auditar las afirmaciones. El tamaño del repositorio es de 1,1 GB.
+Se trata, por tanto, de una vista previa de investigación y documentación reproducible, no de un modelo independiente ni de un artefacto listo para producción. El repositorio ocupa 1,1 GB, lo que indica que no contiene los pesos completos de un Qwen de 27B en precisión nativa, sino únicamente los artefactos del experimento. Es relevante ahora porque documenta de forma explícita un enfoque de programación en el espacio de pesos (*weight-space programming*) con métricas, controles negativos y puertas de validación fallidas declaradas abiertamente, algo poco habitual en este tipo de publicaciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen (27B); edición de pesos en espacio de pesos con selector congelado L7 y estado compartido L7–L47 |
-| Parametros totales | 27B (según la denominación del modelo base Qwen 27B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (el experimento se realiza sobre un modelo Qwen de 27B; no se detalla la arquitectura base) |
+| Parametros totales | 27B (modelo base Qwen citado como "Qwen 27B"); el repositorio de 1,1 GB no contiene pesos completos |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (`en` en la model card) |
+| Idiomas soportados | inglés (etiqueta `language: en` en la model card); resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 1,1 GB; no se detalla el formato de los ficheros) |
+| Formato de pesos | no disponible (se mencionan "frozen weight states" y estados L7–L47, sin formato de serialización indicado) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto se apoya en un modelo Qwen de 27B de parámetros sobre el que se aplica una técnica de *weight-space programming*: en lugar de modificar el prompt o aplicar un adaptador LoRA, el host instala un estado de pesos congelado preseleccionado que condiciona qué instrucción lógica debe ejecutar el modelo. En la ejecución R229, el estado compartido congelado abarca las capas L7–L47 e incluye un componente selector congelado en L7, mientras que las matrices Q/K permanecen congeladas dentro del alcance medido. La única variable que cambia entre comparaciones emparejadas es el estado de pesos escribible designado.
+La propuesta no describe el entrenamiento de un modelo nuevo, sino un mecanismo de dirección semántica lógica sobre pesos congelados de un Qwen de 27B. El experimento instala externamente un estado de pesos congelado y compartido (componente selector en las capas L7–L47) que actúa como operador de direccionamiento: el prompt contiene una tabla de seis filas de instrucciones con una dirección activa sin especificar (`?`), y el estado de pesos instalado determina qué dirección lógica debe ejecutarse. Todo lo demás (Q/K en el ámbito medido y el resto de pesos) permanece congelado entre comparaciones emparejadas; solo cambia el estado escribible designado. En la ejecución registrada R229 no se realizaron ajustes en línea ni evaluaciones con gradientes.
 
-La tarea evaluada consiste en tablas de instrucciones de seis filas con una dirección activa no especificada (`?`); dos estados externos instalados direccionan los ID lógicos 1 y 4, y el modelo debe emitir como token de máxima probabilidad en todo el vocabulario el dígito asociado a esa dirección. El protocolo comprende 36 mapeos generados de forma independiente × 2 órdenes de filas × 2 direcciones × 3 condiciones de contexto en inglés, es decir, 432 decisiones por brazo medido. No se realizaron ajustes en línea ni evaluaciones de gradiente durante la ejecución registrada, y se documentan 14 reinicios exactos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El protocolo de evaluación comprende 36 mapeos generados de forma independiente, dos órdenes de filas, dos direcciones y tres condiciones de contexto en inglés, lo que da 432 decisiones por brazo medido. El criterio de éxito es un margen positivo estricto en el vocabulario completo para el dígito correcto; los empates cuentan como fallo. Se registraron catorce reinicios exactos. El autor enmarca el resultado en una interpretación de "direccionamiento semántico lógico condicional", no en invariancia universal al contexto ni en generalización entre idiomas, y declara explícitamente que el experimento no demuestra programas arbitrarios, HALT general, enrutamiento autónomo, composición arbitraria de operadores ni inteligencia general.
 
 ## Capacidades
 
-- Selección de dirección lógica condicionada por un estado de pesos congelado instalado externamente, sin cambiar el prompt.
-- Producción del operando asociado a la dirección seleccionada como token top de vocabulario completo (criterio de margen estrictamente positivo; los empates fallan).
-- Robustez parcial frente a la reordenación de filas (cuando las filas se reordenan, la respuesta persigue la dirección lógica y no la posición física).
-- Evaluación bajo tres condiciones de contexto en inglés (U, W y N), con resultados fuertes en U (144/144) y W (143/144) y débiles en N (88/144).
-- Capacidades de tool calling, agentes, visión, audio o modo de razonamiento extendido: no disponibles en la información proporcionada.
-- Multilingüismo: limitado al inglés según la model card; no se documenta generalización entre idiomas.
+- Direccionamiento lógico de instrucciones mediante estados de pesos congelados instalados por el host: el modelo selecciona una dirección lógica (por ejemplo, 1 o 4) en lugar de una fila física, y la respuesta sigue la dirección lógica aunque cambie el orden de las filas.
+- Ejecución de la instrucción seleccionada ("WRITE 5", "WRITE 0") produciendo el operando como token único de mayor probabilidad en el vocabulario completo.
+- Robustez parcial al reordenamiento de filas en la tabla de entrada (dos órdenes de filas evaluados).
+- Funcionamiento bajo tres condiciones de contexto en inglés (U, W y N), con rendimiento notablemente desigual entre ellas.
+- Reproducibilidad declarada: evidencia interactiva, fichero de mediciones `evidence.json` y script de verificación en CPU.
+- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Reproducción de experimentos de weight-space programming: el repositorio incluye mediciones descargables (`evidence.json`) y un script de verificación en CPU (`verify.py`), lo que permite a un grupo de investigación auditar las cifras de 375/432 sin infraestructura de GPU.
-- Estudio de mecanismos internos de selección de instrucciones: los resultados por capa (selector en L7, estado compartido L7–L47) sirven para diseñar experimentos de interpretabilidad sobre cómo un transformer codifica direcciones lógicas en sus pesos.
-- Investigación sobre edición de modelos: comparar la edición de pesos congelados frente a líneas base como R179 y controles aleatorios emparejados permite dimensionar el efecto real de la técnica antes de llevarla a producción.
-- Docencia y divulgación técnica: el ejemplo de la tabla de seis filas con dirección activa `?` y dos estados W₁/W₄ ilustra de forma compacta la diferencia entre condicionamiento por prompt y condicionamiento por pesos.
-- Referencia metodológica para preregistro: el diseño con umbral fijo (22/36 grupos y tres tests exactos emparejados de una cola con p ≤ 0,05/3) sirve de plantilla para evaluaciones controladas que eviten el sesgo de selección.
-- Evaluación de protección de capacidades históricas: el shard A publica márgenes positivos protegidos (208/212 en R179 frente a 207/212 en estado congelado) y KL ≤ 0,05 (274/288 frente a 275/288), útil como protocolo de comprobación de regresiones al editar pesos.
-- Base para experimentos de dirección lógica en agentes de tabla: el escenario de tablas de instrucciones con direccionamiento indirecto es análogo a la resolución de referencias en sistemas de despacho, aunque en su estado actual (M3 no certificado) no es apto para despliegue productivo.
+- Reproducción académica de experimentos de programación en el espacio de pesos: un investigador puede clonar el repositorio, descargar `evidence.json` y ejecutar `verify.py` en CPU para comprobar las 432 decisiones por brazo y las métricas publicadas sin necesidad de GPU.
+- Auditoría metodológica de resultados preliminares: el diseño con control aleatorio emparejado, criterio de margen estricto sobre vocabulario completo y puertas prerregistradas (M3-Core, protección histórica) sirve como plantilla para evaluar publicaciones de edición de modelos.
+- Estudio de mecanismos de selectividad interna: usar las capas L7–L47 como punto de partida para localizar qué componentes internos codifican la selección de una instrucción frente a otra, con Q y K congelados como control.
+- Docencia en interpretabilidad y representaciones internas: el ejemplo de la tabla de seis filas con dirección activa `?` permite ilustrar la diferencia entre condicionamiento por prompt y condicionamiento por estado de pesos.
+- Comparación de controles negativos: la condición de "dirección incorrecta" (0/432) y el control aleatorio (64/432) pueden reutilizarse como líneas base en experimentos posteriores de direccionamiento semántico.
+- Validación de reproducibilidad de artefactos: permite a un equipo verificar si los artefactos de un Space de demostración coinciden con las cifras declaradas en la model card antes de citarlos.
 
 ## Benchmarks y rendimiento
 
-Resultados de la ejecución R229 (432 decisiones por brazo; criterio de margen positivo en vocabulario completo):
+Resultados de la ejecución R229 sobre 432 decisiones por brazo:
 
-| Condición | U (144) | W (144) | N (144) | Total (432) | Grupos válidos en todo contexto (36) |
+| Condición | U (144) | W (144) | N (144) | Total (432) | Grupos en todas las condiciones (36) |
 |---|---:|---:|---:|---:|---:|
-| Estado compartido congelado L7–L47 | 144/144 | 143/144 | 88/144 | 375/432 (86,81 %) | 3/36 |
-| Línea base R179 | 31/144 | 12/144 | 13/144 | 56/432 (12,96 %) | 0/36 |
-| Control aleatorio emparejado | 34/144 | 19/144 | 11/144 | 64/432 (14,81 %) | 0/36 |
-| Dirección incorrecta (derivada) | 0/144 | 0/144 | 0/144 | 0/432 (0 %) | 0/36 |
+| Estado congelado compartido L7–L47 | 144/144 | 143/144 | 88/144 | 375/432 (86,81%) | 3/36 |
+| Línea base R179 | 31/144 | 12/144 | 13/144 | 56/432 (12,96%) | 0/36 |
+| Control aleatorio emparejado | 34/144 | 19/144 | 11/144 | 64/432 (14,81%) | 0/36 |
+| Dirección incorrecta (derivada) | 0/144 | 0/144 | 0/144 | 0/432 (0%) | 0/36 |
 
-Protección histórica (shard A; el shard B no se ejecutó):
+Protección histórica (shard A):
 
-| Métrica | R179 | Estado congelado compartido |
+| Métrica | Línea base R179 | Estado congelado compartido |
 |---|---:|---:|
 | Márgenes positivos protegidos | 208/212 | 207/212 |
 | KL ≤ 0,05 | 274/288 | 275/288 |
-| Filas «keep» | 60/60 | 60/60 |
+| Filas de conservación | 60/60 | 60/60 |
 | Todos los márgenes positivos | 310/384 | 303/384 |
 
-Puertas científicas: M3-Core **FAIL** (3/36 frente a ≥ 22/36 requeridos; p = 0,125 en cada comparación). El shard A de protección histórica no se superó y el shard B no se ejecutó. R231 cargó estados congelados pero se detuvo antes del diagnóstico por límite de tiempo. No hay datos de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+Puertas científicas declaradas: M3-Core FAIL (se exigían al menos 22/36 grupos de mapeo y tres tests exactos emparejados de una cola con p ≤ 0,05/3; se observó 3/36 y p = 0,125 en cada comparación). La protección histórica shard A no se superó y el shard B no se ejecutó. La medición R231 se detuvo por presupuesto de tiempo antes del diagnóstico. No se publican benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo base es de 27B parámetros y el repositorio ocupa 1,1 GB, lo que sugiere que no se distribuyen pesos completos en el repositorio.
-- GPU recomendadas: no disponibles; no se documenta ningún entorno de ejecución.
-- Cabe en GPU de consumo: no disponible; no se especifican requisitos ni cuantizaciones.
-- Opciones de despliegue: no se documentan (vLLM, llama.cpp, Ollama, TGI no aparecen en la model card). Sí se menciona un script de verificación ejecutable en CPU para las mediciones.
-- Latencia y throughput: no disponibles. La model card señala únicamente que R231 se detuvo antes del diagnóstico por límite de tiempo presupuestario.
+- VRAM para el experimento completo: no disponible. El experimento se referencia sobre un Qwen de 27B con pesos congelados, pero la model card no indica el hardware utilizado ni el consumo medido.
+- GPU recomendadas: no disponible en la documentación.
+- Encaje en GPU de consumo: no disponible. Nótese que un modelo de 27B en BF16 requiere del orden de decenas de GB de memoria, lo que excede la mayoría de GPU de consumo; no obstante, este dato es una estimación general y no aparece en la información proporcionada.
+- Despliegue: el único procedimiento de despliegue documentado es la verificación en CPU mediante el script `verify.py` del Space, más la inspección de `evidence.json`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Resultado en la tarea medida | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IWC-Qwen-27B-OW-V3-RP | 27B (base Qwen) | no disponible | 375/432 (86,81 %) en R229 | Apache 2.0 | Hugging Face, espacio interactivo y script de verificación |
-| Línea base histórica R179 | no disponible | no disponible | 56/432 (12,96 %) | no disponible | Solo como referencia interna del experimento |
-| Control aleatorio emparejado | no disponible | no disponible | 64/432 (14,81 %) | no disponible | Solo como referencia interna del experimento |
+| IWC OW-V3 (este repositorio) | sobre Qwen 27B | no disponible | 375/432 (86,81%) en tarea de direccionamiento; M3-Core FAIL | Apache 2.0 | Hugging Face, repo de 1,1 GB |
+| Qwen 27B base | 27B | no disponible | no disponible en la información | no disponible | no disponible en la información |
+| Línea base R179 (mismo grupo) | sobre Qwen 27B | no disponible | 56/432 (12,96%) | no disponible | referenciada históricamente |
+| Control aleatorio emparejado (mismo grupo) | sobre Qwen 27B | no disponible | 64/432 (14,81%) | no disponible | interno al experimento |
 
-No se han proporcionado datos de modelos comparables de terceros (por ejemplo, Qwen base sin edición, LoRA o condicionamiento por prompt) en la información disponible, por lo que no es posible establecer una comparativa externa con cifras verificables.
+No se dispone de datos sobre métodos alternativos de edición de modelos o adaptación tipo LoRA en la información proporcionada. El autor declara explícitamente que el experimento no afirma superioridad sobre condicionamiento por prompt ni sobre LoRA.
 
 ## Limitaciones y advertencias
 
-- M3 **no está certificado**: solo 3 de 36 grupos de mapeo superan todas las condiciones, muy por debajo del umbral preregistrado de 22/36. Los resultados agregados no deben presentarse como certificación.
-- El rendimiento depende del contexto lingüístico: en la condición N el acierto cae a 88/144, frente a 144/144 en U y 143/144 en W. No se sostiene una interpretación de invariancia universal al contexto.
-- La protección histórica es incompleta: el shard A no se superó, el shard B no se ejecutó y no se demuestra la preservación de todas las capacidades del modelo base.
-- El experimento no establece programas arbitrarios, HALT general, enrutamiento autónomo, composición arbitraria de operadores ni inteligencia general; tampoco reclama certificación M4 ni invariancia semántica universal.
-- Los resultados son decisiones dirección–operando, no puntuaciones de ejecución completa de programas.
-- La comparación con dirección incorrecta reutiliza el otro *forward* registrado del mismo prompt y no constituye un cuarto brazo medido independiente.
-- El cambio de orden de filas constituye un renderizado distinto del prompt, no una comparación solo de pesos.
-- No hay evidencia de generalización a otros idiomas distintos del inglés.
-- Riesgo de alucinación y sesgos conocidos: no disponibles en la información proporcionada.
-- No debe desplegarse en producción como sustituto de un modelo de razonamiento general, dado el estado de investigación y la advertencia explícita de los autores.
+- M3 no está certificado: solo 3/36 grupos de mapeo superaron todas las condiciones frente al umbral prerregistrado de 22/36, y las tres comparaciones exactas emparejadas dieron p = 0,125 (frente a 0,05/3 exigido).
+- Dependencia fuerte del contexto lingüístico: los resultados son muy altos en las condiciones U (144/144) y W (143/144) pero caen a 88/144 en la condición N, lo que invalida la lectura de invariancia al contexto o generalización entre idiomas.
+- Protección histórica incompleta: shard A no superada (207/212 y 303/384 frente a línea base) y shard B no ejecutada; la puntuación agregada no debe presentarse como certificación de protección.
+- Alcance limitado: no demuestra programas arbitrarios, HALT general, enrutamiento autónomo, composición arbitraria de operadores, certificación M4 ni invariancia semántica universal.
+- Las cifras son decisiones de dirección y operando, no puntuaciones de ejecución completa de programas.
+- La comparación de "dirección incorrecta" reutiliza la otra pasada grabada sobre el mismo prompt y no constituye un cuarto brazo medido independiente; no es un control independiente.
+- La ejecución R231 se detuvo por presupuesto de tiempo antes del diagnóstico, por lo que falta ese punto de evidencia.
+- El único idioma declarado es inglés, lo que limita su uso en entornos en castellano u otros idiomas.
+- No es un modelo independiente ni de uso general: es una vista previa de investigación con fines de documentación y reproducibilidad; no debe desplegarse en producción.
+- Aunque la licencia declarada es Apache 2.0, el repositorio no contiene pesos completos (1,1 GB) y las restricciones aplicables al modelo Qwen base no se detallan en la información proporcionada.
+- Riesgo de alucinación no evaluado en la documentación; no hay mediciones de sesgos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oahosoh/IWC-Qwen-27B-OW-V3-RP
-- Espacio interactivo de evidencia: https://huggingface.co/spaces/oahosoh/iwc-qwen-27b-ow-v3-m3-preview
-- Mediciones descargables (`evidence.json`): https://oahosoh-iwc-qwen-27b-ow-v3-m3-preview.static.hf.space/evidence.json
-- Script de verificación en CPU (`verify.py`): https://oahosoh-iwc-qwen-27b-ow-v3-m3-preview.static.hf.space/verify.py
-- Paper, blog o repositorio adicional: no disponible en la información proporcionada.
+- Evidencia interactiva (Space): https://huggingface.co/spaces/oahosoh/iwc-qwen-27b-ow-v3-m3-preview
+- Mediciones (`evidence.json`): https://oahosoh-iwc-qwen-27b-ow-v3-m3-preview.static.hf.space/evidence.json
+- Script de verificación en CPU: https://oahosoh-iwc-qwen-27b-ow-v3-m3-preview.static.hf.space/verify.py

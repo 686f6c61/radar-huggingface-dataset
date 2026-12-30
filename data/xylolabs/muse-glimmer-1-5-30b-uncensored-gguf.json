@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Uncensored-GGUF",
   "created_at": "2026-12-21T09:40:06.000Z",
-  "updated_at": "2026-12-28T22:54:16.000Z",
+  "updated_at": "2026-12-30T05:17:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,8 +30,8 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 1,
-  "downloads_30d": 55767,
+  "likes": 2,
+  "downloads_30d": 69613,
   "trending_score": 0,
   "parameters": 27854794240,
   "parameters_human": "27.85B",
@@ -43,7 +43,7 @@
     "gguf"
   ],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

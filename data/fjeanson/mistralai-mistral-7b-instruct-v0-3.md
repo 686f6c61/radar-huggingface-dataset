@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Mistral-7B-Instruct-v0.3 es un modelo de lenguaje de 7.248 millones de parametros, resultado del ajuste fino por instrucciones de Mistral-7B-v0.3, desarrollado originalmente por Mistral AI. La ficha corresponde a un espejo alojado por el usuario `fjeanson` en Hugging Face, con licencia Apache 2.0 y libreria declarada `vllm`. Resuelve tareas de generacion de texto, seguimiento de instrucciones, conversacion multi-turno y llamada a funciones (function calling), y es relevante porque la version 0.3 amplia el vocabulario a 32768 tokens, incorpora el tokenizador v3 y anade soporte nativo de function calling, lo que facilita su integracion en pipelines de agentes y herramientas.
+Esta ficha documenta el repositorio `fjeanson/mistralai-Mistral-7B-Instruct-v0.3`, un espacio alojado en Hugging Face por el usuario `fjeanson` que agrupa pesos con 7.248.023.552 parámetros (unos 7,25 mil millones) y un tamaño de repositorio de 29,0 GB. El contenido de la model card describe en realidad el modelo Mistral-7B-Instruct-v0.3 de Mistral AI, presentado como una versión fine-tuned de Mistral-7B-v0.3 con vocabulario ampliado a 32.768 tokens, soporte del tokenizador v3 y de function calling.
 
-El modelo mantiene la arquitectura transformer decoder-only de la familia Mistral 7B, con 7.248.023.552 parametros segun los metadatos del Hub y un repositorio de 29,0 GB que incluye pesos en formato safetensors. La model card no detalla la longitud de contexto, los idiomas soportados ni los datos de entrenamiento, por lo que esos datos se marcan como no disponibles. El modelo base declarado es `mistralai/Mistral-7B-v0.3`.
+Existe una discrepancia importante en los metadatos: la etiqueta `base_model` y el campo equivalente apuntan a `Qwen/Qwen3-4B-Instruct-2507`, un modelo de Qwen de aproximadamente 4.000 millones de parámetros, incompatible con los 7,25 mil millones declarados en los metadatos del Hub y con la model card de Mistral. Además, las etiquetas mezclan `mistral-common` con `qwen3`, lo que refuerza la sospecha de un repositorio mal etiquetado o duplicado.
+
+El interés práctico de este repositorio es limitado: 89 descargas y 0 likes, licencia Apache-2.0 y librería declarada `vllm`. Para uso en producción conviene acudir al repositorio oficial `mistralai/Mistral-7B-Instruct-v0.3`, ya que esta copia no añade garantías de integridad ni de correspondencia entre nombre, arquitectura y pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Mistral 7B) |
-| Parametros totales | 7.248.023.552 |
+| Arquitectura | Transformer decoder-only (según model card de Mistral-7B-v0.3); parámetros exactos de capas y cabezas no disponibles |
+| Parametros totales | 7.248.023.552 (metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (consolidated.safetensors, params.json, tokenizer.model.v3) |
+| Longitud de contexto | No disponible en la información proporcionada (Mistral-7B-Instruct-v0.3 oficial declara 32.768 tokens, pero este dato no figura en el material aportado) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (el campo idiomas del Hub está vacío) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (también aparece `consolidated.safetensors` en la model card); librería declarada `vllm` |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que Mistral-7B-Instruct-v0.3 es una version ajustada por instrucciones de Mistral-7B-v0.3. Respecto a Mistral-7B-v0.2, la version 0.3 introduce tres cambios documentados: ampliacion del vocabulario a 32768 tokens, soporte del tokenizador v3 y soporte de function calling. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+La model card describe Mistral-7B-Instruct-v0.3 como una versión instruct fine-tuned de Mistral-7B-v0.3, con tres cambios respecto a Mistral-7B-Instruct-v0.2: ampliación del vocabulario a 32.768 tokens, soporte del tokenizador v3 y soporte de function calling. No se detallan en el material disponible el número de capas, dimensiones, mecanismos de atención, volumen de tokens de entrenamiento ni metodologías de alineación (RLHF, DPO u otras).
 
-La arquitectura subyacente es un transformer decoder-only de 7.248 millones de parametros. El uso recomendado por el autor original es mediante `mistral-inference` y `mistral-common`, con soporte tambien para `transformers` (se indica la version 4.42.0 o superior para function calling con `apply_chat_template`). No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal en la informacion proporcionada.
+Los metadatos de ese repositorio, sin embargo, declaran como modelo base `Qwen/Qwen3-4B-Instruct-2507`, lo cual contradice tanto el nombre del repositorio como el número de parámetros (7,25 mil millones). No es posible resolver esta contradicción con la información proporcionada; cualquier despliegue debería verificar la correspondencia entre pesos, tokenizador y plantilla de chat antes de usar el modelo.
 
 ## Capacidades
 
-- Generacion de texto y seguimiento de instrucciones en formato conversacional multi-turno.
-- Soporte de function calling / tool calling nativo, con ejemplos documentados para `mistral-inference` y `transformers`.
-- Razonamiento multi-paso orientado a agentes mediante el uso de herramientas externas.
-- Tokenizador v3 con vocabulario ampliado a 32768 tokens.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio y modo de razonamiento explicito (etiquetas think): no disponibles en la informacion proporcionada.
+- Generación de texto conversacional e instrucciones multi-turno, según la model card.
+- Function calling / tool calling, con ejemplos de uso mediante `mistral-inference` y `transformers` (requiere `transformers` 4.42.0 o superior).
+- Uso del tokenizador v3 (`tokenizer.model.v3`) con vocabulario de 32.768 tokens.
+- Compatibilidad con `mistral-common` para codificación de peticiones de chat y herramientas.
+- Capacidades multilingües: no detalladas en la información disponible.
+- Razonamiento, matemáticas, código, visión o audio: no documentados específicamente en el material aportado.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial mediante el formato de chat de `mistral-common`, aunque la longitud de contexto no esta documentada en la ficha.
-- Agentes con herramientas externas: gracias al soporte nativo de function calling, puede invocar APIs como consulta de clima, busqueda o bases de datos siguiendo el esquema JSON de parametros definido en la peticion.
-- Generacion de codigo asistida: el modelo de 7B puede integrarse en editores o pipelines de CI/CD para autocompletar, explicar o revisar fragmentos de codigo, con la ventaja de su licencia Apache 2.0 para uso comercial.
-- Prototipado rapido de chatbots: al caber en GPU de consumo y estar disponible en safetensors, permite desplegar asistentes conversacionales en entornos de desarrollo con `transformers` o `vllm`.
-- Extraccion estructurada de informacion: el soporte de function calling facilita convertir texto libre en llamadas a funciones con parametros tipados, util para clasificacion y extraccion de entidades.
-- Despliegue en produccion con vLLM: la libreria declarada en el Hub es `vllm`, lo que sugiere un uso previsto en servidores de inferencia de alto rendimiento con batching continuo.
-- Educacion e investigacion: modelo de 7B con licencia permisiva adecuado para experimentos de ajuste fino, evaluacion de tecnicas de prompting y comparativas de rendimiento en hardware modesto.
+- Asistente conversacional con soporte de herramientas: la model card incluye un ejemplo completo de function calling con una función `get_current_weather`, lo que permite integrar el modelo en flujos donde deba invocar APIs externas con parámetros estructurados en JSON.
+- Chatbot con plantilla de rol: mediante `transformers.pipeline` con mensajes de sistema y usuario, tal como muestra el ejemplo de "pirate chatbot", se puede desplegar un asistente con instrucciones de estilo.
+- Integración en servidores de inferencia con vLLM: el repositorio declara `library_name: vllm` y pesos en safetensors, lo que encaja con despliegue en servicios compatibles con la API de OpenAI.
+- Evaluación comparativa de modelos de 7B en entornos de investigación: los 7,25 mil millones de parámetros permiten explorar capacidades de instrucción y tool calling en GPU de gama media.
+- Prototipado de agentes con invocación de funciones: el soporte de `Tool`/`Function` en `mistral-common` facilita la definición de esquemas JSON para herramientas.
+- Generación de texto en pipelines de transformadores: el ejemplo con `AutoModelForCausalLM` y `apply_chat_template` sirve como base para tareas de generación guiada por plantilla de chat.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia general para un modelo de 7.248 millones de parametros, los pesos en FP16 requieren aproximadamente 14,5 GB, pero este dato no aparece en la ficha.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: `vllm` (libreria declarada), `mistral-inference` con `mistral-common`, y `transformers` (version 4.42.0 o superior para function calling).
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada: no disponible en la información proporcionada. Como referencia general para un modelo de 7,25 mil millones de parámetros, la inferencia en FP16 requiere del orden de 14-15 GB de VRAM para pesos, más memoria para caché KV; no obstante, este cálculo no figura en el material aportado.
+- GPU recomendadas: no disponibles.
+- Cabe en GPU de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: `vllm` (declarado en el repositorio), `mistral-inference` (recomendado en la model card), `transformers` (con versión 4.42.0 o superior para function calling). `llama.cpp`, Ollama y TGI no se mencionan en el material.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Mistral-7B-Instruct-v0.3 (este) | 7.248 M | No disponible | Apache 2.0 | Vocabulario 32768, tokenizador v3, function calling |
-| Mistral-7B-Instruct-v0.2 | No disponible | No disponible | Apache 2.0 | Version anterior, sin los cambios de v0.3 |
-| Mistral-7B-v0.3 (base) | No disponible | No disponible | Apache 2.0 | Modelo base sin ajuste por instrucciones |
+| fjeanson/mistralai-Mistral-7B-Instruct-v0.3 | 7.248.023.552 (metadatos) | No disponible | Apache-2.0 | Hugging Face, 89 descargas, 0 likes |
+| mistralai/Mistral-7B-Instruct-v0.3 | No disponible en la información | No disponible en la información | Apache-2.0 (según la card referenciada) | Repositorio oficial de Mistral AI |
+| Qwen/Qwen3-4B-Instruct-2507 | No disponible en la información (etiqueta de modelo base) | No disponible | No disponible | Repositorio oficial de Qwen |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparación se limita a los datos presentes en el repositorio; no se dispone de resultados de benchmarks ni de especificaciones detalladas de los modelos de referencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no documentado en la ficha; como modelo de 7B ajustado por instrucciones, debe validarse en produccion.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card incluye una referencia a la politica de privacidad de Mistral AI y un campo `extra_gated_description`, lo que puede implicar condiciones de acceso al modelo original.
-- El repositorio es un espejo de terceros (`fjeanson`) con 0 descargas y 0 likes; no es la fuente oficial de Mistral AI, por lo que conviene verificar la integridad de los pesos frente al repositorio original.
-- El campo `inference: false` en la model card indica que la inferencia no esta habilitada en el Hub para este repositorio.
-- Para function calling con `transformers` se requiere la version 4.42.0 o superior.
+- Inconsistencia entre el nombre del repositorio (Mistral-7B-Instruct-v0.3), el número de parámetros (7,25 mil millones) y la etiqueta `base_model` (`Qwen/Qwen3-4B-Instruct-2507`). Verificar los pesos antes de usarlos.
+- La model card está copiada de la del modelo oficial de Mistral AI; no describe el contenido real de este repositorio concreto.
+- El campo `inference: false` aparece en la model card, aunque la librería declarada es `vllm`.
+- La model card menciona una descripción con control de acceso (`extra_gated_description`) y un enlace a la política de privacidad de Mistral AI, lo que sugiere que el texto proviene del repositorio original.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Sesgos conocidos: no documentados en la información disponible.
+- Idiomas soportados: no disponibles en los metadatos del Hub.
+- Licencia Apache-2.0 declarada, pero la procedencia real de los pesos no está verificada.
+- Uso en producción: no recomendado sin validar integridad de pesos, tokenizador y plantilla de chat frente al repositorio oficial.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/fjeanson/mistralai-Mistral-7B-Instruct-v0.3
-- Modelo base: https://huggingface.co/mistralai/Mistral-7B-v0.3
-- Repositorio oficial del modelo: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
-- Version anterior: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2
-- Libreria mistral-inference: https://github.com/mistralai/mistral-inference
-- Guia de function calling en transformers: https://huggingface.co/docs/transformers/main/chat_templating#advanced-tool-use--function-calling
-- Politica de privacidad de Mistral AI: https://mistral.ai/terms/
+- Modelo base declarado en metadatos: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Repositorio oficial referenciado en la model card: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
+- Repositorio oficial de inferencia de Mistral: https://github.com/mistralai/mistral-inference
+- Guía de function calling en transformers: https://huggingface.co/docs/transformers/main/chat_templating#advanced-tool-use--function-calling
+- Política de privacidad de Mistral AI (citada en la model card): https://mistral.ai/terms/

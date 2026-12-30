@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "owayo/Tsumugi",
+  "slug": "owayo-tsumugi",
+  "author": "owayo",
+  "url": "https://huggingface.co/owayo/Tsumugi",
+  "created_at": "2026-12-30T06:16:44.000Z",
+  "updated_at": "2026-12-30T06:45:08.000Z",
+  "license": "kanade-model-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "japanese-ime",
+    "kana-kanji-conversion",
+    "ja",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 66507360,
+  "storage_human": "67 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Maillots de sport personnalisés | Configurateur 3D owayo",
+      "url": "https://www.owayo.fr/",
+      "snippet": "Chez owayo, nous créons des tenues de sport personnalisées adaptées à vos besoins, à ceux de votre équipe ou de votre club. …"
+    },
+    {
+      "title": "owayo - Custom Jerseys - Your Design, Team, Name and Logo",
+      "url": "https://www.owayo.com/",
+      "snippet": "owayo manufactures high-quality sportswear for numerous disciplines - exactly as you imagine it. Each item is produced in Germany, …"
+    },
+    {
+      "title": "Maillots de football personnalisés | Configurateur 3D owayo",
+      "url": "https://www.owayo.fr/creer-maillot-foot-personnalise.htm",
+      "snippet": "Grâce au configurateur 3D, vous pouvez personnaliser facilement vos maillots de football owayo à vos couleurs, avec vos textes et …"
+    },
+    {
+      "title": "Maillot de sport personnalisé | Configurateur 3D | owayo",
+      "url": "https://fr.owayo.com/main.php__",
+      "snippet": "<? include_once(\"includes/PDO/db_connect.php\"); include_once(\"includes/db.php\"); if (($_SERVER[\"HTTP_HOST\"]!=\"server2\") && …"
+    }
+  ]
+}

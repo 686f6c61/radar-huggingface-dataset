@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Repositorio de cuantizaciones GGUF de los modelos de reconocimiento automático del habla Cohere Transcribe 2.0 y Cohere Transcribe 2.0 Nano, desarrollados originalmente por Cohere Labs y convertidos al formato GGUF de transcribe.cpp por handy-computer. getwavery redistribuye los ficheros sin modificarlos para que Wavery Studio descargue desde un repositorio que controla.
+Cohere Transcribe 2.0 (GGUF) es una redistribución en formato GGUF de los modelos de reconocimiento automático del habla (ASR) de Cohere Labs, preparada por el usuario getwavery para su uso con el motor transcribe.cpp. El repositorio incluye dos variantes cuantizadas a 4 bits (Q4_K_M): la versión nano, de 456.018.823 parámetros según los metadatos del Hub, y la versión completa. El modelo base es CohereLabs/cohere-transcribe-2.0, con arquitectura de reconocimiento de voz y licencia Apache 2.0.
 
-El paquete incluye dos variantes en cuantización Q4_K_M: el modelo Nano (334.728.224 bytes) y el modelo completo (1.404.711.296 bytes). El modelo base declarado en los metadatos del Hub suma 456.018.823 parámetros de pesos completos. La pipeline es automatic-speech-recognition y la licencia Apache 2.0.
+La relevancia de esta ficha radica en que permite ejecutar transcripción multilingüe (14 idiomas) en hardware modesto gracias a la cuantización Q4_K_M y a la integración con transcribe.cpp, una alternativa ligera a los motores de inferencia habituales. El repo ocupa 1,7 GB y acumula 1.083 descargas desde su creación el 22 de diciembre de 2026. No obstante, se trata de una conversión de terceros: los pesos no se reentrenaron y pueden transcribir de forma distinta al modelo original.
 
-Su relevancia radica en que permite ejecutar transcripción de voz de Cohere en entornos locales mediante transcribe.cpp, sin depender de infraestructura en la nube, con ficheros de tamaño reducido aptos para equipos de consumo y soporte para 14 idiomas.
+Esta ficha documenta únicamente lo disponible en la información del Hub y la model card; los datos no publicados se marcan como "no disponible".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de reconocimiento automático del habla; detalles de la arquitectura no publicados en la información disponible) |
-| Parametros totales | 456.018.823 (metadatos del Hub para los pesos completos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (4 bits) |
-| Idiomas soportados | 14: en, fr, de, it, es, pt, el, nl, pl, zh, ja, ko, vi y ar |
+| Arquitectura | ASR basada en transformer (según model card del modelo base; detalles no disponibles) |
+| Parámetros totales | 456.018.823 (metadatos Hub, variante nano) |
+| Parámetros activos | No disponible (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q4_K_M (4 bits) |
+| Idiomas soportados | en, fr, de, it, es, pt, el, nl, pl, zh, ja, ko, vi, ar (14 idiomas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (transcribe.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de Cohere Transcribe 2.0 ni de la variante Nano: no se especifica si emplea un encoder de audio tipo transformer, un decoder autorregresivo o una combinación híbrida, ni se indican datos sobre el corpus de entrenamiento, número de tokens, composición del dataset o técnicas de ajuste como RLHF o DPO.
+La información disponible no detalla la arquitectura interna del modelo base CohereLabs/cohere-transcribe-2.0 más allá de su categoría (automatic-speech-recognition). El repositorio de getwavery es una conversión de pesos a GGUF realizada originalmente por el proyecto handy-computer, cuantizada a Q4_K_M (4 bits). Los pesos no fueron reentrenados: son copias sin modificar de la fuente original.
 
-Lo que sí se documenta es el proceso de conversión: handy-computer transformó los pesos originales de CohereLabs a GGUF y los cuantizó a 4 bits con el esquema Q4_K_M. Los pesos cuantizados no fueron reentrenados y pueden transcribir de forma distinta a los originales; el fichero NOTICE del repositorio registra estas modificaciones. Cada versión publicada es un único fichero que no se sobrescribe y queda marcado con una etiqueta git, lo que facilita la trazabilidad y la verificación mediante los hashes sha256 incluidos en la model card.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en 14 idiomas: inglés, francés, alemán, italiano, español, portugués, griego, neerlandés, polaco, chino, japonés, coreano, vietnamita y árabe.
-- Transcripción de audio a texto mediante la librería transcribe.cpp.
-- Dos niveles de capacidad y tamaño: variante Nano (334,7 MB en Q4_K_M) y variante completa (1,40 GB en Q4_K_M), lo que permite elegir entre eficiencia y calidad.
-- Ejecución local sin conexión a servicios en la nube.
-- No se documentan en la información disponible capacidades de traducción, diarización de hablantes, marcas de tiempo, tool calling, agentes ni modos de razonamiento.
+- Reconocimiento automático del habla (transcripción de audio a texto).
+- Soporte multilingüe en 14 idiomas: inglés, francés, alemán, italiano, español, portugués, griego, neerlandés, polaco, chino, japonés, coreano, vietnamita y árabe.
+- Ejecución mediante el motor transcribe.cpp, orientado a inferencia ligera.
+- Cuantización a 4 bits (Q4_K_M) que reduce el tamaño de los pesos.
+- Disponibilidad en dos variantes: nano (ligera) y completa.
+- Tool calling, agentes, razonamiento multi-paso, visión y audio-output: no disponible.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en local: el modelo convierte grabaciones en texto sin enviar audio a servidores externos, lo que resulta adecuado para entornos con requisitos de privacidad o datos sensibles.
-- Subtitulado de vídeo y podcast: la variante completa en Q4_K_M (1,40 GB) permite generar transcripciones de contenido audiovisual en cualquiera de los 14 idiomas soportados, ejecutándose en una estación de trabajo convencional.
-- Aplicaciones de escritorio con dictado: la variante Nano (334,7 MB) cabe en equipos modestos y permite integrar dictado por voz en editores o herramientas ofimáticas con huella de memoria reducida.
-- Procesamiento por lotes de archivos de audio: al ser un fichero GGUF único y versionado con hash sha256 verificable, encaja en pipelines reproducibles que transcriben grandes volúmenes de grabaciones.
-- Asistentes de voz y atención al cliente: la transcripción local de consultas permite alimentar sistemas de respuesta sin exponer el audio del usuario a terceros.
-- Investigación multilingüe en ASR: el soporte de 14 idiomas, incluidos griego, polaco, vietnamita y árabe, lo hace útil para estudios comparativos de reconocimiento de voz entre familias lingüísticas distintas.
-- Integración en flujos de accesibilidad: generación de texto a partir de audio para personas con discapacidad auditiva en aplicaciones que requieran funcionamiento sin conexión.
+- Transcripción de reuniones y entrevistas: el modelo convierte audio a texto en 14 idiomas, lo que permite generar actas y subtítulos en entornos multilingües.
+- Subtitulado de vídeo y audio en producción: con cuantización Q4_K_M y transcribe.cpp se puede integrar en pipelines de procesamiento por lotes con requisitos de memoria reducidos.
+- Atención al cliente con grabaciones: transcripción de llamadas para análisis de calidad y búsqueda posterior en el texto generado.
+- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en contenido grabado.
+- Investigación en ASR: comparación de la variante cuantizada frente al modelo original (CohereLabs/cohere-transcribe-2.0) bajo el mismo motor transcribe.cpp.
+- Despliegue en dispositivos con recursos limitados: la variante nano Q4_K_M reduce la huella de memoria, facilitando la transcripción en portátiles o equipos sin GPU dedicada.
+- Archivado y búsqueda de contenido hablado: transcripción masiva de un archivo de audio para indexación y recuperación.
 
 ## Benchmarks y rendimiento
 
@@ -51,39 +52,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; como referencia de tamaño de fichero, la variante Nano Q4_K_M ocupa 334,7 MB y la variante completa Q4_K_M ocupa 1,40 GB, por lo que ambas caben holgadamente en GPUs de consumo.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: por el tamaño de los ficheros cuantizados a 4 bits, ambas variantes son aptas para GPUs de consumo; no se especifican modelos concretos.
-- Opciones de despliegue: transcribe.cpp (librería declarada en el repositorio); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: no disponible de forma explícita; con cuantización Q4_K_M de 4 bits y 1,7 GB de repo, la variante nano cabe en GPUs consumer como RTX 3060/4090, aunque no se confirma en la documentación.
+- GPU recomendadas: no disponible.
+- Opciones de despliegue: transcribe.cpp (motor específico); no se indica soporte de vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, existen dos variantes del mismo modelo base:
-
-| Variante | Fichero | Tamano | Cuantizacion | Licencia |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Cohere Transcribe 2.0 Nano | cohere-transcribe-2.0-nano-Q4_K_M.gguf | 334.728.224 bytes | Q4_K_M | Apache 2.0 |
-| Cohere Transcribe 2.0 | cohere-transcribe-2.0-Q4_K_M.gguf | 1.404.711.296 bytes | Q4_K_M | Apache 2.0 |
+| Cohere Transcribe 2.0 (GGUF) | 456 M (nano) | No disponible | Apache 2.0 | Hugging Face (getwavery) |
+| CohereLabs/cohere-transcribe-2.0 | No disponible | No disponible | Apache 2.0 | Hugging Face (original) |
+| CohereLabs/cohere-transcribe-2.0-nano | No disponible | No disponible | Apache 2.0 | Hugging Face (original) |
 
-No hay datos publicados en la información disponible para comparar con alternativas de otros autores (Whisper, Parakeet u otros sistemas ASR).
+No se dispone de información sobre modelos alternativos de la misma categoría en la búsqueda proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos fueron cuantizados a 4 bits por handy-computer y no reentrenados; la model card advierte de que los pesos cuantizados pueden transcribir de forma distinta a los originales.
-- No se documentan sesgos conocidos del modelo en la información disponible.
-- No se dispone de información sobre tasas de alucinación o errores de transcripción en condiciones de ruido.
-- La longitud de contexto y la duración máxima de audio procesable no están disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero se debe conservar la atribución y el fichero NOTICE con las modificaciones; ni Cohere ni handy-computer respaldan Wavery Studio.
-- getwavery no realizó la conversión: redistribuye los ficheros sin cambios, por lo que la responsabilidad de la cuantización recae en handy-computer.
-- El repositorio depende de transcribe.cpp como librería de ejecución; no se documentan integraciones con otros runtimes.
-- El repositorio tiene 907 descargas y 0 likes, y fue creado en diciembre de 2026, por lo que su adopción y soporte comunitario son limitados.
+- Los pesos son una conversión de terceros con cuantización Q4_K_M: pueden transcribir de forma distinta (con posible pérdida de calidad) respecto al modelo original.
+- La cuantización a 4 bits introduce degradación potencial en la precisión de la transcripción, especialmente en audio ruidoso o idiomas con menor representación.
+- No se documentan sesgos conocidos ni tasas de alucinación.
+- El tamaño de contexto no está publicado; no se puede asegurar el manejo de audios largos sin segmentación.
+- Aunque la licencia Apache 2.0 permite uso comercial, la conversión no fue realizada por el autor original del modelo, por lo que conviene verificar las condiciones del proyecto handy-computer.
+- No se documenta soporte de librerías estándar (vLLM, llama.cpp); depende de transcribe.cpp.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/getwavery/cohere-transcribe-gguf
-- Modelo base completo: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Modelo base Nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Repositorio de conversión Nano: https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/tree/e964315c3683c5c767418452ccce0819f455ac11
-- Repositorio de conversión completo: https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/tree/c5ee570b152bafdede71a08da15a10526d889209
+- Hugging Face (este repo): https://huggingface.co/getwavery/cohere-transcribe-gguf
+- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+- Variante nano del modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Repositorio de conversión original (handy-computer, nano): https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf
+- Repositorio de conversión original (handy-computer, completo): https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf
+- transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,102 +2,105 @@
 
 ## Resumen
 
-EnvOpt-Qwen3-4B-Tau2 es un checkpoint de Qwen3-4B-Instruct-2507 afinado mediante EnvOpt, un método de aprendizaje por refuerzo que mejora un agente evolucionando sus entornos de entrenamiento. El modelo está especializado en τ²-bench, un benchmark de agentes conversacionales con uso de herramientas en los dominios de aerolíneas, retail y telecomunicaciones. Lo publica el usuario zisuh en Hugging Face con licencia Apache 2.0.
+EnvOpt-Qwen3-4B-Tau2 es un ajuste fino del modelo Qwen3-4B-Instruct-2507 desarrollado por el usuario de Hugging Face zisuh. El modelo se ha entrenado mediante refuerzo (reinforcement learning) aplicando el método EnvOpt, un procedimiento iterativo que evoluciona los entornos de entrenamiento del agente: en cada iteracion se analizan las trayectorias del modelo sobre un conjunto de desarrollo, se planifican las capacidades a mejorar, se construyen entornos y tareas ejecutables, se entrena con RL y se evalua el nuevo checkpoint. En esta ejecucion se generaron 67 versiones de entorno y 765 tareas de entrenamiento a lo largo de diez iteraciones.
 
-El método EnvOpt analiza en cada iteración las trayectorias del modelo sobre un conjunto de desarrollo, planifica qué capacidades atacar, construye entornos y tareas ejecutables y entrena con RL sobre ellas. En esta ejecución se generaron 67 versiones de entorno y 765 tareas de entrenamiento a lo largo de diez iteraciones, con un aumento de la puntuación de desarrollo del 38,37 % en la iteración 0 al 56,35 % en la iteración 10.
+El objetivo concreto es mejorar el comportamiento agente y el uso de herramientas en el benchmark tau2-bench, que cubre los dominios de aerolineas (airline), comercio minorista (retail) y telecomunicaciones (telecom). El checkpoint publicado corresponde a la iteracion 10 y alcanza una puntuacion media de 59,47 en el conjunto de test (139 tareas), frente a los 38,37 puntos de partida del modelo base en el conjunto de desarrollo.
 
-El modelo tiene 4.022.468.096 parámetros en pesos safetensors (unos 8,1 GB en el repositorio) y se distribuye para la librería transformers. Su relevancia radica en mostrar un agente pequeño (4B) entrenado específicamente para tareas de diálogo con herramientas, con registro completo de experimentos publicado junto al checkpoint.
+Con 4.022.468.096 parametros y una arquitectura derivada de Qwen3, el modelo es relevante porque demuestra que un ajuste fino con RL guiado por entornos puede mejorar sustancialmente las habilidades de agente en un modelo de 4B, un tamano desplegable en GPU de consumo. La licencia Apache 2.0 facilita su uso comercial y su integracion en pipelines existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen3 (según el modelo base Qwen3-4B-Instruct-2507) |
+| Arquitectura | Transformer derivada de Qwen3 (modelo base Qwen3-4B-Instruct-2507); detalles internos (capas, atencion, etc.) no disponibles |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors) |
-| Idiomas soportados | No disponibles (heredados del modelo base, no declarados en el repositorio) |
+| Tipos de cuantizacion | No disponibles (el repo esta en safetensors; no se documentan cuantizaciones GGUF ni similares) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de 4B parámetros de la familia Qwen3. Sobre esa base se aplica EnvOpt, un procedimiento iterativo de RL en el que el propio proceso de entrenamiento construye y evoluciona entornos ejecutables: analiza las trayectorias del modelo sobre un conjunto de desarrollo, planifica las capacidades a mejorar, crea entornos y tareas, entrena con refuerzo y evalúa el nuevo checkpoint. En esta ejecución se acumularon 67 versiones de entorno y 765 tareas de entrenamiento en diez iteraciones.
+El modelo parte de Qwen/Qwen3-4B-Instruct-2507 y se ajusta con el metodo EnvOpt, descrito por el autor como un proceso que "evoluciona los entornos de entrenamiento del agente". Cada iteracion consta de cuatro fases: analisis de las trayectorias del modelo sobre un conjunto de desarrollo, planificacion de las capacidades a atacar, construccion de entornos y tareas ejecutables, y entrenamiento con reinforcement learning sobre esas tareas seguido de evaluacion en el conjunto de desarrollo. El checkpoint publicado es el resultado de la decima y ultima iteracion.
 
-La evaluación se realiza sobre el split base de τ²-bench dividido en Dev y test con semilla 1234, con temperatura del agente 0, un máximo de 200 pasos por tarea y un simulador de usuario identificado como gpt-6.1-terra a temperatura 0. Cada checkpoint se evalúa tres veces sobre el conjunto de desarrollo. El repositorio incluye los registros completos de la ejecución (análisis de Dev, planes, código fuente de los entornos, tareas de entrenamiento, auditorías y resultados de evaluación por iteración) en la carpeta experiment_logs. No se detallan en la información disponible los datos de preentrenamiento del modelo base ni detalles sobre RLHF/DPO posteriores a EnvOpt.
+Durante las diez iteraciones se construyeron 67 versiones de entorno y 765 tareas de entrenamiento. La curva de desarrollo muestra una mejora progresiva desde 38,37 (iteracion 0) hasta 56,35 (iteracion 10), con altibajos intermedios (por ejemplo, 37,41 en la iteracion 5 y 53,48 en las iteraciones 7 y 9). El conjunto de desarrollo consta de 139 tareas de los dominios airline, retail y telecom, evaluadas tres veces por checkpoint. La evaluacion se realiza con temperatura 0 para el agente, un maximo de 200 pasos por tarea, una prueba por repeticion y un simulador de usuario basado en gpt-6.1-terra a temperatura 0. El repositorio incluye tambien los checkpoints intermedios de las iteraciones 1 a 9 en checkpoints/iter_01 a checkpoints/iter_09.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a agentes con uso de herramientas.
-- Uso de herramientas y llamadas a funciones en entornos ejecutables de los dominios de aerolíneas, retail y telecomunicaciones.
-- Razonamiento multi-paso en diálogos de hasta 200 pasos por tarea (según el ajuste de evaluación).
-- Planificación y ejecución de flujos de atención al cliente con un simulador de usuario.
-- Capacidad multilingüe no declarada en el repositorio; depende del modelo base Qwen3-4B-Instruct-2507.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito en la información disponible.
+- Generacion de texto conversacional orientada a tareas de agente multi-turno.
+- Uso de herramientas (tool calling) y ejecucion de acciones dentro de entornos simulados.
+- Razonamiento multi-paso con un limite de hasta 200 pasos por tarea en la evaluacion.
+- Comportamiento de agente en dominios especificos: reservas de aerolineas, operaciones de comercio minorista y gestion de telecomunicaciones.
+- Aprendizaje por refuerzo aplicado a la mejora de politicas de agente (no es una capacidad de inferencia, pero define el perfil del modelo).
+- Capacidades multilingues: no disponibles segun la informacion del repositorio.
+- Capacidades de vision o audio: no disponibles; el pipeline es text-generation.
 
 ## Casos de uso
 
-- Automatización de atención al cliente en aerolíneas: el modelo está entrenado en el dominio Airline de τ²-bench, por lo que puede gestionar consultas de reservas, cambios y reembolsos con llamadas a herramientas en conversaciones de varios turnos.
-- Soporte postventa en retail: los mayores resultados del modelo se dan en Retail (73,68 % de media), lo que lo hace adecuado para gestionar devoluciones, pedidos y reclamaciones con acceso a APIs del comercio.
-- Gestión de incidencias en telecomunicaciones: con un 53,80 % de media en Telecom, sirve para diagnosticar y resolver problemas de línea, facturación o planes mediante consultas a sistemas internos.
-- Investigación en aprendizaje por refuerzo para agentes: el repositorio incluye los entornos y tareas generados, útiles para reproducir y extender el método EnvOpt en otros dominios.
-- Evaluación comparativa de agentes pequeños: al ser un checkpoint de 4B con resultados documentados sobre τ²-bench, sirve como línea base para medir mejoras en tool calling frente a Qwen3-4B-Instruct-2507.
-- Prototipado de pipelines de agentes con transformers y TGI: el modelo es compatible con text-generation-inference y con endpoints compatibles, lo que permite desplegarlo como servidor de referencia en pruebas de integración.
-- Generación de datos sintéticos de diálogos con herramientas: el propio modelo puede utilizarse para simular interacciones sobre las que estudiar el comportamiento de agentes.
+- Atencion al cliente en telecomunicaciones: el modelo puede gestionar conversaciones multi-turno para resolver incidencias (cambios de plan, facturacion, soporte tecnico) dentro de un entorno simulado, apoyandose en su entrenamiento especifico en el dominio telecom de tau2-bench.
+- Gestion de reservas de aerolineas: como agente que consulta disponibilidad, modifica billetes y gestiona cancelaciones mediante tool calling, gracias a su ajuste en el dominio airline.
+- Soporte postventa en comercio minorista: tramitacion de devoluciones, cambios y consultas de pedidos en conversaciones con el usuario, donde el modelo muestra su mejor rendimiento (73,68 de media en retail).
+- Prototipado de agentes con RL: el repositorio incluye los entornos, tareas y logs completos de las diez iteraciones, lo que permite reutilizar EnvOpt como metodologia para entrenar agentes propios.
+- Evaluacion comparativa de agentes: el checkpoint puede servir como referencia de partida para medir mejoras en tau2-bench o en benchmarks similares de uso de herramientas.
+- Despliegue en infraestructura modesta: con 4B parametros, el modelo es candidato para servir como agente en entornos con GPU de consumo o en la nube con coste reducido, siempre que se valide su comportamiento fuera de los dominios entrenados.
+- Investigacion en evolucion de entornos: los logs de experimentos (analisis de desarrollo, planes, codigo de entornos, auditorias de entrenamiento) permiten estudiar como la construccion automatica de entornos afecta al rendimiento del agente.
 
 ## Benchmarks y rendimiento
 
-Resultados de test en τ²-bench (139 tareas, tres repeticiones; media de las tres):
+Resultados en el conjunto de test de tau2-bench (139 tareas, tres repeticiones):
 
-| Dominio | Tareas | Media | Repetición 1 | Repetición 2 | Repetición 3 |
+| Dominio | Tareas | Media | Repeticion 1 | Repeticion 2 | Repeticion 3 |
 |---|---|---|---|---|---|
-| Total | 139 | 59,47 | 58,27 | 56,83 | 63,31 |
+| Overall | 139 | 59,47 | 58,27 | 56,83 | 63,31 |
 | Airline | 25 | 40,00 | 40,00 | 36,00 | 44,00 |
 | Retail | 57 | 73,68 | 70,18 | 71,93 | 78,95 |
 | Telecom | 57 | 53,80 | 54,39 | 50,88 | 56,14 |
 
-Curva de desarrollo (porcentaje sobre 139 tareas, evaluadas tres veces por checkpoint):
+Curva de desarrollo por iteracion:
 
-| Iteración | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| Iteracion | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Dev (%) | 38,37 | 39,81 | 45,32 | 43,65 | 42,69 | 37,41 | 44,36 | 53,48 | 52,28 | 53,48 | 56,35 |
 
-Ajuste de evaluación: split base de τ²-bench dividido en Dev y test con semilla 1234, temperatura del agente 0, máximo de 200 pasos por tarea, un intento por repetición y simulador de usuario gpt-6.1-terra a temperatura 0. No se han publicado en la información disponible resultados de otros benchmarks como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (bf16/fp16): en torno a 8-9 GB por los parámetros más overhead de activaciones y caché KV.
-- Con cuantización de 8 bits: aproximadamente 4-5 GB; con 4 bits: aproximadamente 2,5-3,5 GB (estimaciones orientativas, no publicadas por el autor).
-- Cabe en GPU de consumo como RTX 4090 (24 GB) y RTX 3090 en cualquier precisión; en tarjetas de 8 GB solo con cuantización de 8 o 4 bits.
-- Para despliegue en producción con mayor concurrencia se recomienda A100/H100 o L40S; no hay datos de throughput del autor.
-- Opciones de despliegue: transformers (formato nativo), text-generation-inference (etiqueta declarada), endpoints compatibles; vLLM, llama.cpp u Ollama no están mencionados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo de 4B en precision completa se situaria en torno a 8-10 GB, y en cuantizaciones de 8 o 4 bits por debajo de 5 GB, pero estos valores no estan confirmados por el autor.
+- GPU recomendadas: no disponibles. Por tamano, el modelo deberia caber en GPU de consumo como RTX 3090, RTX 4090 o RTX 5090 en precision reducida, y en A100/H100 para precision completa o mayor concurrencia.
+- Cabe en GPU de consumo: probablemente si en cuantizacion, aunque el repositorio no publica versiones GGUF ni cuantizadas; seria necesario generar la cuantizacion a partir de los safetensors.
+- Opciones de despliegue: compatible con transformers y text-generation-inference segun los tags del repositorio; tambien podria servirse con vLLM o llama.cpp tras conversion a GGUF, aunque no esta documentado.
+- Latencia y throughput estimados: no disponibles.
+- Tamano del repositorio: 80,5 GB, lo que sugiere que incluye checkpoints intermedios y logs de experimentos ademas de los pesos del checkpoint final.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Resultado en τ²-bench | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento tau2-bench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EnvOpt-Qwen3-4B-Tau2 | 4B | No disponible | 59,47 % de media en test (139 tareas) | Apache 2.0 | Hugging Face (zisuh) |
-| Qwen3-4B-Instruct-2507 (base) | 4B | No disponible | 38,37 % en Dev en la iteración 0 (referencia del propio experimento) | Apache 2.0 | Hugging Face (Qwen) |
-| Otros agentes de τ²-bench de tamaño comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
+| EnvOpt-Qwen3-4B-Tau2 | 4,02B | No disponible | 59,47 (test, media de 3 repeticiones) | Apache 2.0 | Hugging Face |
+| Qwen3-4B-Instruct-2507 (modelo base) | 4,02B | No disponible | No disponible en tau2-bench en la info; 38,37 en el conjunto de desarrollo como punto de partida | Apache 2.0 | Hugging Face |
+| Alternativas de 4B para agentes | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La única comparación con datos en la información disponible es con el modelo base: el checkpoint pasa de 38,37 % en Dev (iteración 0) a 56,35 % (iteración 10), y de 38,37 % a 59,47 % de media en test. No hay datos publicados de otros modelos comparables en esta ficha.
+No se dispone de datos de comparativas con otros modelos ajustados para tau2-bench en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan análisis de sesgo en el repositorio; al derivar de Qwen3-4B-Instruct-2507 hereda los sesgos del modelo base.
-- Riesgo de alucinación: el modelo está entrenado para uso de herramientas, pero no se declaran tasas de error en llamadas ni verificaciones de fidelidad factual.
-- Desempeño desigual por dominio: el rendimiento en Airline (40,00 %) es considerablemente inferior al de Retail (73,68 %), por lo que no es homogéneo en todos los dominios.
-- Variabilidad entre repeticiones: las tres repeticiones del test oscilan entre 56,83 y 63,31, lo que indica una dispersión no despreciable.
-- Contexto e idiomas: la longitud de contexto y los idiomas soportados no están declarados en el repositorio; dependen del modelo base.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-4B-Instruct-2507 al redistribuir.
-- Advertencia de producción: el checkpoint corresponde a la décima iteración con 0 descargas y 0 likes en el momento de la consulta, sin validación externa publicada; los registros de experimentos están incluidos y deberían revisarse antes de usarlo en producción.
-- El evaluador utiliza un simulador de usuario identificado como gpt-6.1-terra; los resultados pueden no reproducirse con otros simuladores.
+- El modelo esta especializado en los dominios de tau2-bench (airline, retail, telecom); su rendimiento fuera de esos escenarios no esta evaluado.
+- El rendimiento en airline es notablemente inferior al de retail (40,00 frente a 73,68), lo que indica debilidad en ese dominio.
+- La desviacion entre repeticiones es apreciable (en overall, de 56,83 a 63,31), por lo que la evaluacion con una sola ejecucion puede ser poco fiable.
+- Riesgo de alucinacion en acciones sobre herramientas y en la interpretacion de politicas del entorno, habitual en modelos de 4B.
+- No se documentan los idiomas soportados; es probable que el rendimiento caiga fuera del ingles, pero no hay datos.
+- La licencia Apache 2.0 permite uso comercial sin restricciones relevantes, pero el usuario debe asumir la responsabilidad de validar el comportamiento en produccion.
+- El modelo se ha entrenado contra un simulador de usuario concreto (gpt-6.1-terra) y con temperatura 0; el comportamiento con usuarios reales o temperaturas mayores no esta caracterizado.
+- El repositorio ocupa 80,5 GB por los checkpoints y logs intermedios; no se publican cuantizaciones que reduzcan el coste de despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zisuh/EnvOpt-Qwen3-4B-Tau2
+- Repositorio en Hugging Face: https://huggingface.co/zisuh/EnvOpt-Qwen3-4B-Tau2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Registros de experimentos: carpeta `experiment_logs` del repositorio, con descripción en `experiment_logs/readme.md`
-- No se han encontrado en la información disponible enlaces a papers, blogs o demos adicionales.
+- Paper o documentacion de EnvOpt: no disponible
+- Demo o espacio interactivo: no disponible
+- Logs de experimentos: carpeta experiment_logs dentro del repositorio (descripcion en experiment_logs/readme.md)
+- Checkpoints intermedios: carpeta checkpoints/iter_01 a checkpoints/iter_09 dentro del repositorio

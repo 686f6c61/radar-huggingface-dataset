@@ -2,102 +2,107 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-Basalt es un ajuste fino (finetune) del modelo base OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, empaquetado en formato `.basalt` por el autor Provider. Se trata de un modelo de arquitectura Mixture of Experts (MoE) de tipo Mistral 5 Nano, con 95B de parámetros totales y 7B activos por token, orientado a rol (roleplay), escritura creativa y funciones de Game Master para juegos de rol de mesa (TTRPG), con soporte nativo de tool calling y visión.
+NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-Basalt es un ajuste fino (finetune) orientado a rol, escritura creativa y dirección de partidas de rol de mesa (game master), publicado por el autor Provider sobre el modelo base OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored. Se presenta como parte de la familia "Epigon Delphinus Constellation", una serie de variantes de la misma receta aplicada a distintos modelos base.
 
-El modelo está diseñado para mantener el personaje a lo largo de aventuras multi-turno largas, reducir clichés repetitivos y sermones moralistas (etiquetado como "deslopped"), y emitir llamadas a herramientas estructuradas limpias (acciones de combate, tiradas de habilidad, generación de imágenes) sin filtrar respuestas falsas de herramientas en la prosa. Está pensado para integrarse con Open Game Master y SillyTavern.
+El modelo es de tipo MoE (mixture of experts) con 95B de parámetros totales y unos 7B activos por token (según la nomenclatura A7B), con capacidades de visión nativa (torre Pixtral), predicción multi-token (MTP) como drafter especulativo y soporte de tool calling nativo orientado a Open Game Master y SillyTavern. Su relevancia actual radica en que el paquete `.basalt` distribuido conserva intacta la pila nativa original (expertos enmarañados en MXFP4, secciones densas en MXFP8, torre de visión en BF16 y tokenizer Tekken v15), permitiendo ejecución local con decodificación especulativa en GPUs NVIDIA Blackwell.
 
-Su relevancia radica en que es un empaquetado `.basalt` autocontenido (55,15 GiB) que preserva la pila nativa completa de Mistral 5 Nano: expertos MoE enrutados en MXFP4 bit-exact, sección densa en MXFP8, borrador especulativo MTP, torre de visión Pixtral en BF16 y tokenizador Tekken v15. Está optimizado para GPUs NVIDIA Blackwell (`sm_120`/`sm_121`) y la herramienta Basalt v0.9.0+.
+El paquete ocupa 59,2 GB (55,15 GiB) y está verificado bit a bit frente al modelo base mediante comprobaciones sha256, lo que lo convierte en una opción para despliegues locales de alto rendimiento en RTX PRO 6000 / Blackwell.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo Mistral 5 Nano, con torre de vision Pixtral y borrador especulativo MTP |
-| Parametros totales | 95B (según nombre del modelo) |
-| Parametros activos | 7B (según nombre del modelo) |
+| Arquitectura | MoE (mixture of experts) sobre stack Mistral 5 Nano, con torre de vision Pixtral y modulo MTP (multi-token prediction) |
+| Parametros totales | 95B (según nomenclatura del nombre del modelo) |
+| Parametros activos | ~7B (según nomenclatura A7B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados, tipo 39), MXFP8 (sección densa, tipo 46), BF16 (torre de visión) |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (capas densas/shared-expert/output head), BF16 (torre de vision); GGUF MXFP4 disponible en variante separada |
 | Idiomas soportados | no disponibles |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | Basalt (`.basalt`, empaquetado `v2` autocontenido de 55,15 GiB / 59.214.119.960 bytes); GGUF disponible en el repositorio hermano |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta "other") |
+| Formato de pesos | Basalt v2 (.basalt, 55,15 GiB); GGUF MXFP4 en repo separado; LoRA en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture of Experts de tipo Mistral 5 Nano con 512 expertos enrutados por capa, todos repackeados en `ggml` MXFP4 bit-exact (tipo 39) sin dequantización ni recuantización. La sección densa, expertos compartidos, GDP y cabeza de salida se almacenan en MXFP8 (tipo 46) con escalas de bloque-32 recomputadas limpiamente en las capas modificadas por LoRA. Incluye un borrador especulativo MTP (multi-token prediction) con 2.081 tensores nativos intactos para decodificación especulativa (`--spec 4`), una torre de visión Pixtral con 274 tensores nativos en BF16 (`--vision dynamic`) y el tokenizador nativo Tekken v15 embebido.
+El modelo parte de NemoChonk-Nano-95B-A7B-Uncensored, un MoE de Mistral 5 Nano con 512 expertos enrutados por capa, al que se ha aplicado un ajuste fino específico para rol, escritura creativa y "Game Master" de juegos de mesa. El paquete `.basalt` conserva 512/512 expertos por capa repackados de forma bit-exacta en GGML MXFP4 (tipo 39), 1.048 tensores GGUF en MXFP8 (tipo 46) con escalas de bloque-32 recomputadas en las capas modificadas por LoRA, 274 tensores BF16 de la torre de visión Pixtral y 2.081 tensores nativos del drafter MTP.
 
-El ajuste fino se realizó sobre el modelo base OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored mediante LoRA y DPO (según las etiquetas de la model card), con el objetivo de reducir rechazos y "slop" del LLM. Los datasets asociados son "Epigon-Permissive-Superalignment-Dataset" y "Provider-Universe-Book-Dataset", ambos con licencia CC-BY-ND-4.0. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni los detalles exactos de la fase de RLHF/DPO.
+El ajuste incluye DPO (según las etiquetas del autor), trabajo de "deslopping" para reducir clichés y prosa repetitiva, y reducción de rechazos (uncensored). Los datos de entrenamiento, número de tokens y composición no están detallados en la información disponible. El paquete incrusta el tokenizador nativo Tekken v15 y, según el autor, mantiene el drafter MTP intacto para decoding especulativo (`--spec 4`), alcanzando 2,43–2,48 tokens por ventana de borrador en pruebas en vivo.
 
 ## Capacidades
 
-- Generación de texto creativo y narrativo para rol y escritura de historias.
-- Razonamiento multi-turno con mantenimiento de personaje en aventuras largas.
-- Tool calling y function calling nativo (acciones de combate, tiradas de habilidad, generación de imágenes).
-- Soporte de agentes y razonamiento multi-paso para Game Master de TTRPG.
-- Capacidades de visión mediante torre Pixtral (modo `--vision dynamic`).
-- Modo de razonamiento con etiquetas think (observado en la salida de ejemplo `[THINK]...[/THINK]`).
-- Decodificación especulativa mediante MTP para acelerar la generación.
-- Salida estructurada en JSON limpio para llamadas a herramientas.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto narrativo y de rol multi-turno, con instrucciones de personaje y mantenimiento de personaje a lo largo de aventuras largas.
+- Escritura creativa y guionización de partidas de rol de mesa (TTRPG, D&D).
+- Tool calling / function calling nativo con salida JSON estructurada, orientado a acciones de combate, tiradas de habilidad y generación de imágenes (integrado con Open Game Master).
+- Soporte de visión (torre Pixtral en BF16), con modo `--vision dynamic`.
+- Decodificación especulativa mediante drafter MTP (`--spec 4`), con tasas de aceptación reportadas de 150/315 y 96/195 borradores por sesión.
+- Modo de razonamiento con etiquetas think (visibles en el ejemplo de salida del autor: `[THINK]...[/THINK]`).
+- Compatibilidad con SillyTavern y Open Game Master.
+- Reducción de rechazos ("uncensored") y de "slop" (clichés, sermones).
 
 ## Casos de uso
 
-- Game Master automatizado en partidas de TTRPG: el modelo mantiene el rol de narrador y árbitro a lo largo de sesiones multi-turno, emitiendo llamadas a herramientas estructuradas (por ejemplo `pc_attack` con JSON exacto) para resolver acciones de combate y tiradas de habilidad sin filtrar respuestas falsas en la prosa.
-- Integración con SillyTavern para roleplay: el ajuste DPO y la reducción de "slop" permiten conversaciones con personajes coherentes y sin sermones moralistas, adecuado para sesiones largas de rol.
-- Generación de contenido creativo y escritura de historias: el modelo produce prosa narrativa con menor repetición de clichés, útil para autores que necesitan borradores de ficción interactiva.
-- Agentes conversacionales con tool calling: la salida JSON limpia y el soporte nativo de function calling permiten integrarlo en pipelines que requieren invocar herramientas externas (por ejemplo generación de imágenes) sin contaminar el texto.
-- Asistente de mesa con visión: la torre Pixtral permite interpretar mapas, fichas de personaje o imágenes de referencia durante una partida.
-- Despliegue en estaciones de trabajo Blackwell: el empaquetado `.basalt` con decodificación especulativa MTP alcanza 322-333 tk/s en una RTX PRO 6000 Blackwell, adecuado para aplicaciones interactivas de baja latencia.
-- Evaluación de modelos sin censura para investigación: el ajuste "uncensored" permite estudiar comportamientos de modelos sin rechazos en entornos controlados.
+- Motor de dirección de partidas de rol de mesa (TTRPG) integrado en Open Game Master: el modelo emite tool calls limpios (`pc_attack[ARGS]{...}`) sin filtrar respuestas falsas de herramientas en la prosa, lo que permite gestionar combate, tiradas y turnos.
+- Personajes NPC persistentes en SillyTavern: mantiene personaje a lo largo de conversaciones multi-turno y evita prosa repetitiva gracias al ajuste deslopped y DPO.
+- Generación de escenas narrativas e imágenes asociadas: la torre de visión y el tool calling permiten enlazar acciones del juego con prompts de generación de imágenes dentro del mismo flujo de tool calling.
+- Chatbots de rol de personaje único con alto mantenimiento de personaje para plataformas de roleplay comunitario, beneficiándose de 322 tk/s en RTX PRO 6000 con `--spec 4`.
+- Pipelines creativos de escritura narrativa: generación de capítulos, diálogos y descripciones con reducción de clichés; el DPO aplicado ayuda a evitar patrones narrativos gastados.
+- Asistente de diseño de partidas y balanceo de encuentros: el modelo puede llamar herramientas para generar estadísticas de enemigos, dado que el tool calling nativo produce JSON estructurado sin marcado superfluo.
+- Evaluación local en Blackwell: la combinación MTP+MXFP4 permite servir el modelo con baja latencia en GPUs de escritorio Blackwell (RTX PRO 6000), útil para prototipado de juegos narrativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta pruebas de humo (smoke tests) de rendimiento en una RTX PRO 6000 Blackwell Workstation Edition (96 GB VRAM, driver 617.42, cuBLAS 13.8.0):
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). El autor sí reporta métricas de ejecución en vivo:
 
 | Prueba | Resultado |
 |---|---|
-| `convert.py --verify` (`verify_mistral5.py`) | OK (125 s), 8/8 secciones sha256 ok, 49.627.004.928 bytes de expertos + 1.048 tensores gguf bit-exact |
-| Colocación | 100,0% VRAM (512/512 expertos/capa + 4,28 GiB denso + cabeza MTP) |
-| The Butler RP (`--spec 4 --greedy`) | 322 tk/s (256 tokens en 794 ms, 150/315 borradores MTP aceptados = 2,43 tok/ventana) |
-| OGM `pc_attack` tool call (`--spec 4 --greedy`) | 333 tk/s (160 tokens en 480 ms, 96/195 borradores MTP aceptados = 2,48 tok/ventana) |
+| Verificación bit-exact (`convert.py --verify`) | OK en 125 s; 8/8 secciones sha256 ok; 49.627.004.928 bytes de expertos + 1.048 tensores GGUF bit-exactos |
+| Colocación en VRAM | 100,0 % en RTX PRO 6000 Blackwell Workstation (96 GB, driver 617.42, cuBLAS 13.8.0) |
+| Inferencia RP ("The Butler") con `--spec 4 --greedy` | 322 tk/s (256 tokens en 794 ms; 150/315 borradores aceptados = 2,43 tok/ventana) |
+| Tool call OGM (`pc_attack`) con `--spec 4 --greedy` | 333 tk/s (160 tokens en 480 ms; 96/195 borradores aceptados = 2,48 tok/ventana) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el empaquetado `.basalt` ocupa 55,15 GiB (59.214.119.960 bytes), por lo que requiere al menos ~56 GB de VRAM para colocación completa; la prueba de referencia usó una RTX PRO 6000 Blackwell con 96 GB y logró 100,0% en VRAM.
-- GPU recomendadas: NVIDIA Blackwell (`sm_120`/`sm_121`), verificada en RTX PRO 6000 Blackwell Workstation Edition (96 GB VRAM).
-- ¿Cabe en GPU de consumo? No disponible en la información proporcionada; por tamaño (55,15 GiB) no cabe en GPUs de consumo de 24 GB sin cuantización adicional o descarga a RAM.
-- Opciones de despliegue: Basalt v0.9.0+ (verificado en v0.10.0) con soporte `--spec 4` y `--vision dynamic`; existe un export GGUF (MXFP4) en el repositorio hermano.
-- Latencia y throughput: 322 tk/s en RP y 333 tk/s en tool calling con decodificación especulativa `--spec 4 --greedy` sobre RTX PRO 6000 Blackwell.
+- VRAM estimada: 55,15 GiB de paquete en disco; el autor reporta colocación al 100 % en VRAM en una RTX PRO 6000 Blackwell con 96 GB (512/512 expertos por capa + 4,28 GiB densos + cabeza drafter MTP). El tamaño exacto mínimo de VRAM no está indicado en la información disponible, pero por debajo de ~56-64 GB probablemente requiera offload o cuantización adicional.
+- GPU recomendadas (según el autor): NVIDIA Blackwell (`sm_120`/`sm_121`); RTX PRO 6000 Blackwell Workstation Edition (96 GB). No hay datos para A100/H100/RTX 4090 en la información disponible.
+- No cabe en GPU de consumo convencionales (RTX 4090 24 GB, ni similares): el paquete de ~55 GiB no se ajusta sin offload o una variante GGUF adicional.
+- Opciones de despliegue: Basalt v0.9.0+ (verificado en v0.10.0) con `--spec 4` y `--vision dynamic`; export GGUF MXFP4 por separado (repo hermano) para llama.cpp/Ollama.
+- Latencia y throughput reportados: 322–333 tk/s con decodificación especulativa en RTX PRO 6000 Blackwell.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha (este) | 95B totales / 7B activos | no disponible | 322-333 tk/s en RTX PRO 6000 Blackwell (smoke test) | mistral-5-ecosystem-open-weight-license | Basalt (MXFP4+MTP+Vision), GGUF, LoRA |
-| NemoChonk-Nano-95B-A7B-Uncensored (base) | 95B totales / 7B activos | no disponible | no disponible | no disponible | Hugging Face |
-| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster | 30B | no disponible | no disponible | no disponible | BF16, GGUF, Basalt (NVFP4+DFlash2+Vision), LoRA |
-| Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster | 12B | no disponible | no disponible | no disponible | BF16, GGUF, LoRA |
+El autor publica una constelación de modelos de la misma receta (Epigon Delphinus):
+
+| Modelo | Base | Parametros | Contenido | Licencia |
+|---|---|---|---|---|
+| Alpha (este) | NemoChonk-Nano 95B-A7B | 95B / A7B | MXFP4+MTP+Vision (`.basalt`) | mistral-5-ecosystem-open-weight-license |
+| Beta | Muse-Glimmer-1.5 30B | 30B | BF16 / GGUF / NVFP4+DFlash2+Vision / LoRA | no disponible |
+| Gamma | Gemma-4 12B | 12B | BF16 / GGUF / LoRA | no disponible |
+| Delta | Gemma-4 E4B | 4B | BF16 / GGUF / LoRA | no disponible |
+| Epsilon | Gemma-4 E2B | 2B | BF16 / GGUF / LoRA | no disponible |
+
+Comparación con alternativas externas de la misma categoría (95B MoE, rol y tool calling): no disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está ajustado como "uncensored" y con reducción de rechazos, por lo que puede generar contenido sensible o inapropiado sin filtros; requiere supervisión en producción.
-- Riesgo de alucinación no cuantificado en la información disponible; en tareas de tool calling puede emitir argumentos incorrectos si no se valida la salida JSON.
-- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other" y no se detallan en la información disponible las restricciones concretas para uso comercial; es necesario revisar el texto completo de la licencia antes de desplegar.
-- El empaquetado `.basalt` está verificado únicamente en NVIDIA Blackwell (`sm_120`/`sm_121`) con Basalt v0.10.0; la compatibilidad con otras arquitecturas de GPU no está confirmada.
-- El tamaño del repositorio (59,2 GB) y del pack (55,15 GiB) limita el despliegue a hardware de gama alta.
-- No se especifican los idiomas soportados ni la longitud de contexto, lo que dificulta evaluar su idoneidad para casos multilingües o contextos muy largos.
-- Los datasets de entrenamiento tienen licencia CC-BY-ND-4.0, lo que puede afectar a la redistribución de derivados.
-- Las pruebas de rendimiento son smoke tests con decodificación greedy y no constituyen una evaluación exhaustiva de calidad.
+- Modelo "uncensored": la reducción de rechazos implica menor alineación de seguridad; no se recomienda su uso directo en producción orientada a público sin filtros adicionales.
+- Riesgo de alucinación inherente a modelos conversacionales; el tool calling puede verse afectado en casos límite (el ejemplo del autor confirma JSON limpio, pero no hay datos sistemáticos de tasa de fallo).
+- Sesgos conocidos: no disponibles en la información proporcionada; existen sesgos derivados del dataset de rol y escritura creativa, sin documentar.
+- Longitud de contexto: no disponible; el autor menciona "long multi-turn adventures" pero no cuantifica tokens.
+- Idiomas soportados: no disponibles; el modelo base es Mistral 5 Nano, pero la ficha no lista idiomas verificados.
+- Licencia `mistral-5-ecosystem-open-weight-license` con etiqueta "other": las condiciones exactas de uso comercial no están detalladas en la información disponible; hay que revisar el texto de la licencia.
+- Dependencia de hardware Blackwell (`sm_120`/`sm_121`) para la variante `.basalt`; fuera de esa familia puede requerirse la variante GGUF o un reempaquetado.
+- El paquete `.basalt` está diseñado para Basalt v0.9.0+/v0.10.0; versiones inferiores podrían no cargar correctamente los tensores MTP y de visión.
+- Datasets asociados con licencia CC-BY-ND-4.0 (Permissive Superalignment y Provider Universe Book), lo que puede restringir obras derivadas de los datasets.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Provider/NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-Basalt
-- Repositorio GGUF (MXFP4): https://huggingface.co/Provider/NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-GGUF
-- Repositorio LoRA: https://huggingface.co/Provider/NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-LoRA
+- Hugging Face (modelo): https://huggingface.co/Provider/NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-Basalt
+- Variante GGUF: https://huggingface.co/Provider/NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-GGUF
+- Variante LoRA: https://huggingface.co/Provider/NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-LoRA
 - Modelo base: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
 - Open Game Master: https://opengamemaster.com
-- Open Game Master (GitHub): https://github.com/Lebbitheplow/open-game-master
+- Repositorio Open Game Master: https://github.com/Lebbitheplow/open-game-master
 - SillyTavern: https://sillytavern.app
-- SillyTavern (GitHub): https://github.com/SillyTavern/SillyTavern
-- Basalt (GitHub): https://github.com/jesdga95/basalt
+- Repositorio SillyTavern: https://github.com/SillyTavern/SillyTavern
+- Basalt: https://github.com/jesdga95/basalt
 - Dataset Permissive Superalignment: https://huggingface.co/datasets/Provider/Epigon-Permissive-Superalignment-Dataset
 - Dataset Provider Universe Book: https://huggingface.co/datasets/Provider/Provider-Universe-Book-Dataset

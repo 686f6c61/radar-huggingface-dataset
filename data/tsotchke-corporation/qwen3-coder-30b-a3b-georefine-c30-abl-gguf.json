@@ -5,7 +5,7 @@
   "author": "Tsotchke-Corporation",
   "url": "https://huggingface.co/Tsotchke-Corporation/Qwen3-Coder-30B-A3B-GeoRefine-C30-abl-GGUF",
   "created_at": "2026-10-01T04:11:54.000Z",
-  "updated_at": "2026-12-15T19:10:20.000Z",
+  "updated_at": "2026-12-30T00:32:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

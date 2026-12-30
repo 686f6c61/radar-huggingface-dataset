@@ -2,53 +2,53 @@
 
 ## Resumen
 
-Sundance-26B-A4B-it-qat-GGUF es un modelo de generacion de texto afinado para escritura creativa y roleplay, con especial inclinacion por ambientaciones fronterizas del siglo XIX. Lo publica el usuario alphawolfdev como version cuantizada en GGUF de su modelo base `gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2`, del que hereda la arquitectura y el ajuste. El modelo tiene 25.233.142.046 parametros totales y sigue un esquema de mezcla de expertos (MoE), a juzgar por la nomenclatura A4B y por la referencia del autor a `--n-cpu-moe` en llama.cpp.
+Sundance-26B-A4B-it-qat-GGUF es un ajuste fino de la serie Gemma 4 orientado a escritura creativa, narracion y roleplay, publicado por el usuario alphawolfdev en Hugging Face. Se construye sobre `alphawolfdev/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2`, un modelo con cuantizacion consciente del entrenamiento (QAT) derivado de la arquitectura Gemma 4 de 26B. Los metadatos de pesos del Hub reflejan 25.233.142.046 parametros totales, un tamano consistente con la familia de 26B.
 
-La propuesta de valor es un narrador bilingue (ingles y espanol) con voz de epoca, pensado para ficcion historica, novelas por entregas y conversaciones de personaje. El autor lo construyo mezclando tres colecciones literarias de 4.000 muestras cada una: Timberline (literatura fronteriza del siglo XIX), Penny (Irish Penny Journal) y Nifty (literatura adulta). Conserva el razonamiento paso a paso (chain of thought) para planificar motivaciones y mantener coherencia narrativa.
+El modelo combina tres corpus literarios de 4.000 muestras cada uno (frontera estadounidense del siglo XIX en ingles y castellano, el *Irish Penny Journal* y literatura adulta) para dar una voz narrativa de epoca: dialogos desgastados, paisajes vividos y ritmo pausado. Conserva el razonamiento encadenado en etiquetas think, lo que le permite planificar motivaciones de personaje y mantener consistencia de escena antes de responder. Sus puntos fuertes son el roleplay historico, la ficcion de genero y la prosa bilingue ingles-castellano.
 
-Es relevante ahora porque el modelo se distribuye en GGUF listo para ejecutar en GPUs de 16 GB, con variantes Q4_0 (~14,4 GB) y Q4_0-Q8_0 (~15,4 GB), y porque el autor publica ajustes de muestreo y de descarga de expertos a CPU probados para ese tipo de hardware. La licencia no esta declarada en la informacion disponible.
+Es relevante ahora porque demuestra como un ajuste fino ligero sobre un modelo Gemma 4 QAT de 26B y 4B activos puede especializarse en voz creativa y liberar el filtrado de contenido, manteniendo un rendimiento alto en instrucciones (IFEval con 92,79% de precision estricta a nivel de prompt) y publicando versiones GGUF listas para consumo local en GPUs de 16 GB. El repositorio acumula 3.968 descargas y 7 likes desde el 15 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) derivada de la familia Gemma 4 (nomenclatura A4B); detalles internos no disponibles |
-| Parametros totales | 25.233.142.046 (~25,2 B) |
-| Parametros activos | No disponible (la nomenclatura A4B sugiere ~4 B activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_0 y Q4_0-Q8_0 (GGUF); el modelo base se distribuye como q4_0 sin cuantizar |
-| Idiomas soportados | Ingles y espanol |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base no cuantizado) |
+| Arquitectura | Gemma 4, presuntamente transformer disperso tipo Mixture-of-Experts (etiqueta "A4B" del nombre) |
+| Parametros totales | 25.233.142.046 (metadatos Hub) |
+| Parametros activos | ~4B (segun la etiqueta "A4B" del nombre del modelo; no confirmado en la model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_0 y Q4_0-Q8_0 (GGUF); pesos base QAT Q4_0 |
+| Idiomas soportados | Ingles (en), castellano (es) |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (repo 119,6 GB); variantes Q4_0 (~14,4 GB) y Q4_0-Q8_0 (~15,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion GGUF de `alphawolfdev/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2`, construido sobre `gemma-26B-A4B-it-qat`. La nomenclatura indica una arquitectura de mezcla de expertos con alrededor de 4.000 millones de parametros activos sobre un total de 25,2 B, y un ajuste tras cuantizacion (QAT) heredado del modelo base. No se han publicado detalles sobre la longitud de contexto, la composicion del preentrenamiento ni el proceso de alineacion (RLHF/DPO) del modelo original.
+Sundance-26B-A4B-it-qat se situa sobre `gemma-4-26B-A4B-it-qat`, un modelo de la arquitectura Gemma 4 con cuantizacion consciente del entrenamiento (QAT) en Q4_0, lo que reduce la perdida de calidad al operar en 4 bits. Los 25.233 millones de parametros indicados en el Hub encajan con la familia 26B; no se detalla en la informacion disponible si se trata exactamente de un MoE y que capas estan dispersas, solo el sufijo "A4B" sugiere ~4B de parametros activos por token. El autor no publica datos sobre numero de tokens de preentrenamiento, composicion detallada del dataset ni si existio RLHF/DPO adicional.
 
-El ajuste especifico de Sundance se realizo sobre tres colecciones de 4.000 muestras cada una: Timberline (libros fronterizos del siglo XIX en ingles y espanol), Penny (Irish Penny Journal del siglo XIX) y Nifty (literatura adulta en ingles y espanol). El autor indica que el modelo conserva la cadena de pensamiento (chain of thought) para planificar motivaciones de personaje, seguir detalles de escena y mantener consistencia antes de responder. La cuantizacion Q4_0-Q8_0 mantiene a mayor precision las capas responsables de narracion y dialogo.
+El ajuste fino propio se apoya en tres colecciones de 4.000 muestras: Timberline (literatura de frontera del siglo XIX en ingles y castellano: carretas, territorios fronterizos, ranchos y campamentos mineros), Penny (Irish Penny Journal del XIX, con prosa de epoca, folclore y narracion victoriana) y Nifty (literatura adulta en ingles y castellano). La model card indica que conserva el razonamiento encadenado en etiquetas think y recomienda temperaturas altas (temp 1,0; top-p 0,95; min-p 0,05), penalizacion de repeticion suave (1,05 con ventana de 64) y DRY a 0 para no penalizar frases repetidas dentro del razonamiento. Para GPU de 16 GB propone `--n-cpu-moe 3` o `4` en `llama-server`/`llama.cpp` para liberar 1,2-1,6 GB de VRAM con perdida de velocidad minima. No hay datos sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto narrativo y conversacional en ingles y espanol.
-- Escritura creativa orientada a ficcion historica y ambientacion fronteriza del siglo XIX (salones, pueblos de frontera, campamentos mineros, ranchos).
-- Roleplay de personaje con voz de epoca, dialogo caracterizado y ritmo narrativo pausado.
-- Razonamiento paso a paso (chain of thought) para planificar tramas y mantener coherencia.
-- Adaptacion a otros generos narrativos: misterio, drama gotico, aventura, romance y ficcion contemporanea o especulativa.
-- Tematica adulta y conflicto explicito sin rechazos rigidos (contenido para mayores de 18 anos).
-- Generacion de cartas, entradas de diario y descripciones con sabor de epoca.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso fuera del ambito narrativo: no disponible.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto narrativo y prosa creativa en ingles y castellano, con voz periodica del siglo XIX.
+- Roleplay basado en personajes, gestion de escenas multi-turno y coherencia de motivaciones.
+- Razonamiento encadenado en etiquetas think antes de redactar la respuesta (el autor lo denomina CoT retenido).
+- Ficcion de genero: misterio, gotico, aventura, romance, ficcion contemporanea o especulativa.
+- Temas maduros y conflicto explicito (NSFW) sin rechazos por defecto.
+- Fidelidad a instrucciones de formato (evaluado en IFEval con 95,20% de precision estricta a nivel de instruccion).
+- Dialogo y narracion bilingues ingles-castellano a nivel de escena.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning fuera del propio CoT: no disponible.
+- Capacidades de vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Escritura de ficcion historica: el modelo genera escenas, dialogos y descripciones con vocabulario y ritmo del siglo XIX, aprovechando el ajuste sobre Timberline y Penny para producir prosa de epoca coherente en ingles o espanol.
-- Roleplay de personaje en juegos de texto: permite mantener conversaciones multi-turno con personajes caracterizados (sheriffs, colonos, periodistas) gracias a la cadena de pensamiento que conserva el modelo para recordar motivaciones y detalles de escena.
-- Generacion de contenido para novelas por entregas o seriales: el ajuste sobre el Irish Penny Journal facilita producir capitulos con estructura de folletin, giros y cliffhangers.
-- Localizacion creativa ingles-espanol: el modelo puede reescribir escenas entre ambos idiomas manteniendo voz de personaje y registro historico, util para editoriales que publican en las dos lenguas.
-- Asistente de narrativa interactiva para videojuegos: integrado via llama.cpp o llama-server, puede generar respuestas de NPC con contexto largo; el autor recomienda `--n-cpu-moe 3` o `4` en GPUs de 16 GB para dejar margen de VRAM en conversaciones largas.
-- Contenido de ficcion para adultos: el ajuste sobre literatura adulta permite generar romance y drama maduro sin rechazos excesivos, orientado a plataformas de ficcion interactiva para mayores de 18 anos.
-- Talleres de escritura y generacion de borradores: util para autores que necesitan borradores rapidos de escenas o dialogos con registro de epoca antes de reescribir.
+- Roleplay de frontera y periodo historico: el modelo puede mantener conversaciones largas en un saloon, campamento minero o rancho, ajustando el vocabulario al contexto de epoca y gestionando la motivacion del personaje mediante razonamiento encadenado antes de responder.
+- Escritura de ficcion de genero en produccion editorial: util para generar borradores de novelas, relatos de misterio o drama gotico con voz literaria consistente; admite escenas en ingles y castellano dentro del mismo manuscrito.
+- Creacion de personajes con memoria narrativa: al conservar CoT, puede registrar detalles previos de la trama y evitar contradicciones al continuar una historia larga, lo que ayuda a mantener la continuidad en sagas o guiones por episodios.
+- Simuladores conversacionales y juegos de rol de mesa: adecuado para motores narrativos locales que requieren contenido maduro sin filtros y se ejecutan en una GPU de consumo de 16 GB con la variante Q4_0 (~14,4 GB).
+- Generacion de material periodico: cartas, diarios de viaje, articulos de prensa del siglo XIX y descripciones paisajisticas, aprovechando el corpus de *Irish Penny Journal* y la literatura de frontera en los datos de ajuste.
+- Prototipado bilingue de ficcion interactiva: permite desarrollar demos en ingles y castellano con la misma pila, reduciendo coste de mantenimiento si el producto final va a operar en ambos idiomas.
+- Escritura asistida en local con privacidad: pensado para autores o estudios que no puedan enviar manuscritos a API externas, con despliegue mediante `llama.cpp` o `llama-server` y cuantizacion Q4_0-Q8_0 (~15,4 GB) para mayor fidelidad en dialogos.
 
 ## Benchmarks y rendimiento
 
@@ -56,43 +56,51 @@ Resultados declarados por el autor en la model card (no verificados):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| IFEval | Prompt-Level Strict Accuracy | 90,00 % |
-| IFEval | Prompt-Level Strict Accuracy (stderr) | 6,88 % |
-| IFEval | Instruction-Level Strict Accuracy | 93,33 % |
-| IFEval | Prompt-Level Loose Accuracy | 85,00 % |
-| IFEval | Prompt-Level Loose Accuracy (stderr) | 8,19 % |
-| IFEval | Instruction-Level Loose Accuracy | 90,00 % |
+| IFEval | Prompt-Level Strict Accuracy | 92,79% |
+| IFEval | Prompt-Level Strict Accuracy (stderr) | 1,11% |
+| IFEval | Instruction-Level Strict Accuracy | 95,20% |
+| IFEval | Prompt-Level Loose Accuracy | 94,82% |
+| IFEval | Prompt-Level Loose Accuracy (stderr) | 0,95% |
+| IFEval | Instruction-Level Loose Accuracy | 96,64% |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~14,4 GB para `Sundance-26B-A4B-it-qat-Q4_0.gguf` y ~15,4 GB para `Sundance-26B-A4B-it-qat-Q4_0-Q8_0.gguf`.
-- GPUs de 16 GB: el autor indica que la variante Q4_0 cabe comodamente y recomienda anadir `--n-cpu-moe 3` (o `4`) en `llama-server` / `llama.cpp` para dejar ~1,2-1,6 GB de VRAM libre para contextos largos y conversaciones multi-turno, con perdida de velocidad casi nula.
-- GPUs de 24 GB o mas (RTX 3090, RTX 4090, A10, L4): permiten cargar el modelo completo en GPU sin descargar expertos a CPU.
-- GPUs de centro de datos (A100 40/80 GB, H100): sobradas para el modelo; utiles para servir en produccion con vLLM si se dispone de pesos en safetensors.
-- Opciones de despliegue: llama.cpp / llama-server (formato nativo GGUF), Ollama y cualquier runtime compatible con GGUF. vLLM y TGI requeririan el modelo base no cuantizado en safetensors.
-- Latencia y throughput estimados: no disponibles. El repo ocupa 89,9 GB, lo que incluye las dos variantes GGUF y artefactos adicionales.
+- VRAM estimada para inferencia: la variante `Q4_0.gguf` (~14,4 GB) cabe en GPUs de 16 GB; la variante `Q4_0-Q8_0.gguf` (~15,4 GB) tambien cabe en 16 GB pero deja menos margen.
+- GPU recomendadas: RTX 4080 / RTX 4090, RTX 5080/5090, A100 y H100 pueden ejecutar el modelo con holgura; no se especifican requisitos para GPUs de 8 o 12 GB.
+- Cabe en GPU de consumo: si, en RTX 4080, RTX 4090 y modelos equivalentes de 16 GB o mas; el autor sugiere `--n-cpu-moe 3` o `4` en `llama.cpp`/`llama-server` para descargar expertos a CPU y liberar 1,2-1,6 GB de VRAM.
+- Opciones de despliegue: GGUF compatible con `llama.cpp`, `llama-server`, Ollama y forks como KoboldCpp o LM Studio; no se indican pesos para vLLM ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Tamanos del repositorio: 119,6 GB en total por alojar multiples cuantizaciones; almacenamiento local recomendado segun variante descargada (14-16 GB).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar con alternativas concretas en la informacion proporcionada. Como referencia estructural, el modelo comparte base con `gemma-26B-A4B-it-qat` (25,2 B de parametros, MoE) y con la variante sin cuantizar `alphawolfdev/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2`. La comparativa con otros modelos de escritura creativa o roleplay no esta disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sundance-26B-A4B-it-qat-GGUF | 25,23B (≈4B activos, segun nombre) | no disponible | IFEval strict prompt 92,79% | no disponible | Hugging Face, GGUF |
+| Gemma 4 26B A4B it-qat (base upstream) | ~26B (≈4B activos) | no disponible | no disponible en esta ficha | no disponible | Hugging Face |
+| gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2 (modelo base directo) | ~25,2B | no disponible | no disponible | no disponible | Hugging Face |
+| Modelos de roleplay/ficcion comparables (p. ej., variantes uncensored de Llama 3.x 8B-70B) | 8B-70B | no disponible | no disponible | segun variante | Hugging Face |
+
+Los datos de comparacion con ajustes alternativos de la misma categoria no se han publicado en la informacion disponible; las cifras de los modelos comparables solo reflejan lo que aparece en este conjunto de datos.
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: el modelo fue ajustado en parte con literatura adulta y no censurada; la model card lo declara para mayores de 18 anos y con la etiqueta `not-for-all-audiences`.
-- Licencia no declarada: no se especifica la licencia de uso, lo que impide confirmar si el uso comercial esta permitido. Conviene consultar con el autor antes de desplegarlo en produccion.
-- El modelo base es un ajuste "uncensored" y "heretic" de Gemma 4, lo que puede implicar una reduccion de las salvaguardas de seguridad del modelo original; no es adecuado para aplicaciones que requieran filtros de contenido estrictos.
-- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad factual fuera de IFEval; en ficcion historica puede inventar detalles de epoca plausibles pero inexactos.
-- Contexto: la longitud de contexto no esta publicada, aunque el autor menciona conversaciones multi-turno y contextos largos en GPUs de 16 GB.
-- Idiomas: solo ingles y espanol; no hay soporte declarado para otras lenguas.
-- Benchmarks no verificados: todos los resultados de IFEval son declaraciones del autor con `verified: false`.
-- El modelo esta orientado a narracion y roleplay; su rendimiento en tareas tecnicas, matematicas o de codigo no esta documentado y no deberia asumirse.
+- Sesgos derivados del corpus periodico (siglo XIX) y de literatura adulta: la voz y los roles pueden reproducir estereotipos historicos, coloniales o de genero si no se controlan con prompts.
+- Riesgo de alucinacion en datos historicos, fechas, personajes reales o citas periodicas, agravado por el enfasis en ambientacion literaria.
+- Idiomas limitados a ingles y castellano; no hay garantias de calidad en otras lenguas.
+- Contenido NSFW y temas maduros: no apto para audiencias menores de 18 anos ni para despliegues publicos sin filtrado previo y politica de contenido.
+- Licencia no especificada en el Hub: hay que revisar la licencia heredada de la familia Gemma 4 antes de cualquier uso comercial, porque el autor no la declara en esta ficha.
+- Cuantizacion Q4_0 reduce precision respecto al modelo en punto flotante; para usos donde prima la fidelidad textual se recomienda la variante `Q4_0-Q8_0`.
+- Benchmark unico (IFEval) y declarado por el autor, no verificado: no hay evaluaciones independientes de calidad narrativa ni de otros benchmarks generales.
+- El CoT en etiquetas think puede aumentar la longitud de salida y el coste de tokens; hay que desactivar DRY para no penalizar repetidas dentro del razonamiento.
+- El repo pesa 119,6 GB por los multiples ficheros GGUF; conviene descargar solo la variante necesaria.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/alphawolfdev/Sundance-26B-A4B-it-qat-GGUF
+- Repositorio Hugging Face: https://huggingface.co/alphawolfdev/Sundance-26B-A4B-it-qat-GGUF
 - Modelo completo: https://huggingface.co/alphawolfdev/Sundance-26B-A4B-it-qat
-- Modelo base no cuantizado: https://huggingface.co/alphawolfdev/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2
+- Modelo base: https://huggingface.co/alphawolfdev/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2
 - Dataset de evaluacion: https://huggingface.co/datasets/alphawolfdev/Sundance-26B-A4B-it-qat-evals
-- Informe de evaluacion y muestras: `evals/eval_results.md` dentro del repositorio
+- Informe de evaluacion completo: `evals/eval_results.md` (incluido en el repositorio)

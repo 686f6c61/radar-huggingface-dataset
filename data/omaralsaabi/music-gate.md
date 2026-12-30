@@ -2,112 +2,108 @@
 
 ## Resumen
 
-Music Gate es un detector de música a nivel de trama (resolución de 10 ms) desarrollado por OmarAlsaabi como un fine-tune de FireRedVAD AED (FireRedTeam/FireRedVAD, Apache-2.0). Su función es determinar qué ventanas de audio contienen música para que las aplicaciones aguas abajo solo ejecuten separación de fuentes cuando realmente hay música, dejando intactos el habla pura, la recitación coránica, el adhan, los nasheed a cappella y la ambientación natural.
+Music Gate es un detector de musica a nivel de trama (resolucion de 10 ms) desarrollado por OmarAlsaabi y publicado en Hugging Face bajo licencia Apache-2.0. El modelo parte de FireRedVAD AED (`FireRedTeam/FireRedVAD`) y se ha reentrenado para una unica tarea binaria: decidir si una ventana de audio contiene musica, de modo que las aplicaciones de separacion de fuentes solo se ejecuten cuando realmente hay musica y no en voz pura, recitacion, adhan, nasheed a capella o ambiente natural.
 
-El modelo mantiene exactamente la arquitectura DFSMN, los tensores de entrada y salida y las estadísticas `cmvn.ark` del modelo base, por lo que funciona como un reemplazo directo en formato ONNX de 2,29 MB que alcanza unas 2.377 veces el tiempo real en CPU Apple M4. La versión 1.0 es un Model Soup (promedio de pesos 50/50) de dos fine-tunes de la ronda 3, uno con aumento de datos por ecualización y ganancia y otro que añade negativos sintéticos de ruido de banda ancha, lluvia, océano y viento.
+Se distribuye como un unico ONNX de 2,40 MB con la misma arquitectura DFSMN, los mismos tensores de entrada y salida y las mismas estadisticas `cmvn.ark` que el modelo base, por lo que funciona como sustituto directo sin cambios en el pipeline. El autor reporta unos 2.437x de tiempo real en CPU de Apple M4, lo que lo hace apto para ejecucion en dispositivo (movil, escritorio y navegador).
 
-Está orientado a despliegue en dispositivo (móviles, escritorio y navegador) en entornos bilingües árabe-inglés, con una ventana de contexto temporal de 1,52 s hacia el pasado y 1,60 s hacia el futuro por trama, lo que permite trocear audio con 2 s de solapamiento sin perder fidelidad respecto a la inferencia completa.
+La version `v3.0` se entrena sobre un conjunto de 88 canales y 6,29 horas de audio real en arabe e ingles, con una funcion de perdida de pico sostenido de 250 ms, focal loss por trama, SpecAugment, perturbacion de tono y tempo sobre la forma de onda, EMA de 0,992 y sin destilacion del profesor, dedicando el backbone DFSMN completo de 588K parametros a la deteccion de musica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFSMN (Deep Feedforward Sequential Memory Network) |
-| Parametros totales | no disponible |
+| Arquitectura | DFSMN (Deep Feedforward Sequential Memory Network), heredada de FireRedVAD AED |
+| Parametros totales | 588K (backbone DFSMN) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Contexto temporal de 1,52 s pasado y 1,60 s futuro por trama (10 ms); chunking con 2 s de solapamiento |
-| Tipos de cuantizacion | no disponible (exportado en ONNX de 2,29 MB; no se detallan esquemas de cuantizacion) |
-| Idiomas soportados | Arabe (ar) e ingles (en) |
+| Longitud de contexto | no aplica; procesa tramas de 10 ms y ventanas de decision con `min_run` de 25-30 tramas (250-300 ms) y padding de 2 s |
+| Tipos de cuantizacion | no disponible (pesos exportados en ONNX; tamano final de 2,40 MB) |
+| Idiomas soportados | arabe (ar) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (entrada `feat` float32 `[batch, time, 80]`; salida `probs` float32 `[batch, time, 3]`) |
 
 ## Arquitectura y entrenamiento
 
-Music Gate reutiliza la arquitectura DFSMN de FireRedVAD AED (`FireRedTeam/FireRedVAD`, commit `c30ec49e`), con idénticos tensores de entrada (`feat`: `float32 [batch, time, 80]`, fbank de 80 bandas Kaldi normalizado con `cmvn.ark`) y de salida (`probs`: `float32 [batch, time, 3]`, probabilidades sigmoideas de `[speech, singing, music]` por trama de 10 ms). El extractor de características usa los valores por defecto de `kaldi-native-fbank`: trama de 25 ms, desplazamiento de 10 ms, `snip_edges=True`, `dither=0` y muestras escaladas a int16 (`audio * 32768.0`) sobre audio mono a 16 kHz.
+El modelo conserva la arquitectura DFSMN del base FireRedVAD, con entrada de features de 80 bandas Kaldi fbank a 16 kHz (ventana de 25 ms, desplazamiento de 10 ms, `snip_edges=True`, `dither=0`, muestras escaladas a int16) normalizadas con las estadisticas globales de `cmvn.ark`, y salida de tres canales donde `probs[:, 2]` es la probabilidad de musica por cada 10 ms.
 
-La versión v1.0 es un Model Soup con promedio de pesos 50/50 entre dos fine-tunes de la ronda 3: `exp_g_r3_aug`, entrenado solo con datos reales y aumento por ecualización/ganancia (`p_aug=0.5`, `pos_weight=1.0`, `distill=0.15`, `lr=8e-5`, paso 350), y `exp_k_r3_noise_aug`, con la misma receta más negativos sintéticos de ruido de banda ancha, lluvia, océano y viento generados en disco (`p_noise=0.12`, paso 400). Se utilizó destilación con un peso de 0,15 y ponderación positiva de 1,0; no se especifica en la documentación disponible el volumen total de tokens o horas de entrenamiento.
-
-La mejora se centra en corregir los modos de fallo del modelo base: recuperación de música de fondo silenciosa (por ejemplo, el documento árabe `ON7V2XiQFrM_01406` pasa de 3 a 0 fallos, con `p_mean` de 0,32 a 0,73) y supresión de falsas alarmas causadas por voces reverberantes y recitación del Corán, corales en capilla, conferencias con reverberación de mezquita y monólogos en árabe.
+El entrenamiento de `v3.0` se realizo sobre 88 canales y 6,29 horas de audio real en arabe e ingles con una perdida de pico sostenido diferenciable de 250 ms (`L_peak`), focal loss por trama con gamma entre 1,5 y 2,0, SpecAugment, perturbacion de tono y tempo sobre la forma de onda, EMA de 0,992 y destilacion cero (`distill = 0.0`). La version publicada es un Model Soup de dos candidatos (`0.65 v3-B + 0.35 v3-C`). Al fijar la destilacion a cero, el backbone queda especializado unicamente en el canal de musica y los canales 0 y 1 dejan de usarse; quien necesite las cabezas de voz y canto destiladas debe recurrir a `v2.0`.
 
 ## Capacidades
 
-- Clasificación de audio a nivel de trama con resolución de 10 ms y tres clases por trama: habla, canto y música.
-- Detección de música en ventanas de audio para activar o bloquear etapas posteriores (gating).
-- Distinción entre música y voces que podrían confundirse con música: recitación coránica, adhan, nasheed a cappella y ambiente natural.
-- Robustez frente a reverberación, voz con eco y ruido de banda ancha (lluvia, truenos, olas del océano, viento) como negativos.
-- Soporte bilingüe árabe e inglés en el rango de audio evaluado.
-- Inferencia en dispositivo sobre ONNX Runtime, con alta velocidad relativa al tiempo real.
-- Compatibilidad como reemplazo directo del modelo base FireRedVAD AED en pipelines existentes.
-- No se documenta soporte de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
+- Deteccion de musica a nivel de trama con resolucion de 10 ms y decision por ventana.
+- Generacion de una probabilidad de musica por trama (`probs[:, 2]`), pensada para actuar como puerta (gate) de etapas posteriores de separacion de fuentes.
+- Soporte de dos puntos de operacion documentados: Recall-First (`threshold = 0.50`, `min_run = 25`, padding de 2 s) y Balanced (`threshold = 0.65`, `min_run = 30`, padding de 2 s).
+- Capacidad de discriminacion de voz pura, recitacion, adhan, nasheed a capella y ambiente natural frente a musica.
+- Ejecucion en dispositivo con ONNX Runtime y `kaldi-native-fbank` (movil, escritorio, navegador).
+- Idiomas declarados: arabe e ingles.
+- No soporta tool calling, function calling ni razonamiento multi-paso; es un clasificador de audio, no un modelo generativo.
 
 ## Casos de uso
 
-- Gating de separación de fuentes: antes de ejecutar un separador de voz/música en una app de podcast o vídeo, Music Gate decide por tramas si el audio contiene música; gracias a su coste reducido (2,29 MB ONNX y más de 2.000 veces tiempo real) se puede ejecutar siempre y ahorrar el cómputo del separador en tramos solo de voz.
-- Transcripción con reconocimiento automático del habla en árabe o inglés: el detector filtra o marca segmentos musicales para que el ASR no procese música instrumental o canciones donde la transcripción no aporta valor.
-- Subtitulado y edición automática de vídeo: identificación de bloques musicales para aplicar transiciones, bajar el volumen del diálogo o segmentar capítulos en plataformas de contenido, incluidas las de habla árabe.
-- Procesado de contenido religioso: recitación del Corán y adhan deben quedar intactos; en los datos del modelo la recitación (`3f3xpW5oe4o`) reduce falsas alarmas de 29 a 3 y el adhan también se beneficia de los negativos de voz reverberante.
-- Aplicaciones móviles y web offline: con un modelo ONNX de 2,29 MB y contexto de 1,52 s pasado y 1,60 s futuro, se puede ejecutar en el navegador o en móvil sin servicios en la nube, útil en apps de grabación o edición de audio.
-- Monitorización de emisiones de radio o streaming: detección de bloques musicales para analítica de parrilla, cumplimiento de cuotas de música o generación de metadatos por tramos en canales árabes e ingleses.
-- Control de publicidad o inserción dinámica: marcar automáticamente los cortes musicales de una emisión para sustituir cuñas sin cortar contenido musical en directo.
-- Preprocesado en centros de datos de voz: una primera pasada de gating reduce el coste total de pipelines como diarización o separación, ya que el modelo base consumía más recursos y producía 158 falsas alarmas frente a las 99 de v1.0 en la misma rejilla de evaluación.
+- Puerta previa a separacion de fuentes: el detector decide por ventana si aplica un separador de voz/musica, evitando gasto de computo en audio sin musica.
+- Procesado de audio en movil: con 2,40 MB y unos 2.437x tiempo real en Apple M4, cabe en aplicaciones on-device que necesitan filtrar grabaciones antes de subirlas a la nube.
+- Transcripcion y subtitulado: filtrar las secciones musicales de podcasts, entrevistas y videos para que el ASR no consuma tramos sin habla util.
+- Moderacion y catalogacion de contenido: clasificar automaticamente clips de audio en arabe o ingles segun contengan musica.
+- Edicion de video en navegador: usar el ONNX directamente en el cliente para marcar pistas con musica antes de aplicar efectos o corte.
+- Control de calidad en pipelines de grabacion: detectar musica de fondo no deseada en voz pura, recitacion o adhan, alertando antes de la publicacion.
+- Investigacion en VAD/AED: punto de partida reentrenable sobre FireRedVAD AED con mismas interfaces y estadisticas CMVN.
 
 ## Benchmarks y rendimiento
 
-Evaluación realizada con `evaluate.py` sobre 26 clips de test no vistos, procedentes de 16 canales únicos en árabe e inglés, sobre una rejilla canónica de 413 ventanas de 11,89 s con 2 s de padding y `min_run` de 300 ms salvo indicación:
+El autor publica resultados en dos conjuntos. El primero es un benchmark independiente de 91 videos y 5.908 ventanas (sin solapamiento con entrenamiento):
 
-| Modelo | Fallos en `test_all` (s/h) | Falsas alarmas `test_all` (de 413) | Pass % `test_all` | F1 de trama `test_all` | FA `test_r3_extra` (de 74) | FA `test_r2` congelado (de 339) |
-|---|---:|---:|---:|---:|---:|---:|
-| Base FireRedVAD AED (`0.50`, 300 ms) | 8 (172,16 s/h) | 158 | 23,0 % | 0,5451 | 33 | 125 |
-| Ganador ronda 2 (`exp_d_low_distill`) | 0 (0,00 s/h) | 128 | 28,3 % | 0,7707 | 46 | 82 |
-| Ronda 3 con aumento (`exp_g_r3_aug`) | 0 (0,00 s/h) | 105 | 33,9 % | 0,7804 | 40 | 65 |
-| Ronda 3 con negativos de ruido (`exp_k_r3_noise_aug`) | 0 (0,00 s/h) | 102 | 34,6 % | 0,7761 | 31 | 71 |
-| v1.0 (`0.50`, 250 ms, safety-first) | 0 (0,00 s/h) | 101 (−36,1 %) | 34,9 % | 0,7798 | 28 | 73 |
-| v1.0 (`0.50`, 300 ms) | 0 (0,00 s/h) | 99 (−37,3 %) | 35,4 % | 0,7798 | 28 | 71 |
-| v1.0 (`0.65`, 250 ms) | 0 (0,00 s/h) | 78 (−50,6 %) | 40,4 % | 0,7715 | no disponible | no disponible |
-| v1.0 (`0.65`, 300 ms) | 1 (24,10 s/h) | 78 (−50,6 %) | 40,7 % | 0,7715 | no disponible | no disponible |
+| Punto de operacion | Bypass total (de 5.908) | + edge guard 1,5 s | Speech bypass `both_low` (de 2.689) | Recall `both_high` (de 2.181) | Music captions (de 844) |
+|---|---:|---:|---:|---:|---:|
+| Base FireRedVAD (`0.65 / 300 ms`) | 49,85% | 47,48% | 95,6% | 99,68% | 97,75% |
+| Music Gate v1.0 (`0.65 / 300 ms`) | 39,23% | 36,19% | 78,8% | 99,86% | 98,34% |
+| Music Gate v2.0 (`0.65 / 300 ms`) | 40,35% | 37,73% | 82,4% | 99,86% | 98,34% |
+| **v3.0 (`0.65 / 300 ms`, Balanced)** | **41,57%** | **38,57%** | **83,7%** | 99,82% | 97,87% |
+| v3.0 (`0.50 / 250 ms`, Recall-First) | 29,13% | 25,98% | 60,9% | **100,00%** | **99,05%** |
 
-Desglose por idioma en `test_all` con umbral 0,50:
+El segundo es una suite de estres de 400 clips y el conjunto canonico `test_v2_all` (457 ventanas):
 
-| Idioma | Ventanas | F1 base → v1.0 | Fallos base → v1.0 | FA base → v1.0 | Pass % base → v1.0 |
-|---|---:|---|---:|---:|---:|
-| Árabe | 224 | 0,5831 → 0,8291 | 3 (150,24 s/h) → 0 | 86 → 43 | 25,4 % → 43,3 % |
-| Inglés | 189 | 0,5082 → 0,7358 | 5 (192,51 s/h) → 0 | 72 → 56 | 20,1 % → 25,9 % |
-
-Comprobación con anclas verificadas manualmente (3 clips no tocados en `test_r2`): a `t=0,50`, 0 fallos, precisión 0,9645, recall 0,8094, F1 0,8801, 6 falsas alarmas y passShare 48,5 %; a `t=0,65`, 0 fallos, precisión 0,9784, recall 0,7666, F1 0,8597, 4 falsas alarmas y passShare 51,5 %.
+| Metrica (`0.50 / 250 ms` \| `0.65 / 300 ms`) | Base FireRedVAD | v1.0 | v2.0 | **v3.0** |
+|---|---:|---:|---:|---:|
+| Recall global en 400 clips | 55,8% \| 48,8% | 64,0% \| 57,5% | 79,5% \| 67,0% | **86,0% \| 71,0%** |
+| Lechos silenciosos `-9..-30 dB` (de 160) | 68,8% \| 64,4% | 78,1% \| 74,4% | 86,9% \| 78,8% | **90,0% \| 79,4%** |
+| Cues cortos 2 s `-9..-24 dB` (de 120) | 50,8% \| 43,3% | 60,8% \| 52,5% | 80,0% \| 66,7% | **87,5% \| 64,2%** |
+| Cues cortos 1 s `-9..-24 dB` (de 120) | 43,3% \| 33,3% | 48,3% \| 40,0% | 69,2% \| 51,7% | **79,2% \| 57,5%** |
+| Falsos positivos con reverb `RT60 = 0,8 / 1,2 s` (0,65) | 28% / 48% | 15% / 15% | 18% / 18% | **15% / 18%** |
+| Aciertos en `test_v2_all` fallados | 9 \| 11 | 0 \| 1 | 0 \| 1 | **0 \| 2** (40,7% pass a 0,65) |
+| Ancla verificada por humanos (3 clips) R / F1 (0,50) | 0,816 / 0,895 | 0,809 / 0,880 | 0,900 / 0,928 | **0,889 / 0,918** (0 miss, FA=3 a 0,65) |
+| Falsos positivos con lluvia y truenos | 0 \| 0 | 0 \| 0 | 0 \| 0 | **0 \| 0** |
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; el artefacto ONNX ocupa 2,29 MB y el modelo corre en CPU, por lo que el consumo de memoria corresponde al de ONNX Runtime y los buffers de audio y características.
-- GPU: no se requiere GPU; la documentación indica ejecución en CPU Apple M4 a unas 2.378 veces el tiempo real. No se reportan requisitos de VRAM para GPU.
-- Compatibilidad con GPU de consumo: sí cabe en cualquier GPU de consumo (por ejemplo, RTX 4090 u otras), aunque no hay datos de rendimiento en GPU en la información disponible.
-- Opciones de despliegue: ONNX Runtime en Python, móviles y navegador; el ejemplo minimal usa `onnxruntime`, `kaldi_native_fbank`, `soundfile` y NumPy. No se mencionan scripts para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: la evaluación se describe en ventanas de 11,89 s con 2 s de padding y ejecuciones de 250 o 300 ms de `min_run`; se reporta el factor de tiempo real en CPU Apple M4, pero no latencias absolutas ni throughput por lotes.
+- Inferencia en CPU: el autor reporta unos 2.437x tiempo real en Apple M4; el modelo ONNX ocupa 2,40 MB.
+- VRAM estimada en GPU: no disponible de forma explicita; por tamano (2,40 MB en float32/16) es despreciable frente a cualquier GPU convencional.
+- GPU recomendadas: no se documentan en la informacion disponible; dada la carga, cualquier GPU consumer es sobrada.
+- Cabe en GPU consumer: si, aunque el punto de diseno es la ejecucion en CPU y en dispositivo.
+- Opciones de despliegue: ONNX Runtime con `kaldi-native-fbank` para extraccion de features y `cmvn.ark` para normalizacion; integrable en movil, escritorio y navegador.
+- Latencia y throughput: el unico dato publicado es el factor de tiempo real en Apple M4 (CPU), sin valores de latencia por ventana documentados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Benchmark music-captions (91 videos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Music Gate v1.0 (este modelo) | no disponible (ONNX de 2,29 MB) | 1,52 s pasado y 1,60 s futuro por trama (10 ms) | F1 de trama 0,7798 en `test_all` a `t=0,50`, 300 ms; 99 FA de 413 | Apache-2.0 | Hugging Face: `OmarAlsaabi/music-gate` |
-| FireRedVAD AED (modelo base) | no disponible | misma arquitectura DFSMN | F1 de trama 0,5451, 158 FA, 8 fallos a `t=0,50`, 300 ms | Apache-2.0 | Hugging Face: `FireRedTeam/FireRedVAD` |
-| `exp_d_low_distill` (ronda 2) | no disponible | misma arquitectura | F1 de trama 0,7707, 128 FA, 0 fallos | no disponible | no disponible fuera del proyecto |
+| FireRedVAD AED (base) | 588K | Tramas de 10 ms | 97,75% | Apache-2.0 | Hugging Face (`FireRedTeam/FireRedVAD`) |
+| Music Gate v1.0 | 588K | Tramas de 10 ms | 98,34% | Apache-2.0 | Version interna del repo |
+| Music Gate v2.0 | 588K | Tramas de 10 ms | 98,34% | Apache-2.0 | Version interna del repo |
+| **Music Gate v3.0** | 588K | Tramas de 10 ms | **99,05%** (en punto Recall-First) | Apache-2.0 | `OmarAlsaabi/music-gate` |
 
-No se han encontrado otros modelos comparables de detección de música específica para árabe e inglés en la información proporcionada.
+En el benchmark de estres de 400 clips, la mejora de v3.0 respecto al base es de 86,0% frente a 55,8% en recall (punto `0.50 / 250 ms`) y de 71,0% frente a 48,8% en el punto `0.65 / 300 ms`. No se han localizado en la informacion disponible otros detectores music/speech comparables en parametros y despliegue on-device.
 
 ## Limitaciones y advertencias
 
-- El conjunto de evaluación es pequeño: 26 clips no vistos y 413 ventanas en `test_all`, con solo 16 canales únicos en árabe e inglés; la generalización a otros idiomas, géneros musicales o condiciones acústicas no está demostrada.
-- La diferencia entre `t=0,65` y `t=0,50` en `test_all` es notable: a `t=0,65` con 300 ms hay 1 fallo (24,10 s/h) frente a 0 a `t=0,50`; la elección del umbral condiciona el equilibrio entre falsas alarmas y fallos.
-- Los datos reportados son autorreportados por el autor del modelo; no se indica que haya sido validado por terceros.
-- La documentación menciona que el modelo base tiene una tasa de fallos de 172,16 s/h en `test_all`; si se utiliza como base en producción, conviene revisar la compatibilidad y el envío de tensores, ya que Music Gate depende de las mismas estadísticas `cmvn.ark` y del mismo esquema de entrada.
-- El tamaño de repositorio indicado en Hugging Face es de 0,0 GB, por lo que no se puede verificar desde los metadatos el tamaño real de los artefactos.
-- No se documentan sesgos explícitos, datos de entrenamiento detallados ni análisis de idiomas distintos del árabe y el inglés.
-- La licencia es Apache-2.0, lo que permite uso comercial con atribución y avisos de licencia; conviene revisar también la licencia y las condiciones del modelo base FireRedVAD AED heredadas.
-- El modelo está orientado a gating y no a separación de fuentes; no debe usarse como sustituto de un separador de audio.
+- Los canales 0 y 1 de la salida no son utilizables en `v3.0` por `distill = 0.0`; quien los necesite debe usar `v2.0`.
+- En el conjunto canonico `test_v2_all` v3.0 tiene 2 fallos a `0.65 / 300 ms`, frente a 0-1 de versiones anteriores; el autor los reporta explicitamente.
+- Falsos positivos con reverb: 15-18% a `0.65` en `RT60` de 0,8 y 1,2 s, con degradacion en ambientes reverberantes.
+- El benchmark de 91 videos solo evalua audio en arabe e ingles; el comportamiento en otros idiomas no esta documentado.
+- Las decisiones dependen de umbral y `min_run`; el autor recomienda reemplazar la logica de `carry` sin limite por un edge guard acotado de 1,5 s para no encadenar ventanas y degradar el bypass.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo se distribuye sin garantias y con sesgos potenciales derivados del conjunto de entrenamiento (88 canales de audio real).
+- Existe riesgo de falsos positivos con fuentes musicales extremas o con audio muy silencioso, dependiendo del punto de operacion escogido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OmarAlsaabi/music-gate
-- Modelo base FireRedVAD: https://huggingface.co/FireRedTeam/FireRedVAD
-- Repositorio `kaldi-native-fbank`: no disponible (solo mencionado en el ejemplo de la model card)
-- Paper, blog, demo o repositorio propio: no disponibles en la información proporcionada
-- Gráficas citadas en la model card: `charts/04_before_after_comparison.png`, `charts/07_hard_negative_breakdown.png`, `charts/05_threshold_tradeoff.png`, `charts/06_timeline_case_studies.png` (rutas relativas al repositorio del modelo)
+- Modelo base FireRedVAD: https://huggingface.co/FireRedTeam/FireRedVAD (commit `c30ec49e` citado en la model card)
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

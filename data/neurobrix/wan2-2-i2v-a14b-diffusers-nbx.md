@@ -1,85 +1,77 @@
 # Neurobrix/Wan2.2-I2V-A14B-Diffusers-nbx
 
 ## Resumen
+Neurobrix/Wan2.2-I2V-A14B-Diffusers-nbx es una conversión (finetune/formato alternativo) del modelo Wan2.2-I2V-A14B-Diffusers de Wan-AI, orientado a la tarea de image-to-video (generación de vídeo a partir de una imagen). Lo publica el usuario/organización Neurobrix y su rasgo diferencial es la integración con el runtime propio "nbx" basado en Triton, pensado para inferencia local.
 
-Wan2.2-I2V-A14B-Diffusers-nbx es una redistribución del modelo de generación de vídeo imagen-a-vídeo Wan2.2-I2V-A14B-Diffusers de Wan-AI, publicada por Neurobrix bajo el formato y la librería propios `nbx`, orientados a inferencia local acelerada con Triton. El modelo transforma una imagen fija de entrada en una secuencia de vídeo, y esta variante se centra en ofrecer un empaquetado listo para ejecución local sin depender de servicios en la nube.
+El repositorio ocupa 126,7 GB y se distribuye bajo licencia Apache 2.0, manteniendo la ascendencia del modelo base de Wan-AI. Está etiquetado con "triton", "local-inference" y "video", lo que indica que su propósito es facilitar la ejecución local del pipeline Diffusers de Wan2.2 con kernels optimizados.
 
-El modelo base pertenece a la familia Wan2.2, un sistema de difusión para vídeo con arquitectura Mixture-of-Experts de 14B de parámetros totales (de ahí el sufijo A14B), disponible originalmente en formato Diffusers. El repositorio ocupa 507 GB, lo que refleja el empaquetado de pesos en múltiples precisiones y componentes del pipeline de difusión.
-
-Es relevante ahora porque las anotaciones `neurobrix`, `nbx` y `triton` apuntan a un ecosistema emergente de inferencia local de modelos de vídeo de gran tamaño, un terreno donde hasta hace poco dominaban APIs cerradas. La ficha se centra en lo que la información disponible permite afirmar; muchos detalles técnicos del empaquetado nbx no están documentados públicamente.
+Es relevante ahora porque Wan2.2 es una de las familias abiertas de generación de vídeo de referencia, y esta variante reduce la fricción de despliegue al ofrecer una librería y backend específicos (neurobrix + Triton) en lugar de depender exclusivamente del pipeline estándar de Diffusers. El acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Difusión para vídeo, Mixture-of-Experts (según nomenclatura A14B del modelo base; detalles internos no disponibles) |
-| Parametros totales | 14B (según sufijo A14B del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de difusión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (el repo de 507 GB sugiere múltiples precisiones empaquetadas) |
-| Idiomas soportados | no disponible (la generación de vídeo no depende de idioma; los prompts suelen ser en inglés) |
+| Arquitectura | no disponible (modelo de difusión para vídeo, según pipeline image-to-video del modelo base) |
+| Parámetros totales | no disponible (el sufijo A14B del modelo base sugiere ~14B, sin confirmación en la información proporcionada) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propio `nbx` sobre Diffusers (librería `neurobrix`); safetensors/GGUF no confirmados |
-| Pipeline | image-to-video |
-| Acceso | Restringido (gated) en Hugging Face |
+| Formato de pesos | no disponible (librería neurobrix; tamaño del repo 126,7 GB) |
 
 ## Arquitectura y entrenamiento
+La información proporcionada no detalla la arquitectura interna del modelo. El pipeline declarado en la ficha de Hugging Face es "image-to-video" y el modelo base es Wan-AI/Wan2.2-I2V-A14B-Diffusers, del que esta versión es un finetune/conversión. El sufijo "A14B" del nombre del modelo base apunta a una variante de aproximadamente 14.000 millones de parámetros, pero no se confirma en los datos disponibles.
 
-El modelo base Wan2.2-I2V-A14B-Diffusers emplea una arquitectura de difusión para vídeo con diseño Mixture-of-Experts de 14B de parámetros totales, según refleja la nomenclatura A14B. La variante nbx de Neurobrix no modifica el modelo base (etiquetado como `base_model:finetune`), sino que reempaqueta los pesos y el pipeline para su ejecución con la librería `neurobrix` y kernels Triton, con el objetivo declarado de facilitar la inferencia local.
-
-No se dispone de información pública sobre el número de tokens de vídeo, la composición del dataset de entrenamiento, el uso de RLHF/DPO ni innovaciones concretas del entrenamiento original, más allá de lo que documente la ficha del modelo base en Wan-AI. Tampoco hay datos sobre la técnica de cuantización o el esquema de paralelismo usado en el empaquetado nbx.
+Sobre el entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no se ha proporcionado información. La innovación declarada en esta versión es la integración con el runtime neurobrix basado en Triton para inferencia local, y su empaquetado como modelo de la librería "neurobrix" en Hugging Face.
 
 ## Capacidades
-
-- Generación de vídeo a partir de una imagen (image-to-video): anima una imagen fija produciendo una secuencia de fotogramas coherente.
-- Generación condicionada por prompt de texto en inglés (capacidad heredada del pipeline Diffusers del modelo base).
-- Ejecución local con aceleración Triton mediante la librería `neurobrix`.
-- Integración con el ecosistema Diffusers a través del formato de pipeline del modelo base.
-- Soporte de tool calling, agentes, razonamiento multi-paso, visión y audio: no aplica (es un modelo de difusión de vídeo, no un LLM multimodal conversacional).
-- Capacidades multilingües: no disponibles; los prompts de difusión suelen formularse en inglés.
+- Generación de vídeo a partir de una imagen (image-to-video) mediante pipeline de difusión.
+- Inferencia local optimizada con backend Triton (según las etiquetas "triton" y "local-inference").
+- Integración con el ecosistema Diffusers del modelo base (el nombre incluye "Diffusers").
+- Soporte de la librería neurobrix como runtime de carga y ejecución.
+- Generación de texto: no disponible.
+- Razonamiento, código y matemáticas: no disponible.
+- Tool calling / function calling: no disponible.
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): únicamente la generación de vídeo desde imagen indicada por el pipeline; otras no disponibles.
 
 ## Casos de uso
-
-- Animación de fotografías de producto: a partir de una imagen estática de un producto se genera un clip de vídeo para fichas de e-commerce o anuncios, ejecutando el modelo en local para evitar costes por llamada de API.
-- Prototipado de storyboards: convertir ilustraciones o keyframes en clips animados para previsualizar secuencias antes de la producción final, con control total sobre los datos al no salir del entorno local.
-- Creación de contenido para redes sociales: generar vídeos cortos a partir de imágenes promocionales, con la ventaja de la licencia Apache 2.0 para uso comercial.
-- Previsualización de efectos en postproducción: animar imágenes fijas para testear transiciones o movimientos de cámara en pipelines internos de estudio.
-- Generación de material para investigación en vídeo sintético: producir datasets sintéticos de vídeo a partir de imágenes para entrenar o evaluar otros modelos, con trazabilidad completa del proceso.
-- Demostraciones y aplicaciones interactivas: integrar el pipeline en aplicaciones de escritorio o servidores internos con GPU para generar animaciones bajo demanda sin depender de servicios externos.
+- Prototipado de vídeo publicitario a partir de stills: se parte de una imagen de producto y se genera un clip animado; encaja con un modelo I2V de ~14B ejecutable en local gracias al runtime Triton.
+- Animación de ilustraciones y concept art: convertir arte estático en secuencias cortas para previsualización creativa sin depender de servicios en la nube.
+- Generación de vídeo para redes sociales: producir clips breves a partir de una portada o thumbnail, con control local de la inferencia y sin coste por API.
+- Demos interactivas en local: integrar el pipeline image-to-video en aplicaciones de escritorio o servidores internos usando neurobrix, evitando la latencia de red de APIs externas.
+- Investigación en modelos de difusión de vídeo: servir como base para experimentos de finetune, ablaciones o comparativas frente al Wan2.2-I2V-A14B-Diffusers original.
+- Pipelines de previsualización en producción de contenido: automatizar la creación de animaciones de storyboard a partir de fotogramas clave, con el modelo ejecutándose en infraestructura propia.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La ficha del repositorio no incluye métricas de calidad de vídeo (FVD, CLIP score, VBench) ni comparativas con otros modelos de image-to-video.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 14B de parámetros en el modelo base, se requiere una GPU de gama alta o profesional; el repo de 507 GB sugiere múltiples variantes de precisión.
-- GPU recomendadas: no disponibles de forma explícita; por tamaño del modelo base, cabría esperar A100/H100 de 80 GB o GPUs con 24-48 GB en cuantizaciones reducidas, pero no está confirmado.
-- Cabe en consumer GPU: no confirmado; el tamaño del modelo base hace improbable su ejecución en GPUs de consumo sin cuantización agresiva.
-- Opciones de despliegue: librería `neurobrix` con kernels Triton (según tags); compatibilidad con Diffusers, vLLM, llama.cpp, Ollama o TGI no está documentada para modelos de vídeo de este tipo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 126,7 GB, lo que da una cota superior del almacenamiento necesario para pesos en el formato distribuido.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: librería neurobrix (runtime propio basado en Triton) y, por herencia del modelo base, ecosistema Diffusers. Otros backends (vLLM, llama.cpp, Ollama, TGI) no están indicados para un modelo de difusión de vídeo y no se mencionan en la información.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Wan2.2-I2V-A14B-Diffusers-nbx (este) | 14B (MoE) | Image-to-video | Apache 2.0 | Gated en HF, formato nbx |
-| Wan2.2-I2V-A14B-Diffusers (base) | 14B (MoE) | Image-to-video | Apache 2.0 | HF, formato Diffusers |
-| Otros modelos de image-to-video | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento comparativo ni de otros modelos comparables documentados en la información proporcionada.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Neurobrix/Wan2.2-I2V-A14B-Diffusers-nbx | no disponible (~14B según sufijo A14B del base, sin confirmar) | no disponible | Image-to-video | Apache 2.0 | Gated en Hugging Face |
+| Wan-AI/Wan2.2-I2V-A14B-Diffusers (modelo base) | no disponible (~14B según sufijo A14B, sin confirmar) | no disponible | Image-to-video | no disponible en la información | no disponible en la información |
+| Otras alternativas de la categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Tamaño muy elevado: 507 GB de repositorio, lo que exige almacenamiento significativo y probablemente descarga por partes o variantes concretas.
-- Formato propietario: depende de la librería `neurobrix`, cuyo soporte, documentación y mantenimiento no están garantizados a largo plazo.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Wan2.2 para obligaciones adicionales de atribución.
-- Sesgos y alucinaciones visuales: como todo modelo de difusión de vídeo, puede generar artefactos, incoherencias temporales o contenido sesgado según las imágenes y prompts de entrada; no hay documentación específica de mitigaciones en esta variante.
-- Idiomas: no hay información sobre el soporte de prompts en castellano; el pipeline base suele estar optimizado para inglés.
-- Sin benchmarks publicados: no es posible verificar la fidelidad de la generación respecto al modelo base ni el impacto del reempaquetado nbx en la calidad.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no evaluado en la información disponible; en modelos de difusión de vídeo es habitual la aparición de artefactos temporales, aunque no se documenta aquí.
+- Limitaciones de contexto o idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y cumplimiento de sus términos; conviene revisar también las condiciones del modelo base Wan-AI.
+- Caveats para producción: el repositorio pesa 126,7 GB, lo que implica requisitos altos de almacenamiento y ancho de banda; la dependencia del runtime neurobrix/Triton puede reducir la portabilidad frente a un pipeline Diffusers estándar; no se proporcionan datos de rendimiento ni requisitos de VRAM.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Neurobrix/Wan2.2-I2V-A14B-Diffusers-nbx
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-I2V-A14B-Diffusers
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

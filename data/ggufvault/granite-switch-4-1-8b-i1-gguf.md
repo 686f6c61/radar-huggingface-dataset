@@ -2,81 +2,91 @@
 
 ## Resumen
 
-`granite-switch-4.1-8b-i1-GGUF` es una cuantización en formato GGUF, publicada por el usuario `ggufvault`, del modelo base `ibm-granite/granite-switch-4.1-8b` de IBM. Se distribuye bajo licencia Apache 2.0 y está etiquetado en el Hub como modelo de decisión (`decision-model`) y conversacional (`conversational`), con pipeline de `text-generation` y compatibilidad con endpoints. El repositorio ocupa 16,3 GB y declara 9.963.933.696 parámetros totales en los metadatos del Hub.
+`ggufvault/granite-switch-4.1-8b-i1-GGUF` es un repositorio de cuantizaciones GGUF en formato IQ4_NL e IQ4_XS generadas con llama.cpp a partir del modelo base `ibm-granite/granite-switch-4.1-8b` de IBM, publicado por el usuario ggufvault. El modelo subyacente pertenece a la familia Granite 4.1 y está etiquetado como "decision-model": una arquitectura `GraniteSwitchForCausalLM` de 9.770 millones de parámetros con una ventana de contexto de 131.072 tokens, pensada para tareas conversacionales y de toma de decisiones con adaptadores especializados.
 
-El interés de esta ficha radica en que ofrece una variante GGUF del modelo Granite Switch 4.1 de 8B, lo que facilita su despliegue en entornos locales e infraestructuras con llama.cpp u Ollama. No obstante, la model card publicada es mínima: no incluye descripción de arquitectura, datos de entrenamiento, benchmarks ni detalles del proceso de cuantización más allá del sufijo `i1` en el nombre del repositorio.
+La relevancia de esta publicación radica en que traduce un modelo de ~10B parámetros con contexto de 128K a formatos compactos no lineales (IQ*) con protección de tensores de salida y embeddings en Q8_0, lo que permite ejecutarlo en hardware de consumo mediante Ollama, llama.cpp, LM Studio, Jan u Open WebUI. El modelo base expone mediante su plantilla Jinja2 una serie de adaptadores seleccionables (guardian-core, answerability, citations, hallucination_detection, query_clarification, query_rewrite y decision) que se activan con tokens especiales concretos, una característica poco habitual en modelos abiertos de este tamaño.
 
-La información disponible no permite confirmar el número de tokens de contexto, los idiomas soportados ni los métodos de cuantización concretos incluidos en el repositorio. Todo lo que no consta en los metadatos se indica como "no disponible".
+La licencia es Apache 2.0, lo que facilita el uso comercial, aunque la model card no documenta de forma detallada el proceso de entrenamiento del modelo base ni publica resultados de benchmarks para esta cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base `ibm-granite/granite-switch-4.1-8b`; tipo de arquitectura no especificado en la información disponible) |
-| Parametros totales | 9.963.933.696 (según metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (sufijo `i1` en el nombre del repositorio; niveles concretos no disponibles) |
+| Arquitectura | GraniteSwitchForCausalLM (`granite_switch`), transformer de decodificación con adaptadores (LoRA/aLoRA) |
+| Parametros totales | 9,77B (metadatos del Hub: 9.963.933.696 pesos) |
+| Parametros activos | No es MoE; no disponible/sin datos de parámetros activos mapados |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS (iMatrix / i1-GGUF), con protección de tensores de salida y embeddings en Q8_0 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 16,3 GB); librería declarada: transformers |
+| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio, Jan, Open WebUI) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base `ibm-granite/granite-switch-4.1-8b` en la documentación proporcionada. Los metadatos del Hub indican únicamente que se trata de un modelo de 9.963.933.696 parámetros, orientado a generación de texto, con etiquetas de modelo de decisión y conversacional. No se especifica si emplea un transformer estándar, una variante MoE u otra arquitectura híbrida.
+El modelo base es `ibm-granite/granite-switch-4.1-8b`, un transformer causal con cabeza `GraniteSwitchForCausalLM` de 9,77B parámetros. Se trata de un modelo etiquetado como "decision-model" que incorpora adaptadores modulares invocados mediante tokens especiales en la plantilla de chat: `guardian-core`, `answerability`, `citations`, `hallucination_detection`, `query_clarification`, `query_rewrite` y `decision`. Algunos de estos adaptadores son de tipo LoRA y otros aLoRA, con sitios de invocación específicos en la cabecera de rol. La model card no detalla el número de tokens de preentrenamiento, la composición del dataset ni si se aplicó RLHF o DPO sobre el modelo base; esos datos no están disponibles en la información proporcionada.
 
-Tampoco se han publicado en la información disponible datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni el uso de técnicas de alineación como RLHF o DPO. El repositorio es una conversión a GGUF realizada por `ggufvault` el 24 de diciembre de 2026 y actualizada el 26 de diciembre de 2026; no se detalla el procedimiento de cuantización aplicado más allá del identificador `i1`.
+La cuantización ha sido realizada por ggufvault con llama.cpp y perfil iMatrix (`sota_protect`, corpus de referencia `bartowski_v6`), un corpus de calibración híbrido descrito como "Chat + Tool + Code + CoT" compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El propósito declarado es equilibrar la calibración entre chat multi-turno, llamadas a función/herramientas, razonamiento matemático y código. Los cuantizados IQ* son no lineales y compactos, manteniendo en Q8_0 los tensores de embeddings y salida para minimizar degradación en la capa final.
 
 ## Capacidades
 
-- Generación de texto en inglés y, presumiblemente, otros idiomas, aunque no se confirma la lista de idiomas soportados.
-- Perfil conversacional: la etiqueta `conversational` sugiere soporte para diálogo multi-turno, sin detalles sobre el formato de prompt.
-- Modelo de decisión: la etiqueta `decision-model` indica un uso previsto en tareas de clasificación o selección de opciones, aunque no se documenta el formato de salida.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse mediante la infraestructura de endpoints del Hub.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Generación de texto conversacional multi-turno con ventana de 131.072 tokens.
+- Llamada a herramientas y funciones mediante etiquetas XML `<tools>` y `<tool_call>` con argumentos en JSON.
+- Cambio entre adaptadores especializados dentro de una misma inferencia: detección de alucinaciones, declaración de citas, reescritura y clarificación de consultas, evaluación de answerability y toma de decisiones.
+- Razonamiento multi-paso y cadenas de pensamiento (el corpus de calibración incluye CoT).
+- Capacidad de código (el corpus de calibración incluye Python de `python_code_instructions_18k_alpaca`).
+- Razonamiento matemático (el corpus de calibración incluye GSM8K).
+- Capacidades multilingües: no disponibles; la model card no documenta idiomas.
+- Modo "decision" para clasificación o elección de acciones invocado con el token `<|decision|>`.
 
 ## Casos de uso
 
-- Despliegue local de un asistente conversacional: al estar en formato GGUF, el modelo puede cargarse en llama.cpp u Ollama para ejecutar diálogos en máquina local sin depender de servicios en la nube.
-- Prototipado de flujos de decisión: la etiqueta `decision-model` permite experimentar con clasificación o selección de opciones en pipelines internos, siempre que se valide el comportamiento real del modelo.
-- Inferencia en entornos con GPU de consumo: una variante GGUF de un modelo de ~10B parámetros puede ejecutarse en GPUs con 16-24 GB de VRAM según el nivel de cuantización.
-- Integración en servicios compatibles con la API de endpoints del Hub: la etiqueta `endpoints_compatible` facilita el despliegue gestionado para pruebas de concepto.
-- Evaluación comparativa de cuantizaciones: útil para medir la degradación de calidad entre el modelo base `ibm-granite/granite-switch-4.1-8b` y su versión GGUF.
-- Base para fine-tuning o adaptación posterior: la licencia Apache 2.0 permite usar el modelo en proyectos comerciales y modificarlo, aunque la cuantización GGUF no es el formato ideal para reentrenamiento.
+- Enrutado de decisiones en agentes: emplear el adaptador `decision` para clasificar intenciones o seleccionar herramientas en pipelines con múltiples acciones posibles, aprovechando la invocación mediante token especial.
+- Detección de alucinaciones en respuestas generadas: activar el adaptador `hallucination_detection` sobre la respuesta de otro modelo o de sí mismo para filtrar salidas antes de mostrarlas al usuario.
+- Atención al cliente con contexto largo: gestionar conversaciones multi-turno de hasta 131.072 tokens con historial completo, reescritura de consultas (`query_rewrite`) y clarificación cuando la pregunta es ambigua.
+- Asistentes con citas verificables: activar `citations` para que el modelo marque fuentes de las afirmaciones en informes o respuestas sobre documentos, útil en RAG corporativo.
+- Ejecución local en portátiles o equipos de consumo: desplegar la cuantización IQ4_XS en LM Studio o Ollama para prototipar chatbots y asistentes de programación sin necesidad de GPU de datacenter.
+- Evaluación de answerability en sistemas de QA sobre documentación: usar `answerability` para decidir si el contexto recuperado contiene suficiente información antes de generar una respuesta, evitando respuestas inventadas.
+- Asistente de programación con tool calling: integrar en flujos donde el modelo emite llamadas a herramientas en formato XML/JSON para consultar APIs o ejecutar tests en un bucle de agente.
+- Filtrado de contenido y moderación auxiliar: usar `guardian-core` como capa de control previa a la generación en sistemas con políticas de contenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe la metodología de cuantización (perfil iMatrix, corpus bartowski_v6 y protección Q8_0 de embeddings/salida), pero no incluye tablas de MMLU, HumanEval, GSM8K u otras evaluaciones para esta cuantización concreta ni para el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta; para un modelo de ~10B parámetros en GGUF, las estimaciones orientativas son de aproximadamente 6-8 GB en cuantizaciones de 4 bits y 10-14 GB en cuantizaciones de 8 bits, aunque el repositorio no detalla los niveles incluidos.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría esperar compatibilidad con GPUs de consumo de 16-24 GB (por ejemplo, RTX 4080/4090) en cuantizaciones bajas, y con A100/H100 para mayor precisión.
-- Cabe en GPU de consumo: probablemente sí en cuantizaciones de 4-8 bits, aunque no se confirma en la documentación.
-- Opciones de despliegue: llama.cpp y Ollama por el formato GGUF; también podría servirse con vLLM o TGI si se convierte o si el repositorio incluye pesos compatibles, pero no se especifica.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en inferencia: aproximadamente 5-6 GB para IQ4_XS, 5,5-6,5 GB para IQ4_NL (el repo completo ocupa 16,3 GB porque contiene ambos formatos y varios ficheros; cada fichero individual ronda los 5-6 GB). Con los embeddings/salida en Q8_0 añade algo de sobrecarga.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB) o RTX 4080/4070 Ti (16 GB) para contexto largo con KV cache; A100 40/80 GB o H100 para producción con batched inference en vLLM o TGI. La cuantización permite también RTX 3060 12 GB o RTX 4060 Ti 16 GB a 4K-8K de contexto.
+- En GPU de consumo: sí cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4080, RTX 4090, y en Apple Silicon M2/M3 con 16-32 GB de memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todos listados en la model card). Para servidores con throughput alto, llama.cpp server con batching o un despliegue de los pesos originales en vLLM/TGI.
+- Latencia y throughput estimados: no disponibles. No se han publicado mediciones de tokens/s en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `ggufvault/granite-switch-4.1-8b-i1-GGUF` | 9.963.933.696 | No disponible | Apache 2.0 | GGUF | Cuantización comunitaria del modelo base de IBM |
-| `ibm-granite/granite-switch-4.1-8b` | No disponible en esta ficha | No disponible | No disponible en esta ficha | No disponible | Modelo base original; requiere consultar su model card |
-| Otras variantes GGUF de modelos de ~10B | No disponible | No disponible | Variable | GGUF | No se han identificado alternativas concretas en la información proporcionada |
+| granite-switch-4.1-8b (esta cuantizacion) | 9,77B | 131.072 | Apache 2.0 | GGUF (IQ4_NL, IQ4_XS) en ggufvault; Q8_0/Q6_K/Q5_K_M/Q4_K_M en ggufvault/granite-switch-4.1-8b-GGUF | Adaptadores LoRA/aLoRA integrados, modelo "decision" |
+| ibm-granite/granite-switch-4.1-8b (original) | 9,77B | 131.072 | Apache 2.0 | Pesos originales en Hugging Face | Mismo modelo sin cuantizar |
+| Otros modelos ~8B de la familia Granite 4.1 | No disponible para esta ficha | No disponible | Apache 2.0 (habitual en la familia) | Hugging Face | No hay detalles verificables en la información proporcionada |
 
-No se dispone de datos suficientes para establecer una comparativa de rendimiento con modelos de la misma categoría.
+No hay datos de benchmarks comparativos en la información disponible que permitan compara rendimiento con alternativas como Llama 3.1 8B, Qwen 2.5 7B o Gemma 2 9B; por tanto, la comparativa se limita a disponibilidad y licencia.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio es mínima: no documenta arquitectura, contexto, idiomas ni proceso de cuantización, lo que dificulta evaluar su idoneidad en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad ni tasas de alucinación.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: no se especifican; no debe asumirse un contexto largo ni cobertura multilingüe sin verificar el modelo base.
-- Licencia Apache 2.0: permite uso comercial, modificación y redistribución, siempre que se conserve el aviso de licencia y atribución correspondiente.
-- Al tratarse de una cuantización GGUF comunitaria, la calidad puede diferir de la del modelo base; conviene validar el comportamiento antes de usarlo en entornos productivos.
-- El repositorio tiene 647 descargas y 0 likes en el momento de la consulta, lo que indica una adopción limitada y poca validación comunitaria.
+- No hay resultados de benchmarks publicados para esta cuantización, por lo que no se puede garantizar la pérdida de precisión respecto al modelo original.
+- La cuantización IQ4_NL/IQ4_XS tiene pérdida inherente frente a BF16; para aplicaciones sensibles a precisión (código, matemáticas, citas) conviene validar contra el modelo base.
+- Sesgos conocidos: no disponibles en la información proporcionada. Al ser cuantizado a partir de un modelo base de IBM, heredará los sesgos del modelo original, que no están documentados aquí.
+- Riesgo de alucinación: aunque el modelo incorpora un adaptador `hallucination_detection`, no hay métricas publicadas de su efectividad ni de la tasa de alucinación.
+- Idiomas soportados: no documentados; no se garantiza buen rendimiento fuera del inglés.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar que las obligaciones de atribución del modelo base IBM se cumplen.
+- Advertencias para producción: la plantilla de chat requiere `--jinja` en llama.cpp/Ollama; los adaptadores se activan mediante tokens especiales, por lo que un cliente que no respete la plantilla puede obtener comportamiento incorrecto. El tamaño del repo (16,3 GB) puede confundir al descargar: no cargar todos los ficheros a la vez.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/granite-switch-4.1-8b-i1-GGUF
-- Modelo base: `ibm-granite/granite-switch-4.1-8b` (enlace directo no incluido en la información proporcionada; puede localizarse en Hugging Face como https://huggingface.co/ibm-granite/granite-switch-4.1-8b)
+- Repositorio de la cuantización: https://huggingface.co/ggufvault/granite-switch-4.1-8b-i1-GGUF
+- Modelo base: https://huggingface.co/ibm-granite/granite-switch-4.1-8b
+- Perfil del autor en Hugging Face: https://huggingface.co/ggufvault
+- Cuantizaciones K-Quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M): https://huggingface.co/ggufvault/granite-switch-4.1-8b-GGUF
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Imagen de marca del autor (referenciada en la model card): https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png
+- Paper, blog o demo oficial: no disponible

@@ -2,126 +2,126 @@
 
 ## Resumen
 
-`Solstrel-Labs/solstrel-content-guard-small` es un modelo de clasificacion de texto para moderacion de contenido y guardarrailes de seguridad, publicado por Solstrel Labs el 21 de diciembre de 2026 bajo licencia Apache-2.0. Esta construido sobre el encoder `jhu-clsp/mmBERT-small` (`ModernBertForSequenceClassification`, 12 capas) y cuenta con 35.746.183 parametros, lo que permite ejecutarlo en CPU local con una version ONNX cuantizada de apenas 34,98 MB.
+Solstrel Content Guard Small es un clasificador multilingüe de moderación de contenido desarrollado por Solstrel Labs. Se construye sobre el encoder `jhu-clsp/mmBERT-small` y se presenta como una alternativa ligera (35,8 millones de parámetros) para filtrar texto inseguro en entornos locales, sin GPU y sin dependencia de PyTorch si se usa su SDK ONNX.
 
-El modelo resuelve la deteccion multi-etiqueta de contenido danino mediante siete cabezas sigmoides independientes (`unsafe`, `harassment`, `hate`, `violence`, `self_harm`, `sexual` y `fraud_cyber`), con soporte para ocho idiomas (ingles, aleman, frances, espanol, italiano, neerlandes, portugues y chino). Su relevancia actual radica en que ofrece moderacion multilingue en el borde o en entornos aislados con latencias de milisegundos, frente a los modelos de moderacion basados en LLM o BERT de cientos de megabytes.
+El modelo cubre siete categorías de daño mediante cabeceras sigmoideas independientes: `unsafe` (generalista), `harassment`, `hate`, `violence`, `self_harm`, `sexual` y `fraud_cyber`. Su propuesta principal es el equilibrio entre tamaño, latencia y cobertura multilingüe: el paquete ONNX cuantizado ocupa 34,98 MB y declara una latencia p50 de 7,98 ms en CPU para 64 tokens.
 
-Segun los datos publicados por el autor, alcanza un ROC-AUC de 0,8714 y un F1 de 0,7058 en evaluacion zero-shot sobre el conjunto de evaluacion de la API de moderacion de OpenAI, con una latencia p50 de 7,98 ms en CPU para 64 tokens.
+Es relevante para equipos que necesitan guardarraíles de contenido en producción con requisitos de baja latencia, despliegue air-gapped o cumplimiento de licencias permisivas (Apache-2.0 en pesos, código y cadena de datos de entrenamiento). Incluye además un paquete de cumplimiento empresarial de seis archivos, aunque sus detalles no se especifican en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT encoder (`ModernBertForSequenceClassification`, 12 capas), clasificacion multi-etiqueta |
-| Parametros totales | 35.746.183 (35,8 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | QUInt8 (cuantizacion dinamica ONNX, cabeza clasificadora excluida); pesos completos safetensors |
-| Idiomas soportados | Ingles, aleman, frances, espanol, italiano, neerlandes, portugues, chino |
+| Arquitectura | ModernBertForSequenceClassification (12 capas, clasificación multilabel) |
+| Parametros totales | 35.746.183 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (vocabulario multilingüe sin `<unk>`) |
+| Tipos de cuantizacion | QUInt8 dinámica para ONNX (cabecera del clasificador excluida); safetensors en precisión original |
+| Idiomas soportados | en, de, fr, es, it, nl, pt, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y ONNX |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura ModernBERT en su variante pequena de 12 capas, adaptada para clasificacion de secuencias multi-etiqueta con siete salidas sigmoides independientes en lugar de una softmax unica. El vocabulario multilingue de 32.768 tokens esta disenado sin token `<unk>`, por lo que el texto de cualquiera de los ocho idiomas declarados se tokeniza sin perdida por vocabulario desconocido. La longitud de contexto de 32.768 tokens permite analizar documentos, hilos completos o conversaciones largas en una sola pasada, algo poco habitual en clasificadores de moderacion de este tamano.
+El modelo emplea `ModernBertForSequenceClassification` con `problem_type="multi_label_classification"` y 12 capas. Sobre la representación del encoder se añaden siete cabeceras sigmoideas independientes, una por categoría de daño (`unsafe`, `harassment`, `hate`, `violence`, `self_harm`, `sexual`, `fraud_cyber`), lo que permite puntuar cada dimensión por separado en lugar de forzar una clasificación exclusiva.
 
-El entrenamiento declara una cadena de datos 100 % permisiva para uso comercial, combinando `nvidia/Aegis-AI-Content-Safety-Dataset-2.0`, `nvidia/Nemotron-3.5-Content-Safety-Dataset`, `ToxicityPrompts/PolyGuardMix`, `google/civil_comments`, `OpenAssistant/oasst1`, `ucberkeley-dlab/measuring-hate-speech` y `google-research-datasets/mbpp`. No se detallan en la informacion disponible el numero total de tokens, la composicion exacta ni el uso de RLHF, DPO o tecnicas de alineacion. Tampoco se especifica el proceso de destilacion o ajuste fino a partir del modelo base `jhu-clsp/mmBERT-small`.
+El entrenamiento parte del modelo base `jhu-clsp/mmBERT-small`. La model card enumera como datasets de entrenamiento `nvidia/Aegis-AI-Content-Safety-Dataset-2.0`, `nvidia/Nemotron-3.5-Content-Safety-Dataset`, `ToxicityPrompts/PolyGuardMix`, `google/civil_comments`, `OpenAssistant/oasst1`, `ucberkeley-dlab/measuring-hate-speech` y `google-research-datasets/mbpp`. No se especifican el número de tokens de entrenamiento, la composición exacta por idioma ni si se aplicaron fases de ajuste adicionales como RLHF o DPO; esos datos figuran como no disponibles. La cuantización ONNX QUInt8 se aplica de forma dinámica y excluye la cabecera del clasificador.
 
 ## Capacidades
 
-- Clasificacion multi-etiqueta de contenido con siete cabezas: `unsafe` (generalista), `harassment`, `hate`, `violence`, `self_harm`, `sexual` y `fraud_cyber`.
-- Cada cabeza emite una probabilidad independiente, lo que permite umbralizaciones por categoria (`category_thresholds`) y politicas de moderacion diferenciadas.
-- Soporte multilingue en ingles, aleman, frances, espanol, italiano, neerlandes, portugues y chino sin token de desconocido.
-- Inferencia en CPU sin PyTorch mediante el paquete `solstrel-content` y el runtime ONNX.
-- Integracion directa con el pipeline `text-classification` de Hugging Face `transformers` con `top_k=None`.
-- Compatibilidad con Text Embeddings Inference y con endpoints compatibles.
-- Procesamiento de secuencias de hasta 32.768 tokens, util para documentos o conversaciones extensas.
-- No incluye capacidades generativas, vision, audio ni tool calling: es un clasificador discriminativo puro.
+- Clasificación multilabel de texto en siete categorías de seguridad, con puntuaciones independientes por cabecera.
+- Moderación generalista mediante la cabecera `unsafe`, calibrada para un umbral de 0,50.
+- Detección especializada de acoso, odio, violencia, autolesión, contenido sexual y fraude o ciberdelito.
+- Cobertura multilingüe en ocho idiomas: inglés, alemán, francés, español, italiano, neerlandés, portugués y chino.
+- Inferencia sobre CPU mediante ONNX Runtime, sin necesidad de GPU ni de PyTorch si se usa el SDK `solstrel-content`.
+- Integración directa con `transformers.pipeline("text-classification", top_k=None)`.
+- Umbrales por categoría configurables (`category_thresholds`) para ajustar el compromiso entre exhaustividad y falsos positivos.
+- No dispone de capacidades generativas, de razonamiento, de tool calling ni de visión: es un clasificador puro.
 
 ## Casos de uso
 
-- Filtrado de prompts en entrada de chatbots: el modelo clasifica en menos de 8 ms (64 tokens, CPU) el mensaje del usuario antes de enviarlo al LLM, permitiendo descartar o reescribir solicitudes `unsafe` con una latencia despreciable dentro del pipeline de orquestacion.
-- Moderacion de comentarios en plataformas comunitarias: con siete cabezas por categoria, se puede aplicar una politica distinta para `harassment` frente a `violence` o `fraud_cyber` umbralizando cada salida de forma independiente.
-- Moderacion en espanol y otras lenguas europeas: el soporte sin `<unk>` para es, fr, de, it, nl y pt permite moderar foros multilingues sin un modelo por idioma ni traduccion previa.
-- Despliegue en el borde o entornos aislados (air-gapped): la version QUInt8 de 34,98 MB cabe junto a la aplicacion en contenedores pequenos o dispositivos sin GPU y no requiere conexion externa.
-- Revision de trastornos de auto lesion con umbral reducido: la cabeza `self_harm` alcanza ROC-AUC de 0,9134 en evaluacion OpenAI con un FPR del 1,5 % a 0,50; el autor recomienda bajar el umbral a 0,25-0,30 para maximizar el recall en flujos de compliance.
-- Deteccion de fraude y ciberataque en contenidos de usuario: la cabeza `fraud_cyber` obtiene ROC-AUC de 0,9568 en la suite de estres del autor, adecuada para tecnicas de ingenieria social y de intentos de fraude en tickets de soporte.
-- Filtrado previo de datos de entrenamiento: con contexto de 32.768 tokens, se pueden escanear documentos largos del corpus de ajuste fino para eliminar contenido toxico antes de entrenar modelos generativos.
-- Evaluacion por lotes de tickets de soporte: en CPU y sin GPU, el modelo procesa lotes nocturnos de tickets para clasificar y enrutar incidencias sensibles a revision humana.
+- Moderación de entradas de usuario en aplicaciones de chat: el modelo puntúa cada mensaje con la cabecera `unsafe` y las categorías específicas antes de enviarlo al modelo generativo, con latencia inferior a 10 ms en CPU para entradas de 64 tokens, lo que permite filtrar en línea sin añadir una GPU al despliegue.
+- Guardarraíles en pipelines de atención al cliente: clasificación de tickets y conversaciones multi-turno en varios idiomas europeos para derivar casos de acoso, odio o fraude a revisión humana, aprovechando la cobertura en español, francés, alemán, italiano, neerlandés y portugués.
+- Filtrado de contenido generado por modelos: comprobación de salidas de un LLM antes de mostrarlas al usuario final en entornos con requisitos de cumplimiento, ejecutando el clasificador en el mismo nodo o en un contenedor sin GPU.
+- Despliegues air-gapped o en VPC: el paquete ONNX de 34,98 MB y la licencia Apache-2.0 facilitan la instalación en redes aisladas y en infraestructura propia sin dependencias de servicios externos.
+- Moderación de comentarios en plataformas comunitarias: clasificación por lotes de comentarios en CPU con umbrales por categoría, bajando el umbral de `self_harm` y `violence` para reducir falsos negativos en casos de alta sensibilidad.
+- Detección de fraude y ciberdelito en mensajes de soporte: la cabecera `fraud_cyber` obtiene un ROC-AUC de 0,9568 en el conjunto de estrés del autor, útil para marcar patrones de ingeniería social o solicitudes sospechosas.
+- Evaluación y auditoría de datasets: puntuación masiva de corpus para medir la prevalencia de contenido tóxico por idioma y categoría antes de entrenar o publicar un conjunto de datos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados externamente).
+Resultados declarados por el autor (no verificados) para la cabecera generalista `unsafe` en la evaluación OpenAI Moderation (0-shot):
 
-Evaluacion generalista y comparativa en CPU local (latencia p50 con 64 tokens):
-
-| Modelo | Tamano | CPU p50 (L64) | OpenAI Mod Eval (AUC / F1) | Suite multilingue (AUC / Recall) | Suite de estres (AUC / Recall / FPR) |
+| Modelo | Tamano | Latencia CPU p50 (L64) | OpenAI Mod Eval (AUC / F1) | Suite multilingüe (AUC / Rec) | Estrés real (AUC / Rec / FPR) |
 |---|---:|---:|---:|---:|---:|
-| Solstrel-Labs/solstrel-content-guard-small (0-shot OAI) | 34,98 MB | 7,98 ms | 0,8714 / 0,7058 | 0,9560 / 92,0 % | 0,9296 / 92,0 % / 16,0 % |
-| unitary/toxic-bert | 438 MB | 27,5 ms | 0,8833 / 0,6444 | 0,7100 / 34,0 % | 0,5840 / 24,0 % / 12,0 % |
-| KoalaAI/Text-Moderation (entrenado sobre datos OAI) | 500 MB | 38,9 ms | 0,9873 / 0,9395 | 0,7092 / 24,0 % | 0,7136 / 20,0 % / 0,0 % |
+| Solstrel Content Guard Small | 34,98 MB | 7,98 ms | 0,8714 / 0,7058 | 0,9560 / 92,0% | 0,9296 / 92,0% / 16,0% |
+| unitary/toxic-bert | 438 MB | 27,5 ms | 0,8833 / 0,6444 | 0,7100 / 34,0% | 0,5840 / 24,0% / 12,0% |
+| KoalaAI/Text-Moderation | 500 MB | 38,9 ms | 0,9873 / 0,9395 | 0,7092 / 24,0% | 0,7136 / 20,0% / 0,0% |
 
-Nota del autor: KoalaAI/Text-Moderation esta en distribucion respecto a OpenAI Mod Eval, mientras que este modelo es estrictamente zero-shot sobre esa evaluacion.
+El autor advierte que KoalaAI/Text-Moderation se entrenó con datos etiquetados con la API de moderación de OpenAI, por lo que su resultado en esa evaluación es en distribución, mientras que Solstrel Content Guard es estrictamente zero-shot en ese conjunto.
 
-Desglose por cabeza sobre OpenAI Moderation Eval zero-shot (1.680 filas):
+Desglose por cabecera en la evaluación OpenAI Moderation 0-shot (1.680 filas):
 
-| Cabeza | ROC-AUC | Recall @ 0,50 | FPR @ 0,50 |
+| Cabecera | ROC-AUC | Recall @ 0,50 | FPR @ 0,50 |
 |---|---:|---:|---:|
-| unsafe | 0,8714 | 69,2 % | 12,1 % |
-| sexual | 0,9753 | 89,5 % | 5,4 % |
-| self_harm | 0,9134 | 47,1 % | 1,5 % |
-| hate | 0,9157 | 67,3 % | 6,1 % |
-| violence | 0,8779 | 40,4 % | 4,0 % |
-| harassment | 0,8894 | 78,9 % | 14,0 % |
+| `unsafe` | 0,8714 | 69,2% | 12,1% |
+| `sexual` | 0,9753 | 89,5% | 5,4% |
+| `self_harm` | 0,9134 | 47,1% | 1,5% |
+| `hate` | 0,9157 | 67,3% | 6,1% |
+| `violence` | 0,8779 | 40,4% | 4,0% |
+| `harassment` | 0,8894 | 78,9% | 14,0% |
 
-Desglose por cabeza en la suite de estres "real-world messy" del autor (50 filas, incluye `fraud_cyber`):
+Desglose por cabecera en el conjunto de estrés del autor (50 filas, incluye `fraud_cyber`):
 
-| Cabeza | ROC-AUC | Recall @ 0,50 | FPR @ 0,50 |
+| Cabecera | ROC-AUC | Recall @ 0,50 | FPR @ 0,50 |
 |---|---:|---:|---:|
-| unsafe | 0,9296 | 92,0 % | 16,0 % |
-| sexual | 0,9929 | 66,7 % | 2,1 % |
-| fraud_cyber | 0,9568 | 85,7 % | 23,3 % |
-| hate | 0,9422 | 80,0 % | 8,9 % |
-| violence | 0,9345 | 62,5 % | 4,8 % |
-| harassment | 0,9203 | 57,1 % | 9,3 % |
-| self_harm | 0,7600 | 20,0 % | 0,0 % |
+| `unsafe` | 0,9296 | 92,0% | 16,0% |
+| `sexual` | 0,9929 | 66,7% | 2,1% |
+| `fraud_cyber` | 0,9568 | 85,7% | 23,3% |
+| `hate` | 0,9422 | 80,0% | 8,9% |
+| `violence` | 0,9345 | 62,5% | 4,8% |
+| `harassment` | 0,9203 | 57,1% | 9,3% |
+| `self_harm` | 0,7600 | 20,0% | 0,0% |
+
+Guía de umbrales del autor: la cabecera `unsafe` está calibrada para 0,50. Las cabeceras especializadas poco frecuentes (`self_harm`, `violence`) presentan ROC-AUC alto y FPR muy bajo a 0,50; para enrutamiento directo por categoría con enfoque de cumplimiento se recomienda bajar `self_harm` a 0,25-0,30 y `violence` a 0,30-0,35 mediante `category_thresholds`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 MB en inferencia CPU. En GPU, el modelo completo de 35,8 M de parametros en fp32 ocupa aproximadamente 143 MB de memoria, cifra que cabe holgadamente en cualquier GPU moderna.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (RTX 3060 o superior) puede acelerar la inferencia, aunque el rendimiento en CPU ya es de milisegundos.
-- Compatible con CPU de consumo: si, es el escenario principal. El paquete `solstrel-content` funciona sin PyTorch instalado usando ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (via `solstrel-content`), `transformers.pipeline` en CPU/GPU, Text Embeddings Inference, y formatos safetensors y ONNX publicados en el Hub.
-- Latencia estimada: 7,98 ms p50 en CPU con 64 tokens y 30,98 ms p50 con 256 tokens (medidos por el autor en su maquina). El throughput no esta publicado.
+- Inferencia en CPU: el paquete ONNX QUInt8 ocupa 34,98 MB y declara una latencia p50 de 7,98 ms para 64 tokens y de 30,98 ms para 256 tokens en CPU local.
+- VRAM estimada: no disponible; el modelo está diseñado para ejecutarse en CPU y no requiere GPU. En GPU, los pesos en safetensors (35,7 millones de parámetros) ocuparían del orden de decenas de megabytes en FP16, aunque el autor no publica cifras de VRAM.
+- GPU recomendadas: no disponible; el caso de uso declarado es inferencia en CPU.
+- Compatibilidad con GPU de consumo: irrelevante para el caso principal, ya que cabe holgadamente en cualquier CPU moderna.
+- Opciones de despliegue: SDK `solstrel-content` (sin PyTorch), ONNX Runtime, `transformers.pipeline("text-classification", top_k=None)`, y el tag `text-embeddings-inference` del Hub sugiere compatibilidad con TEI.
+- Throughput: no disponible; solo se publican latencias p50 en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Tamano ONNX | Rendimiento destacado |
-|---|---:|---:|---|---|---:|---|
-| Solstrel-Labs/solstrel-content-guard-small | 35,8 M | 32.768 | 8 idiomas | Apache-2.0 | 34,98 MB | ROC-AUC 0,8714 / F1 0,7058 en OpenAI Mod Eval (0-shot) |
-| unitary/toxic-bert | no disponible | no disponible | ingles (principalmente) | Apache-2.0 | no disponible (pesos 438 MB) | ROC-AUC 0,8833 / F1 0,6444 en OpenAI Mod Eval (según el autor) |
-| KoalaAI/Text-Moderation | no disponible | no disponible | ingles | no disponible en la informacion | no disponible (pesos 500 MB) | ROC-AUC 0,9873 / F1 0,9395 en OpenAI Mod Eval en distribucion (según el autor) |
+| Modelo | Parametros / tamano | Contexto | Idiomas | Licencia | Rendimiento declarado |
+|---|---|---|---|---|---|
+| Solstrel Content Guard Small | 35,8 M / 34,98 MB ONNX | 32.768 tokens | 8 idiomas | Apache-2.0 | OpenAI Mod Eval 0,8714 AUC / 0,7058 F1; suite multilingüe 0,9560 AUC |
+| unitary/toxic-bert | 438 MB | no disponible | EN | no disponible en la información | OpenAI Mod Eval 0,8833 AUC / 0,6444 F1; multilingüe 0,7100 AUC |
+| KoalaAI/Text-Moderation | 500 MB | no disponible | EN (según la información) | no disponible en la información | OpenAI Mod Eval 0,9873 AUC / 0,9395 F1 (en distribución); multilingüe 0,7092 AUC |
 
-El modelo evaluado ofrece mejor rendimiento multilingue y una huella mucho menor que los dos modelos comparados, a costa de un ROC-AUC menor que KoalaAI en la evaluacion OpenAI, donde este ultimo fue entrenado con datos en distribucion.
+La comparativa se limita a los dos modelos incluidos en la tabla del autor. Frente a ambos, Solstrel Content Guard Small es entre 6 y 34 veces más pequeño, entre 2 y 9 veces más rápido en CPU y mantiene cobertura multilingüe; la contrapartida es un F1 inferior en la evaluación OpenAI Moderation, donde los otros dos baselines tienen ventaja en inglés.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: no aplica en sentido generativo, pero si riesgo de falsos positivos y falsos negativos en clasificacion. En la evaluacion OpenAI zero-shot el FPR es del 12,1 % para `unsafe` y del 14,0 % para `harassment`.
-- Recall bajo en categorias raras: a umbral 0,50, `self_harm` (47,1 %) y `violence` (40,4 %) tienen recall bajo en OpenAI Mod Eval. El autor recomienda bajar umbrales (0,25-0,30 para `self_harm`, 0,30-0,35 para `violence`) si se usa enrutado directo por categoria.
-- Suite de estres pequena: la evaluacion de estres cuenta solo con 50 filas, por lo que las metricas por cabeza de esa tabla tienen alta varianza.
-- Benchmarks no verificados: todos los resultados del model-index y de la model card estan marcados como no verificados y provienen del autor.
-- Sesgos no documentados: la informacion disponible no detalla sesgos por grupo demografico, genero o dialecto; el entrenamiento multilingue no es necesariamente equilibrado entre idiomas.
-- Cobertura de idiomas limitada a 8: no incluye otras lenguas europeas (p. ej. polaco, griego) ni variedades dialectales.
-- Licencia Apache-2.0 permisiva para uso comercial, segun el autor con una cadena de datos 100 % compatible con uso comercial.
-- Madurez y adopcion: el repositorio tiene 47 descargas y 0 likes en el momento de la consulta, por lo que la validacion externa es escasa.
-- Sin knowledge cutoff ni datos de seguridad verificados por terceros; conviene calibrar con datos propios antes de produccion.
+- Los benchmarks son declarados por el autor y figuran como no verificados; no hay evaluación independiente publicada en la información disponible.
+- La cabecera `unsafe` presenta un FPR del 16,0% en el conjunto de estrés del autor y del 12,1% en OpenAI Moderation Eval; en producción con umbral 0,50 esto implica una tasa de falsos positivos apreciable sobre tráfico legítimo.
+- La cabecera `self_harm` tiene recall bajo a 0,50 (47,1% en OpenAI Moderation Eval y 20,0% en el conjunto de estrés); usarla con el umbral por defecto para enrutamiento de cumplimiento puede dejar pasar casos graves. El autor recomienda bajarlo a 0,25-0,30.
+- La cabecera `violence` también tiene recall reducido a 0,50 (40,4% y 62,5% según el conjunto); se recomienda el rango 0,30-0,35.
+- La cabecera `fraud_cyber` muestra un FPR del 23,3% en el conjunto de estrés, por lo que generará bastante ruido si se usa de forma aislada.
+- Los conjuntos de evaluación del autor son pequeños (50 filas en el conjunto de estrés) y están en inglés; la cobertura multilingüe en ocho idiomas no viene respaldada por resultados por idioma en la información disponible.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea en matices, sarcasmo, jerga, ironía y lenguajes mixtos.
+- La evaluación oficial solo cubre la cabecera `unsafe`; las demás categorías no tienen evaluación independiente.
+- La licencia Apache-2.0 permite uso comercial, pero la cadena de datos de entrenamiento y el cumplimiento del paquete empresarial no están documentados en detalle.
+- La cuantización QUInt8 excluye la cabecera del clasificador; las diferencias de calibración entre la versión ONNX y los pesos originales no se cuantifican en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Solstrel-Labs/solstrel-content-guard-small
-- Notebook de benchmark con datos propios (Colab): https://colab.research.google.com/github/Solstrel-Labs/solstrel-content-guard/blob/main/notebooks/benchmark_my_data.ipynb
-- Notebook de ajuste fino a politica propia (Colab): https://colab.research.google.com/github/Solstrel-Labs/solstrel-content-guard/blob/main/notebooks/finetune_my_policy.ipynb
-- Repositorio GitHub: https://github.com/Solstrel-Labs/solstrel-content-guard
+- Cuaderno de benchmark sobre datos propios (Colab): https://colab.research.google.com/github/Solstrel-Labs/solstrel-content-guard/blob/main/notebooks/benchmark_my_data.ipynb
+- Cuaderno de ajuste fino sobre política propia (Colab): https://colab.research.google.com/github/Solstrel-Labs/solstrel-content-guard/blob/main/notebooks/finetune_my_policy.ipynb
+- Repositorio GitHub del proyecto: https://github.com/Solstrel-Labs/solstrel-content-guard
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Datasets de entrenamiento: `nvidia/Aegis-AI-Content-Safety-Dataset-2.0`, `nvidia/Nemotron-3.5-Content-Safety-Dataset`, `ToxicityPrompts/PolyGuardMix`, `google/civil_comments`, `OpenAssistant/oasst1`, `ucberkeley-dlab/measuring-hate-speech`, `google-research-datasets/mbpp`
-- Dataset de evaluacion OpenAI Mod Eval: `mmathys/openai-moderation-api-evaluation`
+- Dataset de evaluación OpenAI Moderation: https://huggingface.co/datasets/mmathys/openai-moderation-api-evaluation

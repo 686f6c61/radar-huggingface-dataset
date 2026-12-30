@@ -1,110 +1,132 @@
 # kenwaylabs/Bienenelfe-Mini-NVFP4
 
 ## Resumen
-Bienenelfe-Mini-NVFP4 es una versión cuantizada a 4 bits con ajuste fino ligero del modelo Bienenelfe-Mini de Aleph Alpha, un mixture-of-experts (MoE) bilingüe (alemán/inglés) de 11,9 mil millones de parámetros totales y 650 millones activos. La cuantización NVFP4 reduce el formato de 22,2 GiB en BF16 a 6,84 GiB, lo que permite desplegarlo en una única GPU de 24 GB con espacio suficiente para la caché KV.
+Bienenelfe-Mini-NVFP4 es una version cuantizada a 4 bits en formato NVFP4 del modelo Aleph-Alpha/Bienenelfe-Mini, un transformer de tipo mixture-of-experts con 11,9 mil millones de parametros totales y 0,65 mil millones activos, orientado a generacion de texto en ingles y aleman. La publica kenwaylabs sobre el checkpoint final en BF16 de Aleph Alpha (rama `rl-step2000-bf16`), con una ligera puesta a punto de los expertos compartidos.
 
-El modelo mantiene una precisión casi idéntica al original BF16 (diferencia media inferior a 1 punto en una batería de 2.430 preguntas no utilizadas en entrenamiento) y corrige una debilidad conocida: sin razonamiento explícito, el original tiende a adivinar problemas de matemáticas en alemán con formato de respuesta fija, mientras que esta versión calcula correctamente. Además, ofrece hasta 3,8 veces el rendimiento del archivo Q4_K_M oficial en llama.cpp sobre una RTX 3090.
+El modelo resuelve un cuantizante concreto: comprimir el modelo original de 22,2 GiB en BF16 a 6,84 GiB (frente a los 11,4 GiB del lanzamiento oficial en FP8) con una perdida media inferior a 1 punto en 2.430 preguntas independientes, y ademas corrige una debilidad del original (en tareas de problemas de palabras en aleman sin modo thinking el original tendia a adivinar cuando se le pedia un formato fijo). Con 128 usuarios concurrentes en una RTX 3090 ofrece 6,9 veces el throughput del Q4_K_M oficial en llama.cpp, lo que lo hace relevante para despliegues en una unica GPU de 24 GB.
 
-Su relevancia radica en que combina el rendimiento de un MoE grande con un tamaño de repositorio de 7,3 GB, facilitando despliegues en producción con vLLM, cuantización NVFP4 y licencia Apache 2.0.
+Su publicacion el 26 de diciembre de 2026 lo convierte en uno de los primeros lanzamientos de Bienenelfe-Mini en cuantizacion NVFP4 para vLLM accesibles en abierto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) |
-| Parámetros totales | 11,9 mil millones |
-| Parámetros activos | 650 millones |
-| Longitud de contexto | no disponible (los benchmarks RULER alcanzan 128.000 tokens) |
-| Tipos de cuantización | NVFP4 (4 bits), FP8 KV cache compatible |
-| Idiomas soportados | Alemán (de) e inglés (en) |
+| Arquitectura | Transformer de tipo mixture-of-experts (MoE), con expertos compartidos y etiquetas think (modo de razonamiento) |
+| Parametros totales | 11,9 mil millones (heredados del modelo base) |
+| Parametros activos | 0,65 mil millones |
+| Longitud de contexto | Hasta 128 000 tokens en evaluacion RULER; ventana de contexto maxima no declarada explicitamente |
+| Tipos de cuantizacion | NVFP4 (4 bits) con `compressed-tensors` |
+| Idiomas soportados | Aleman (de) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Formato de pesos | Safetensors, libreria vLLM |
+
+Tamano del repositorio: 7,4 GB (6,84 GiB). Modelo base: [Aleph-Alpha/Bienenelfe-Mini](https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini).
 
 ## Arquitectura y entrenamiento
-El modelo base Bienenelfe-Mini es un transformer de tipo mixture-of-experts con 11,9 B de parámetros totales y 0,65 B activos. La versión NVFP4 parte del modelo final en BF16 (rama `rl-step2000-bf16`, commit `50bf0e92`) y aplica una cuantización de precisión mixta a 4 bits (NVFP4) junto con un ajuste fino ligero de los expertos compartidos.
+Bienenelfe-Mini es un modelo de mezcla de expertos con 11,9 mil millones de parametros totales y 0,65 mil millones activos por token, entrenada por Aleph Alpha para ingles y aleman. La version NVFP4 parte del checkpoint final en BF16 de la rama `rl-step2000-bf16` (commit `50bf0e92`), lo que indica que el modelo base incorporo un proceso de aprendizaje por refuerzo (traduccion no confirmada de "rl" en la informacion disponible).
 
-El ajuste fino corrige el comportamiento del original cuando se solicita un formato de respuesta fija en problemas de matemáticas en alemán sin modo de razonamiento. Según la model card, no se aprecia pérdida medible en código, uso de herramientas y textos largos. No se detallan la composición del dataset de entrenamiento ni si se aplicaron técnicas de RLHF/DPO en esta fase de ajuste.
+La cuantizacion emplea precision mixta: ciertas capas o proyecciones conservan precision superior mientras el grueso de los pesos se comprime a NVFP4 con `compressed-tensors`, disenado para el backend de vLLM. Ademas, kenwaylabs aplico una puesta a punto ligera (fine-tuning) sobre los expertos compartidos del MoE para corregir el comportamiento del original en problemas de palabras en aleman cuando se exige un formato de respuesta fijo.
+
+No se indica el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF/DPO. El unico detalle de entrenamiento aportado es la valoracion realizada sobre 2.430 preguntas que no se usaron ni para entrenamiento ni para decisiones, lo que sugiere un procedimiento de validacion riguroso.
 
 ## Capacidades
-- Generación de texto y conversación multi-turno en alemán e inglés.
-- Razonamiento matemático (problemas de palabras y competición) con modos de esfuerzo de razonamiento (*thinking*): `none`, `medium` y `high`.
-- Generación y comprensión de código.
-- Uso de herramientas (tool calling / function calling), tanto en llamadas únicas como en conversaciones multi-turno.
-- Razonamiento multi-paso y soporte para agentes de codificación (evaluado en OpenCode con SWE-bench Verified).
-- Manejo de textos largos (hasta 128.000 tokens según RULER).
-- Modo de razonamiento explícito mediante etiquetas *think* internas.
-- Capacidad matemática en alemán corregida respecto al original sin modo thinking.
+- Generacion de texto y conversacion multi-turno en ingles y aleman.
+- Razonamiento con modo thinking: niveles de esfuerzo `none`, `medium` y `high` (hasta ~61 000 tokens por respuesta en tareas de razonamiento largo).
+- Resolucion de problemas matematicos (GSM8K, AIME 2025 y 2026, BeyondAIME, MSVAMP).
+- Conocimiento general y de dominio (MMLU-Pro y MMLU-ProX en aleman).
+- Generacion y analisis de codigo (LiveCodeBench v6, SWE-bench Verified en el entorno agente OpenCode).
+- Tool calling / function calling en un solo paso (BFCL v4 single-call) y multi-turno (BFCL v4 multi-turn).
+- Razonamiento de multiples pasos y uso como agente.
+- Soporte de contexto largo (evaluado en RULER con prompts de ~32 000 y ~128 000 tokens).
+- Seguimiento de instrucciones estrictas (IFEval strict: 90,0 con thinking y 66,9 sin thinking).
 
 ## Casos de uso
-- **Atención al cliente bilingüe alemán/inglés**: el modelo gestiona conversaciones multi-turno con contexto de hasta 128.000 tokens, adecuado para historiales largos de incidencias en soporte técnico o administrativo.
-- **Generación de código en producción**: soporta tool calling y ha sido evaluado en LiveCodeBench v6 (66,8 puntos), lo que permite integrarlo en pipelines de CI/CD para revisión y generación automática de código.
-- **Agentes de ingeniería de software**: resuelve el 56,9 % de tareas muestreadas de SWE-bench Verified en el agente OpenCode sin acceso a internet, apto para automatización de tareas de mantenimiento de repositorios.
-- **Resolución de problemas matemáticos en alemán y inglés**: corrige el fallo del original al pedir formato de respuesta fijo sin modo thinking, con 87,0 puntos en problemas de palabras en alemán.
-- **Procesamiento de documentos extensos**: la ventana de 128.000 tokens permite resumir, extraer información y razonar sobre contratos, manuales o informes largos en alemán.
-- **Asistentes con uso de herramientas en producción**: BFCL v4 con 75,0 puntos en llamadas únicas y 54,4 en multi-turno, adecuado para asistentes que invocan APIs y funciones estructuradas.
-- **Despliegue en hardware limitado**: al ocupar 6,84 GiB, cabe en una única GPU de 24 GB, permitiendo servir este MoE en entornos con presupuesto de VRAM ajustado.
+- Atencion al cliente automatizada en ingles y aleman: el modelo mantiene conversaciones multi-turno con acceso a contexto largo, y su rendimiento en tool calling multi-turno (BFCL v4: 55,1 % en 800 casos, media de 4 ejecuciones) lo hace apto para agentes de soporte que consultan APIs o bases de datos.
+- Generacion de codigo en produccion: con LiveCodeBench v6 a 66,8 %, se puede integrar en pipelines de CI/CD o asistentes de IDE para sugerir y revisar codigo; su licencia Apache 2.0 permite uso comercial sin restricciones.
+- Agentes de resolucion de tickets de software: en SWE-bench Verified resuelve el 56,9 % (intervalo 95 %: 50,6-63,4) de 200 tareas aleatorias en OpenCode sin acceso a internet, por lo que sirve de base para agentes de reparacion de codigo en entornos aislados.
+- Analisis de documentos extensos en aleman e ingles: el evaluo RULER con contextos de ~128 000 tokens (82,5 %), adecuado para resumen o consulta de contratos, informes tecnicos o expedientes regulatorios.
+- Razonamiento matematico y financiero: los resultados en AIME 2025/2026 (75,0-87,3 %) y GSM8K (93,1-97,5 %) permiten usarlo como motor de resolucion de problemas cuantitativos en herramientas internas o sistemas de evaluacion de ensenanza.
+- Asistencia con seguimiento estricto de formatos: IFEval strict de 90,0 con thinking lo hace util para extraccion de datos estructurados o generacion de salidas JSON/XML con esquema fijo en pipelines automatizados.
+- Despliegue en una sola GPU de 24 GB para varias decenas de usuarios concurrentes: en una RTX 3090 ofrece 3,3 veces el throughput del Q4_K_M oficial con 32 usuarios y 6,9 veces con 128, adecuado para servicios on-premise de una PYME o un departamento con carga moderada.
+- Borrador de decodificacion especulativa: la model card menciona un uso como "speed drafter", es decir, para acelerar un modelo mayor mediante decodificacion especulativa.
 
 ## Benchmarks y rendimiento
 
-### Test principal: 2.430 preguntas nuevas (precisión en %)
+### Prueba principal: 2.430 preguntas nuevas (precision en %)
 
-| Tarea | Original BF16 | 4-bit sin ajuste | Este modelo | Diferencia vs. BF16 [IC 95 %] |
+| Tarea | Original BF16 | 4-bit sin fine-tuning | Este modelo | Diferencia vs. BF16 [IC 95 %] |
 |---|---|---|---|---|
-| Tamaño | 22,2 GiB | 6,84 GiB | 6,84 GiB | — |
-| Problemas de palabras en alemán, sin thinking | 63,3 | 64,3 | 87,0 | +23,8 [+21,3, +26,4] |
-| Resto de tareas | 65,5 | 64,8 | 65,3 | −0,2 [−0,6, +0,2] |
+| Problemas de palabras en aleman, sin thinking | 63,3 | 64,3 | 87,0 | +23,8 [+21,3, +26,4] |
+| Resto de pruebas | 65,5 | 64,8 | 65,3 | -0,2 [-0,6, +0,2] |
+| Conocimiento, thinking, ingles | 67,1 | 66,3 | 67,0 | -0,1 [-0,9, +0,7] |
+| Conocimiento, thinking, aleman | 63,3 | 62,6 | 62,6 | -0,8 [-1,7, +0,1] |
+| Conocimiento, sin thinking, ingles | 60,3 | 59,7 | 59,8 | -0,6 [-1,4, +0,3] |
+| Conocimiento, sin thinking, aleman | 41,9 | 40,2 | 42,1 | +0,2 [-1,0, +1,3] |
+| Problemas de palabras, sin thinking, ingles | 95,8 | 95,2 | 95,4 | -0,5 [-1,7, +0,8] |
+| Problemas de palabras, thinking, ingles | 97,3 | 97,7 | 97,5 | +0,1 [-0,5, +0,7] |
+| Problemas de palabras, thinking, aleman | 92,7 | 93,1 | 93,1 | +0,4 [-0,3, +1,1] |
 
-### Benchmarks largos (esfuerzo `high`, hasta 61.440 tokens)
+### Pruebas largas (esfuerzo `high`, hasta 61 440 tokens por respuesta)
 
-| Benchmark | Publicado original | Q4_K_M oficial (prueba propia) | Este modelo |
-|---|---|---|---|
-| AIME 2025 (EN) | 82,1 | 81,2 | 84,0 |
-| AIME 2025 (DE) | 72,3 | 70,8 | 75,8 |
-| AIME 2026 (EN) | 86,9 | 84,2 | 86,9 |
-| AIME 2026 (DE) | 80,8 | 75,8 | 76,7 |
-| BeyondAIME | 62,6 | 60,5 | 65,2 |
-| GPQA Diamond (EN) | 73,9 | 73,0 | 74,5 |
-| GPQA Diamond (DE) | 70,1 | 69,0 | 65,9 |
-| Media | 75,5 | 73,5 | 75,6 |
-
-### Código, uso de herramientas y textos largos
-
-| Área | Test | Original BF16 | Este modelo | Diferencia [IC 95 %] |
+| Benchmark | Original (publicado) | Original (prueba kenwaylabs) | Q4_K_M oficial (prueba) | Este modelo |
 |---|---|---|---|---|
-| Código | LiveCodeBench v6 (131 problemas) | 67,2 | 66,8 | −0,4 [−3,0, +2,1] |
-| Tool use, llamadas únicas | BFCL v4 (3.641 casos) | 75,6 | 75,0 | −0,6 [−1,6, +0,4] |
-| Tool use, multi-turno | BFCL v4 (800 casos) | 54,8 | 54,4 | −0,3 [−2,1, +1,4] |
-| Textos largos | RULER (13 tareas, 520 prompts) | 83,2 | 82,5 | −0,6 [−2,5, +1,1] |
+| AIME 2025 (EN) | 82,1 | 87,5 | 81,2 | 84,6 |
+| AIME 2025 (DE) | 72,3 | 70,0 | 70,8 | 75,0 |
+| AIME 2026 (EN) | 86,9 | 84,6 | 84,2 | 87,3 |
+| AIME 2026 (DE) | 80,8 | 81,7 | 75,8 | 79,6 |
+| BeyondAIME | 62,6 | 61,0 | 60,5 | 65,8 |
+| GPQA Diamond (EN) | 73,9 | 74,5 | 73,0 | 75,6 |
+| GPQA Diamond (DE) | 70,1 | 69,3 | 69,0 | 66,8 |
+| Media | 75,5 | 75,5 | 73,5 | 76,4 |
 
-- IFEval (estricto, nivel prompt): 87,6 con thinking y 68,8 sin thinking, frente a 89,6 y 67,1 del original BF16.
-- SWE-bench Verified: 56,9 % [50,6, 63,4] en 200 tareas aleatorias en OpenCode.
+Diferencia frente al BF16 original: +0,9 puntos de media, IC 95 % [-0,6, +2,4]. Frente al Q4_K_M oficial: +2,9 puntos [+1,1, +4,7], con el doble de respuestas evaluadas para este modelo. IFEval (strict, a nivel de prompt): 90,0 con thinking y 66,9 sin thinking.
+
+### Codigo, tool use y textos largos
+
+| Area | Prueba | Original BF16 | Este modelo | Diferencia [IC 95 %] |
+|---|---|---|---|---|
+| Codigo | LiveCodeBench v6 (131 problemas, 8 respuestas cada uno) | 67,2 | 66,8 | -0,4 [-3,0, +2,1] |
+| Tool use, una llamada | BFCL v4 (3.641 casos) | 74,7 | 74,8 | +0,1 [-1,0, +1,2] |
+| Tool use, multi-turno | BFCL v4 (800 casos, media de 4 ejecuciones) | 54,5 | 55,1 | +0,7 [-1,0, +2,3] |
+| Textos largos | RULER (13 tareas, ~128 000 tokens) | 83,2 | 82,5 | -0,6 [-2,5, +1,1] |
+| Ingenieria de software | SWE-bench Verified (200 tareas en OpenCode) | no ejecutado | 56,9 [50,6, 63,4] | referencia publicada para el original: 57,8 |
+
+Las pruebas BFCL de busqueda web y memoria no se ejecutaron.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: 6,84 GiB de pesos; con KV cache FP8 en una GPU de 24 GB queda espacio suficiente.
-- GPU recomendadas: una RTX 3090 (24 GB) es suficiente; también cabría en RTX 4090 (24 GB) o GPUs de centros de datos como A100/H100 para mayor throughput.
-- Cabe en GPU de consumo con al menos 24 GB de VRAM.
-- Opciones de despliegue: vLLM (librería principal, con `aleph-alpha-inference` 1.0.0/vLLM 0.29 y 4.0.0/vLLM 0.35), compatible con compressed-tensors; el archivo Q4_K_M oficial se ejecuta en llama.cpp.
-- Latencia y throughput: hasta 3,8 veces el throughput del Q4_K_M oficial en llama.cpp sobre una RTX 3090 con muchos usuarios simultáneos. No se proporcionan cifras absolutas de latencia.
+- VRAM para inferencia: el checkpoint pesa 6,84 GiB; con cache KV en FP8 y overhead de vLLM cabe comodamente en una GPU de 24 GB, con margen para la cache KV.
+- GPU recomendadas: RTX 3090 (validada por el autor), cualquier GPU de 24 GB (RTX 4090, A10, L4) o superior; para mas concurrencia, A100/H100 de 40-80 GB.
+- Cabe en GPU de consumo: si, en RTX 3090 y RTX 4090; tambien en GPUs de 16 GB con margen reducido si se limita la longitud de contexto o la concurrencia (no verificado por el autor).
+- Opciones de despliegue: vLLM con `aleph-alpha-inference` (probado con vLLM 0.29 y 0.35) y `compressed-tensors`. No se indica compatibilidad con llama.cpp, Ollama ni TGI; el formato NVFP4 sugieren dependencia de vLLM.
+- Throughput: en una RTX 3090, 3,3 veces el del Q4_K_M oficial en llama.cpp con 32 usuarios concurrentes y 6,9 veces con 128 (latencia absoluta no disponible).
+- Evaluaciones realizadas sobre 2x RTX 3090 con cache KV FP8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tamaño en disco | Licencia | Rendimiento destacado |
+| Modelo | Parametros totales / activos | Tamano en disco | Contexto | Licencia | Rendimiento recogido en la fuente |
 |---|---|---|---|---|---|
-| Bienenelfe-Mini-NVFP4 (este) | 11,9 B totales / 0,65 B activos | 128.000 tokens (RULER) | 6,84 GiB | Apache 2.0 | 87,0 en problemas en alemán sin thinking; 75,6 media en benchmarks largos |
-| Bienenelfe-Mini BF16 (original) | 11,9 B totales / 0,65 B activos | 128.000 tokens | 22,2 GiB | Apache 2.0 | 63,3 en problemas en alemán sin thinking; 75,5 media |
-| Bienenelfe-Mini FP8 oficial | 11,9 B totales / 0,65 B activos | no disponible | 11,4 GiB | Apache 2.0 | no disponible |
-| Q4_K_M oficial (llama.cpp) | 11,9 B totales / 0,65 B activos | no disponible | 7,45 GiB | Apache 2.0 | 73,5 media en benchmarks largos |
+| Bienenelfe-Mini-NVFP4 (este) | 11,9 B / 0,65 B | 6,84 GiB | ~128k (RULER) | Apache 2.0 | Media 76,4 en pruebas largas; SWE-bench 56,9 % |
+| Bienenelfe-Mini BF16 (oficial) | 11,9 B / 0,65 B | 22,2 GiB | ~128k (RULER) | Apache 2.0 | Media 75,5 en pruebas largas (publicado: 75,5) |
+| Bienenelfe-Mini Q4_K_M (oficial en llama.cpp) | 11,9 B / 0,65 B | 7,45 GiB | no disponible | Apache 2.0 | Media 73,5 en pruebas largas |
+| Bienenelfe-Mini FP8 | 11,9 B / 0,65 B | 11,4 GiB | no disponible | Apache 2.0 | no disponible en la informacion |
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no se detallan en la información disponible.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; los benchmarks de conocimiento muestran precisiones del 40-67 % en MMLU-Pro y variantes, lo que implica un margen de error notable en preguntas de conocimiento.
-- Limitaciones de idioma: solo alemán e inglés; no se garantiza rendimiento en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución, pero conviene revisar los términos del modelo base Aleph-Alpha/Bienenelfe-Mini.
-- En GPQA Diamond (DE) este modelo obtiene 65,9 frente a 70,1 del original, una caída de más de 4 puntos en ese subconjunto concreto.
-- La ventaja sobre Q4_K_M en benchmarks largos es pequeña (+2,1 puntos, intervalo [+0,3, +3,9]) y proviene de matemáticas, no de GPQA.
-- El ajuste fino se centra en los expertos compartidos; no se documenta el impacto en dominios no evaluados.
-- No se han ejecutado las partes de búsqueda web y memoria de BFCL v4.
+- Sesgos conocidos: no se detallan en la model card; al ser un modelo entrenado principalmente en aleman e ingles, su cobertura mas alla de esos idiomas (y de registros no estandar) no esta garantizada.
+- Riesgo de alucinacion: la model card no cuantifica tasas de alucinacion; en las pruebas de conocimiento sin thinking el rendimiento en aleman baja a 42,1 % en MMLU-ProX, senal de que las respuestas de conocimiento puro pueden ser poco fiables en configuracion rapida.
+- Limitacion de idioma y contexto: solo soporta aleman e ingles de forma declarada; la longitud maxima de contexto no se cuantifica explicitamente en la ficha (RULER llega a ~128 000 tokens, pero la ventana nominal podria ser mayor o igual).
+- Restricciones de licencia: Apache 2.0, sin restricciones para uso comercial; deben respetarse las atribuciones correspondientes al modelo base de Aleph Alpha.
+- Modo thinking: los niveles `medium` y `high` incrementan la latencia y el consumo de tokens (hasta ~61 440 por respuesta en modo `high`); el modo `none` reduce calidad en tareas de conocimiento y formatos fijos.
+- Cuantizacion: aunque la perdida media es inferior a 1 punto, algunas tareas puntuales muestran caida mayor, como GPQA Diamond en aleman (66,8 frente a 69,3 del BF16 original, aunque el resultado del original en la prueba propia fue 69,3 y el publicado 70,1).
+- Dependencia de software: el formato NVFP4 con `compressed-tensors` requiere una version reciente de vLLM; no se garantiza su funcionamiento en otros runtimes de inferencia.
+- Mediciones del autor: la mayoria de las comparaciones las realizo el propio autor del modelo en 2x RTX 3090, no en un entorno independiente. Algunos IC 95 % cruzan cero (diff de -0,6 a +2,4 en pruebas largas frente a BF16), por lo que no se puede afirmar superioridad estadistica clara frente al original BF16.
+- Limitacion de evaluacion: BFCL v4 no se ejecuto en las partes de busqueda web y memoria, y no se aportan datos de uso malicioso o jailbreaks.
+- Uso de agentes: el resultado de SWE-bench se midio en un entorno concreto (OpenCode, `aleph-alpha-inference` 4.0.0) y sin acceso a internet; no es extrapolable a cualquier framework de agentes.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/kenwaylabs/Bienenelfe-Mini-NVFP4
 - Modelo base: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini
+- Rama BF16 de referencia mencionada en la model card: rama `rl-step2000-bf16`, commit `50bf0e92` (repositorio Aleph Alpha; no hay URL directa en la informacion proporcionada)
+- Documentacion de vLLM: no disponible en la informacion proporcionada
+- Documentacion de `compressed-tensors`: no disponible en la informacion proporcionada
+- Paper o blog de Aleph Alpha sobre Bienenelfe-Mini: no disponible en la informacion proporcionada
+- Repositorio o demo adicional de kenwaylabs: no disponible en la informacion proporcionada

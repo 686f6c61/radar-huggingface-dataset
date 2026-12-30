@@ -2,97 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-27B-GeoRefine-D14-abl-GGUF es una cuantización mixta en formato GGUF del modelo huihui-ai/Huihui-Qwen3.8-27B-abliterated, a su vez una variante "abliterated" (sin rechazos) del Qwen/Qwen3.8-27B de Alibaba. El artefacto lo publica Tsotchke-Corporation como parte de su serie experimental "Selenite" y está pensado para ejecutarse en LM Studio, Ollama y llama.cpp.
+Qwen3.8-27B-GeoRefine-D14-abl-GGUF es una cuantizacion experimental de precision mixta en formato GGUF del modelo Huihui-Qwen3.8-27B-abliterated, a su vez derivado del Qwen/Qwen3.8-27B de Alibaba. El artefacto lo publica Tsotchke-Corporation dentro de su linea GeoRefine Archive y esta orientado a ejecucion local en llama.cpp, LM Studio y Ollama. El modelo base tiene 27.320.697.856 parametros y 64 cabezas de atencion, con una longitud de contexto nativa de 262.144 tokens y 9.216 tokens por consulta en modo lineal, ademas de atencion completa hasta 4.096 tokens; la ficha del autor indica 250 idiomas a traves de mRoPE.
 
-El modelo conserva aproximadamente 27.320 millones de parámetros en pesos y se distribuye en un único archivo GGUF de 14,2 GB con cuantización mixta: 292 tensores en IQ4_XS, 76 en IQ3_S, 128 en Q8_0, 9 en Q4_K, 1 en Q5_K y 360 tensores F32. La variante abliterated elimina mecanismos de rechazo del modelo base, lo que la hace atractiva para casos de uso conversacionales sin filtros, pero también implica riesgos de seguridad y sesgo.
+La variante "abl" procede de un proceso de abliteracion heredado de la organizacion huihui-ai, cuyo efecto es la eliminacion de direcciones de rechazo del modelo para reducir la censura en las respuestas. La cuantizacion resultante ocupa 13,22 GiB (14.199.740.480 bytes) en 866 tensores GGUF v3, con un layout de precision mixta dominado por IQ4_XS (292 tensores), F32 (360 tensores), Q8_0 (128), IQ3_S (76), Q4_K (9) y Q5_K (1). La licencia declarada es Apache 2.0.
 
-El repositorio se publica con estado "candidate" y "uncertified": no hay evaluación de calidad conductual ni cualificación de runtime completadas. La licencia declarada es Apache 2.0, heredada del modelo base Qwen3.8-27B.
+Es relevante ahora como opcion de inferencia local para usuarios que necesitan un 27B con ventana de contexto muy amplia en GPUs de consumo, pero el propio autor la califica como experimental y no certificada: la identidad del artefacto ha sido verificada por SHA-256, mientras que la calidad conductual, la certificacion SAE y la cualificacion de runtime estan sin probar (UNTESTED). Para releases certificados de la misma familia, el autor remite a Selenite-Qwen3.8-27B-Abliterated-Facet y Selenite-Qwen3.8-27B-Abliterated-Clear.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.8, según el modelo base) |
-| Parametros totales | 27.320.697.856 (~27,3 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: IQ4_XS (292 tensores), IQ3_S (76), Q8_0 (128), Q4_K (9), Q5_K (1), F32 (360) |
-| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
+| Arquitectura | Transformer denso (Qwen3.8), atencion completa hasta 4.096 tokens y modo de atencion lineal con 9.216 tokens por consulta; la informacion de 64 cabezas de atencion procede de la model card del autor |
+| Parametros totales | 27.320.697.856 (metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens (nativo); la model card indica atencion completa hasta 4.096 tokens y atencion lineal con 9.216 tokens por consulta |
+| Tipos de cuantizacion | Mezcla de precision variable: IQ4_XS (292 tensores), F32 (360), Q8_0 (128), IQ3_S (76), Q4_K (9), Q5_K (1); el nombre del archivo refleja el tipo cuantizado mas frecuente por numero de tensores |
+| Idiomas soportados | Ingles, chino y multilingue (la ficha del autor indica 250 idiomas mediante mRoPE) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF v3 (866 tensores, 51 entradas de metadatos, alineación de 32 bytes) |
-| Tamano del archivo | 14.199.740.480 bytes (~14,2 GB) |
-| SHA-256 | `afe9e0cb33a232fe4735635e9cbb95a2f3fa4d8de2990de0d5fdb9e8a979299d` |
-| Modelo base | huihui-ai/Huihui-Qwen3.8-27B-abliterated (commit 739e3c5b) |
-| Calibracion imatrix | v1 (matriz stock Qwen3.8-27B, SHA-256 0405bcb3...) |
-| Estado | Candidato, sin certificar |
-| Descargas / likes | 923 / 2 |
+| Formato de pesos | GGUF v3 (866 tensores, 51 entradas de metadatos, alineacion de 32 bytes, 13,22 GiB) |
+
+Otros datos del artefacto: commit padre 739e3c5b89849f6c238ce1e5b70008612ae42cdd de huihui-ai/Huihui-Qwen3.8-27B-abliterated; SHA-256 del peso principal afe9e0cb33a232fe4735635e9cbb95a2f3fa4d8de2990de0d5fdb9e8a979299d; archivo canonico Qwen3.8-27B-GeoRefine-D14-abl-MIXED-IQ4_XS.gguf; sidecars incluidos (config.json, generation_config.json, tokenizer_config.json, chat_template.jinja) fijados a la misma revision.
 
 ## Arquitectura y entrenamiento
 
-El artefacto no redefine la arquitectura: es una cuantización de un modelo existente. El modelo base Qwen3.8-27B es un transformer de la familia Qwen de Alibaba; sobre él, huihui-ai aplicó una técnica de "abliteration" que identifica y elimina las direcciones de activación asociadas a los rechazos, produciendo un modelo sin censura conductual. Tsotchke-Corporation empaqueta después ese modelo en GGUF con cuantización mixta de precisión (predominantemente IQ4_XS) y reutiliza la matriz imatrix stock del Qwen3.8-27B original para la calibración.
+El modelo es un transformer denso Qwen3.8 de 27.320.697.856 parametros, con 64 cabezas de atencion y una estrategia de contexto hibrida: atencion completa en bloques de hasta 4.096 tokens y un modo de atencion lineal que procesa 9.216 tokens por consulta. Esta combinacion, junto con la codificacion posicional rotatoria multidimensional (mRoPE), es la que permite alcanzar los 262.144 tokens de contexto y la cobertura de hasta 250 idiomas que declara el autor. La cuantizacion IQ4_XS permitida en los tensores de mayor huella lo deja en 13,22 GiB, compatible con GPUs de consumo de 16 GB.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. El artefacto emplea una disposición mixta de tensores: el nombre del archivo (IQ4_XS) indica el tipo cuantizado más frecuente por número de tensores, no una cuantización uniforme. Se incluyen sidecars pequeñas (config.json, generation_config.json, tokenizer_config.json, chat_template.jinja) fijadas a la revisión del modelo padre; el tokenizador va embebido en el GGUF.
+No se dispone de detalles sobre los datos de entrenamiento: no se informa del numero de tokens, la composicion del dataset, ni si hubo RLHF, DPO o entrenamiento con refuerzo. Lo que si esta documentado es el post-procesado: el modelo pasa por una abliteracion realizada por huihui-ai, que elimina las direcciones de rechazo del espacio de activaciones, y despues por una cuantizacion de precision mixta de Tsotchke-Corporation, calibrada con la matriz de importancia (imatrix) historica del Qwen3.8-27B original, con SHA-256 0405bcb37a6ab0b7bb94ccb98d0fb4d8e87fd53daf9750eb4bb331aceabbc7a3 (calibracion v1). El autor advierte que este artefacto D14-abl no comparte resultados con el artefacto de investigacion D14, en particular con su fallo historico de SAE.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, chino y otros idiomas multilingües.
-- Razonamiento y generación de código (según los tags del repositorio: "coding", "reasoning").
-- Conversación sin rechazos conductuales gracias a la variante abliterated.
-- Compatible con endpoints y con las herramientas LM Studio, Ollama y llama.cpp.
-- Etiquetas think: la model card no las menciona explícitamente; no se confirma su soporte.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto y conversacion multi-turno, con plantilla de chat incluida en el GGUF.
+- Razonamiento (los tags del Hub incluyen reasoning) y codigo (tag coding), con soporte de contexto muy largo: 262.144 tokens.
+- Capacidad multilingue: ingles, chino y hasta 250 idiomas segun la model card del autor.
+- Modo "uncensored": la abliteracion reduce los rechazos del modelo base; el autor la etiqueta explicitamente como abliterated.
+- Compatible con endpoints y con las interfaces de llama.cpp, LM Studio y Ollama (el autor no ha cualificado el runtime).
+- No se documentan capacidades de vision, audio, tool calling ni razonamiento agente en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre seguridad y alineación: el modelo abliterated permite estudiar cómo se comporta un LLM sin mecanismos de rechazo, útil para analizar sesgos y riesgos antes de desplegar sistemas en producción.
-- Generación de código en local: con 27,3 B parámetros en IQ4_XS cabe en una GPU de 24 GB, por lo que puede usarse en estaciones de trabajo para autocompletado y generación de código sin depender de APIs externas.
-- Asistente conversacional en escritorio con LM Studio u Ollama: el formato GGUF y los sidecars permiten cargar el modelo directamente en estas herramientas para prototipado rápido.
-- Evaluación de cuantizaciones: al tratarse de un artefacto con manifiesto de identidad y verificador SHA-256, sirve como caso de estudio para medir el impacto de la cuantización mixta IQ4_XS/IQ3_S frente al modelo en BF16.
-- Procesamiento multilingüe inglés-chino: útil para tareas de traducción o generación bilingüe en contextos donde no se requiere censura editorial.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente con llama.cpp, los datos no salen del equipo, adecuado para prototipos internos.
-- Docencia e investigación académica: la licencia Apache 2.0 y la disponibilidad en GGUF facilitan su uso en laboratorios con presupuesto de hardware limitado.
+- Analisis de repositorios completos: con 262.144 tokens de contexto, el modelo puede cargar varios ficheros de codigo y responder preguntas de arquitectura o refactorizacion sin trocear el prompt en exceso.
+- Asistente de desarrollo con ventana larga: para revisiones de cambios, generacion de tests y explicacion de errores en proyectos medianos, aprovechando el modo lineal de 9.216 tokens por consulta que reduce el coste de atencion en prompts extensos.
+- Procesamiento de documentacion tecnica extensa: resumen y extraccion de requisitos de manuales o normativas de decenas de miles de tokens en una sola pasada.
+- Conversacion multilingue en local: atencion a usuarios en ingles, chino y otros idiomas sin depender de servicios en la nube, con la plantilla de chat del modelo base.
+- Prototipado de chatbots sin filtros: escenarios de investigacion sobre comportamiento de modelos abliterated, red teaming o generacion creativa en los que se busca evaluar respuestas sin rechazos.
+- Inferencia en estacion de trabajo con GPU de consumo: despliegue via Ollama o LM Studio en una GPU de 16 GB, con el archivo de 13,22 GB y cuantizaciones adicionales del repositorio segun presupuesto de VRAM.
+- Evaluacion comparativa de cuantizaciones: usar el par de ficheros (artefacto experimental frente al certificado) para medir deriva de calidad en tareas de razonamiento y codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la calidad conductual está "UNTESTED" y que no se reclama ningún PASS de comportamiento. Los resultados de la serie D14 research pertenecen a un artefacto distinto y no son transferibles a este archivo.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la calidad conductual y la certificacion SAE estan sin probar (UNTESTED) y que no se reclama ningun PASS conductual.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~14,2 GB solo para los pesos en IQ4_XS mixto; con overhead de contexto y KV cache, entre 16 y 20 GB según longitud de contexto.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A6000 (48 GB), A100 (40/80 GB), H100 (80 GB).
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB (RTX 3090/4090) con cuantización IQ4_XS; en 16 GB requeriría cuantizaciones más agresivas no incluidas en este repo.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama (tags del repo); vLLM y TGI no están confirmados para este GGUF.
-- Latencia y throughput: no disponible en la información proporcionada. La colección hermana Selenite-Qwen3.8-27B menciona 48+ tok/s en 1× 24 GB con MTP=3, pero ese dato corresponde a otro artefacto y no se puede atribuir a este.
+- VRAM estimada: el fichero IQ4_XS de 13,22 GiB entra en una GPU de 16 GB; con cache KV para 262.144 tokens habria que recurrir a atencion lineal o a quantizacion de la cache KV. Alternativa en cuantizaciones inferiores (Q2_K, Q3_K, Q4_K_M, Q5_K_M, Q6_K, Q8_0) segun la cuantizacion elegida.
+- GPUs recomendadas: modelos con 24-48 GB (RTX 4090, RTX A6000, L40S) para contexto muy largo; una RTX 5090 o Apple Silicon con 32 GB o mas como minimo holgado.
+- En GPU de consumo cabe en las de 16 GB o mas (RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 4090, RTX 5060 Ti 16 GB, RTX 5080 y 5090 con 24-32 GB), siempre que la ventana de contexto se ajuste al presupuesto de cache KV.
+- Despliegue: llama.cpp, LM Studio y Ollama son los runtimes indicados en el repositorio; no se han cualificado en runtime. El autor referenciado para releases certificados es georefine-runtime >=3.9.0.
+- Latencia y throughput: no disponibles; la model card indica solo 866 tensores y la distribucion de tipos de cuantizacion (292 IQ4_XS, 128 Q8_0, 76 IQ3_S, 9 Q4_K, 1 Q5_K, 360 F32).
+- Para una GPU de 16 GB, el ajuste seria 13,22 GB de pesos mas cache KV y buffers, por lo que conviene limitar n_ctx o usar cache KV en 8 bits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-GeoRefine-D14-abl-GGUF (este) | 27,3 B | no disponible | Apache 2.0 | GGUF mixto IQ4_XS | Candidato, sin certificar |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated | 27,3 B | no disponible | Apache 2.0 | safetensors | Modelo padre, publicado |
-| Qwen/Qwen3.8-27B | 27,3 B | no disponible | Apache 2.0 | safetensors | Modelo oficial |
-| Selenite-Qwen3.8-27B (colección hermana) | 27,3 B | no disponible | Apache 2.0 | GGUF lossless | Certificado SAE según la colección |
+| Qwen3.8-27B-GeoRefine-D14-abl-GGUF | 27,3B | 262.144 tokens | No disponible (UNTESTED) | Apache 2.0 | GGUF en Hub (1054 descargas, 2 likes) |
+| Qwen/Qwen3.8-27B | 27,3B | 262.144 tokens | No disponible en esta informacion | Apache 2.0 | Modelo base en el Hub |
+| Huihui-Qwen3.8-27B-abliterated | 27,3B | 262.144 tokens | No disponible en esta informacion | Apache 2.0 | Modelo padre en el Hub |
+| Selenite-Qwen3.8-27B-Abliterated-Facet / Clear | 27,3B | 262.144 tokens | No disponible | Apache 2.0 | Releases certificados del mismo autor |
+
+La comparativa se limita a las variantes de la misma familia; no se dispone de datos de rendimiento ni de modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado "candidate" y "uncertified": no hay evaluación conductual, certificación SAE ni cualificación de runtime completadas. No se debe asumir calidad de producción.
-- Variante abliterated: elimina los rechazos del modelo base, lo que aumenta el riesgo de generar contenido dañino, sesgado o inapropiado. No apta para aplicaciones orientadas al público sin filtros adicionales.
-- Riesgo de alucinación: no evaluado en este artefacto; se desconoce el impacto de la cuantización mixta IQ4_XS/IQ3_S sobre la fidelidad factual.
-- Cuantización mixta no uniforme: el nombre IQ4_XS no implica que todos los tensores estén en ese formato; hay 76 tensores en IQ3_S y 360 en F32, lo que puede producir degradación desigual según la capa.
-- Calibración imatrix v1: se reutilizó la matriz stock del Qwen3.8-27B original en lugar de una matriz específica del modelo abliterated (v2 disponible pero no usada).
-- Longitud de contexto no documentada: no se puede planificar el uso en tareas de contexto largo sin verificar el config.json del modelo padre.
-- Idiomas: solo inglés, chino y multilingüe genérico; el rendimiento en castellano no está verificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y la variante abliterated pueden tener implicaciones legales según jurisdicción por el contenido sin filtros.
-- Sin benchmarks públicos: cualquier decisión de despliegue debe basarse en evaluación propia.
+- Estado experimental y no certificado: el autor declara la identidad del artefacto como PASS pero la calidad conductual, la certificacion SAE y la cualificacion en runtime como UNTESTED.
+- La abliteracion modifica el comportamiento del modelo y puede aumentar respuestas inapropiadas o inseguras; no se recomienda su despliegue directo en produccion sin una evaluacion propia.
+- Riesgo de alucinacion: no hay evaluacion de calidad publicada, por lo que no se puede garantizar el comportamiento en razonamiento o codigo.
+- La cuantizacion es de precision mixta, con 360 tensores en F32 y una mezcla de IQ4_XS, IQ3_S, Q8_0, Q4_K y Q5_K; el nombre IQ4_XS no implica una cuantizacion uniforme.
+- El contexto maximo de 262.144 tokens requiere recursos de cache KV y puede no ser asequible en GPUs de 16 GB.
+- Los resultados de investigacion del artefacto D14 de la misma porfolio no son transferibles a este fichero, segun el propio autor.
+- Licencia Apache 2.0 del artefacto y de su padre, heredada del Qwen3.8 base; el uso comercial esta permitido por licencia, pero la calidad y seguridad no estan validadas.
+- No se documentan limitaciones por idioma especificas, mas alla de que la ficha del autor declara 250 idiomas mediante mRoPE.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-D14-abl-GGUF
+- Repositorio del modelo: https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-D14-abl-GGUF
+- Modelo base (Qwen): https://huggingface.co/Qwen/Qwen3.8-27B
 - Modelo padre abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.8-27B
-- Colección Selenite-Qwen3.8-27B: https://huggingface.co/collections/Tsotchke-Corporation/selenite-qwen38-27b-6b2183548286e6dede91dad6
-- Colección Selenite-Qwen4-35B-A3B: https://huggingface.co/collections/Tsotchke-Corporation/selenite-qwen4-35b-a3b-6b21835578928de6f579d9d7
-- Colección Selenite Clear: https://huggingface.co/collections/Tsotchke-Corporation/selenite-clear-bit-exact-lossless-6b218353034ac9b7321ed056
-- Colección Selenite Facet: https://huggingface.co/collections/Tsotchke-Corporation/selenite-facet-certified-lossless-6b2183537564a803f36f1af0
+- Selenite-Qwen3.8-27B-Abliterated-Facet: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Abliterated-Facet
+- Selenite-Qwen3.8-27B-Abliterated-Clear: https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen3.8-27B-Abliterated-Clear
+- Ficheros citados en el repositorio: verify_artifact.py, artifact-manifest.json, NOTICE, Qwen3.8-27B-GeoRefine-D14-abl-MIXED-IQ4_XS.gguf, chat_template.jinja

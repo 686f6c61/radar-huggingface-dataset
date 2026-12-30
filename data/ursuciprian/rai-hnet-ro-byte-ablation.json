@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ursuciprian/rai-hnet-ro-byte-ablation",
+  "slug": "ursuciprian-rai-hnet-ro-byte-ablation",
+  "author": "ursuciprian",
+  "url": "https://huggingface.co/ursuciprian/rai-hnet-ro-byte-ablation",
+  "created_at": "2026-12-30T10:33:53.000Z",
+  "updated_at": "2026-12-30T10:36:04.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ro"
+  ],
+  "tags": [
+    "romanian",
+    "h-net",
+    "byte-level",
+    "tokenizer-free",
+    "pretraining",
+    "safetensors",
+    "research",
+    "ro",
+    "dataset:wikimedia/wikipedia",
+    "arxiv:2507.07955",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2428018688,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,99 +2,100 @@
 
 ## Resumen
 
-OLMicro-TTS-300M es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por el usuario rishikksh20 a partir del modelo de lenguaje allenai/olmicro-275m-base. Adapta un transformer causal de 275 M de parámetros al dominio del habla mediante la predicción autoregresiva de tokens NeuCodec, que un decodificador neuronal convierte después en audio mono a 24 kHz. La arquitectura resultante cuenta con 359,5 millones de parámetros tras ampliar el vocabulario con los códigos de voz.
+OLMicro-TTS-300M es un modelo de sintesis de voz (text-to-speech) en ingles desarrollado por el usuario de Hugging Face rishikksh20. Se trata de un ajuste fino del modelo de lenguaje OLMicro 275M de Ai2 (Allen Institute for AI), adaptado para predecir tokens de audio NeuCodec a partir de texto fonemizado, generando voz a 24 kHz con una frecuencia de 50 tokens por segundo de audio.
 
-El modelo resuelve dos tareas: conversión de texto a voz a partir de texto plano y clonación o condicionamiento de voz a partir de un clip de referencia corto junto con su transcripción. El autor lo entrenó en una única RTX 4080 de 16 GB durante aproximadamente dos días, lo que lo convierte en una referencia práctica de ajuste eficiente de un LLM pequeño para TTS en hardware de consumo.
+El modelo resuelve el problema de la sintesis de voz neuronal ligera: con 359,5 millones de parametros almacenados en FP32, puede adaptarse y ejecutarse en una unica GPU de consumo (el entrenamiento se realizo en una RTX 4080 de 16 GB). Admite generacion de voz a partir de texto solo o condicionada por un clip de referencia y su transcripcion, lo que abre la puerta a la clonacion de voz zero-shot.
 
-Es relevante ahora porque demuestra que un modelo base de lenguaje de menos de 300 M de parámetros puede adaptarse a síntesis de voz con calidad utilizable (nivel de log-verosimilitud negativa de 8,0139 en códigos de voz sobre el conjunto de validación) sin infraestructura de entrenamiento de gran escala, y porque su pipeline completo (fonemizador eSpeak NG, predicción de tokens NeuCodec y decodificador ONNX) se puede ejecutar íntegramente en local.
+Su relevancia actual radica en que demuestra que un modelo de lenguaje pequeno (~300M) puede servir de base para TTS de calidad con recursos muy limitados. No obstante, se trata de un checkpoint de investigacion temprano (80.000 pasos de adaptacion): la inferencia es inconsistente entre distintas prompts y hablantes, y el autor planea extender el entrenamiento a 300.000-500.000 pasos para mejorar la estabilidad y la similitud de hablante.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal autorregresivo (base OLMicro 275M) con expansión de vocabulario para tokens NeuCodec |
-| Parámetros totales | 359.543.680 (359,5 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens durante el entrenamiento (incluye prompt y habla) |
-| Tipos de cuantización | No disponible (checkpoint almacenado en FP32; no se documentan versiones cuantizadas) |
-| Idiomas soportados | Inglés (fonemas de inglés estadounidense vía eSpeak NG) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (repo de 1,5 GB) |
-| Librería | transformers (requiere `trust_remote_code=True`) |
+| Arquitectura | Modelo de lenguaje tipo transformer (OLMicro de Ai2) adaptado a prediccion autorregresiva de tokens de audio NeuCodec; texto fonemizado con eSpeak NG |
+| Parametros totales | 359.543.680 (359,5M) tras expansion de vocabulario |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens (prompt + audio) durante el entrenamiento |
+| Tipos de cuantizacion | no disponible (checkpoint almacenado en FP32) |
+| Idiomas soportados | ingles (en) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors; requiere codigo personalizado (`trust_remote_code=True`) en una revision fijada |
 | Pipeline | text-to-speech |
-| Frecuencia de muestreo de salida | 24 kHz, mono |
-| Ritmo de tokens de voz | 50 tokens por segundo de audio |
-| Vocabulario de voz | 65.536 códigos NeuCodec (0–65.535) más token de fin de habla (100.355) |
-| Modelo base | allenai/olmicro-275m-base |
-| Dataset de entrenamiento | neuphonic/emilia-yodas-english-neucodec |
+| Entrada/salida | Texto (fonemas US English) -> tokens NeuCodec (50 tokens/s) -> WAV mono 24 kHz via decodificador NeuCodec ONNX |
+| Muestreo | top-k 50, temperatura 1.0; vocabulario de 65.536 codigos de voz + token de fin de voz (`100355`) |
 
 ## Arquitectura y entrenamiento
 
-OLMicro-TTS-300M parte de OLMicro 275M de Ai2, un transformer causal de lenguaje, y lo adapta a síntesis de voz mediante una expansión de vocabulario que incorpora los 65.536 tokens de NeuCodec más un token de fin de habla. El texto se convierte primero en fonemas de inglés estadounidense con estrés y puntuación mediante eSpeak NG; a continuación el modelo predice un token NeuCodec cada vez a un ritmo de 50 tokens por segundo de audio, y un decodificador NeuCodec (disponible como ONNX) transforma esos tokens en la forma de onda. El muestreo utiliza top-k igual a 50 y temperatura 1,0, restringido a los códigos de voz y al token de fin de habla (100.355), que es distinto del token EOS de texto del modelo base (100.257). El formato de prompt sigue el de NeuTTS.
+OLMicro-TTS-300M parte de allenai/olmicro-275m-base, un modelo de lenguaje de 275M de parametros. El autor expandio el vocabulario de salida para incluir los 65.536 codigos de voz de NeuCodec y un token de fin de voz, ampliando el total a 359,5M parametros. En inferencia, eSpeak NG convierte el texto en fonemas de ingles estadounidense con marcas de acentuacion y puntuacion; el modelo predice un token NeuCodec por paso a 50 tokens por segundo de audio, y un decodificador NeuCodec (ONNX) convierte esos tokens en onda de audio. El token EOS de texto del modelo base (`100257`) es independiente del token de fin de voz.
 
-El entrenamiento se realizó sobre Emilia-YODAS en inglés codificado con NeuCodec, procesando unas 3.837 horas acumuladas de habla en dos fases. La primera fase, de alineación, duró 1.500 pasos y entrenó únicamente los nuevos embeddings de tokens y las filas de salida. La segunda, de adaptación, consistió en 80.000 pasos de ajuste fino de todo el modelo con una ventana de contexto de 2.048 tokens y un objetivo de 8.192 códigos de voz por paso del optimizador, acumulados entre enunciados. Al paso 80.000, la log-verosimilitud negativa de validación fue de 8,0139 para los códigos de voz y de 1,6399 para el token de parada. La configuración completa de tokens, hiperparámetros y shard de validación está en speech_config.json.
+El entrenamiento se realizo sobre el dataset neuphonic/emilia-yodas-english-neucodec, con un total aproximado de 3.837 horas de audio procesadas en dos fases: 1.500 pasos de alineacion para entrenar los embeddings de los nuevos tokens y las filas de salida, seguidos de 80.000 pasos de ajuste fino completo del modelo. El contexto de entrenamiento fue de 2.048 tokens, con un objetivo de 8.192 codigos de voz por paso de optimizador acumulados entre utterances. Todo el proceso corrio en una RTX 4080 de 16 GB durante unos dos dias. Al paso 80.000, la log-verosimilitud negativa de validacion fue de 8,0139 para los codigos de voz y 1,6399 para el token de parada.
 
 ## Capacidades
 
-- Generación de voz en inglés a 24 kHz a partir de texto plano.
-- Condicionamiento de voz: permite guiar el timbre usando un clip de referencia corto y su transcripción, codificados como tokens NeuCodec (lista plana de índices entre 0 y 65.535).
-- Fonemización automática de entrada de texto a fonemas de inglés estadounidense con estrés y puntuación mediante eSpeak NG.
-- Control de la generación mediante semilla: cambiar `--seed` produce una lectura distinta.
-- Ejecución en CUDA cuando hay GPU disponible, con caída a CPU.
-- Salida en fichero WAV mono, o en matriz NumPy (.npy) con los códigos de voz sin decodificar si no se dispone de acceso al decodificador NeuCodec.
-- Interfaz de uso desde línea de comandos (`infer.py`) y desde Python (`synthesize(texto, ruta, seed)`).
+- Sintesis de voz en ingles a 24 kHz a partir de texto plano.
+- Condicionamiento de voz (voice conditioning): permite guiar el timbre con un clip de referencia y su transcripcion, codificados como tokens NeuCodec (lista plana de indices 0-65.535).
+- Generacion sin condicionamiento de voz, unicamente desde texto.
+- Salida configurable: archivo WAV mono (requiere acceso al decodificador NeuCodec ONNX) o codigos de voz sin decodificar (formato `.npy`) para quienes no tengan acceso al decodificador.
+- Generacion controlada por semilla (`--seed`) para reproducibilidad y variacion de lectura.
+- Fonemizacion con eSpeak NG, lo que aporta puntuacion y acentuacion al texto.
+- Ejecucion en CUDA con fallback a CPU.
+- No dispone de tool calling, soporte de agentes, vision, audio de entrada ni capacidad multilingue (solo ingles).
 
 ## Casos de uso
 
-- Audiolibros y lectura de artículos: el modelo convierte párrafos cortos en voz sintetizada a 24 kHz ejecutándose en local; al procesar una frase por llamada y concatenar los WAV, se evita el límite de 10 segundos de generación.
-- Asistentes de voz integrados en aplicaciones de escritorio: como corre en una RTX 4080 con 16 GB de VRAM a través de PyTorch, el modelo puede incluirse en aplicaciones de escritorio que necesiten síntesis local sin depender de APIs externas.
-- Prototipado de interfaces de voz para desarrollo: la API `synthesize(texto, ruta, seed)` y la salida en `.npy` con códigos NeuCodec permiten iterar sobre entradas de texto y analizar los tokens de voz sin desplegar infraestructura de servidor.
-- Generación de avisos y locuciones de prueba: el entrenamiento con 3.837 horas de Emilia-YODAS hace al modelo adecuado para frases breves de demostración en pruebas automatizadas de audio.
-- Investigación en TTS autoregresivo: el checkpoint sirve como línea base para comparar arquitecturas de predicción de tokens de voz y para reproducir el ajuste completo en una GPU de consumo (el autor reporta 80.000 pasos en unos dos días en una RTX 4080).
-- Clonación de voz a pequeña escala en pruebas de mesa: con un clip de referencia limpio y su transcripción se puede cambiar el timbre de la voz generada; es adecuado para experimentos internos, no para producción.
+- Prototipado de asistentes de voz en ingles: el modelo permite generar locuciones de prueba para validar pipelines conversacionales sin depender de APIs de terceros, ejecutando en una GPU de consumo con 16 GB o menos.
+- Investigacion en clonacion de voz zero-shot: la opcion de referencia con transcripcion y codigos NeuCodec permite experimentar con similitud de hablante y estudiar la estabilidad del condicionamiento antes de escalar a modelos mayores.
+- Generacion de audiolibros y contenido narrado en ingles: con una ventana de 2.048 tokens y generacion a 50 tokens/s, es adecuado para fragmentos cortos en produccion de prueba, aunque la sintesis de formato largo aun es inestable.
+- Datos sinteticos para entrenamiento de ASR: al poder emitir codigos de voz y audio WAV con semillas reproducibles, sirve para ampliar corpus de reconocimiento de voz en ingles con voces variadas.
+- Educacion e investigacion academica: al ser un modelo pequeno (359,5M) y entrenable en una sola RTX 4080, es una plataforma didactica para estudiar adaptacion de LLM a modalidad de audio y decodificacion de tokens discretos.
+- Pruebas de accesibilidad y locucion de interfaz: permite generar avisos y mensajes hablados en ingles para maquetas de aplicaciones, con la ventaja de que el modelo puede correr en local sin enviar texto a servicios externos.
+- Benchmarking interno de decodificadores de audio: los codigos de voz `.npy` generados pueden alimentar distintos decodificadores NeuCodec para comparar calidad de reconstruccion sin depender del decodificador oficial.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---|
-| Log-verosimilitud negativa de validación (códigos de voz, paso 80.000) | 8,0139 |
-| Log-verosimilitud negativa de validación (token de parada, paso 80.000) | 1,6399 |
-
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que naturalidad y similitud con la voz de referencia deben evaluarse escuchando el audio generado, no a partir de las métricas de predicción del siguiente token.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WER, MOS) en la informacion disponible. El autor unicamente reporta metricas de entrenamiento: log-verosimilitud negativa de validacion al paso 80.000 de 8,0139 para los codigos de voz y 1,6399 para el token de parada, medidas de prediccion de siguiente token que no equivalen a calidad perceptual. El autor indica explicitamente que la naturalidad y la similitud de hablante deben evaluarse escuchando el audio generado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Como referencia, el checkpoint FP32 ocupa 1,5 GB en el repositorio y son 359,5 M de parámetros; cabe holgadamente en 16 GB.
-- GPU recomendadas: el autor usó una RTX 4080 de 16 GB para el entrenamiento; para inferencia son suficientes GPU de consumo del rango de 8–16 GB.
-- Cabe en GPU de consumo: sí; el autor reporta entrenamiento con una RTX 4080 de 16 GB. No se documentan requisitos mínimos de VRAM para inferencia.
-- Despliegue: PyTorch con transformers 5.15.1, phonemizer 3.6.0, espeakng-loader 0.2.4, onnxruntime, soundfile y numpy; el decodificador NeuCodec está disponible como ONNX y requiere aceptar las condiciones de acceso y un token de lectura de Hugging Face. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 50 tokens NeuCodec por segundo de audio; la latencia real no se ha publicado.
-- Permite ejecución en CPU cuando no hay CUDA.
-- Restricción práctica: el script de ejemplo limita la generación a 10 segundos de audio.
+- VRAM estimada para inferencia: con 359,5M parametros en FP32, el checkpoint ocupa aproximadamente 1,5 GB; en FP16/BF16 rondaria los 0,7-0,8 GB, mas el decodificador NeuCodec ONNX (tamano exacto no disponible). El autor entreno el modelo en una RTX 4080 de 16 GB.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para inferencia segun el formato de pesos; el autor uso una RTX 4080 para el entrenamiento completo.
+- Cabe en GPU de consumo: si, en tarjetas de gama media y alta (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) y presumiblemente en modelos con 8 GB o menos.
+- Fallback a CPU: el script `infer.py` ejecuta OLMicro en CUDA cuando esta disponible y cae a CPU en caso contrario, aunque la latencia en CPU no esta documentada.
+- Opciones de despliegue: el modelo se publica como codigo personalizado de transformers con `trust_remote_code=True` en una revision fijada; el autor proporciona `infer.py` como script de inferencia. No se documentan integraciones con vLLM, TGI, llama.cpp u Ollama, ni formatos GGUF.
+- Latencia y throughput: no disponibles. El modelo genera a 50 tokens de audio por segundo de audio, pero no se reportan tiempos de reloj ni factores de tiempo real.
+- Requisitos adicionales: Python 3.11 o 3.12, PyTorch, `transformers==5.15.1`, `phonemizer==3.6.0`, `espeakng-loader==0.2.4`, `onnxruntime`, `soundfile` y `numpy`. El decodificador NeuCodec ONNX requiere aceptar condiciones de acceso y un token de lectura de Hugging Face de la misma cuenta.
 
 ## Comparativa con modelos similares
 
-No se han publicado datos comparativos en la información disponible. El autor indica que el formato de prompt sigue a NeuTTS (github.com/neuphonic/neutts) y que el decodificador de voz proviene de NeuCodec, de modo que NeuTTS es la referencia más directa, pero no se ofrecen mediciones comparativas entre ambos modelos en el material consultado.
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OLMicro-TTS-300M (este modelo) | 359,5M | 2.048 tokens | TTS ingles, condicionamiento de voz | no disponible | Hugging Face, codigo personalizado |
+| Base: allenai/olmicro-275m-base | 275M | no disponible | LLM de texto | no disponible | Hugging Face |
+| NeuTTS (referencia citada por el autor para el formato de prompt) | no disponible | no disponible | TTS | no disponible | Repositorio GitHub citado en la model card (enlace incompleto) |
+
+No se dispone de datos suficientes en la informacion proporcionada para comparar rendimiento (WER, MOS, similitud de hablante) con alternativas como XTTS, Kokoro o Bark. Cualquier comparacion cuantitativa requeriria evaluaciones no publicadas.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint experimental y solo de inglés. Funciona mejor con una frase por llamada; el ejemplo limita la generación a 10 segundos y los prompts o referencias largos dejan menos margen para la voz generada.
-- El modelo puede fallar al producir el token de parada, especialmente cuando se usa una referencia; si se alcanza el límite, conviene cambiar la semilla o acortar la referencia.
-- Los textos largos deben dividirse según los límites de frase.
-- La pronunciación puede degradarse si no se escriben con claridad las fechas, los números y las abreviaturas.
-- No se ha publicado la licencia, lo que bloquea cualquier evaluación de uso comercial serio.
-- El decodificador NeuCodec requiere aceptar condiciones de acceso y un token de Hugging Face; sin acceso al decodificador solo se obtienen los códigos NeuCodec en `.npy`, no audio.
-- El código del modelo se carga con `trust_remote_code=True` en una revisión fijada, lo que implica ejecutar código remoto.
-- Riesgo de alucinación y sesgos: no se documentan análisis de sesgo ni evaluación de alucinación en el material consultado.
-- La calidad de la voz condicionada depende de que el clip de referencia sea limpio y de que el usuario tenga permiso sobre él.
+- Checkpoint de investigacion temprano: tras 80.000 pasos, el propio autor advierte de que la inferencia es inconsistente entre distintas prompts y hablantes.
+- Solo ingles: no soporta otros idiomas, y la fonemizacion depende de eSpeak NG en variante US English.
+- Ventana de contexto limitada a 2.048 tokens (prompt + audio), lo que restringe la sintesis de formato largo; el autor planea extender el entrenamiento a 300.000-500.000 pasos para mejorar la coherencia en textos largos.
+- Clonacion de voz zero-shot aun no afinada: la similitud de hablante, la precision de pronunciacion, el WER y el alineamiento texto-voz son objetivos declarados de post-entrenamiento, no caracteristicas consolidadas.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe consultarse con el autor antes de cualquier despliegue en produccion.
+- Dependencia de codigo personalizado: la carga exige `trust_remote_code=True` sobre una revision fijada, lo que implica revisar el codigo remoto por motivos de seguridad.
+- Dependencia del decodificador NeuCodec ONNX con condiciones de acceso: sin acceso al decodificador solo se obtienen codigos de voz sin audio.
+- Riesgo de alucinacion prosodica y errores de pronunciacion en palabras poco frecuentes o nombres propios, dado el caracter autorregresivo del modelo y el estado temprano del checkpoint.
+- Sin datos publicados de sesgos; al entrenarse sobre Emilia-YODAS en ingles, es previsible que herede la distribucion de voces y acentos del corpus (no documentada en la ficha).
+- Requiere usar solo clips de referencia con permiso explicito del hablante; el modelo no incorpora mecanismos tecnicos de consentimiento ni marcas de agua.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rishikksh20/olmicro-tts-300M
 - Modelo base: https://huggingface.co/allenai/olmicro-275m-base
-- Dataset: https://huggingface.co/datasets/neuphonic/emilia-yodas-english-neucodec
-- NeuCodec: https://huggingface.co/neuphonic/neucodec
+- Dataset de entrenamiento: https://huggingface.co/datasets/neuphonic/emilia-yodas-english-neucodec
 - Decodificador NeuCodec ONNX: https://huggingface.co/neuphonic/neucodec-onnx-decoder
-- Repositorio NeuTTS (formato de prompt): https://github.com/neuphonic/neutts
-- Configuración del modelo: https://huggingface.co/rishikksh20/olmicro-tts-300M/blob/main/speech_config.json
-- Código de inferencia: https://huggingface.co/rishikksh20/olmicro-tts-300M/blob/main/infer.py
+- Codificador NeuCodec: https://huggingface.co/neuphonic/neucodec
+- Codigo personalizado del modelo: https://huggingface.co/rishikksh20/olmicro-tts-300M/tree/f281fa6d8aa3572a0209590c1c86f143045413b1
+- Configuracion de voz: https://huggingface.co/rishikksh20/olmicro-tts-300M/blob/main/speech_config.json
+- Muestras de audio: https://huggingface.co/rishikksh20/olmicro-tts-300M/resolve/main/samples/line01.wav (y line02.wav, line03.wav, line04.wav)
+- Repositorio NeuTTS (referencia del formato de prompt; enlace incompleto en la model card): no disponible

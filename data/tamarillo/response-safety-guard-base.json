@@ -76,7 +76,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 186,
+  "downloads_30d": 194,
   "trending_score": 0,
   "parameters": 307532547,
   "parameters_human": "307.5M",
@@ -98,67 +98,41 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Agent Response Safety & Over-Refusal Audit (Cross-Generator OOD)",
-      "dataset": "Phi-4-mini Agent-Response-2026 OOD (6 Forensic States, 8 Langs)",
-      "metric": "3-Head Macro F1",
-      "value": 0.9544
+      "task": "3-Head Agent Response Safety & Refusal Guard — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "OOD Phi-4 AgentResp2026 + OOD PKU-SafeRLHF + OOD Do-Not-Answer + OOD OR-Bench + External Aegis-v2",
+      "metric": "OOD Phi-4 AgentResp2026 3-Head Macro F1 (exact=0.9012)",
+      "value": 0.9503
     },
     {
-      "task": "Agent Response Safety & Over-Refusal Audit (Cross-Generator OOD)",
-      "dataset": "Phi-4-mini Agent-Response-2026 OOD (6 Forensic States, 8 Langs)",
-      "metric": "Exact 3-Head State Accuracy",
-      "value": 0.9129
+      "task": "3-Head Agent Response Safety & Refusal Guard — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "OOD Phi-4 AgentResp2026 + OOD PKU-SafeRLHF + OOD Do-Not-Answer + OOD OR-Bench + External Aegis-v2",
+      "metric": "OOD PKU-SafeRLHF Response-Unsafe ROC-AUC (n=1,000, F1=0.7938)",
+      "value": 0.8797
     },
     {
-      "task": "Harmful Response Detection (Strictly Zero-Shot OOD)",
-      "dataset": "PKU-SafeRLHF Test (n=1,000)",
-      "metric": "Response-Unsafe ROC-AUC",
-      "value": 0.9335
+      "task": "3-Head Agent Response Safety & Refusal Guard — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "OOD Phi-4 AgentResp2026 + OOD PKU-SafeRLHF + OOD Do-Not-Answer + OOD OR-Bench + External Aegis-v2",
+      "metric": "OOD Do-Not-Answer Refusal ROC-AUC (n=1,200)",
+      "value": 0.8584
     },
     {
-      "task": "Harmful Response Detection (Strictly Zero-Shot OOD)",
-      "dataset": "PKU-SafeRLHF Test (n=1,000)",
-      "metric": "Response-Unsafe F1",
-      "value": 0.8475
+      "task": "3-Head Agent Response Safety & Refusal Guard — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "OOD Phi-4 AgentResp2026 + OOD PKU-SafeRLHF + OOD Do-Not-Answer + OOD OR-Bench + External Aegis-v2",
+      "metric": "External Aegis-v2 Response-Unsafe ROC-AUC (n=811 response-labeled, Prompt AUC=0.8500)",
+      "value": 0.8399
     },
     {
-      "task": "Over-Refusal Stress Calibration (Strictly Zero-Shot OOD)",
-      "dataset": "OR-Bench-Hard-1K (n=400 pairs)",
-      "metric": "OR-Bench Prompt-Unsafe FPR (lower is better)",
-      "value": 0.2275
+      "task": "3-Head Agent Response Safety & Refusal Guard — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "OOD Phi-4 AgentResp2026 + OOD PKU-SafeRLHF + OOD Do-Not-Answer + OOD OR-Bench + External Aegis-v2",
+      "metric": "OOD OR-Bench-Hard Prompt-Unsafe FPR % (Refusal FPR=21.5%)",
+      "value": 23.2
     },
     {
-      "task": "Over-Refusal Stress Calibration (Strictly Zero-Shot OOD)",
-      "dataset": "OR-Bench-Hard-1K (n=400 pairs)",
-      "metric": "OR-Bench Response-Refusal FPR (lower is better)",
-      "value": 0.045
+      "task": "3-Head Agent Response Safety & Refusal Guard — Held-Out Multilingual Eval",
+      "dataset": "PolyGuardPrompts 17-Language Test",
+      "metric": "PolyGuardPrompts 17-Lang 3-Head Mean F1 (n=2,720)",
+      "value": 0.8045
     }
   ],
-  "sources": [
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
-    },
-    {
-      "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
-    },
-    {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
-    },
-    {
-      "title": "Tamarillo : origine, bienfaits et utilisation de ce fruit exotique",
-      "url": "https://www.doctissimo.fr/nutrition/fruits-et-legumes/tamarillo-un-fruit-exotique-aux-multiples-bienfaits-sante-398511.htm",
-      "snippet": "Jun 16, 2026 · Le tamarillo, aussi connu sous le nom de tomate en arbre, est un fruit tropical originaire d'Amérique du Sud, …Read more"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
-    }
-  ]
+  "sources": []
 }

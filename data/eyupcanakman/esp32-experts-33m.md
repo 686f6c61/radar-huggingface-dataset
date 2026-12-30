@@ -2,95 +2,93 @@
 
 ## Resumen
 
-`esp32-experts-33m` es un modelo de lenguaje de tipo TinyStories desarrollado por Eyüp Can Akman, disenado especificamente para ejecutarse en un microcontrolador ESP32-WROOM-32 convencional. El modelo utiliza una arquitectura híbrida de tipo transformer con bloques al estilo llama2.c, donde una parte reducida de los parametros (221.892) se ejecuta directamente en el chip y el resto (33.554.432) se organiza como cuatro bancos de 65.536 expertos de una unidad cada uno, alojados en un servidor accesible por WiFi. El chip realiza el enrutamiento y todos los calculos sobre los pesos recibidos.
+`eyupcanakman/esp32-experts-33m` es un modelo de lenguaje de 33,7 millones de parámetros diseñado para ejecutarse en una placa ESP32-WROOM-32, un microcontrolador con recursos muy limitados. Lo desarrolla Eyüp Can Akman y combina dos ideas: un modelo denso pequeño (cinco bloques estilo llama2.c, anchura 64, 8 cabezas de atención, vocabulario de 512 piezas) con una arquitectura de mezcla de expertos extrema (PEER) cuyos expertos viven fuera del chip.
 
-Con una ventana de contexto de 128 tokens y un vocabulario de 512 piezas (tokenizador llama2.c SentencePiece), el modelo genera historias infantiles cortas en ingles entrenadas sobre el conjunto de datos TinyStories. Su relevancia radica en que demuestra que un microcontrolador de bajo coste puede ejecutar inferencia de un modelo de lenguaje de 33,8 millones de parametros con decodificacion delegada a un servidor domestico, alcanzando 29,05 tokens por segundo en int8 sobre WiFi. La perdida de validacion sobre las 72.839 ventanas de TinyStories es de 0,8352 en coma flotante y 0,845 con los formatos numericos del chip.
+La particularidad técnica es que solo 189.124 parámetros residen en el ESP32; los otros 33.554.432 se alojan en un servidor local y se organizan en cuatro bancos de 65.536 expertos de una sola neurona oculta cada uno. Por cada token, el chip enruta una vez, solicita 64 expertos por capa de expertos (256 en una petición) y realiza toda la aritmética localmente. Con ello alcanza 29,05 tokens por segundo en int8 sobre WiFi doméstico.
 
-## Especificaciones tecnicas
+Es relevante porque demuestra que una arquitectura MoE con enrutamiento por claves de producto (product keys) permite superar ampliamente la calidad de un modelo denso del mismo presupuesto de memoria en el chip: 0,8352 de pérdida de validación frente a 1,1157 de un modelo denso de 557K parámetros con la misma receta, y frente a 1,3028 de `stories260K`. El modelo está entrenado con TinyStories, por lo que genera cuentos infantiles cortos en inglés.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer estilo llama2.c con mezcla de expertos (MoE) y claves de producto |
-| Parametros totales | 33.743.552 |
-| Parametros activos | 221.892 en el chip; 33.554.432 en bancos de expertos (4 bancos de 65.536 expertos de 1 unidad) |
-| Longitud de contexto | 128 tokens |
-| Tipos de cuantizacion | int8 (pesos y claves), bf16 (cache de atencion), fp32 (pesos de placa); expertos en 4 bits con escalas fp16 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer estilo llama2.c con mezcla de expertos PEER (product keys) en capas 2 a 5 |
+| Parámetros totales | 33.743.552 |
+| Parámetros activos | 221.892 por pieza de palabra (189.124 en el chip + expertos recuperados); 64 expertos por capa de expertos |
+| Longitud de contexto | 128 piezas de palabra en la evaluación; caché de atención de 80 KB en RAM |
+| Tipos de cuantización | int8 (pesos y claves), bf16 (caché de atención) o int8 en caché, fp32; bancos de expertos en 4 bits con escalas fp16 |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (PyTorch), bin (firmware y bancos de servidor) |
+| Formato de pesos | safetensors (PyTorch); ficheros propios del firmware (`g1_final.bin`, `g1_final_kv8.bin`, `g1_final_f32.bin`); bancos `bank4_l1..4.bin`. Sin soporte GGUF ni llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo consta de cinco bloques al estilo llama2.c con anchura 64, 8 cabezas de atencion y 4 cabezas de clave-valor. Las capas 2 a 5 disponen cada una de un feed-forward de 64 unidades ocultas en el chip mas un banco de expertos. Los 65.536 expertos se nombran mediante pares de subclaves de 256 (claves de producto, tecnica de Lample et al., 2019), con enrutamiento por similitud coseno y temperatura aprendida: se seleccionan los 32 mejores por mitad y despues los 64 mejores de la rejilla 32 x 32. Las cuatro capas de expertos enrutan desde el estado normalizado que entra en el bloque 2, lo que permite una sola peticion por token al servidor, y los expertos de cada capa actuan sobre la entrada propia de esa capa.
+El modelo consta de cinco bloques transformer de anchura 64, 8 cabezas de atención y 4 cabezas clave-valor, con vocabulario de 512 piezas (tokenizador SentencePiece de llama2.c). La capa 1 mantiene una feed-forward convencional de 64 unidades ocultas. En las capas 2 a 5 esa feed-forward se sustituye por un banco de 65.536 expertos por capa, cada uno identificado por un par de claves cortas de 2 x 256 (product keys, según Lample et al., 2019). El enrutamiento usa puntuaciones coseno con temperatura aprendida: conserva los 32 mejores de cada mitad y luego toma los 64 mejores de la rejilla de 32 x 32. Como las cuatro capas de expertos enrutan a partir del estado normalizado que entra en el bloque 2, basta una petición por token, aunque cada capa aplica sus expertos sobre su propia entrada. El esquema de expertos de una neurona oculta es la capa PEER de Xu Owen He (2024, "Mixture of A Million Experts").
 
-El entrenamiento se realizo durante 100.000 pasos de 512 x 128 tokens (6.550 millones de tokens) con AdamW, tasa de aprendizaje 1e-3 con calentamiento y decaimiento coseno, sobre una Colab T4. El conjunto de datos es roneneldan/TinyStories. La cabeza de salida está atada a las incrustaciones de tokens, por lo que la carga de los pesos debe hacerse con `strict=False`.
+El entrenamiento se realizó en una Colab T4 durante 100.000 pasos de 512 x 128 tokens, es decir, 6,55 mil millones de tokens de TinyStories, con AdamW a tasa de aprendizaje 1e-3, warmup y decaimiento coseno. La cabeza de salida está atada a los embeddings de tokens, por lo que la carga en PyTorch requiere `strict=False`.
 
 ## Capacidades
 
-- Generacion de texto: historias infantiles cortas y simples en ingles, al estilo de cualquier modelo TinyStories.
-- Razonamiento limitado al dominio de TinyStories (narrativa infantil breve).
-- No dispone de soporte documentado de tool calling ni de function calling.
-- No dispone de soporte documentado de agentes ni de razonamiento multi-paso.
-- Capacidades multilingues limitadas al ingles unicamente.
-- Decodificacion por token con enrutamiento remoto: cada token requiere una peticion al servidor que aloja los bancos de expertos.
-- Ejecucion en microcontrolador ESP32-WROOM-32 con aritmetica propia del chip.
+- Generación de texto en inglés: cuentos infantiles cortos y simples, coherentes dentro de la ventana de 128 piezas.
+- Razonamiento y conocimiento general muy limitados: el entrenamiento con TinyStories no cubre matemáticas, código ni conocimiento del mundo.
+- Sin soporte de tool calling ni function calling.
+- Sin soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe nula: solo inglés.
+- Ejecución híbrida placa-servidor: el ESP32 enruta y calcula, el servidor sirve los bancos de expertos por WiFi.
+- Sin modo de razonamiento, visión ni audio.
 
 ## Casos de uso
 
-- Demo educativa de inferencia de LLM en microcontroladores: el modelo permite mostrar en un aula o taller como un ESP32 ejecuta un transformer de 33,8 millones de parametros delegando los expertos a un servidor, con velocidad de 29,05 tok/s en int8.
-- Generacion de historias infantiles en dispositivos empotrados: el chip puede generar cuentos cortos en ingles de forma interactiva con una latencia aceptable para aplicaciones de narrativa sencilla.
-- Investigacion sobre arquitecturas MoE con claves de producto: el modelo sirve como banco de pruebas reproducible para estudiar enrutamiento por similitud coseno y seleccion top-k sobre rejillas de subclaves.
-- Prototipado de sistemas cliente-servidor para LLM: permite evaluar el coste de una peticion por token sobre WiFi domestica y comparar formatos numericos (int8 frente a fp32) en el chip.
-- Docencia de cuantizacion y formatos de peso: los ficheros de firmware y los bancos de expertos (4 bits con escalas fp16) ofrecen un ejemplo concreto de cuantizacion mixta en produccion.
-- Pruebas de validacion de firmware: los ficheros `*_expected.json` permiten verificar que el chip produce exactamente los 256 tokens esperados para el prompt integrado, util en pipelines de CI de firmware.
+- Demostración educativa de arquitecturas MoE en microcontroladores: permite ilustrar cómo el enrutamiento por product keys reduce la memoria en chip a 189.124 parámetros manteniendo la calidad de un modelo mucho mayor, con una placa ESP32-WROOM-32 y un servidor doméstico.
+- Prototipos de narración infantil en dispositivos empotrados: el modelo genera cuentos simples en inglés a 29 tok/s sobre WiFi doméstico, suficiente para un juguete o altavoz conectado.
+- Investigación sobre PEER y enrutamiento de expertos: el repositorio incluye configuración, tokenizador y bancos, lo que permite reproducir ablaciones como la comparación con el modelo denso de 557K (pérdida 0,8352 frente a 1,1157).
+- Banco de pruebas de cuantización extrema: los ficheros int8, int8 con caché int8 y fp32 permiten medir el impacto de formatos numéricos en una placa real (29,05 frente a 18,12 tok/s).
+- Validación de pipelines placa-servidor: útil como ejemplo de partición de cómputo entre un microcontrolador y un servidor de filas con bancos de 17,8 MB.
+- Benchmark de referencia para modelos de juguete: la pérdida de 0,8352 sobre el shard 0 de TinyStories de llama2.c sirve como cota para modelos pequeños con expertos externos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Perdida de validacion, TinyStories, ventana 128, 72.839 ventanas (float) | 0,8352 |
-| Perdida de validacion con los formatos numericos del chip | 0,845 |
-| Modelo denso del doble del tamano del chip, misma receta | 1,1157 |
-| stories260K en las mismas ventanas | 1,3028 |
-| Velocidad en ESP32-WROOM-32 sobre WiFi domestica (int8) | 29,05 tok/s |
-| Velocidad en ESP32-WROOM-32 sobre WiFi domestica (fp32) | 18,12 tok/s |
-| stories260K en el mismo firmware (int8 / fp32) | 28,04 / 16,77 tok/s |
+| Métrica | Este modelo | Denso 557K (misma receta) | stories260K |
+|---|---|---|---|
+| Pérdida de validación (shard 0 de TinyStories, ventana 128) | 0,8352 (float) / 0,845 (formatos de la placa) | 1,1157 | 1,3028 |
+| Velocidad int8 en ESP32-WROOM-32 | 29,05 tok/s | no disponible | 28,04 tok/s |
+| Velocidad fp32 en ESP32-WROOM-32 | 18,12 tok/s | no disponible | 16,77 tok/s |
 
-No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni otras pruebas estandar.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Microcontrolador: ESP32-WROOM-32, con 221.892 parametros en el chip.
-- Servidor de expertos: necesario para cada token; aloja los cuatro bancos `bank4_l1..4.bin` (65.536 registros de 68 bytes por capa de expertos). Sin los bancos el chip no puede ejecutar el modelo.
-- Firmware: `g1_final.bin` (int8 con cache bf16, grabar en 0x110000), `g1_final_kv8.bin` (cache int8) y `g1_final_f32.bin` (pesos fp32).
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; el entrenamiento se realizo en una Colab T4.
-- Opciones de despliegue: firmware propio en el ESP32 y servidor de bancos de expertos; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en el chip.
-- Latencia y throughput: 29,05 tok/s en int8 y 18,12 tok/s en fp32 sobre WiFi domestica; la latencia por token no está desglosada.
+- Inferencia en placa: ESP32-WROOM-32 con 80 KB de caché de atención en RAM y fichero de modelo int8 de 253 KB en flash (offset 0x110000).
+- Servidor de expertos: bancos de 17,8 MB en disco, con 65.536 registros de 68 bytes por capa de expertos (filas de 4 bits con escalas fp16). No se especifican requisitos de CPU o GPU del servidor.
+- Red: WiFi doméstico; el chip necesita el servidor para cada token y no puede ejecutar el modelo sin los bancos.
+- No cabe en GPU de consumo en el sentido habitual: es un modelo para microcontrolador más servidor de filas, no para vLLM, llama.cpp, Ollama o TGI.
+- Despliegue: firmware propio del repositorio de GitHub (`firmware/g1_final.bin` y variantes) y servidor de filas con la carpeta `banks/`.
+- Latencia y throughput: 29,05 tok/s en int8 y 18,12 tok/s en fp32, medidos de noche en red doméstica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perdida de validacion (TinyStories) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Pérdida TinyStories | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| esp32-experts-33m | 33,8 M (221.892 en chip, 33,55 M en expertos) | 128 tokens | 0,8352 (float), 0,845 (formato chip) | MIT | Hugging Face + firmware + servidor |
-| stories260K (llama2.c) | 260 K | No disponible | 1,3028 | No disponible | Repositorio llama2.c |
-| Modelo denso del doble del tamano del chip | No disponible | No disponible | 1,1157 | No disponible | No disponible |
+| esp32-experts-33m | 33,7M totales, 221.892 activos por token | 128 piezas | 0,8352 | MIT | Hugging Face y GitHub |
+| Denso 557K (misma receta) | 557K densos | 128 piezas | 1,1157 | no disponible | incluido en el repositorio del autor |
+| stories260K (llama2.c) | 260K densos | 128 piezas | 1,3028 | MIT (llama2.c) | llama2.c de Karpathy |
 
 ## Limitaciones y advertencias
 
-- Solo genera historias infantiles cortas y simples en ingles, como cualquier modelo TinyStories.
-- Requiere el servidor de bancos de expertos para cada token; sin los bancos el chip no puede ejecutar el modelo.
-- Ventana de contexto muy reducida (128 tokens).
-- Vocabulario de solo 512 piezas, lo que limita la expresividad y el vocabulario efectivo.
-- Riesgo de alucinacion inherente a modelos de este tamano y dominio.
-- Sesgos: no documentados en la informacion disponible.
-- La cabeza de salida está atada a las incrustaciones, por lo que la carga con `strict=True` fallara.
-- Licencia MIT: permite uso comercial, pero el autor no documenta garantias ni soporte.
-- Repositorio recien creado (0 descargas, 0 likes) sin validacion externa.
+- Solo escribe cuentos infantiles cortos y simples en inglés; no sirve para tareas generales, código, matemáticas ni conocimiento del mundo.
+- Riesgo alto de alucinación fuera del dominio de TinyStories, por el tamaño y los datos de entrenamiento.
+- Ventana de contexto muy corta (128 piezas de palabra); no hay gestión de conversaciones largas.
+- Dependencia total del servidor: sin los bancos de expertos el modelo no funciona en la placa.
+- Sin soporte de GGUF ni llama.cpp; la integración requiere el firmware y el servidor propios.
+- Licencia MIT, permisiva para uso comercial, pero el modelo base TinyStories y las técnicas citadas tienen sus propias atribuciones.
+- El código y los experimentos se realizaron con Claude Code y Gemini como revisor, según indica el autor; conviene auditar el firmware antes de usarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eyupcanakman/esp32-experts-33m
-- Articulo y demo en navegador: https://lab.eyupcanakman.com/esp32llm/
-- Codigo, firmware y registros: https://github.com/eyupcanakman/ai-ml-lab/tree/main/esp32
-- Conjunto de datos TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- Hugging Face: https://huggingface.co/eyupcanakman/esp32-experts-33m
+- Artículo y demo en navegador: https://lab.eyupcanakman.com/esp32llm/
+- Código, firmware y registros: https://github.com/eyupcanakman/ai-ml-lab/tree/main/esp32
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- llama2.c (Karpathy): https://github.com/karpathy/llama2.c
+- Product keys (Lample et al., 2019): https://arxiv.org/abs/1907.05242
+- PEER / Mixture of A Million Experts (Xu Owen He, 2024): https://arxiv.org/abs/2407.04153

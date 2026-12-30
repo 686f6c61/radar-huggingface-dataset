@@ -2,94 +2,88 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo base meta-models/Muse-Glimmer-30B, publicada por Xylolabs para ejecución en Apple Silicon mediante la librería mlx-lm. El problema que resuelve es el de permitir inferencia local de un modelo de 30.000 millones de parámetros en equipos con memoria unificada limitada, reduciendo el peso del repositorio a 16,1 GB frente a los 29,6 GB de la variante de 8 bits del mismo autor.
+Muse-Glimmer-30B-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo base meta-models/Muse-Glimmer-30B, publicada por Xylolabs el 4 de diciembre de 2026 y actualizada el 30 de diciembre de 2026. Su propósito es permitir la ejecución del modelo de 30 000 millones de parámetros en Apple Silicon mediante mlx-lm, reduciendo el tamaño del repositorio a 16,1 GB frente a los 29,6 GB de la variante de 8 bits del mismo autor.
 
-La cuantización emplea una mezcla de precisión 4-bit/6-bit/8-bit con cuantización affine y grupo de 64, manteniendo normas, escalas y sesgos en BF16, técnica que el autor denomina OBS. Frente a la referencia en BF16, la variante de 4 bits presenta una divergencia KL media de 0,019384 en WikiText-2 y una tasa de acuerdo top-1 del 94,56 %, lo que la sitúa como una opción viable para despliegues locales con pérdida controlada de calidad.
+La cuantización emplea una mezcla de precisión de 4, 6 y 8 bits con cuantización afín y grupo de tamaño 64, manteniendo normas, escalas y sesgos en BF16. El modelo resuelve el problema de desplegar un modelo conversacional de gran tamaño en hardware de consumo de Apple con pérdida de calidad controlada: la divergencia KL media frente a la referencia BF16 es de 0,01938 en WikiText-2 y la coincidencia top-1 del 94,56 %. No se dispone de datos sobre arquitectura, contexto, idiomas ni composición del entrenamiento más allá de lo indicado en la ficha.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pipeline de generación de texto y orientación conversacional, y está pensado para su uso con la librería MLX en macOS. Los idiomas soportados y los detalles de arquitectura del modelo base no están documentados en la información disponible.
+El modelo es relevante ahora porque combina licencia Apache 2.0, pesos en safetensors y soporte nativo en mlx-lm, lo que facilita su integración en flujos de trabajo locales en macOS sin depender de infraestructura en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base meta-models/Muse-Glimmer-30B) |
-| Parametros totales | no disponible (el identificador indica 30B, no verificado) |
+| Arquitectura | no disponible (hereda la del modelo base meta-models/Muse-Glimmer-30B) |
+| Parametros totales | 30B nominales segun el nombre del modelo; recuento sin verificar |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit/6-bit/8-bit mixed affine, grupo g=64, BF16 en normas, escalas y sesgos |
+| Tipos de cuantizacion | 4-bit, 6-bit y 8-bit mixtos (cuantizacion afín, grupo g=64, normas/escalas/sesgos en BF16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base meta-models/Muse-Glimmer-30B: no se especifica si es un transformer denso, un MoE o una arquitectura híbrida, ni el número de capas, cabezas de atención o dimensión de las representaciones. Tampoco se documentan los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo fases de RLHF, DPO u otro ajuste por refuerzo.
+No se dispone de información sobre la arquitectura del modelo base Muse-Glimmer-30B (tipo de transformer, si es MoE o denso, número de capas, mecanismos de atención) ni sobre los datos de entrenamiento (tokens, composición del dataset, RLHF o DPO). La model card de esta cuantización no aporta estos datos.
 
-La innovación técnica documentada reside en el proceso de cuantización realizado por Xylolabs. La variante de 4 bits utiliza una asignación mixta de precisión (4, 6 y 8 bits) con cuantización affine y tamaño de grupo 64, dejando normas, escalas y sesgos en BF16. El autor reporta la divergencia KL media y el acuerdo top-1 frente a la referencia BF16 en WikiText-2 y en prosa reservada, métricas que permiten evaluar la degradación introducida por la cuantización. Se publica además una variante de 8 bits de 29,6 GB con métricas de referencia.
+La innovación técnica documentada se limita al proceso de cuantización: Xylolabs aplica una cuantización mixta de 4, 6 y 8 bits con cuantización afín y grupo de tamaño 64, preservando normas, escalas y sesgos en BF16 para reducir la degradación. La model card reporta métricas de fidelidad frente a la referencia BF16: divergencia KL media de 0,01938 y coincidencia top-1 del 94,56 % en WikiText-2, y 0,01977 y 94,45 % respectivamente en prosa reservada. Para comparar, la variante de 8 bits obtiene 0,00115 y 98,63 % en WikiText-2.
 
 ## Capacidades
 
-- Generación de texto y uso conversacional, según el pipeline declarado (text-generation, conversational).
-- No se documenta soporte explícito de tool calling o function calling.
-- No se documenta soporte explícito de agentes o razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo de razonamiento, visión, audio): no disponibles.
-- Ejecución nativa en Apple Silicon mediante MLX y mlx-lm.
+- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
+- Integración con mlx-lm para inferencia local en Apple Silicon mediante el comando `mlx_lm.generate`.
+- Compatibilidad con flujos de agentes de codificación, según el "slowstart" incluido en la model card.
+- No se documentan capacidades específicas de razonamiento, matemáticas, tool calling, visión, audio ni multilingüismo; el modelo base es de tipo text-generation.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: la cuantización de 4 bits reduce el peso a 16,1 GB, lo que permite ejecutar un modelo de 30B en equipos con memoria unificada de 24-32 GB mediante mlx_lm.generate.
-- Prototipado de asistentes conversacionales en escritorio: el pipeline conversacional y la integración con mlx-lm permiten levantar un chat local sin infraestructura de servidor.
-- Evaluación comparativa de cuantizaciones: las métricas de divergencia KL y acuerdo top-1 frente a BF16 permiten a investigadores medir el impacto de la cuantización en sus propios conjuntos de datos.
-- Generación de texto en entornos sin conexión: al ejecutarse localmente con MLX, el modelo es apto para flujos de trabajo con requisitos de privacidad o sin acceso a red.
-- Desarrollo de agentes de codificación con MLX: la model card incluye un prompt de arranque pensado para agentes de codificación que ejecutan el modelo con mlx-lm.
-- Experimentación académica con modelos cuantizados: la disponibilidad de pesos safetensors en formato MLX facilita reproducir las mediciones de precisión publicadas (WikiText-2 y prosa reservada).
+- Ejecución local de un modelo de 30B en un Mac con Apple Silicon: la cuantización de 4 bits permite cargar el modelo en 16,1 GB de memoria unificada, lo que lo hace viable en equipos con 32 GB o más mediante mlx-lm.
+- Prototipado de asistentes conversacionales sin conexión: el modelo se ejecuta con `mlx_lm.generate` y no requiere enviar datos a servicios externos, adecuado para entornos con requisitos de privacidad.
+- Integración en agentes de codificación locales: la model card incluye instrucciones para que un agente de codificación ejecute el modelo en mlx-lm, por lo que puede servir como motor en flujos de desarrollo asistido en macOS.
+- Evaluación comparativa de cuantizaciones: la disponibilidad de una variante de 8 bits del mismo autor permite medir el compromiso entre tamaño (16,07 GB frente a 29,6 GB) y calidad (KL 0,01938 frente a 0,00115) antes de elegir una para producción.
+- Generación de texto en lote sobre corpus: con 718 descargas y soporte de mlx-lm, puede emplearse para tareas de continuación o resumen de texto en local, aunque no se documentan capacidades específicas.
+- Despliegue en investigación académica: el formato safetensors y la licencia Apache 2.0 facilitan el uso en experimentos reproducibles sobre hardware de consumo Apple.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad de la cuantización frente a la referencia BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K).
-
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+| Modelo | Tamaño | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit OBS | 16,07 GB | 0,019384 | 94,56 % | 0,019767 | 94,45 % |
-| Xylolabs MLX 8-bit | 29,6 GB | 0,001147 | 98,63 % | 0,001155 | 98,68 % |
+| Xylolabs MLX 4-bit OBS | 16,07 GB | 0,01938 | 94,56 % | 0,01977 | 94,45 % |
+| Xylolabs MLX 8-bit | 29,6 GB | 0,00115 | 98,63 % | 0,00116 | 98,68 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores miden únicamente la fidelidad de la cuantización frente a la referencia BF16.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 16,1 GB en disco; se requiere memoria unificada suficiente para los pesos más la caché KV, que no está cuantificada en la información disponible.
-- GPU recomendadas: Apple Silicon (series M) con memoria unificada de al menos 24 GB, preferiblemente 32 GB o superior para contexto largo.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada; no está diseñado para GPU NVIDIA, ya que el formato es MLX.
-- Opciones de despliegue: mlx-lm (comando mlx_lm.generate), con guía de ejecución en el Model Zoo de Xylolabs.
-- Latencia y throughput estimados: no disponibles.
+- VRAM o memoria unificada estimada: 16,07 GB de pesos según la model card; se requiere memoria adicional para caché de contexto y activaciones, por lo que se recomienda al menos 24-32 GB de memoria unificada en Apple Silicon.
+- GPU recomendadas: exclusivamente Apple Silicon con soporte MLX (series M1 a M4 y equivalentes); no se documenta soporte para GPU NVIDIA.
+- Opciones de despliegue: mlx-lm (`mlx_lm.generate`) y el repositorio ml-explore/mlx-lm; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Formato GGUF: no disponible; los pesos son safetensors para MLX, no compatibles directamente con llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Formato | Licencia | Notas |
-|---|---:|---|---|---|
-| Xylolabs/Muse-Glimmer-30B-MLX-4bit | 16,07 GB | MLX safetensors | Apache 2.0 | Objeto de esta ficha; KL 0,019384 |
-| Xylolabs/Muse-Glimmer-30B-MLX-8bit | 29,6 GB | MLX safetensors | Apache 2.0 | Misma familia; KL 0,001147 |
-| meta-models/Muse-Glimmer-30B | no disponible | no disponible | no disponible | Modelo base en BF16 |
+| Modelo | Parámetros | Contexto | Rendimiento (KL WikiText-2) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Muse-Glimmer-30B-MLX-4bit | 30B nominales | no disponible | 0,01938 | apache-2.0 | Hugging Face, 718 descargas |
+| Xylolabs/Muse-Glimmer-30B-MLX-8bit | 30B nominales | no disponible | 0,00115 | apache-2.0 | Hugging Face |
+| meta-models/Muse-Glimmer-30B | 30B nominales | no disponible | referencia BF16 | no disponible | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en el material proporcionado.
+No se dispone de datos sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización de 4 bits introduce una divergencia KL media de 0,019384 y reduce el acuerdo top-1 al 94,56 % frente a BF16, por lo que puede degradar tareas sensibles a la precisión.
-- No hay información sobre sesgos del modelo base ni sobre su comportamiento en dominios específicos.
-- Riesgo de alucinación: no documentado en la información disponible.
-- Idiomas soportados y longitud de contexto: no disponibles, lo que impide garantizar el rendimiento multilingüe o en contextos largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base tiene licencia no documentada en la información disponible, por lo que conviene verificar la licencia de meta-models/Muse-Glimmer-30B antes de un despliegue comercial.
-- El formato MLX limita el despliegue a Apple Silicon; no es directamente utilizable en GPU NVIDIA ni en servidores x86 convencionales sin conversión.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- La cuantización de 4 bits introduce una degradación medible: la coincidencia top-1 cae al 94,56 % frente al 98,63 % de la variante de 8 bits, y la KL aumenta unas 17 veces.
+- El recuento de parámetros de 30B es nominal y no está verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- No se dispone de información sobre sesgos, riesgo de alucinación, longitud de contexto efectiva ni idiomas soportados.
+- La licencia Apache 2.0 permite uso comercial, pero se aplica al artefacto de cuantización; las condiciones del modelo base meta-models/Muse-Glimmer-30B no están documentadas en la información disponible.
+- El formato MLX y safetensors limita el despliegue a entornos Apple Silicon con mlx-lm; no es directamente utilizable en infraestructura NVIDIA ni con llama.cpp.
+- No se documentan métodos de alineación (RLHF, DPO) ni evaluación de seguridad en la model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-30B-MLX-4bit
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
 - Variante de 8 bits: https://huggingface.co/Xylolabs/Muse-Glimmer-30B-MLX-8bit
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/muse-glimmer-30b-mlx-4bit/
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/muse-glimmer-30b-mlx-4bit/
 - Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmark completo: https://huggingface.co/Xylolabs/Muse-Glimmer-30B-MLX-4bit/blob/main/BENCHMARKS.md
+- Repositorio de cuantización Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

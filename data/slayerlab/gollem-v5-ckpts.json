@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/gollem-v5-ckpts",
+  "renamed_at": "2026-12-30T06:30:15.376Z",
   "benchmarks": [],
   "sources": []
 }

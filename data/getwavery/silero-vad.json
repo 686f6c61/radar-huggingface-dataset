@@ -5,7 +5,7 @@
   "author": "getwavery",
   "url": "https://huggingface.co/getwavery/silero-vad",
   "created_at": "2026-12-11T12:58:10.000Z",
-  "updated_at": "2026-12-27T12:19:00.000Z",
+  "updated_at": "2026-12-30T00:56:37.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "voice-activity-detection",
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 83,
+  "downloads_30d": 89,
   "trending_score": 0,
   "parameters": 545282,
   "parameters_human": "545282",

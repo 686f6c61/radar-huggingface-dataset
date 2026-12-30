@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "hugeparrot/Voiceprint-SASV-TASLP",
+  "slug": "hugeparrot-voiceprint-sasv-taslp",
+  "author": "hugeparrot",
+  "url": "https://huggingface.co/hugeparrot/Voiceprint-SASV-TASLP",
+  "created_at": "2026-12-30T03:30:51.000Z",
+  "updated_at": "2026-12-30T06:09:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "nemo",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "nemo",
+    "safetensors",
+    "speaker-verification",
+    "spoofing-aware-speaker-verification",
+    "asvspoof",
+    "research",
+    "en",
+    "zh",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 22173835711,
+  "storage_human": "22.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

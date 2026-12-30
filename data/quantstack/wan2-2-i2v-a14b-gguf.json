@@ -24,13 +24,13 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 495,
-  "downloads_30d": 2170309,
+  "likes": 513,
+  "downloads_30d": 2245910,
   "trending_score": 9,
   "parameters": 14288901184,
   "parameters_human": "14.29B",
-  "storage_bytes": 232809581384,
-  "storage_human": "232.8 GB",
+  "storage_bytes": 232196064632,
+  "storage_human": "232.2 GB",
   "context_length": null,
   "base_model": "Wan-AI/Wan2.2-I2V-A14B",
   "formats": [

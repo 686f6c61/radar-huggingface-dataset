@@ -1,76 +1,77 @@
 # abhii4/AgriVision-Models
 
 ## Resumen
-AgriVision-Models es un repositorio publicado por el usuario abhii4 en Hugging Face bajo licencia Apache 2.0. El nombre y el tamano del repositorio (1,0 GB) sugieren un conjunto de pesos orientados a vision aplicada al ambito agricola, pero la model card no aporta ninguna descripcion tecnica: solo contiene la declaracion de licencia. No se indica arquitectura, numero de parametros, contexto, idiomas ni pipeline.
+AgriVision-Models es un repositorio de artefactos entrenados publicado por el usuario abhii4 (Abhi) que da soporte a AgriVision, una aplicación web de predicción agrícola. No es un modelo de lenguaje, sino un conjunto de dos modelos de clasificación: un Random Forest para predicción de enfermedades de cultivos a partir de variables ambientales (suelo, meteorología y tipo de cultivo) y una red neuronal convolucional (CNN) para clasificación de enfermedades a partir de imágenes de hojas. El repositorio usa la librería Keras y almacena los artefactos en TensorFlow/Keras, Scikit-learn y Joblib.
 
-El repositorio se creo y actualizo el 27 de diciembre de 2026, cuenta con 0 descargas y 0 likes, y no tiene etiquetas de tarea ni de idioma. La ausencia de documentacion impide determinar si se trata de un modelo unico, de varios checkpoints o de un paquete de artefactos auxiliares.
+El modelo resuelve un problema acotado: proporcionar predicciones de salud de cultivos en un backend Flask que descarga los artefactos desde Hugging Face en tiempo de ejecución. La relevancia es limitada y de nicho: se trata de un proyecto experimental o educativo con 62 descargas y 0 likes, sin model card técnica extensa, sin idiomas declarados y sin benchmarks publicados. El repositorio ocupa 1,0 GB, lo que sugiere pesos de CNN y artefactos auxiliares.
 
-Su relevancia actual es limitada desde el punto de vista de evaluacion tecnica: al no existir ficha de modelo, benchmarks ni ejemplos de uso, no es posible verificar su comportamiento ni recomendar su adopcion en produccion sin una inspeccion manual de los archivos del repositorio.
+La ficha describe los dos componentes tal como aparecen en la model card del autor. Todos los datos no mencionados explícitamente se marcan como "no disponible".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Dos modelos: Random Forest (clasificación multiclase tabular) y CNN (clasificación de imágenes) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 1,0 GB; no se detalla el formato de los archivos) |
+| Licencia | MIT |
+| Formato de pesos | Keras/TensorFlow, Scikit-learn y Joblib (artefactos del repositorio) |
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura en la model card. El unico dato estructural disponible es el tamano del repositorio (1,0 GB), compatible con pesos en precision reducida o con varios checkpoints, pero no permite inferir familia de modelo (transformer, CNN, detector, segmentador, etc.).
+El componente ambiental es un Random Forest de Scikit-learn para clasificación multiclase que recibe 19 características: nitrógeno, fósforo y potasio; pH y temperatura del suelo; humedad y lluvia; temperatura, humedad, nubosidad, velocidad del viento, lluvia acumulada y varianza de temperatura; y variables indicadoras de cultivo (maíz, patata, arroz, caña de azúcar, tomate y trigo). La salida es la enfermedad predicha y una puntuación de confianza.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens o imagenes, la composicion del dataset, ni sobre tecnicas de ajuste como RLHF, DPO o fine-tuning supervisado. No se documenta ninguna innovacion tecnica.
+El componente de imágenes es una CNN entrenada para clasificar imágenes de hojas de cultivo y devolver la categoría de enfermedad y una puntuación de confianza. La model card no detalla la arquitectura concreta (capas, bloques convolucionales, número de clases), el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas como aumento de datos, regularización o ajuste fino. No se menciona RLHF, DPO ni entrenamiento por refuerzo, lo cual es coherente con la naturaleza de clasificación de estos modelos. El backend integrado en Flask realiza la carga del modelo, el preprocesamiento de entradas y la generación de respuestas de predicción.
 
 ## Capacidades
-- No se documentan capacidades en la model card.
-- El nombre del repositorio sugiere aplicaciones de vision por computador en agricultura, pero es una inferencia no confirmada por el autor.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponible.
+- Predicción de enfermedades de cultivos a partir de 19 variables ambientales (suelo, meteorología y tipo de cultivo).
+- Clasificación de enfermedades en imágenes de hojas de cultivo mediante CNN.
+- Salida con categoría de enfermedad y puntuación de confianza en ambos modelos.
+- Integración con un backend Flask que descarga los artefactos desde Hugging Face en tiempo de ejecución.
+- No es un modelo generativo: no soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No se documentan capacidades de visión más allá de la clasificación de hojas.
 
 ## Casos de uso
-Los siguientes escenarios son hipotesis basadas unicamente en el nombre del repositorio y no estan respaldados por documentacion del autor:
-
-- Clasificacion de cultivos a partir de imagenes: si el repositorio contiene un clasificador de imagenes, podria emplearse para etiquetar parcelas o fotografias de campo, siempre que se verifique la lista de clases en los archivos del repositorio.
-- Deteccion de plagas y enfermedades foliares: un modelo de vision entrenado en imagenes de hojas permitiria el diagnostico asistido; no hay evidencia en la model card de que estas clases esten cubiertas.
-- Segmentacion de parcelas en imagenes aereas o de satelite: aplicable a estimacion de superficie cultivada, pendiente de confirmar si el modelo admite entrada de imagen de alta resolucion.
-- Monitorizacion de estado hídrico o estres vegetal: requiere validar que el modelo fue entrenado con imagenes multiespectrales, dato no disponible.
-- Integracion en aplicaciones moviles de campo: el tamano de 1,0 GB es manejable para despliegue en servidor; en dispositivo dependeria de la cuantizacion, no documentada.
-- Procesamiento por lotes en pipelines agricolas: cualquier uso en produccion exige primero auditar los archivos del repositorio, ya que no hay informacion sobre entradas, salidas ni preprocesado esperado.
+- Asistencia agronómica en aplicaciones web: el backend recibe datos de suelo y meteorología y devuelve una predicción de enfermedad con confianza, útil para avisos tempranos en explotaciones agrícolas.
+- Diagnóstico de hojas mediante fotografía: un agricultor sube una imagen de hoja y el modelo CNN devuelve la categoría de enfermedad y la confianza, como apoyo en aplicaciones móviles o web.
+- Monitorización de parcelas con datos meteorológicos: integrando las 19 variables en un pipeline periódico se pueden generar alertas de riesgo de enfermedad por cultivo.
+- Proyectos educativos y de investigación: sirve como base reproducible para estudiar clasificación tabular y de imágenes en el dominio agrícola.
+- Prototipos de agricultura de precisión: permite construir una API Flask que combine ambos modelos para ofrecer una evaluación rápida del estado del cultivo.
+- Sistemas de recomendación de tratamiento preliminar: la puntuación de confianza ayuda a priorizar inspecciones presenciales por parte de expertos agrícolas.
+- Integración en pipelines de datos agrarios: los artefactos Joblib/Keras se pueden cargar en scripts de análisis para clasificar registros históricos de suelo y clima.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, recall, F1, matriz de confusión ni comparativas con otros modelos.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; depende de la arquitectura y del numero de parametros, que no se han publicado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos disponibles. El tamano del repositorio (1,0 GB) es compatible con cargar los pesos en GPU de consumo de 8 GB o superiores si se trata de un unico modelo en precision reducida, pero es una estimacion no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se indica si los pesos estan en safetensors, GGUF u otro formato.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 1,0 GB, por lo que la CNN y los artefactos pueden cargarse en memoria de CPU o en GPU consumer con varios GB de VRAM.
+- GPU recomendadas: no disponible; por el tamaño del repositorio es probable que funcione en GPUs consumer como RTX 3060/4090, aunque no se documenta.
+- Cabida en GPU consumer: previsiblemente sí, dado el tamaño del repositorio, pero no se especifica.
+- Opciones de despliegue: backend Flask con TensorFlow/Keras, Scikit-learn y Joblib; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| abhii4/AgriVision-Models | no disponible | no disponible | Apache 2.0 | Solo declaracion de licencia | Repositorio publico en Hugging Face, 0 descargas |
-| Alternativas de vision agricola | no disponible | no disponible | no disponible | no disponible | no disponible |
+| AgriVision-Models | Random Forest + CNN | no disponible | no aplica | MIT | Hugging Face, 62 descargas |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para identificar modelos comparables de la misma categoria con datos verificables en esta ficha.
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
-- La model card no contiene descripcion tecnica: no se conocen arquitectura, parametros, contexto ni formato de pesos.
-- No hay informacion sobre sesgos, dominio de entrenamiento ni posibles sesgos geograficos o de cultivos.
-- Riesgo de alucinacion: no evaluable en un modelo de vision; en cualquier caso, no existen metricas de precision publicadas.
-- No se documentan idiomas soportados ni limitaciones de contexto.
-- La licencia Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero conviene verificar que los archivos del repositorio no incluyan pesos derivados de modelos con licencias mas restrictivas.
-- En produccion, la falta de documentacion sobre preprocesado, resolucion de entrada y etiquetas de salida impide una integracion fiable sin ingenieria inversa previa.
-- El repositorio tiene 0 descargas y 0 likes y fue creado el mismo dia de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- La model card indica explícitamente que las predicciones son estimaciones generadas por IA y no deben considerarse diagnósticos agrícolas confirmados.
+- La precisión puede variar según la calidad de la entrada, las limitaciones del dataset, las condiciones ambientales y las variedades de cultivo.
+- No se documentan sesgos conocidos, pero al no haber benchmarks ni detalles del dataset no es posible evaluar su robustez.
+- No se declaran idiomas soportados; el modelo no es lingüístico y su salida depende de la implementación del backend.
+- Riesgo de alucinación no aplica en el sentido de modelos generativos, pero sí existe riesgo de clasificaciones erróneas con confianza sobreestimada.
+- Restricciones de licencia: MIT permite uso comercial, pero la model card recomienda consultar a expertos agrícolas antes de tomar decisiones de tratamiento.
+- El proyecto tiene un único autor, pocas descargas y no presenta una documentación técnica exhaustiva, lo que limita su madurez para producción.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/abhii4/AgriVision-Models
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/abhii4/AgriVision-Models
+- Repositorio GitHub: https://github.com/abhii-4/AgriVision
+- Aplicación en vivo: https://agrivisionagriculture.vercel.app
+- Backend API: https://agrivision-backend-3lyu.onrender.com

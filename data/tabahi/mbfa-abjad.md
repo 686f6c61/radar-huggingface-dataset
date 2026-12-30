@@ -2,96 +2,101 @@
 
 ## Resumen
 
-mbfa-abjad es un codificador de fonemas y alineador forzado basado en una CNN sin contexto, desarrollado por Tabahi como sucesor de CUPE (p3cupe). Forma parte del proyecto p4mbfa y está especializado en el grupo de lenguas "abjad" del inventario standard_g2p. El modelo clasifica cada fotograma de 5 ms a partir de un máximo de 120 ms de audio (campo receptivo de 38,9 ms), lo que por diseño le impide aprender la fonotáctica de ninguna lengua concreta. Los límites entre fonemas se obtienen mediante un decodificador de Viterbi segmental sobre la secuencia de fonemas conocida, refinado a precisión sub-fotograma en el cruce de posteriores vecinos.
+mbfa-abjad es un codificador de fonemas y alineador forzado (*forced aligner*) basado en una CNN sin contexto, desarrollado por Tabahi (proyecto ZerZabar / p4mbfa, sucesor de CUPE / p3cupe) para el grupo de lenguas *abjad*: arabe, persa, pastun, sindi y urdu. El modelo clasifica cada trama de 5 ms a partir de un maximo de 120 ms de audio (campo receptivo de 38,9 ms), de modo que no puede aprender la fonotactica de ninguna lengua y los limites de telefono se obtienen con un decodificador de Viterbi segmental sobre la secuencia de telefonos conocida.
 
-Con 14,75 millones de parámetros y un tamaño de repositorio de 0,1 GB, es un modelo compacto pensado para alineación forzada y reconocimiento de fonemas en árabe (ar), kurdo sorani (ckb), persa (fa), sindhi (sd) y urdu (ur). Se entrenó sobre las 38,2 horas del subconjunto abjad de FLEURS. Su relevancia radica en que ofrece una alternativa ligera y multilingüe para tareas de segmentación fonética donde no existen etiquetas de frontera fuera del inglés, y en que su arquitectura sin contexto evita sesgos fonotácticos específicos de una lengua.
+Cuenta con 14.757.314 parametros, tres cabezas de salida (`ph` con 93 etiquetas locales, `phg` con 15 grupos de fonemas *gold* compartidos y `tone` con 22 valores presente pero no entrenado) y se publica en safetensors con licencia AGPL-3.0. Resulta relevante para desarrolladores que necesitan segmentacion y alineacion fonetica de precision sub-trama en lenguas de escritura arabe con recursos limitados, reutilizable como base para afinar nuevos grupos linguisticos sobre su tronco y su cabeza `phg` compartida.
 
-La licencia es AGPL-3.0, lo que condiciona su uso en productos de código cerrado. El modelo se distribuye en formato safetensors junto con un checkpoint de entrenamiento en PyTorch Lightning (pickle) para continuar el entrenamiento o adaptar nuevos grupos de lenguas.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN sin contexto (context-free), sucesora de CUPE / p3cupe |
-| Parámetros totales | 14.754.239 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; ventana de audio de 120 ms por fotograma (campo receptivo de 38,9 ms), fotogramas de 5 ms |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | ar, ckb, fa, sd, ur |
+| Arquitectura | CNN sin contexto (encoder de fonemas y alineador forzado p4mbfa) |
+| Parametros totales | 14.757.314 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica: 120 ms de audio maximo por trama de 5 ms, campo receptivo de 38,9 ms |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ar, fa, ps, sd, ur (el modelo card tambien lista ckb, pero el entrenamiento excluye kurdo central) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (modelo); checkpoint de entrenamiento en PyTorch Lightning (pickle) |
+| Formato de pesos | safetensors (checkpoint de entrenamiento tambien en .ckpt PyTorch Lightning) |
+
+| Cabeza | Etiquetas | Tamano |
+|---|---|---|
+| `ph` | tokens locales de `abjad` (incluye `<blank>`, SIL, noise y `<unk>`) | 93 |
+| `phg` | grupos de fonemas *gold*, compartidos entre todos los grupos linguisticos | 15 |
+| `tone` | valores de tono, compartidos; presente pero sin entrenar | 22 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una CNN sin contexto que procesa audio a 16 kHz y clasifica cada fotograma de 5 ms usando como máximo 120 ms de audio, con un campo receptivo efectivo de 38,9 ms. Dispone de tres cabezas: `ph` (90 etiquetas: tokens locales del grupo abjad, incluyendo `<blank>`, `SIL`, `noise` y `<unk>`), `phg` (15 grupos fonéticos gold compartidos por todos los grupos de lenguas) y `tone` (22 valores de tono, compartidos, presentes pero no entrenados porque ninguna lengua de este grupo tiene capa tonal). La segmentación se realiza con un decodificador de Viterbi segmental sobre la secuencia de fonemas conocida, refinado a precisión sub-fotograma en el cruce de posteriores adyacentes.
+El modelo es una CNN *context-free* que clasifica cada trama de 5 ms a partir de como mucho 120 ms de audio y un campo receptivo de 38,9 ms. Los limites de telefono no salen de la red directamente, sino de un decodificador de Viterbi segmental sobre la secuencia de telefonos conocida, refinado a precision sub-trama en el cruce de las posteriores vecinas. El tronco y la cabeza `phg` proceden del modelo previo `ma02a` (lenguas latinas, FLEURS, ultima epoca), mientras que `ph_head` y `tone_head` se entrenaron desde cero.
 
-El entrenamiento usó las 38,2 horas completas del subconjunto abjad de FLEURS con un `noise_level` de 0,02. El checkpoint corresponde al experimento `mp01a`, época 5, seleccionado por `val_loss` sobre FLEURS (mejor de 20 épocas; la época final registró 2,988). El tronco y la cabeza `phg` provienen de latin ma02a (época final), mientras que las cabezas `ph` y `tone` se entrenaron desde cero. Las etiquetas son pronunciaciones de diccionario de standard_g2p (inventario gold `9438371ed6dd`), no transcripciones fonéticas de lo pronunciado. Métricas reportadas: `val_loss` 2,8549, `val_frame_acc` 0,4126 y `val_frame_acc_groups` 0,5149; estas métricas se calculan sobre clips de validación de FLEURS pero contra las propias alineaciones del modelo, por lo que miden autoconsistencia y no precisión de fronteras.
+Los datos de entrenamiento son el split *train* de FLEURS para arabe, persa, pastun, sindi y urdu, sin kurdo central, con un total de 36,8 h y `noise_level` de entrenamiento 0,02. El checkpoint corresponde al experimento `mp02a`, epoca 4, seleccionado por la metrica WildPhonemes de inicios de palabra dentro de 25 ms sobre la mitad `tune` (ar, ur), mejor de 20 epocas. El ajuste (seleccion de checkpoint) uso WildPhonemes (grabaciones de Common Voice con bordes de palabra corregidos por personas), mitad `tune` de hablantes, y la evaluacion se hizo sobre la mitad `holdout` de hablantes. Las etiquetas son pronunciaciones de diccionario de ZerZabar 0.1.7 (inventario *gold* `9438371ed6dd`), no transcripciones foneticas de lo realmente pronunciado. Requiere ZerZabar 0.1.7 o superior (versiones anteriores tienen una lista *abjad* de 90 tokens).
 
 ## Capacidades
 
-- Reconocimiento de fonemas a nivel de fotograma (clasificación en 90 etiquetas locales del grupo abjad).
-- Alineación forzada de una secuencia de fonemas conocida sobre audio, con fronteras refinadas a precisión sub-fotograma.
-- Segmentación fonética mediante decodificador de Viterbi segmental.
-- Clasificación en 15 grupos fonéticos gold compartidos entre grupos de lenguas (cabeza `phg`).
-- Codificación de audio en log-posteriores por fotograma para las tres cabezas (`aligner.encode(wav)`).
-- Soporte multilingüe para ar, ckb, fa, sd y ur; otros miembros del grupo abjad podrían alinearse, aunque no se han probado.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente.
+- Clasificacion de fonemas a nivel de trama de 5 ms con tres cabezas de salida (`ph`, `phg`, `tone`).
+- Alineacion forzada de una secuencia de telefonos conocida sobre audio, con fronteras refinadas a precision sub-trama.
+- Segmentacion de telefonos mediante decodificador de Viterbi segmental.
+- Codificacion de audio en posteriores logaritmicas por trama mediante `aligner.encode(wav)`.
+- Cobertura multilingue para el grupo abjad: arabe, persa, pastun, sindi y urdu.
+- Diseno independiente de fonotactica: el campo receptivo de 38,9 ms impide aprender patrones de lengua.
+- Reutilizable como tronco preentrenado para afinar nuevos grupos linguisticos sobre la cabeza `phg` compartida.
+- Sin capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes.
 
 ## Casos de uso
 
-- Alineación forzada para corpus de habla: dado un audio y su transcripción fonémica generada con standard_g2p, el modelo devuelve los tiempos de inicio y fin de cada fonema, lo que permite construir corpus alineados para entrenar sistemas TTS o ASR en árabe, persa, urdu, sindhi o kurdo sorani.
-- Anotación fonética de corpus lingüísticos: investigadores pueden obtener segmentaciones a nivel de fonema sobre grabaciones de FLEURS u otras fuentes, con la ventaja de que la CNN sin contexto no impone fonotáctica de ninguna lengua.
-- Evaluación de pronunciación: al alinear la secuencia esperada contra el audio real, las desviaciones en las posteriores permiten detectar realizaciones anómalas o sustituciones en herramientas de aprendizaje de lenguas.
-- Preprocesado para pipelines de TTS: la segmentación precisa a sub-fotograma facilita la extracción de unidades acústicas alineadas con fonemas para el entrenamiento de modelos de síntesis en las lenguas del grupo abjad.
-- Investigación en fonética computacional: la cabeza `phg` de 15 grupos gold compartida entre lenguas permite comparar realizaciones entre idiomas del mismo grupo con un inventario común.
-- Base para adaptación a nuevas lenguas: el tronco y la cabeza `phg` compartida pueden reutilizarse para entrenar un nuevo grupo de lenguas con `reset_fine_heads: true`, reconstruyendo las cabezas `ph` y `tone`.
-- Búsqueda por unidades fonéticas en archivos de audio: la alineación fonema a fonema habilita indexar y recuperar fragmentos de audio por su contenido fonémico.
+- Segmentacion fonetica de corpus de voz en arabe, persa, pastun, sindi y urdu: el modelo alinea la secuencia de telefonos de ZerZabar con el audio y devuelve fronteras de segmento en milisegundos, util para preparar conjuntos anotados de investigacion.
+- Validacion de pronunciacion en sistemas de sintesis de voz: permite comprobar si la duracion y posicion de cada fonema de una grabacion coincide con la pronunciacion de diccionario esperada.
+- Control de calidad de grabaciones para *datasets* de ASR: detectar desplazamientos de bordes de palabra o silencios mal etiquetados antes de entrenar un reconocedor.
+- Investigacion fonetica comparada: las cabezas `phg` y `ph` compartidas permiten comparar inventarios entre lenguas del grupo abjad con la misma segmentacion base.
+- Alineacion de subtitulos o transcripciones a nivel de fonema: con una transcripcion y su fonemizacion previa, el modelo coloca marcas temporales sub-trama que sirven para resaltar texto o analizar ritmo de habla.
+- Punto de partida para nuevos grupos linguisticos: entrenar un nuevo grupo sobre el tronco y la cabeza `phg` compartida evita empezar de cero, con 14,7 M de parametros y un repositorio de 0,2 GB faciles de mover en entornos modestos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son las métricas de validación del propio autor, que miden autoconsistencia y no precisión de fronteras:
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| `val_loss` | 2,8549 |
-| `val_frame_acc` | 0,4126 |
-| `val_frame_acc_groups` | 0,5149 |
+| `wild_acc_25ms_tune` | 59,71 |
+| `wild_acc_25ms_holdout` | 59,21 |
+| `wild_acc_25ms_holdout_ar` | 52,17 |
+| `wild_acc_25ms_holdout_ur` | 66,26 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni equivalentes de alineación) en la información disponible.
+Las metricas `wild_*` corresponden a WildPhonemes (Common Voice, nunca usado en entrenamiento) y miden el porcentaje de inicios de palabra colocados dentro de la tolerancia de 25 ms respecto a la referencia revisada por humanos. `holdout` es la mitad de hablantes no usada para elegir checkpoint. No se publicaron resultados de MMLU, HumanEval, GSM8K ni benchmarks de texto, al no ser un modelo de lenguaje. El urdu esta presente en entrenamiento y ajuste, por lo que su puntuacion no mide una lengua no vista.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con los 14,75 millones de parámetros en precisión completa (aproximadamente 59 MB en fp32); el repositorio completo ocupa 0,1 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100. Cabe holgadamente en RTX 4090, RTX 3090, RTX 3060 o incluso en CPU para clips cortos.
-- Cabe en cualquier GPU consumer y previsiblemente en inferencia en CPU sin problemas de memoria.
-- Opciones de despliegue: el código oficial está en el repositorio `p4mbfa/` de GitHub (clase `MbfaAligner`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible explicitamente; con 14,7 M de parametros y peso en safetensors de un repositorio de 0,2 GB, la inferencia cabe con holgura en cualquier GPU consumer, e incluso en CPU.
+- GPU recomendadas: no se especifican; el modelo no requiere GPU dedicada.
+- Cabe en GPU consumer: si, dado su tamano.
+- Opciones de despliegue: el codigo esta en `p4mbfa/` del repositorio `tabahi/bfa_models`, que se debe clonar y ejecutar desde su raiz; `MbfaAligner.from_pretrained("Tabahi/mbfa-abjad")` descarga solo `config.json` y `model.safetensors`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mbfa-abjad | 14,75 M | 120 ms por fotograma (campo receptivo 38,9 ms) | ar, ckb, fa, sd, ur | AGPL-3.0 | Hugging Face (Tabahi/mbfa-abjad) |
-| CUPE / p3cupe (predecesor) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de alineación forzada (Montreal Forced Aligner, MFA) | no disponible | no disponible | multilingüe (depende de diccionarios) | no disponible | no disponible |
+| mbfa-abjad | 14,76 M | 120 ms de audio por trama (campo receptivo 38,9 ms) | Alineacion forzada y reconocimiento de fonemas, grupo abjad | AGPL-3.0 | Hugging Face (`Tabahi/mbfa-abjad`) y GitHub (`tabahi/bfa_models`) |
+| mbfa-fallback (mencionado en el model card) | no disponible | no disponible | Alineacion para lenguas no vistas | no disponible | referenciado por el autor |
+| CUPE / p3cupe (predecesores) | no disponible | no disponible | Codificador fonetico y alineacion | no disponible | referenciados por el autor |
+| mp01a epoca 5 (version anterior) | no disponible | no disponible | Alineacion forzada, 90 tokens, incluia kurdo central | no disponible | sustituida por mbfa-abjad |
 
-No se dispone de datos comparativos de rendimiento entre mbfa-abjad y sus alternativas en la información proporcionada.
+No se dispone de comparativas cuantitativas publicadas frente a otros alineadores forzados del mercado.
 
 ## Limitaciones y advertencias
 
-- Las métricas `val_*` se calculan contra las propias alineaciones del modelo, por lo que miden autoconsistencia y no precisión real de fronteras; no hay etiquetas de frontera fuera del inglés.
-- Las etiquetas de entrenamiento son pronunciaciones de diccionario de standard_g2p, no transcripciones fonéticas de lo realmente pronunciado; esto puede introducir desajustes en habla espontánea o con variación dialectal.
-- La cabeza `tone` está presente pero no entrenada, ya que ninguna lengua del grupo tiene capa tonal; no debe usarse para lenguas tonales.
-- Solo se ha entrenado y probado en ar, ckb, fa, sd y ur; otros miembros del grupo abjad podrían alinearse, pero no se han probado.
-- El modelo no genera texto ni realiza tareas de razonamiento, código o matemáticas; su alcance se limita a fonética y alineación.
-- La licencia AGPL-3.0 impone obligaciones de copyleft que pueden ser incompatibles con productos de código cerrado o servicios comerciales sin liberar el código.
-- El checkpoint de entrenamiento es un pickle de PyTorch Lightning; solo debe cargarse si se confía en el repositorio, por el riesgo de ejecución de código arbitrario.
-- Riesgo de alucinación en el sentido de asignar fonemas incorrectos cuando la secuencia esperada no coincide con el audio o cuando hay ruido; el `noise_level` de entrenamiento fue bajo (0,02).
-- No se documentan sesgos específicos por lengua o dialecto, pero al entrenarse solo con FLEURS puede presentar peor rendimiento en variedades no representadas.
+- Las etiquetas salen de pronunciaciones de diccionario de ZerZabar 0.1.7, no de transcripciones foneticas de la grabacion; discrepancias de pronunciacion real reducen la precision.
+- El urdu participa en entrenamiento y ajuste, por lo que su `wild_acc_25ms_holdout` de 66,26 no representa generalizacion a lenguas no vistas.
+- La lista de lenguas de los metadatos incluye kurdo central (ckb), pero el entrenamiento excluye explicitamente esa lengua y `mp01a` (que si la incluia) fue sustituido.
+- Requiere ZerZabar 0.1.7 o superior: versiones anteriores usan una lista *abjad* de 90 tokens incompatible con las 93 etiquetas del modelo.
+- El modelo no puede aprender fonotactica por diseno (campo receptivo de 38,9 ms); no sustituye a modelos acusticos de ASR generales.
+- La licencia AGPL-3.0 impone obligaciones de copyleft en servicios en red; para uso comercial propietario conviene revisarla con atencion.
+- El checkpoint `.ckpt` del repositorio es un pickle: solo debe cargarse si se confia en el origen.
+- La cabeza `tone` esta presente pero no entrenada, porque ninguna lengua del grupo tiene capa tonal; sus salidas no son fiables.
+- Riesgo de alucinacion: no aplica a generacion de texto, pero la alineacion puede forzar una secuencia de telefonos incorrecta con puntuaciones erroneas sin aviso explicito.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tabahi/mbfa-abjad
-- Repositorio de código: https://github.com/tabahi/bfa_models (`p4mbfa/`)
-- standard_g2p / CharsiuG2P: https://github.com/tabahi/CharsiuG2P
+- Modelo en Hugging Face: https://huggingface.co/Tabahi/mbfa-abjad
+- Repositorio de codigo `bfa_models` (p4mbfa): https://github.com/tabahi/bfa_models
+- Proyecto ZerZabar: https://github.com/tabahi/zerzabar
 - Dataset de entrenamiento: https://huggingface.co/datasets/google/fleurs
+- Checkpoint de entrenamiento en el repo: `ckpt/abjad_fleurs37h_mp02a_e4_wild_acc_25ms=59.71.ckpt`

@@ -5,7 +5,7 @@
   "author": "RTorney",
   "url": "https://huggingface.co/RTorney/MiniCPM5-15B-A2.5B-Tarkh-v2",
   "created_at": "2026-12-13T07:15:58.000Z",
-  "updated_at": "2026-12-23T08:02:26.000Z",
+  "updated_at": "2026-12-29T08:03:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 95,
+  "downloads_30d": 97,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,95 +2,92 @@
 
 ## Resumen
 
-Roo-Voice_MOSS_TTS_LT_mlx8 es una cuantizacion de 8 bits en formato MLX de un ajuste fino supervisado de modelo completo sobre MOSS-TTS-Local-Transformer de OpenMOSS (3.060 millones de parametros). El resultado es un modelo de sintesis de voz condicionado por referencia, especializado en una unica voz (Roo, baritono con acento estuary) a 24 kHz mono, pensado para ejecutarse en Apple Silicon mediante la libreria `mlx-audio`.
+Roo-Voice MOSS_TTS_LT_mlx8 es una cuantizacion de 8 bits en formato MLX de un ajuste fino supervisado (SFT) de modelo completo sobre MOSS-TTS-Local-Transformer, un modelo text-to-speech de OpenMOSS de 3,06 mil millones de parametros. El resultado es un sistema de sintesis de voz de un unico hablante (Roo, baritono con acento estuary, 24 kHz mono) optimizado para ejecutarse en Apple Silicon.
 
-El modelo no es un cloner de voz generico ni un TTS de texto a voz sin mas: la voz vive en los pesos del ajuste fino, y la referencia `reference.wav` incluida en el repositorio es obligatoria en inferencia para completar la entrega. Sin la referencia no hay camino solo-texto, y sin el ajuste fino la referencia no reproduce la voz de Roo.
-
-Su relevancia practica es acotada pero clara: demuestra un flujo completo de adaptacion de un TTS de 3B a una voz concreta y su compresion a 8 bits para consumo en Mac, reduciendo el peso publicado de 5,70 GiB del modelo base a 3,38 GiB descargables, con una unica ejecucion medida en un Apple M1 Max de 64 GB de memoria unificada.
+El modelo es relevante porque demuestra un flujo de trabajo reproducible de fine-tuning de voz propietaria combined con cuantizacion MLX, reduciendo el peso de 5,70 GiB (pesos originales en FP32/BF16) a 3,38 GiB, manteniendo el modelo activo en memoria unificada de chips Apple M-series. Incorpora pesos de 8 bits con cuantizacion afin de grupo 64 y BF16 retenido (W8Abf16), y es un modelo condicionado por referencia: requiere un archivo `reference.wav` para producir la voz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer local de TTS con codec de audio MOSS-Audio-Tokenizer (tipo `moss_tts_delay`) |
-| Parametros totales | 3.060 millones (modelo base); ajuste fino de modelo completo, 556 tensores |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8 bits afin en MLX, group size 64, BF16 retenido (`W8Abf16`) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer (MOSS-TTS-Local-Transformer), text-to-speech condicionado por referencia |
+| Parametros totales | 3,06 mil millones (modelo base); tamaño del repo 3,6 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8 bits afin (group size 64), BF16 retenido (W8Abf16) en formato MLX |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (MLX), `model.safetensors` de aproximadamente 3,6 GB; 3,38 GiB en 3 archivos LFS dentro de un repo de 22 archivos |
+| Formato de pesos | safetensors (MLX), 556 tensores |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `OpenMOSS-Team/MOSS-TTS-Local-Transformer` (revision `12aa734e4f11a7b3fdf4eb0ad2aa2029675ffc2e`) y ha recibido un ajuste fino supervisado de modelo completo, no un LoRA ni un adaptador. El ajuste se hizo sobre grabaciones del hablante Roo, especializando el modelo en una sola voz. El codec de audio asociado es `OpenMOSS-Team/MOSS-Audio-Tokenizer` (revision `3cd226ba2947efa357ef453bcad111b6eafba782`), que `mlx-audio` descarga por separado.
+El modelo base, MOSS-TTS-Local-Transformer de OpenMOSS, es un transformer de 3,06 mil millones de parametros disenado para sintesis de texto a voz. Sobre el se realizo un ajuste fino supervisado (SFT) de modelo completo (no LoRA ni adaptadores) con grabaciones de un unico hablante (Roo). Posteriormente se cuantizo a 8 bits afines con grupo 64 en MLX, reteniendo BF16 en los tensores no cuantizados, lo que produce 556 tensores con un peso total aproximado de 3,6 GB.
 
-La decodificacion es condicionada por referencia: se pasa un audio de referencia junto al texto y el modelo genera 24 kHz mono float. El contrato de decodificacion documentado para esta voz es semilla 42, temperatura 1,0, top-k 50, top-p 0,95, `n_vq_for_inference=32`, `max_tokens=4096` y penalizacion de repeticion de audio 1,1. Tras el ajuste, los pesos se cuantizaron a 8 bits con MLX en grupos de 64 manteniendo BF16. No se documentan detalles del dataset de entrenamiento (horas de audio, transcripciones, composicion), ni si hubo etapas de RLHF o DPO.
+El modelo es **condicionado por referencia**: el fine-tune fija la identidad vocal (timbre, acento), pero en inferencia se requiere un `reference.wav` incluido en el repositorio para completar la entrega. No existe una ruta de solo texto. El codec de audio utilizado es MOSS-Audio-Tokenizer de OpenMOSS, descargado por la libreria `mlx-audio` en tiempo de ejecucion.
 
 ## Capacidades
 
-- Sintesis de voz en ingles a 24 kHz mono con una unica voz predefinida (Roo, baritono, acento estuary).
-- Generacion condicionada por audio de referencia (`reference.wav` obligatorio).
-- Control de decodificacion por parametros: temperatura de texto y de audio, top-p, top-k, penalizaciones de repeticion y numero de tokens VQ para inferencia.
-- Ejecucion nativa en Apple Silicon mediante `mlx-audio`.
-- No soporta tool calling, agentes, vision, audio de entrada como comprension ni razonamiento multi-paso: su unica tarea es text-to-speech.
-- Soporte multilingue limitado al ingles.
+- Sintesis de voz (text-to-speech) de un unico hablante, 24 kHz mono.
+- Voz baritono con acento estuary, definida por el fine-tune sobre grabaciones del hablante.
+- Condicionamiento por referencia: consume un clip de audio de referencia (`reference.wav`) para guiar la prosodia y entrega.
+- No es un clonador de voz generico: cambiar el clip de referencia no reproduce la voz de Roo.
+- No hay modo de solo texto.
+- No cuenta con capacidades de vision, audio de entrada mas alla de la referencia, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Locucion unica para un personaje o asistente de marca: el modelo reproduce exactamente una voz fija de forma consistente en todas las frases, gracias al ajuste fino sobre grabaciones del hablante, sin depender de clonacion en tiempo de ejecucion.
-- Prototipado local en Mac: desarrolladores que quieran integrar un TTS neuronal de unos 3.600 millones de parametros en una aplicacion de escritorio para Apple Silicon sin GPU dedicada, usando `mlx-audio` como unico runtime.
-- Generacion de narracion y audiolibros en un solo registro de voz: el modelo trabaja sobre un unico hablante y un unico idioma, lo que simplifica el pipeline (no hay seleccion ni mezcla de voces) y permite procesar lineas de forma iterativa con semilla fija.
-- Investigacion en adaptacion de voces: sirve como caso de estudio reproducible de un ajuste fino de modelo completo sobre un TTS de 3B y su cuantizacion a 8 bits, con comparativa directa frente a los 5,70 GiB del modelo base.
-- Evaluacion de cuantizacion en TTS: util para medir la degradacion perceptiva del paso de FP32/BF16 a 8 bits en una tarea generativa de audio, usando el contrato de decodificacion documentado (semilla 42, temperatura 1,0, top-k 50, top-p 0,95) para comparaciones reproducibles.
-- Sintesis offline en entornos sin red: al residir en un repo de 3,38 GiB y cargar en memoria unificada, puede ejecutarse en local tras descargar pesos, codec y referencia, lo que resulta adecuado para entornos con requisitos de privacidad sobre el texto leido.
+- Narracion de contenido en ingles para dispositivos Apple: el modelo se ejecuta en Apple Silicon via `mlx-audio` y permite generar locuciones de voz unica con prosodia controlada por un clip de referencia.
+- Asistentes de voz locales con voz de marca propia: al estar cuantizado en 8 bits y ocupar 3,38 GiB, puede integrarse en aplicaciones de macOS/iOS que requieran inferencia local sin depender de la nube.
+- Prototipado de experiencias conversacionales: aunque no es multi-turno ni un LLM, sirve como capa de sintesis para pipelines donde un LLM genera texto y este modelo lo vocaliza con una identidad de voz fija.
+- Contenido accesible en ingles: generacion de audio para personas con discapacidad visual o para lectura de articulos, con una voz de timbre concreto y 24 kHz de muestreo.
+- Assets de audio para juegos o multimedia: produccion de lineas de dialogo de un personaje concreto (Roo) con una sola voz consistente en el tiempo.
+- Investigacion en fine-tuning y cuantizacion de TTS: el repositorio documenta el proceso de SFT y cuantizacion MLX 8-bit con mediciones de latencia, sirviendo como referencia reproducible para experimentos con otros hablantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K ni equivalentes de TTS como MOS) en la informacion disponible. La unica medicion documentada es de latencia de extremo a extremo:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) en la informacion disponible; se trata de un modelo TTS, no de un LLM. Las unicas mediciones publicadas son de latencia en Apple M1 Max (32-core GPU), macOS 26.5 arm64:
 
-| Fecha | Dispositivo | Build del motor | Respuesta completa (ms) |
+| Dispositivo | Fecha | Build del motor | Latencia por linea (ms) |
 |---|---|---|---|
-| 2026-07-14 | Apple M1 Max (32-core GPU), 64 GB memoria unificada, macOS 26.5 arm64 | No registrado | 24.000 |
+| Apple M1 Max (32-core GPU) | 2026-07-14 | no registrado | 24.000 |
 
-Ajustes de la prueba: 5 prompts, media de 20 tokens de prompt y 200 tokens de respuesta, temperatura 0, 1 peticion simultanea, 1 repeticion. El autor documenta un paso de "quality gate" en 5 prompts a 24 kHz, con carga en frio de unos 1,9 s y entre 18 y 30 s de generacion por linea para 3,6-4,1 s de audio, solo en modo condicionado por referencia.
+Condiciones del test: 5 prompts, media de 20 tokens de prompt y 200 tokens de respuesta, temperatura 0, 1 peticion a la vez, 1 repeticion. Carga en frio ~1,9 s; generacion de ~18-30 s por linea para 3,6-4,1 s de audio. La media de 24.000 ms corresponde a la generacion completa de una respuesta de ~3,6-4,1 s de audio en el dispositivo citado.
 
 ## Requisitos de hardware
 
-- VRAM equivalente: el repo ocupa 3,38 GiB; el autor aclara que es tamano de descarga y no requisito de memoria, al que hay que sumar la cache de contexto y los buffers del motor. Los pesos son un `model.safetensors` de aproximadamente 3,6 GB.
-- GPU recomendadas: ninguna GPU CUDA es el objetivo. El modelo esta cuantizado y empaquetado para Apple Silicon (MLX).
-- Consumo en GPU de consumo: verificado unicamente en Apple M1 Max con GPU de 32 nucleos y 64 GB de memoria unificada. Otros Mac con memoria unificada suficiente son candidatos razonables, pero no estan probados.
-- Opciones de despliegue: `mlx-audio` (unico runtime documentado). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ejecucion media de 24.000 ms por respuesta bajo los ajustes ya descritos (5 prompts, 200 tokens de respuesta, una peticion cada vez). Throughput en paralelo no disponible.
+- VRAM estimada: el repo ocupa 3,38 GiB en disco; la memoria en ejecucion es superior por la cache de contexto y los buffers del motor.
+- Dispositivo probado: Apple M1 Max (32-core GPU) con 64 GB de memoria unificada, macOS 26.5 arm64. Un unico run registrado.
+- No hay datos de ejecucion en GPU NVIDIA, CUDA ni en GPUs de consumo como RTX 4090; el formato MLX solo es compatible con Apple Silicon.
+- Opciones de despliegue: libreria `mlx-audio` (requiere `mlx` y `mlx_audio.tts.utils`) en Apple Silicon. No es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un LLM y estar en formato MLX.
+- Latencia y throughput: ~24 s para generar ~3,6-4,1 s de audio por linea en M1 Max (single request). No se han publicado mediciones en otros dispositivos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Roo-Voice_MOSS_TTS_LT_mlx8 | 3.060 M (base), ajuste fino completo, cuantizado a 8 bits | No disponible | 24 s por respuesta en M1 Max (unica ejecucion registrada a temperatura 0) | Apache 2.0 | Hugging Face, 3,38 GiB, 24 descargas |
-| OpenMOSS-Team/MOSS-TTS-Local-Transformer | 3.060 M | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face, pesos de 5,70 GiB en 2 archivos |
-| Modelos TTS comerciales tipo ElevenLabs | No disponible | No disponible | No disponible | Propietaria | API en la nube |
-| Modelos TTS neuronales abiertos tipo XTTS/Coqui o Kokoro | No disponible | No disponible | No disponible | Varía | No disponible en la informacion proporcionada |
+| Roo-Voice MOSS_TTS_LT_mlx8 | 3,06 B (base) | no disponible | 24 s / linea en M1 Max (run unico) | Apache 2.0 | MLX, Apple Silicon |
+| MOSS-TTS-Local-Transformer (base) | 3,06 B | no disponible | no disponible | Apache 2.0 | safetensors (5,70 GiB) |
+| MOSS-TTS-Local-Transformer + reference.wav de Roo | 3,06 B | no disponible | no reproduce la voz de Roo | Apache 2.0 | no disponible |
 
-Las alternativas de la misma categoria (TTS de un solo hablante en local) no se han documentado en la informacion disponible con cifras comparables; la comparacion fiable se reduce al propio modelo base de OpenMOSS, del que este repositorio es un ajuste fino especializado y cuantizado.
+El modelo base con un clip de referencia no reproduce la voz de Roo (la identidad vocal vive en los pesos del fine-tune), y este checkpoint sin `reference.wav` tampoco la reproduce. No se conocen otros modelos comparables de la misma categoria con datos verificables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Condicionado por referencia: `reference.wav` es obligatorio en inferencia; no existe un camino de solo texto.
-- Una sola voz por diseno: no es un sistema multi-hablante ni un cloner de voz. Cambiar la referencia no aporta la voz de Roo, porque el acento y el timbre provienen del ajuste fino.
-- Solo ingles (`en`); no se documentan otros idiomas.
-- La cuantizacion a 8 bits puede introducir una pequena variacion de calidad frente a la fuente FP32/BF16; el autor no cuantifica esa perdida con metricas objetivas.
-- Unicamente una ejecucion medida en un dispositivo; el resto de hardware Apple Silicon esta sin probar, lo que el autor describe como no probado y no como no soportado.
-- La carga del modelo en frio ronda los 1,9 s y la generacion por linea oscila entre 18 y 30 s para 3,6-4,1 s de audio, cifras que no son compatibles con escenarios de baja latencia en tiempo real.
-- Requiere codigo personalizado (`custom_code`) y la dependencia de `mlx-audio` para cargar el modelo, ademas de descargar el codec `MOSS-Audio-Tokenizer` por separado.
-- Los datos de entrenamiento del ajuste fino y del modelo base no estan documentados, por lo que no puede auditarse la composicion del dataset ni los sesgos potenciales de la voz resultante.
-- Licencia Apache 2.0: permitiria uso comercial segun la licencia, pero el hablante de la voz incorporada y los terminos del modelo base no se detallan en la informacion disponible; conviene verificar derechos sobre la voz antes de usos comerciales.
+- Condicionado por referencia: el `reference.wav` incluido es obligatorio; no existe ruta de solo texto.
+- Voz unica por diseno: no es un sistema multi-hablante ni un clonador generico. Cambiar el clip de referencia no produce la voz de Roo.
+- Solo idioma ingles.
+- Cuantizacion a 8 bits: puede existir una pequena perdida de calidad frente a la fuente FP32/BF16.
+- El modelo base tiene 3,06 B de parametros; no se debe inferir tamano de pesos ni VRAM a partir del recuento de parametros sin verificar.
+- Solo probado en Apple M1 Max con 64 GB de memoria unificada y un unico run registrado; el resto de hardware Apple Silicon esta sin probar (no descartado).
+- Contexto maximo no disponible; no apto para entradas largas sin validacion previa.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo esta pensado para una voz concreta; verificar derechos sobre las grabaciones del hablante antes de uso en produccion.
+- No compatible con ecosistema CUDA/NVIDIA ni con motores de inferencia de LLM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abliter8-ai/Roo-Voice_MOSS_TTS_LT_mlx8
-- Archivos en la revision `fcff993d48dc`: https://huggingface.co/abliter8-ai/Roo-Voice_MOSS_TTS_LT_mlx8/tree/fcff993d48dc73d609f7dba15dee45826c79de97
+- Hugging Face: https://huggingface.co/abliter8-ai/Roo-Voice_MOSS_TTS_LT_mlx8
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Local-Transformer
-- Modelo base (revision): https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Local-Transformer/tree/4ca6a06c14
 - Codec de audio: https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer
-- Runtime `mlx-audio`: https://github.com/Blaizzy/mlx-audio
+- Repositorio `mlx-audio`: https://github.com/Blaizzy/mlx-audio
+- Revision de pesos: https://huggingface.co/abliter8-ai/Roo-Voice_MOSS_TTS_LT_mlx8/tree/e4fcc80513b51e009cfddb5a9c0a60aadfddbedb
+- `card.json`: incluido en el repositorio

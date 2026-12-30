@@ -2,105 +2,114 @@
 
 ## Resumen
 
-FlashCUA-Qwen3.5-4B-MLX-4bit es un modelo vision-language compacto especializado en computer use, publicado por el usuario fengye404 y obtenido mediante post-entrenamiento de Qwen/Qwen3.5-4B sobre el dataset fengye404/FlashCUA-GUI-RIL-Dataset. Su proposito es operar interfaces graficas de escritorio y web a partir unicamente de capturas de pantalla, emitiendo comandos de accion en un lenguaje reducido propio (RIL, Reduced Instruction Language) que el autor denomina FlashCUA: `click!`, `double!`, `right!`, `move!`, `drag!`, `scroll!`, `type!`, `key!`, `noop!`, `done!` y `fail!`, con coordenadas unificadas en el rango 0..999.
+FlashCUA-Qwen3.5-4B-MLX-4bit es un modelo vision-language de 4.000 millones de parámetros derivado de Qwen/Qwen3.5-4B y publicado por el autor fengye404, especializado en operación de interfaces gráficas de usuario (GUI agent / computer use). El modelo recibe capturas de pantalla en resolución 1280×736 y emite instrucciones de acción en un lenguaje reducido sin cadena de pensamiento interno (Reduced Instruction Language, RIL) con primitivas como `click!`, `type!`, `scroll!`, `drag!`, `key!`, `done!` o `fail!`, usando un sistema unificado de coordenadas 0..999. Su objetivo es ejecutar acciones locales de escritorio y web con latencia de milisegundos en hardware Apple Silicon sin depender de APIs en la nube.
 
-El modelo sigue un enfoque zero-CoT: no genera razonamiento intermedio, sino una unica instruccion de accion por paso, lo que reduce la latencia por accion. Esta distribuido en formato MLX 4-bit selectivo para Apple Silicon, donde el vision tower y los embed_tokens se mantienen en BF16 y el resto de pesos se cuantiza a 4 bits, con un tamano de repositorio de 6.1 GB.
+El ajuste se realizó sobre el dataset fengye404/FlashCUA-GUI-RIL-Dataset, que combina 16.879 transiciones SFT auditadas visualmente y 8.706 prompts de refuerzo online verificable, repartidos entre macOS, Windows, Linux y interfaces web. La versión publicada es una cuantización 4-bit selectiva en formato MLX para Apple Silicon: se mantienen en BF16 el vision tower y la capa de embeddings, y se añade un adaptador LoRA BF16 de 124 MB que se carga automáticamente. El tamaño del repositorio es de 6,2 GB.
 
-Es relevante ahora porque propone una alternativa local y de bajo coste frente a agentes GUI basados en modelos de decenas de miles de millones de parametros: segun la model card, alcanza 24/24 en grounding de botones, 8/8 en flujos de formulario y 21/24 en el benchmark de escritorio de accion completa, con un consumo activo de aproximadamente 3 GB en memoria unificada en Apple M5 Max.
+Es relevante ahora porque demuestra que un modelo de 4B cuantizado a 4 bits puede alcanzar el 100% de acierto en grounding de botones de UI (24/24) y 8/8 en flujos de formulario cerrados en bucle, con memoria activa de unos 3,03 GB y medianas de 322-442 ms por paso en Apple M5 Max, compitiendo con ventaja clara frente al modelo base sin post-entrenamiento (14/24 en grounding).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer derivado de Qwen/Qwen3.5-4B (detalles de capas no disponibles) |
-| Parametros totales | 4B nominales segun el nombre y el modelo base; recuento exacto no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-language transformer derivado de Qwen3.5-4B (detalles completos de la arquitectura del base no disponibles) |
+| Parametros totales | 4B (confirmado por nombre y base_model; el autor no publica desglose) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit selectiva MLX (vision tower y embed_tokens en BF16); existen variantes GGUF Q4_K_M, Q5_K_M, Q8_0 y F16 en repositorios hermanos |
-| Idiomas soportados | zh, en |
+| Tipos de cuantizacion | MLX 4-bit selectivo (vision_tower y embed_tokens en BF16) + adaptador LoRA BF16 adjunto (adapters.safetensors, 124 MB) |
+| Idiomas soportados | zh (chino), en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio MLX); GGUF en la variante cruzada de plataformas |
+| Formato de pesos | MLX safetensors (libreria mlx); variante sectorial GGUF (Q4_K_M / Q5_K_M / Q8_0 / F16 + mmproj) publicada como fengye404/FlashCUA-Qwen3.5-4B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un modelo multimodal de aproximadamente 4.000 millones de parametros, y lo post-entrena como operador GUI de vision pura. El entrenamiento se realizo en dos fases segun la model card: una etapa de SFT con 16.879 transiciones de 1280x736 visualmente auditadas y una etapa de RL en linea verificable con 8.706 prompts (DR-GRPO), todo ello sobre 29.417 capturas de pantalla que cubren macOS, Windows, Linux y interfaces web. El dataset de entrenamiento se declara sin solapamiento con el conjunto de evaluacion y con el 100% de las coordenadas unificadas en el rango 0..999.
+El modelo es un VLM multimodal basado en Qwen/Qwen3.5-4B, cuantizado a 4 bits en MLX salvo el vision tower y los embeddings, que permanecen en BF16 para evitar la perdida de precision en la cuantizacion del encoder visual. Se añade un adaptador LoRA BF16 de 124 MB que se carga automáticamente con la libreria `flashcua` o `mlx_vlm.load(..., adapter_path=...)`. La salida del modelo es un lenguaje reducido de instrucciones (RIL) con coordenadas 0..999 y sin cadena de pensamiento por defecto, con un mecanismo adaptativo de etiquetas think (`--think auto`): los pasos reflexivos emiten `</think>«action»` inmediato (390-442 ms/paso sin tokens extra), mientras que los casos ambiguos (pestañas sucias, modales de login, calculo de fechas relativas, tablas mixtas) generan una frase breve en etiquetas think seguidas de una accion, con Fast O(1) KV Tail Commit para no acumular KV persistente.
 
-La innovacion principal es la salida en RIL zero-CoT: en lugar de razonamiento en lenguaje natural, el modelo emite una unica instruccion atomica por paso, incluyendo combinaciones compuestas del tipo `type!"...">key!return`. La cuantizacion es selectiva: la torre de vision y la matriz de embeddings se preservan en BF16 para no degradar la localizacion espacial, mientras que el resto del modelo se comprime a 4 bits. La model card menciona tambien una autodefinida «visual self-correction» en tareas en vivo, sin detallar su implementacion.
+El post-entrenamiento se realizo sobre fengye404/FlashCUA-GUI-RIL-Dataset (16.879 transiciones SFT de 1280×736 auditadas visualmente y 8.706 prompts de RL online verificable sobre 29.417 capturas), mas trayectorias cerradas de las versiones v5/v6 con CoT mixto y 630 turnos contrastivos auditados con 100% de coordenadas unificadas y sin solapamiento con el holdout. Se introduce la primitiva de frontera humano-en-el-bucle `«human!"reason"»` para pausar con codigo de salida 2 (`status="need_human"`) en muros de login obligatorio, CAPTCHA, 2FA por SMS o pagos con QR, y un anclaje temporal `Current Date: YYYY-MM-DD (Weekday)` para no sobrescribir fechas vigentes ni alucinar fechas relativas. No se especifica el uso de RLHF o DPO como tecnicas explicitas mas alla de la RL online verificable.
 
 ## Capacidades
 
-- Operacion de interfaces graficas mediante vision pura: grounding de botones y controles sobre capturas de 1280x736.
-- Emision de acciones atomicas: `click!`, `double!`, `right!`, `move!`, `drag!`, `scroll!`, `type!`, `key!`, `noop!`, `done!` y `fail!`, con coordenadas normalizadas 0..999.
-- Comandos compuestos, por ejemplo teclado mas texto (`type!"...">key!return`).
-- Flujos multi-paso en bucle cerrado con sub-agentes, incluyendo lanzamiento de aplicaciones en arranque en frio, desplazamiento, arrastres y atajos de teclado.
-- Vision-language: entrada de imagen mas texto (pipeline image-text-to-text).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas a chino e ingles segun los metadatos.
-- Modo thinking: el autor recomienda explicitamente desactivarlo (enable_thinking=False) y responder con una unica instruccion RIL.
+- Generacion de acciones de interfaz en lenguaje RIL con primitivas `click!`, `double!`, `right!`, `move!`, `drag!`, `scroll!`, `type!`, `key!`, `noop!`, `done!`, `fail!` y compuestas como `type!"...">key!return`.
+- Grounding visual de elementos UI en coordenadas unificadas 0..999 a partir de capturas 1280×736.
+- Vision de texto e imagen (pipeline image-text-to-text) en modo pura vision.
+- Agentes multi-paso con bucle cerrado y autocorreccion visual (por ejemplo en `kyfw.12306.cn` hace 5/7 con autocorreccion visual, frente a 0/7 del modelo base).
+- Frontera human-in-the-loop: detecta login obligatorio, CAPTCHA deslizante o de rejilla, Turnstile, 2FA y pantallas de pago QR y pausa con `human!`; tambien distingue popups opcionales de login/promo y los cierra.
+- Razonamiento adaptativo con etiquetas think activables (`--think auto` por defecto).
+- Anclaje temporal con `Current Date:` para fechas absolutas y relativas (`明天` / tomorrow).
+- Capacidades multilingues limitadas a zh y en; la interfaz puede contener texto en otros idiomas pero no hay garantia de calidad.
+- No se documenta tool calling ni function calling clasico, aunque las primitivas RIL emulan una capa de acciones ejecutables por un runtime externo.
+- No se documenta soporte nativo de audio.
 
 ## Casos de uso
 
-- Automatizacion de escritorio en macOS: el modelo actua como agente local que recibe capturas de pantalla y ejecuta clics y atajos en un bucle cerrado con hasta 12-15 turnos, adecuado por su latencia de aproximadamente 322 ms por paso en Apple M5 Max.
-- Rellenado de formularios web: la metrica de 8/8 en flujos de formulario lo respalda para tareas de seleccion de campos, cambio de valores y envio en paginas de reserva o tramitacion.
-- Asistencia en configuracion de sistemas: por ejemplo, abrir ajustes del sistema, cambiar de pestana y desplazarse para localizar opciones de proxy, tal como aparece en los ejemplos de la model card.
-- Agentes CLI integrados en herramientas de desarrollo: el paquete flashcua expone comandos `flashcua click` y `flashcua run`, de modo que puede invocarse desde scripts o habilidades de agentes de codigo.
-- Automatizacion de QA visual de aplicaciones: verificacion de que un boton o estado de interfaz aparece en la pantalla y clic sobre el mismo con precision sub-pixel (3,1 px de error mediano en el benchmark de grounding).
-- Pruebas de regresion de interfaces multiplataforma: el modelo se entreno sobre macOS, Windows, Linux y UI web, por lo que sirve para validar acciones sobre distintas plataformas siempre que se ejecute en Apple Silicon en esta variante.
-- Ejecucion de tareas de busqueda en sitios publicos: la model card reporta 5/7 hitos en una consulta cero-shot de 12 pasos sobre un sitio de billetes de tren, lo que ilustra su uso en automatizacion de consultas web.
+- Automatizacion de escritorio local en Mac Apple Silicon: el modelo consume capturas 1280×736 y emite acciones RIL con latencia mediana de 322-442 ms por paso, adecuado para agentes que operan el escritorio sin salir a la nube y con ~3,03 GB de memoria activa.
+- Navegacion web en tareas de compra o consulta sin API: con el reset de pestaña sucia (`key!cmd,t`) y el cierre de popups opcionales, el modelo puede ejecutar flujos publicos de solo lectura (por ejemplo consulta de horarios en `kyfw.12306.cn`) y detenerse con `human!` en pantallas de login o pago QR.
+- Relleno automatizado de formularios multi-paso: en las pruebas con bucle cerrado obtiene 8/8 episodios completos con 7/8 de progreso en v6.4, util para introduccion masiva de datos en ERP, CRM o paneles internos.
+- Asistente de atencion al cliente en escritorio remoto: detecta modales obligatorios y solicita intervencion humana (`exit code 2`, `status="need_human"`) en vez de adivinar credenciales, lo que reduce riesgos en soporte tecnico.
+- Mantenimiento de fechas en formularios con logica temporal: gracias a `Current Date:` y al calculo de fechas relativas, el modelo puede programar citas o reservas sin arrastrar fechas obsoletas del periodo de entrenamiento.
+- Automatizacion de QA de interfaz en CI: el modelo actua como operador sintetico que pulsa botones y valida estados finales, con acierto 24/24 en grounding de botones y 21/24 en acciones completas, adecuado para regresiones visuales reproducibles en equipos Mac.
+- Agentes de acceso restringido con control humano: al distinguir entre muro de login obligatorio y popup opcional (`9/9` en el conjunto Route B), sirve para pilotar paneles medicos, financieros o administrativos bajo supervision.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card evaluados a 1280x736 con vision pura, cuantizacion 4-bit y Apple M5 Max:
+Resultados publicados por el autor (1280×736, vision pura, 4-bit, Apple M5 Max):
 
-| Modelo | Memoria activa | Paso mediano | Grounding UI (24) | Flujos de formulario (8) | Accion completa desktop (24) | Aim 10 objetivos | 12306.cn en vivo (zero-shot) |
+| Modelo | Memoria activa | Mediana paso | UI grounding (24) | Flujos de formulario (8) | Acciones completas escritorio (24) | Aim 10 objetivos | 12306.cn zero-shot |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Qwen4-35B-A3B (sin post-entrenar) | 34,71 GB | 690 ms | — | — | — | 5,43 s (10/10) | 7/7 (13,0 s) |
 | Qwen3.5-4B (sin post-entrenar) | 3,03 GB | 388 ms | 14/24 (58,3%) | 6/8 | 9/24 (37,5%) | 4,17 s (10/10) | 0/7 |
 | FlashCUA-0.8B | 0,99 GB | 111 ms | 24/24 (100,0%) | 2/8 | 14/24 (58,3%) | 1,78 s (10/10) | 0/7 |
 | FlashCUA-2B | 2,45 GB | 218 ms | 24/24 (100,0%) | 2/8 | 20/24 (83,3%) | 2,34 s (10/10) | 2/7 |
-| FlashCUA-4B (este modelo) | 3,03 GB | 322 ms | 24/24 (100,0%) | 8/8 (100,0%) | 21/24 (87,5%) | 3,49 s (10/10) | 5/7 |
+| FlashCUA-4B (este modelo) | 3,03 GB | 322 ms | 24/24 (100,0%) | 8/8 (100,0%) | 21/24 (87,5%) | 3,49 s (10/10) | 5/7 (autocorreccion visual) |
 
-Datos adicionales declarados por el autor para esta variante: error mediano de 3,1 px en grounding de botones (24 objetivos), 100,0% de progreso en hitos en flujos de formulario de 8 episodios y 3,49 s en la prueba de 10 clics continuos. No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Otros resultados publicados:
+
+- Suite extendida de 39 tareas entre sistemas operativos (escritorio, navegador sucio, frontera humana, temporal y web en vivo): 37/39 (94,9%), con 9/9 en tareas Route B (`t31..t39`) y 8/8 en regresiones de casos limite con bucle cerrado.
+- Grounding de boton de UI en un paso (24 objetivos): 24/24 (100,0% en formato nativo, 95,8% en RIL, error mediano de 3,0 px).
+- Clic reflexivo continuo en Aim con 10 objetivos: 3,49 s (10/10).
+- Consulta en vivo a `kyfw.12306.cn` (Hangzhou a Pekin) zero-shot: 9 turnos y 14,37 s (~443 ms por paso de mediana).
+
+Estos datos son mediciones del autor sin replicacion independiente en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: aproximadamente 3,0 GB en 4-bit segun la tabla de la model card (3,03 GB activos medidos). El repositorio pesa 6,1 GB, por lo que conviene reservar ese espacio en disco.
-- Plataforma recomendada: Apple Silicon con MLX; los datos de rendimiento se midieron en Apple M5 Max.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon; en GPU NVIDIA no hay pesos MLX compatibles.
-- Opciones de despliegue: daemon `flashcua serve` del paquete flashcua-mlx (instalacion via pip desde GitHub) y la API de Python `mlx-vlm` con `load` y `generate`. Existe la variante FlashCUA-Qwen3.5-4B-GGUF para plataformas cruzadas con llama.cpp.
-- Latencia estimada: 319-322 ms por paso en Apple M5 Max; el daemon mantiene el modelo caliente en memoria (1-3 GB) para evitar arranques en frio en cada accion.
-- Throughput no disponible mas alla de la latencia por paso.
+- Memoria activa medida para esta cuantizacion 4-bit MLX: ~3,03 GB en Apple M5 Max (con adaptador LoRA BF16 de 124 MB); el modelo declara picos de ~3,23 GB.
+- GPU: especificamente Apple Silicon (MLX). No se proporcionan requisitos para NVIDIA CUDA en la informacion disponible; la variante GGUF de fengye404/FlashCUA-Qwen3.5-4B-GGUF cubre usos multiplataforma fuera de Apple Silicon.
+- Cabe en equipos consumer Apple Silicon (M-series con al menos 8 GB de memoria unificada; los 3,03 GB activos dejan margen sobrado en MacBook Air/Pro basicos).
+- Opciones de despliegue: libreria `flashcua` (daemon con arranque caliente en Apple Silicon), `mlx_vlm.load(..., adapter_path=...)`, y variante GGUF con llama.cpp/Ollama junto con el proyectar multimodal mmproj.
+- Latencia y throughput estimados por el autor: 111 ms por paso en 0.8B, 218 ms en 2B y 322 ms en 4B (mediana), con 390-442 ms en el modo reflexivo sin etiquetas think y ~888 ms cuando se activa el pensamiento breve; 443 ms de mediana en tarea web en vivo.
+- No se declaran requisitos de VRAM para H100/A100 ni soporte oficial de vLLM o TGI en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Grounding UI (24) | Flujos de formulario (8) | Accion completa (24) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| FlashCUA-Qwen3.5-4B-MLX-4bit | 4B | no disponible | 24/24 | 8/8 | 21/24 | Apache 2.0 | Hugging Face, formato MLX |
-| FlashCUA-Qwen3.5-2B-MLX-4bit | 2B | no disponible | 24/24 | 2/8 | 20/24 | Apache 2.0 | Hugging Face, formato MLX |
-| FlashCUA-Qwen3.5-0.8B-MLX-4bit | 0,8B | no disponible | 24/24 | 2/8 | 14/24 | Apache 2.0 | Hugging Face, formato MLX |
-| Qwen3.5-4B (base, sin post-entrenar) | 4B | no disponible | 14/24 | 6/8 | 9/24 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Grounding UI (24) | Flujosformulario (8) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| FlashCUA-Qwen3.5-4B-MLX-4bit (este) | 4B (4-bit MLX) | no disponible | 24/24 (100%) | 8/8 | Apache 2.0 | Apple Silicon MLX + variante GGUF y BF16 |
+| Qwen/Qwen3.5-4B (modelo base) | 4B | no disponible | 14/24 (58,3%) | 6/8 | Apache 2.0 | HF BF16 generico |
+| FlashCUA-Qwen3.5-2B (mismo autor) | 2B (4-bit MLX) | no disponible | 24/24 (100%) | 2/8 | Apache 2.0 | Apple Silicon MLX + GGUF y BF16 |
+| FlashCUA-Qwen3.5-0.8B (mismo autor) | 0,8B (4-bit MLX) | no disponible | 24/24 (100%) | 2/8 | Apache 2.0 | Apple Silicon MLX + GGUF y BF16 |
+| Qwen4-35B-A3B (referencia del autor) | MoE (datos no disponibles) | no disponible | no medido | no medido | no disponible | no disponible en esta ficha |
 
-Frente a la familia FlashCUA, la version 4B es la unica que resuelve el 100% de los flujos de formulario y la que mejor rinde en accion completa; las variantes 0.8B y 2B son mas rapidas (111 y 218 ms por paso) a costa de esa capacidad. Frente al Qwen3.5-4B base, el post-entrenamiento multiplica el rendimiento en operacion GUI manteniendo el mismo consumo de memoria activa.
+No se proporcionan resultados de benchmarks independientes (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Alcance de plataforma: esta variante es MLX, exclusiva para Apple Silicon; en otros entornos hay que recurrir a la variante GGUF o al preciso BF16.
-- Idiomas: solo chino e ingles; no hay soporte declarado de otras lenguas como el castellano en prompts o interfaces.
-- Coordenadas: el modelo trabaja con normalizacion 0..999 y las metricas se midieron a 1280x736; la precision fuera de esa resolucion no esta documentada.
-- Salida restringida: el modelo emite una unica instruccion RIL sin razonamiento; cualquier uso fuera de operacion GUI (generacion de texto libre, codigo, matematicas) no esta soportado y probablemente degrade el comportamiento.
-- Riesgo de alucinacion en la localizacion: aunque las metricas son altas, se trata de evaluaciones propias del autor con conjuntos de su mismo dataset.
-- Capacidades de tool calling y contexto largo: no documentadas.
-- Trazabilidad y adopcion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el recuento de parametros no esta verificado; conviene auditar los pesos antes de usarlos en produccion.
-- Licencia: Apache 2.0 permite uso comercial, pero no se detallan terminos adicionales ni garantias del autor.
-- Despliegue en produccion: el agente ejecuta acciones reales sobre el escritorio; se recomienda sandbox, limites de turnos y supervision, dado que el modelo puede emitir `click!` o `key!` no deseados si el grounding falla.
+- El modelo solo ha sido entrenado y auditado con datos de interfaz en chino e ingles; el rendimiento en interfaces en castellano u otros idiomas no esta documentado y puede degradarse por ausencia de datos.
+- La resolucion de entrada usada en entrenamiento y evaluacion es fija a 1280×736; pantallas con escalado, densidades altas o resoluciones distintas pueden causar errores de grounding.
+- Los benchmarks son mediciones internas del autor en Apple M5 Max sin replicacion externa; los numeros como 37/39 o 24/24 corresponden a conjuntos propios y no a suites publicas estandar.
+- No hay datos publicados sobre alucinacion en texto o iconos, longitud de contexto real ni comportamiento con prompts adversariales; ademas, las pantallas de login, CAPTCHA y pagos QR se delegan a `human!` por diseno.
+- Licencia Apache 2.0: uso comercial permitido, pero conviene revisar los terminos heredados del modelo base Qwen/Qwen3.5-4B.
+- En produccion, el adaptador LoRA BF16 de 124 MB debe cargarse siempre (la cuantizacion 4-bit sin adaptador degrada el rendimiento segun el autor); omitirlo produce comportamiento impredecible en las acciones.
+- El modo `--think auto` añade ~450 ms de latencia (888 ms frente a 390-442 ms) en los pasos que lo activan; para flujos de alta frecuencia hay que considerar el impacto.
+- La inferencia en MLX esta restringida a Apple Silicon; fuera de esa plataforma es necesario migrar a la variante GGUF.
+- El formato de salida RIL es propietario y requiere un runtime compatible (`flashcua`); no es un protocolo estandar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-4B-MLX-4bit
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Dataset de entrenamiento: https://huggingface.co/datasets/fengye404/FlashCUA-GUI-RIL-Dataset
-- Variante BF16: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-4B
-- Variante GGUF: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-4B-GGUF
-- Variante 2B MLX: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-2B-MLX-4bit
-- Variante 0.8B MLX: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-0.8B-MLX-4bit
-- Repositorio de codigo: https://github.com/fengye404/flashcua-mlx
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Variante BF16 universal: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-4B
+- Variante GGUF multiplataforma: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-4B-GGUF
+- Tamanos menores: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-2B-MLX-4bit y https://huggingface.co/fengye404/FlashCUA-Qwen3.5-0.8B-MLX-4bit
+- El README menciona el paquete de Python `flashcua` (`pip install "flashcua..."`, truncado) y capturas `multimodel-size-ladder.png` y `multimodel-training-curves.png` en el repositorio del modelo. No se han proporcionado otros enlaces a papers, blogs o demos.

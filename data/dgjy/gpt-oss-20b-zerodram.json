@@ -5,7 +5,7 @@
   "author": "dgjy",
   "url": "https://huggingface.co/dgjy/gpt-oss-20b-ZeroDRAM",
   "created_at": "2026-12-26T20:37:31.000Z",
-  "updated_at": "2026-12-29T08:24:52.000Z",
+  "updated_at": "2026-12-30T08:49:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "zerodram/gpt-oss-20b-ZeroDRAM",
+  "renamed_at": "2026-12-30T09:39:32.062Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,110 +2,111 @@
 
 ## Resumen
 
-Qwen3.8-27B-TURBO-Fable-Cold-Fusion-Heretic-ROCmFP4-FAST-imatrix-GGUF es una cuantizacion en formato GGUF realizada por el usuario kingjones777 sobre el merge DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU, que a su vez deriva de Qwen/Qwen3.8-27B. Se trata de un modelo denso de arquitectura `qwen3_5` de 27.000 millones de parametros con capas de atencion y de atencion lineal, orientado a tareas de imagen-texto a texto (multimodal con torre de vision) y con soporte de decodificacion especulativa mediante una cabeza MTP (Multi-Token Prediction).
+Qwen3.8-27B-TURBO-Fable-Cold-Fusion-Heretic-ROCmFP4-FAST-imatrix-GGUF es una cuantización en formato GGUF con tipos de tensor ROCmFP4/ROCmFP5 calibrados mediante importance matrix (imatrix) del modelo DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU, a su vez derivado de Qwen/Qwen3.8-27B. Lo publica el usuario kingjones777 y está orientado a ejecución local en hardware AMD Ryzen AI Max+ 395 (arquitectura gfx1151, Strix Halo) con ROCm.
 
-La particularidad de esta publicacion es el formato de cuantizacion: ROCmFP4, un esquema de 4 bits disenado especificamente para GPUs AMD, calibrado con matriz de importancia (imatrix). El archivo principal ocupa 14,92 GB con una media de 4,37 bits por peso, incluyendo el cabezal de salida en Q6_K y una cabeza borrador integrada en Q8_0. No es un modelo estandar de llama.cpp: requiere el fork ROCmFPX (o el motor Super Roc) para cargar los tipos de tensor ROCmFP4.
+El modelo base es un transformer denso de 27.320.697.856 parámetros con arquitectura `qwen3_5` (capas de atención clásica combinadas con capas de atención lineal), torre de visión multimodal y cabeza de borrador MTP (multi-token prediction) para decodificación especulativa. La cuantización reduce el peso de los archivos a 15,3-18,4 GB según la variante (LEAN, FAST, COHERENT), lo que permite cargar un modelo de 27B con contexto de hasta 131.072 tokens en un sistema con 128 GB de memoria unificada.
 
-Su relevancia practica es doble: por un lado permite ejecutar un modelo multimodal de 27B en hardware de gama integrada AMD (Ryzen AI Max+ 395 con 128 GB, gfx1151) con velocidades de generacion de 23-48 tok/s segun el caso; por otro, es un artefacto de investigacion sin censura (el merge de DavidAU elimina comportamientos de rechazo), lo que exige un uso deliberado y responsable.
+Su relevancia radica en que demuestra un flujo completo de cuantización de precisión reducida específica para ROCm (fuera del ecosistema CUDA habitual), con métricas publicadas de velocidad (hasta 748 tok/s de procesamiento de prompt y 53,0 tok/s de generación) y de fidelidad frente al modelo original (95,0-97,2 % de coincidencia en el siguiente token). Requiere un fork específico de llama.cpp o el motor Super Roc 0.28.1, ya que llama.cpp estándar no carga los tipos ROCmFP4.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso `qwen3_5` con capas de atencion y atencion lineal (recurrentes), torre de vision Qwen3.5-VL de 27 capas (deepstack) y cabeza MTP |
-| Parametros totales | 27.000 millones (etiqueta del modelo; recuento sin verificar por Hugging Face) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens (cargados en las mediciones del autor) |
-| Tipos de cuantizacion | ROCmFP4 (4,25 bits/peso, escala unica cada 32 pesos) para capas feed-forward, atencion, recurrentes y embeddings; Q6_K para el cabezal de salida; Q8_0 para la cabeza borrador integrada; FP32 para capas recurrentes, normas y escalas; Q4_0 para las cabezas MTP externas |
+| Arquitectura | Transformer denso `qwen3_5` (atención + atención lineal), con torre de visión multimodal y cabeza MTP |
+| Parámetros totales | 27.320.697.856 (≈27,3 B) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Hasta 131.072 tokens (configurable con `--context`) |
+| Tipos de cuantización | ROCmFP4 y ROCmFP5 calibrados con imatrix (variantes LEAN, FAST, COHERENT); cabeza MTP en Q4_0; mmproj en BF16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (14,92 GB el archivo principal), mas mmproj BF16 (0,93 GB) y dos cabezas MTP Q4_0 (1,67 GB cada una); repo total 19,2 GB |
+| Formato de pesos | GGUF |
 
-Desglose de precision segun cabeceras del archivo:
+Tamaños de archivo por variante:
 
-| Parte del modelo | Almacenamiento | Bits por peso | Tamano |
-|---|---|---|---|
-| Feed-forward, atencion, capas recurrentes, embedding de entrada y cabeza borrador integrada | ROCmFP4 | 4,25 | 13,81 GB |
-| Cabezal de salida | Q6_K | 6,56 | 1,04 GB |
-| Cabeza borrador integrada | Q8_0 | 8,5 | 56 MB |
-| Capas recurrentes, normas y escalas | FP32 | 32 | 11 MB |
+| Variante | Archivo | Tamaño | Coincidencia con el original |
+|---|---|---:|---:|
+| LEAN | `...-ROCmFP4-LEAN-w3.gguf` | 15,3 GB | 95,0 % |
+| FAST | `...-ROCmFP5-FAST-w3.gguf` | 17,4 GB | 96,4 % |
+| COHERENT | `...-ROCmFP5-COHERENT-w3.gguf` | 18,4 GB | 97,2 % |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es `qwen3_5`, un transformer denso que combina capas de atencion completa con capas de atencion lineal (recurrentes), lo que reduce el coste computacional en contextos largos. El modelo es multimodal: incorpora la torre de vision completa de Qwen3.5-VL, un codificador de 27 capas con mecanismo deepstack, exportado como archivo `mmproj` en BF16. Ademas incluye una cabeza MTP (Multi-Token Prediction) que actua como borrador para decodificacion especulativa, con dos variantes externas en Q4_0 de 1,67 GB cada una.
+La arquitectura es la del modelo Qwen3.8-27B: un transformer denso con capas de atención estándar y capas de atención lineal (`qwen3_5`), lo que reduce el coste de memoria del contexto largo. Incluye además una torre de visión de 27 capas con encoder deepstack (Qwen3.5-VL), exportada como archivo `mmproj` en BF16, y una cabeza de predicción multi-token (MTP) restaurada por DavidAU, que actúa como drafter en decodificación especulativa.
 
-La innovacion principal de esta publicacion es la cuantizacion ROCmFP4 calibrada con imatrix: un formato de 4 bits con una escala por cada 32 pesos, disenado para GPUs AMD. Segun el autor, se logro una media de 4,37 bits por peso manteniendo el cabezal de salida en Q6_K. Los detalles de entrenamiento del modelo original (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada. El modelo base de DavidAU es un merge que elimina comportamientos de rechazo, por lo que es un artefacto de investigacion sin censura.
+Sobre el entrenamiento del modelo base no se dispone de datos en la información proporcionada (número de tokens, composición del dataset, uso de RLHF/DPO: no disponible). Lo que sí se documenta es el proceso de ajuste del modelo que sirve de base a esta cuantización: tres etapas de desarrollo, una etapa de des-censura posterior («Heretic») y una etapa de «sanación», realizadas por DavidAU sobre Qwen3.8-27B.
+
+La innovación técnica propia de este repositorio es la cuantización: pesos de precisión reducida ROCmFP4/ROCmFP5 calibrados con importance matrix, generados a partir de los pesos en precisión completa de DavidAU, con recetas (`.recipe.json`) asociadas a cada archivo. El motor Super Roc 0.28.1 (o el fork ROCmFPX de llama.cpp) añade soporte para los tipos de tensor ROCmFP4, la torre de visión y la cabeza MTP. Las cifras de fidelidad se midieron comparando el siguiente token elegido frente al modelo original en precisión completa en 10.341 posiciones de prosa en inglés, código y conversaciones.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking opcional (se activa por peticion con `chat_template_kwargs.enable_thinking`).
-- Procesamiento de imagenes: pipeline image-text-to-text con torre de vision Qwen3.5-VL; el autor verifico que una imagen de prueba roja devolvio "Red" con 1.094 tokens de prompt (unos 1.024 de ellos tokens de imagen).
-- Decodificacion especulativa con cabeza MTP: 27-33 tok/s en codigo, razonamiento y JSON frente a unos 13 tok/s sin borrador; en las mediciones finales se aceptaron 898 de 1.183 tokens propuestos.
-- Tool calling / function calling: el autor reporta 7/8 en llamadas requeridas y 7/8 en llamadas automaticas.
-- Generacion de codigo y JSON estructurado.
-- Contexto largo de hasta 131.072 tokens, con cache de prompt (6.961 tokens cacheados de 6.985 en el segundo turno de las mediciones).
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y generación de código, con velocidades de generación superiores en código que en prosa según las mediciones publicadas (por ejemplo, 34,3 frente a 23,3 tok/s en la variante LEAN con prompts de 4K).
+- Comprensión de imágenes (pipeline `image-text-to-text`): la torre de visión Qwen3.5-VL permite entrada de imagen junto a texto; verificado por el autor con una imagen de prueba roja que devolvió «Red» (1.094 tokens de prompt, unos 1.024 correspondientes a imagen).
+- Decodificación especulativa mediante cabeza MTP propia, que eleva la generación a 27-33 tok/s en código, razonamiento y JSON frente a unos 13 tok/s sin ella.
+- Contexto largo de hasta 131.072 tokens, con capas de atención lineal que reducen el coste de memoria.
+- Modelo des-censurado («Heretic»): el ajuste del modelo base elimina restricciones de contenido del modelo original.
+- No se documenta tool calling, function calling ni capacidades de audio en la información disponible.
 
 ## Casos de uso
 
-- Asistente de codigo local en portatil o mini-PC AMD: con decodificacion especulativa MTP alcanza 39,5-43 tok/s en generacion de codigo, lo que permite autocompletado y generacion de funciones en un entorno sin GPU dedicada.
-- Analisis de imagenes con descripcion textual: la torre de vision Qwen3.5-VL permite convertir capturas de pantalla, diagramas o fotos en descripciones o extraer texto e informacion estructurada mediante el pipeline image-text-to-text.
-- Agentes con tool calling: el modelo soporta llamadas a funciones (7/8 en las pruebas del autor) y contexto de 128K, adecuado para flujos multi-paso que consultan APIs o bases de datos.
-- Generacion de JSON estructurado para pipelines de datos: el autor reporta 27-33 tok/s en JSON con MTP, util para transformaciones por lotes de documentos.
-- Razonamiento con modo thinking bajo demanda: puede activarse el modo thinking por peticion para tareas que requieren cadenas de razonamiento, manteniendolo desactivado para consultas simples.
-- Despliegue de investigacion sobre comportamiento sin censura: como artefacto de estudio de alineacion y rechazo en modelos abiertos, con fines academicos y control de salida.
-- Servidor local via OpenAI-compatible API: el motor Super Roc expone `superroc serve` con nombre de modelo, contexto y parametros de muestreo configurables, integrable en aplicaciones locales.
+- Inferencia local en Ryzen AI Max+ 395 (Strix Halo): el caso de uso principal y medido por el autor. Un modelo de 27B con visión y contexto de 131.072 tokens cabe en 128 GB de memoria unificada con archivos de 15,3-18,4 GB, a velocidades de hasta 53 tok/s de generación, sin GPU dedicada.
+- Asistente de código con decodificación especulativa: usar la cabeza MTP Q4_0 como drafter permite 27-33 tok/s en generación de código y JSON, útil para autocompletado y generación de estructuras de datos en un flujo de desarrollo interactivo.
+- Análisis de documentos largos: el contexto de 131.072 tokens con capas de atención lineal permite procesar prompts de decenas de miles de tokens (se midieron prompts de hasta 46.000 tokens) en una sola pasada, adecuado para resumen y extracción de información sobre documentos extensos.
+- Procesamiento de imágenes con consulta textual: el archivo mmproj BF16 permite clasificar o describir imágenes (verificado con clasificación de color), aplicable a etiquetado básico y anotación asistida.
+- Investigación sobre cuantización ROCmFP4/ROCmFP5: el repositorio incluye recetas de cuantización, tres variantes con compromisos distintos de tamaño/fidelidad y cifras de coincidencia del siguiente token, lo que lo hace útil para estudios de compresión de modelos en GPUs AMD.
+- Despliegue con API compatible con endpoints: el servidor Super Roc expone una API local (`superroc serve -i 127.0.0.1 -p 8080`), compatible con clientes de endpoints, para integrar el modelo en aplicaciones internas sin salida a internet.
+- Experimentación con modelos sin censura: el ajuste «Heretic» y la etapa de «sanación» están pensados para investigación sobre comportamiento de modelos sin restricciones de contenido, con las advertencias legales que implican.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica mediciones de rendimiento de inferencia en Ryzen AI Max+ 395 (128 GB, gfx1151) con Super Roc:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica métricas de velocidad y fidelidad de cuantización, medidas en Ryzen AI Max+ 395 (gfx1151), 128 GB, perfil de potencia «performance» (~140 W bajo carga), con thinking desactivado, temperatura 0, una petición a la vez, caché de prompt vacía y 128 tokens generados.
 
-| Metrica | Valor |
-|---|---|
-| Tiempo de carga | 3 s |
-| Prompt tok/s (p1k) | 588,5 |
-| Prompt tok/s (p8k) | 596,9 |
-| Generacion tok/s (p1k) | 28,99 |
-| Generacion tok/s (p8k) | 48,31 |
-| Generacion de codigo tok/s | 39,5 (media de 1 prompt) / 43,0 (media de 6 prompts, rango 39,7-46,2) |
-| Tool calls (requeridas / auto) | 7/8 / 7/8 |
-| Cache de prompt turno 2 | 6.961 / 6.985 tokens |
-| Contexto cargado | 131.072 tokens |
-| Vision | pasa |
+Velocidades por variante (prompt / generación en tok/s):
 
-Mediciones adicionales de la version 0.22.8 (contexto 32768, profundidad de borrador 4, un request a la vez, temperatura 0): procesamiento de prompt 657,2 tok/s (1.566 tokens), 639,4 tok/s (13.384 tokens) y 588,1 tok/s (26.821 tokens); generacion 28,7 / 23,0 / 25,7 tok/s respectivamente.
+| Variante | Prosa 4K | Código 4K | Prosa 32K | Código 32K |
+|---|---:|---:|---:|---:|
+| LEAN | 748 / 23,3 | 738 / 34,3 | 634 / 19,4 | 603 / 32,5 |
+| FAST | 596 / 19,5 | 587 / 28,9 | 523 / 18,4 | 501 / 27,7 |
+| COHERENT | 573 / 18,8 | 565 / 38,4 | 507 / 16,5 | 481 / 26,9 |
+
+Máximos publicados: hasta 748 tok/s de procesamiento de prompt y hasta 53,0 tok/s de generación (valores «hasta» son el mejor resultado medido con cada archivo, en los textos anteriores o en tres tareas de programación). Fidelidad frente al modelo original en precisión completa: 95,0 % (LEAN), 96,4 % (FAST), 97,2 % (COHERENT) sobre 10.341 posiciones. Medición anterior con Super Roc 0.20.0: 588,5 tok/s de prompt, 28,99 tok/s de generación, 39,5 tok/s en código.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,92 GB para el archivo principal ROCmFP4, mas 0,93 GB para el mmproj BF16 y 1,67 GB por cabeza MTP Q4_0 si se usa decodificacion especulativa (20-22 GB en total aproximadamente).
-- GPU recomendadas: AMD Ryzen AI Max+ 395 (gfx1151, 128 GB) es el objetivo principal; el autor ofrece una build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) sin velocidades publicadas.
-- Cabe en GPU de consumidor: si, en iGPU AMD Strix Halo con memoria unificada; en GPUs con menos memoria puede mantenerse parte de las capas en memoria del sistema a menor velocidad.
-- Opciones de despliegue: requiere el fork ROCmFPX (rama main) o el motor Super Roc; llama.cpp stock no carga los tipos de tensor ROCmFP4. Compatible con Lemonade mediante configuracion de la ruta de binarios.
-- Latencia y throughput: 23-48 tok/s de generacion y 588-657 tok/s de procesamiento de prompt en Ryzen AI Max+ 395 segun los datos del autor.
+- VRAM/memoria: los archivos pesan 15,3 GB (LEAN), 17,4 GB (FAST) y 18,4 GB (COHERENT); hay que sumar la cabeza MTP (dos archivos Q4_0 de 1,68 GB) y el mmproj BF16. Con contexto de 131.072 tokens la caché KV añade memoria adicional; reduce `--context` para bajarla.
+- Hardware medido: Ryzen AI Max+ 395 (gfx1151), 128 GB de memoria unificada, perfil «performance» (~140 W). Es el único hardware con cifras publicadas.
+- GPU recomendadas: no disponible para otras GPU. El proyecto apunta exclusivamente a AMD Strix Halo con ROCm (gfx1151).
+- GPU de consumo: no hay datos para RTX 4090 ni similares; la cuantización está orientada a memoria unificada AMD, no a GPU NVIDIA.
+- Motores de despliegue: Super Roc 0.28.1 o superior (recomendado para los archivos nuevos), o el fork kingjones30/ROCmFPX de llama.cpp (compilado con `-DGGML_HIP=ON -DGPU_TARGETS=gfx1151`) para los archivos anteriores. llama.cpp estándar no carga los tipos ROCmFP4.
+- Latencia y throughput: hasta 748 tok/s de prompt y 53,0 tok/s de generación en el mejor caso; 573-634 tok/s de prompt y 16,5-41,0 tok/s de generación en textos de 32K. El código generado suele ir más rápido que la prosa.
 
 ## Comparativa con modelos similares
 
-No disponible: la informacion proporcionada no incluye datos de modelos comparables ni resultados de benchmarks estandar para comparar.
+| Modelo | Parámetros | Contexto | Fidelidad/fidelidad de cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (FAST, ROCmFP5) | 27,3 B (denso) | 131.072 | 96,4 % de coincidencia en siguiente token frente al base | Apache 2.0 | GGUF, motor Super Roc / ROCmFPX |
+| DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU | 27,3 B | No disponible | Referencia en precisión completa | No disponible | Pesos en precisión completa |
+| Variante LEAN (ROCmFP4) | 27,3 B | 131.072 | 95,0 % | Apache 2.0 | GGUF, 15,3 GB |
+| Variante COHERENT (ROCmFP5) | 27,3 B | 131.072 | 97,2 % | Apache 2.0 | GGUF, 18,4 GB |
+
+No se han publicado comparativas frente a otros modelos de la misma categoría (por ejemplo, cuantizaciones Q4_K_M o GGUF convencionales de Qwen3.8-27B) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como todo modelo de 27B en 4 bits, el riesgo existe y debe validarse en tareas criticas.
-- Contenido sin censura: el merge de DavidAU elimina comportamientos de rechazo; el autor lo califica como artefacto de investigacion y advierte de que el usuario debe asumir la responsabilidad de la salida.
-- Compatibilidad de software restringida: no funciona en llama.cpp stock; requiere el fork ROCmFPX o Super Roc, y el formato ROCmFP4 no es reconocido por Hugging Face (la etiqueta de precision del repositorio puede diferir de la real segun las cabeceras del archivo).
-- Rendimiento solo medido en Strix Halo: no hay velocidades publicadas para otras GPUs AMD; en hardware con menos memoria se degrada al descargar capas a RAM del sistema.
-- Contexto e idiomas: el modelo se midio con 131.072 tokens de contexto, pero no hay datos sobre calidad de recuperacion en contextos largos ni sobre idiomas soportados (no disponibles).
-- Licencia: Apache 2.0 en el repositorio, pero las condiciones de uso del modelo base de DavidAU y del modelo Qwen original no se detallan en la informacion proporcionada; conviene verificarlas antes de uso comercial.
-- Recuento de parametros sin verificar: la plataforma advierte de que el recuento de parametros no esta verificado y no debe inferirse tamano de pesos o VRAM a partir de el.
+- Requiere software no estándar: llama.cpp de serie no puede cargar los archivos; hace falta Super Roc 0.28.1+ o el fork ROCmFPX. Sin ello el modelo no es utilizable.
+- Hardware objetivo único: las métricas solo se han validado en Ryzen AI Max+ 395 (gfx1151) con 128 GB; el rendimiento y la compatibilidad en otras GPU AMD o NVIDIA no están documentados.
+- Alucinación: el autor evalúa la fidelidad de la cuantización (95,0-97,2 % de coincidencia en el siguiente token), pero no se documentan tasas de alucinación del modelo base ni del ajuste.
+- Modelo des-censurado: el ajuste «Heretic» y la etapa de «sanación» eliminan las restricciones de contenido del modelo original; el autor describe el repositorio como «research arti[fact]» (texto truncado). El uso en producción de contenido sensible es responsabilidad del operador.
+- Sesgos y multilingüismo: no hay información sobre sesgos ni sobre idiomas soportados; las mediciones de fidelidad se hicieron sobre prosa en inglés, código y conversaciones, por lo que el comportamiento en castellano no está evaluado.
+- Formato de repositorio: el tamaño total del repositorio es de 70,4 GB porque incluye varias variantes; descargar solo los archivos necesarios.
+- Restricciones de licencia: la licencia del repo es Apache 2.0, pero la licencia del modelo base DavidAU no se indica en la información disponible; conviene verificarla antes de un uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kingjones777/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-Heretic-ROCmFP4-FAST-imatrix-GGUF
-- Modelo base (merge): https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
+- Modelo base (DavidAU): https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
 - Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Fork ROCmFPX: https://github.com/kingjones30/ROCmFPX
-- ROCmFPX original: https://github.com/charlie12345/ROCmFPX
-- Motor Super Roc: https://github.com/kingjones30/superroc
-- Ficha del modelo en Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/models/qwen3.8-27b-fable-heretic/README.md
-- Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reportes de compatibilidad: https://github.com/kingjones30/superroc/issues/4
+- Motor Super Roc 0.28.1: https://github.com/kingjones30/superroc/releases/tag/v0.28.1
+- Fork ROCmFPX (kingjones30): https://github.com/kingjones30/ROCmFPX
+- Fork ROCmFPX original (charlie12345): https://github.com/charlie12345/ROCmFPX
+- Prompts de referencia Strix Benchmarks: https://github.com/JohannesBertens/strix-benchmarks

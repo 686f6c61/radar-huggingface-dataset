@@ -2,120 +2,101 @@
 
 ## Resumen
 
-OverOCR-JA-PP-OCRv6 es un reconocedor de texto (OCR) especializado en líneas horizontales de japonés renderizado en pantalla, desarrollado por el usuario hon-lu dentro del proyecto OverOCR. Está pensado para texto pequeño de diálogos, trazos finos y UIs de juegos de baja resolución, y se distribuye como grafo ONNX en FP32 ejecutable en CPU o en DirectML de Windows. No es un modelo generativo de extremo a extremo: recibe un recorte de una sola línea y devuelve la transcripción mediante decodificación CTC.
+OverOCR-JA-PP-OCRv6 es un reconocedor OCR especializado en texto horizontal de pantalla en japones, exportado a ONNX en FP32 y distribuido por el usuario hon-lu dentro del proyecto OverOCR. El modelo se construye mediante un merge de dos ramas afinadas: el reconocedor base PaddlePaddle/PP-OCRv6_small_rec_onnx y la variante Kellenok/PP-OCRv6_manga, orientada a manga. Su objetivo es leer lineas cortas de dialogo, trazos finos y interfaces de videojuegos de baja resolucion, incluyendo paneles de texto bitmap/pixel-art a resolucion nativa.
 
-Técnicamente es un merge de dos reconocedores derivados de PP-OCRv6: la rama `PaddlePaddle/PP-OCRv6_small_rec_onnx` y la rama `Kellenok/PP-OCRv6_manga`, ambas ajustadas previamente con texto sintético. El paquete incluye además un detector opcional de filas de píxeles (`pixel-det.onnx`, 0,51 MB) entrenado de forma separada para paneles bitmap a resolución nativa.
+La relevancia practica esta en la inferencia completamente offline: el paquete se ejecuta con ONNX Runtime sobre CPU, con una exportacion opcional fija de 640 px de ancho para DirectML en Windows, y en el caso de pixel-art incorpora un detector de filas propio de 0.51 MB. El reconocedor recibe imagenes ya recortadas de una linea horizontal (altura 48) y devuelve texto mediante decodificacion CTC.
 
-Su relevancia inmediata es práctica: en la evaluación interna del autor sobre 3.914 líneas horizontales de japonés extraídas de 967 capturas de juego, sustituir el lector estándar de PP-OCRv6 small y su ruta de decodificación mejoró los aciertos exactos normalizados de 2.626 a 3.014, reduciendo el CER del 9,58 % al 6,95 %. Es un modelo muy ligero (21,34 MB el reconocedor principal) orientado a inferencia offline.
+El autor reporta una evaluacion interna sobre 3,914 lineas japonesas horizontales extraidas de 967 capturas de videojuegos: los emparejamientos exactos normalizados pasan de 2,626 a 3,014 al sustituir el reconocedor estandar de PP-OCRv6 small, con una tasa de error de caracteres que baja del 9.58% al 6.95%. La ficha corresponde a un modelo de vision muy pequeno, no a un modelo de lenguaje.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Reconocedor OCR tipo PP-OCRv6 small (red de reconocimiento de texto con decodificación CTC), exportado a ONNX |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (entrada de imagen: líneas a altura 48 px; variante fija de 640 px de ancho para DirectML) |
-| Tipos de cuantización | FP32 (únicos pesos publicados; no se distribuyen variantes INT8 ni FP16) |
-| Idiomas soportados | Japonés (`ja`), únicamente texto horizontal |
+| Arquitectura | Reconocedor OCR PP-OCRv6 small sobre ONNX, con decodificacion CTC |
+| Parametros totales | No disponible (peso del grafo `rec.onnx`: 21.34 MB en FP32) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada de imagen variable en anchura con altura 48 px y salida por CTC |
+| Tipos de cuantizacion | No disponible; distribucion en FP32 segun la model card |
+| Idiomas soportados | Japones (ja), horizontal |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`rec.onnx`, `rec-640.onnx`, `pixel-det.onnx`) más `dict.txt` (76 KB) |
-
-Artefactos publicados:
-
-| Fichero | Tamaño | Uso |
-|---|---:|---|
-| `rec.onnx` | 21,34 MB | Reconocedor principal en CPU; ancho variable, probabilidades CTC completas |
-| `dict.txt` | 76 KB | Diccionario requerido por ambos grafos de reconocimiento |
-| `rec-640.onnx` | 21,30 MB | Exportación fija para Windows DirectML; mismos pesos aprendidos |
-| `pixel-det.onnx` | 0,51 MB | Detector opcional de filas para paneles de píxeles pequeños |
+| Formato de pesos | ONNX (`rec.onnx`, `rec-640.onnx`, `pixel-det.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema de los reconocedores PP-OCRv6: una red convolucional de reconocimiento de texto que procesa la línea de imagen normalizada a altura 48 píxeles y produce logits por paso temporal, decodificados con CTC. El grafo `rec.onnx` admite anchos variables con máscaras de longitud, mientras que `rec-640.onnx` fija el ancho a 640 píxeles para ser compatible con DirectML. Las líneas que, tras el redimensionado a altura 48, superan 640 píxeles de ancho deben usar el grafo dinámico de CPU según la guía de integración del autor.
+El modelo es un reconocedor de texto de una sola linea basado en la arquitectura PP-OCRv6 small, heredada de PaddlePaddle/PP-OCRv6_small_rec_onnx, y fusionado con la rama Kellenok/PP-OCRv6_manga. Ambas ramas se afinaron sobre texto sintetico; la rama manga empleo ademas el dataset Manga109-s y material web y sintetico adicional. El resultado es un unico grafo reconocedor (`rec.onnx`) con anchura variable y probabilidades CTC completas, mas una exportacion fija de 640 px (`rec-640.onnx`) que reutiliza el mismo reconocedor aprendido y anade mascaras de anchura para DirectML.
 
-El modelo es un merge de dos ramas afinadas sobre texto sintético: `PaddlePaddle/PP-OCRv6_small_rec_onnx` y `Kellenok/PP-OCRv6_manga`. La segunda se entrenó con Manga109-s y material adicional web y sintético, según se documenta en el modelo base. El autor indica que no se distribuyen imágenes de entrenamiento, capturas de juego ni ficheros de fuentes, y que el material web usado por la rama Manga tiene un inventario de derechos no detallado. El detector de filas `pixel-det.onnx` es un componente entrenado por separado, no forma parte del merge. No se documentan detalles como número de tokens de entrenamiento, composición exacta del dataset, ajuste con RLHF/DPO o técnicas de decodificación especulativa; en este caso no aplican, al tratarse de un modelo discriminativo de OCR.
+El paquete incorpora prepocesamiento definido localmente en `config.json` (nombres de fichero, normalizacion y mapeo CTC), un diccionario `dict.txt` de 76 KB obligatorio para ambos grafos, y un detector opcional `pixel-det.onnx` de 0.51 MB entrenado de forma separada para localizar filas de texto en paneles pixel-art a resolucion nativa. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion exacta del dataset ni sobre etapas de RLHF o DPO: en este modelo no aplican las tecnicas habituales de modelos de lenguaje, dado que la salida se produce por decodificacion CTC.
 
 ## Capacidades
 
-- Reconocimiento de texto japonés horizontal en recortes de una sola línea.
-- Optimizado para texto pequeño de diálogos, trazos finos y UIs de juegos de baja resolución.
-- Detección opcional de filas de texto en paneles bitmap a resolución nativa mediante `pixel-det.onnx`.
-- Decodificación CTC personalizada con probabilidades completas en el grafo de ancho variable.
-- Ejecución offline en CPU con ONNX Runtime, NumPy y Pillow como dependencias de referencia.
-- Ejecución acelerada en Windows mediante DirectML con el grafo `rec-640.onnx`.
-- Procesamiento por lotes reutilizando una única instancia del lector.
-- No soporta: texto vertical (manga vertical), OCR multilingüe general, detección de líneas en capturas completas (requiere detector aparte), ni generación de texto libre.
+- Reconocimiento de texto japones horizontal en imagenes de una sola linea, con anchura variable.
+- Lectura de dialogos cortos, trazos finos y tipografias de interfaces de juego de baja resolucion.
+- Deteccion opcional de filas de texto en paneles bitmap o pixel-art a resolucion nativa mediante `pixel-det.onnx`.
+- Decodificacion CTC completa a partir de probabilidades por fotograma, configurable en `config.json`.
+- Inferencia offline con ONNX Runtime, NumPy y Pillow, sin llamadas a red durante la ejecucion.
+- Ejecucion en CPU y aceleracion opcional en Windows mediante DirectML.
+- Entrada por recorte de linea (no realiza deteccion de texto en capturas completas; requiere un detector externo).
 
 ## Casos de uso
 
-- Traducción de juegos retro o de PC con texto renderizado en pantalla: el modelo transcribe líneas horizontales de baja resolución y trazos finos, escenario para el que fue ajustado, y su tamaño de 21,34 MB permite incrustarlo en herramientas de parcheo de traducciones.
-- Digitalización de diálogos de aventuras visuales y RPG en japonés: al trabajar sobre recortes de una línea obtenidos por un detector previo, se integra en un pipeline de extracción de guiones con un lector único reutilizado por lote.
-- OCR de paneles bitmap con fuentes de píxeles: el detector `pixel-det.onnx` localiza filas a resolución nativa y el reconocedor transcribe cada fila, cubriendo HUDs y menús de juegos con sprites de texto.
-- Herramientas de accesibilidad por captura de pantalla: transcripción en tiempo casi real de texto japonés en UIs de juegos en CPU, sin dependencia de servicios en la nube ni conexión a internet.
-- Análisis de corpus de capturas para investigación sobre localización: extracción masiva de líneas japonesas de 967 capturas como las de la evaluación interna, con CER del 6,95 % en ese conjunto.
-- Automatización de pruebas de regresión en localización: `verify.py` y los ejemplos incluidos actúan como comprobaciones de instalación para validar la transcripción esperada en cada versión del paquete.
-- Aplicaciones de escritorio en Windows con aceleración por GPU: el grafo `rec-640.onnx` sobre DirectML reduce la latencia de reconocimiento de líneas cortas sin necesidad de CUDA.
+- Traduccion automatica de videojuegos japoneses: el reconocedor lee cada linea recortada de dialogo o de interfaz y alimenta un pipeline de traduccion, tal y como demuestra la integracion en OverTranslate 2.16.0 donde se redujo la CER del 9.58% al 6.95%.
+- Extraccion de texto en pixel-art: el detector `pixel-det.onnx` localiza las filas de texto a resolucion nativa y las envia al reconocedor, adecuado para juegos retro con fuentes bitmap.
+- Digitalizacion de capturas de menu y UI: al no necesitar GPU ni conexion, se pueden procesar lotes de capturas en un equipo modesto con ONNX Runtime en CPU.
+- Pipelines de extraccion de datos para investigacion sobre juegos japoneses: lectura automatizada de dialogos para construir corpus anotados.
+- Herramientas de escritorio offline para usuarios: el lector se inicializa una vez y se reutiliza sobre las imagenes del usuario, sin dependencias de red tras la instalacion.
+- Accesibilidad: transcripcion a texto de lineas de dialogo en pantallas de juegos para lectores de pantalla, aprovechando el bajo coste computacional del modelo.
+- Automatizacion de pruebas de QA: verificacion automatica de que determinadas lineas esperadas aparecen en una captura de interfaz.
 
 ## Benchmarks y rendimiento
 
-Evaluación interna del autor sobre 3.914 líneas horizontales de japonés procedentes de 967 capturas de juego, sustituyendo el lector PP-OCRv6 small estándar en OverTranslate 2.16.0:
+El autor publica una evaluacion interna (no un benchmark estandar) sobre 3,914 lineas japonesas horizontales procedentes de 967 capturas de videojuegos, comparando su reconocedor con el de PP-OCRv6 small de referencia dentro del pipeline OverTranslate 2.16.0:
 
-| Métrica | PP-OCRv6 small estándar | OverOCR-JA-PP-OCRv6 |
-|---|---:|---:|
-| Coincidencias exactas normalizadas | 2.626 | 3.014 |
-| Líneas corregidas | — | 467 |
-| Líneas previamente correctas rotas | — | 79 |
-| CER | 9,58 % | 6,95 % |
+| Metrica | PP-OCRv6 small estandar | OverOCR-JA-PP-OCRv6 |
+|---|---|---|
+| Emparejamientos exactos normalizados | 2,626 | 3,014 |
+| Tasa de error de caracteres (CER) | 9.58% | 6.95% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La evaluación citada mide el lector dentro de un pipeline anfitrión, incluye datos de desarrollo y etiquetas asistidas por IA, y no establece precisión sobre títulos arbitrarios.
+El autor indica que el reemplazo corrigio 467 lineas y rompio 79 que antes eran correctas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc., no aplican) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en la ruta CPU; en DirectML, el grafo `rec-640.onnx` ocupa una fracción mínima de VRAM, muy por debajo de 1 GB, aunque el autor no publica cifras exactas.
-- GPU recomendadas: cualquier GPU con soporte DirectML en Windows para `rec-640.onnx`; no se documenta soporte CUDA en el paquete.
-- GPU de consumo: cabe en cualquier GPU de consumo actual y en equipos sin GPU, ya que la ruta de referencia es CPU.
-- Despliegue: ONNX Runtime (CPU o DirectML), con código de referencia en Python 3.11 usando NumPy y Pillow. No se distribuyen pesos GGUF ni integraciones para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; el autor indica que la velocidad en GPU depende de la longitud de la línea, los controladores y las cargas concurrentes.
-- Restricción práctica: las líneas más anchas de 640 píxeles tras redimensionar a altura 48 deben ejecutarse en el grafo dinámico de CPU.
+- VRAM estimada para inferencia: no disponible como cifra publicada; el grafo `rec.onnx` pesa 21.34 MB en FP32 y el detector `pixel-det.onnx` 0.51 MB, por lo que el modelo es muy ligero tanto en CPU como en GPU.
+- GPU recomendadas: no se especifican modelos concretos; el autor documenta la ruta DirectML en Windows, donde el rendimiento depende de la longitud de linea, los drivers y la carga concurrente.
+- Compatibilidad con GPU de consumo: si, practicamente cualquier GPU con DirectML o con versiones compatibles de ONNX Runtime, dado el pequeno tamano de los grafos.
+- Opciones de despliegue: ONNX Runtime en CPU (referencia con `overocr.py`), ONNX Runtime con DirectML en Windows (`--device dml`), y el codigo de lector OverOCR en Python.
+- Latencia y throughput: no se publican cifras concretas; el autor indica que las lineas de mas de 640 px tras redimensionar a altura 48 usan el grafo dinamico de CPU en lugar del fijo para DirectML.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Idiomas | Licencia | Enfoque |
-|---|---|---:|---|---|---|
-| OverOCR-JA-PP-OCRv6 | Reconocedor OCR ONNX | 21,34 MB (`rec.onnx`) | Japonés horizontal | Apache-2.0 | Texto de pantalla y píxel art en juegos |
-| PaddlePaddle/PP-OCRv6_small_rec_onnx | Reconocedor OCR ONNX | No disponible | Multilingüe | No disponible en la información | Reconocedor base genérico de PP-OCRv6 |
-| Kellenok/PP-OCRv6_manga | Reconocedor OCR | No disponible | Japonés (manga) | No disponible en la información | Manga, entrenado con Manga109-s y material web |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OverOCR-JA-PP-OCRv6 | No publicado (rec.onnx 21.34 MB FP32) | Linea de imagen, altura 48 px, anchura variable | CER 6.95% en evaluacion interna de 3,914 lineas | Apache-2.0 | Hugging Face y GitHub |
+| PaddlePaddle/PP-OCRv6_small_rec_onnx | No publicado | Linea de imagen, altura 48 px | CER 9.58% en el mismo pipeline de evaluacion | Apache-2.0 (segun repositorio de origen) | Hugging Face |
+| Kellenok/PP-OCRv6_manga | No publicado | Linea de imagen | No disponible | No disponible | Hugging Face |
 
-Frente a sus dos modelos base, OverOCR-JA-PP-OCRv6 combina ambas ramas y añade un detector de filas de píxeles y una ruta de decodificación orientada a texto de pantalla. No se dispone de cifras comparativas públicas de los modelos base en este conjunto de evaluación, solo la mejora del propio modelo frente al lector estándar.
+No se han encontrado otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo japonés horizontal: el manga vertical y el OCR multilingüe general quedan fuera del alcance previsto.
-- Requiere un detector externo para capturas completas; `pixel-det.onnx` solo localiza filas en paneles bitmap a resolución nativa.
-- Dificultades documentadas: kana pequeños, puntuación, nombres poco comunes y líneas mal recortadas.
-- Riesgo de error: el CER del 6,95 % en la evaluación interna implica que aproximadamente una de cada catorce caracteres puede salir mal en ese dominio; en títulos arbitrarios puede ser mayor.
-- La evaluación incluye datos de desarrollo y etiquetas asistidas por IA, y no garantiza precisión fuera de ese conjunto.
-- Licencia Apache-2.0, con obligación de conservar LICENSE y NOTICE al redistribuir; el código de referencia es independiente del paquete.
-- Procedencia de datos: el material web usado por la rama Manga109-s carece de inventario de derechos detallado, lo que podría afectar al uso comercial de los modelos derivados según el criterio legal del usuario.
-- El repositorio figura con 0.0 GB y 0 descargas y likes en el momento de la consulta; los artefactos están versionados en la revisión `v1.0.0`.
-- No se publican cifras oficiales de latencia ni de VRAM en DirectML.
+- Ambito restringido a japones horizontal; el manga vertical y el OCR multilingue general quedan fuera del alcance previsto por el autor.
+- No realiza deteccion sobre capturas completas; para pantallas completas debe usarse un detector separado.
+- Dificultad documentada con kana pequena, puntuacion, nombres poco comunes y lineas mal recortadas.
+- La evaluacion interna incluye datos de desarrollo y etiquetas asistidas por IA, por lo que no establece precision sobre titulos arbitrarios.
+- Riesgo de alucinacion de caracteres propio de la decodificacion CTC: el modelo puede producir texto plausible no presente en la imagen.
+- La aceleracion DirectML depende de drivers y longitud de linea; las lineas anchas caen al grafo dinamico de CPU.
+- Requiere conservar `LICENSE` y `NOTICE` al redistribuir; la licencia Apache-2.0 permite uso comercial con las obligaciones de atribucion.
+- El paquete se instala en un entorno Python 3.11 limpio y usa un unico paquete de ONNX Runtime por entorno.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6
-- Repositorio GitHub del proyecto: https://github.com/Hon-Lu/OverOCR
-- Release v1.0.0: https://github.com/Hon-Lu/OverOCR/releases/tag/v1.0.0
-- ZIP de la release: https://github.com/Hon-Lu/OverOCR/releases/download/v1.0.0/OverOCR-JA-PP-OCRv6-v1.0.0.zip
-- Manifiesto de ficheros: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/blob/v1.0.0/manifest.json
-- Guía de integración e inferencia: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/blob/v1.0.0/docs/INFERENCE.md
-- Evaluación interna: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/blob/v1.0.0/docs/EVALUATION.md
-- Procedencia del modelo: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/blob/v1.0.0/docs/PROVENANCE.md
-- Licencia: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/blob/v1.0.0/LICENSE
-- Avisos: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/blob/v1.0.0/NOTICE
-- Grafo reconocedor: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/resolve/v1.0.0/rec.onnx
-- Diccionario: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/resolve/v1.0.0/dict.txt
-- Modelo base 1: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx
-- Modelo base 2: https://huggingface.co/Kellenok/PP-OCRv6_manga
-- Discusión sobre datos de entrenamiento del modelo base 2: https://huggingface.co/Kellenok/PP-OCRv6_manga/discussions/3
+- Repositorio GitHub: https://github.com/Hon-Lu/OverOCR
+- Release v1.0.1: https://github.com/Hon-Lu/OverOCR/releases/tag/v1.0.1
+- Manifest de ficheros: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/blob/v1.0.1/manifest.json
+- Guia de integracion: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/blob/v1.0.1/docs/INFERENCE.md
+- Evaluacion interna: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/blob/v1.0.1/docs/EVALUATION.md
+- Licencia: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/blob/v1.0.1/LICENSE
+- Avisos legales: https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/blob/v1.0.1/NOTICE
+- Modelo base PaddlePaddle: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx
+- Modelo base manga: https://huggingface.co/Kellenok/PP-OCRv6_manga
 - Dataset Manga109-s: https://huggingface.co/datasets/hal-utokyo/Manga109-s

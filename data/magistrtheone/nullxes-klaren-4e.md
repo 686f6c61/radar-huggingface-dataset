@@ -2,91 +2,107 @@
 
 ## Resumen
 
-NULLXES KLAREN 4E es un modelo multimodal de investigación publicado por MagistrTheOne bajo la marca NULLXES (Artificial Intelligence Research & Engineering). Se presenta como un sistema de inteligencia unificada que combina procesamiento de lenguaje, percepción visual y audio sobre una arquitectura Transformer con mezcla de expertos (MoE). El modelo está etiquetado en Hugging Face como `klaren_4e_multimodal` y su pipeline declarado es `feature-extraction`, no generación de texto.
+NULLXES-KLAREN-4E es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso desarrollado por MagistrTheOne (NULLXES GROUP) y publicado en Hugging Face bajo licencia Apache 2.0. Con 20.914.757.184 parametros totales y una configuracion de 24 capas, 32 expertos por capa y 4 expertos activos por token, el modelo se presenta como un backbone de texto de precision BF16 con una ventana de contexto configurada de 131.072 tokens.
 
-El checkpoint contiene 21.293.638.080 parámetros reales según los pesos en safetensors, con un repositorio de 130,7 GB, lo que sugiere pesos en precisión alta (probablemente bf16/fp16) y posiblemente múltiples componentes multimodales. La model card describe objetivos de investigación a largo plazo (proyecto ORBITAL AI) más que capacidades validadas en producción, y el propio autor advierte que la integración visual y de audio son áreas de investigación en curso.
+El modelo se posiciona explicitamente como un proyecto en redevelopment, orientado a razonamiento matematico, ingenieria de software, computacion cientifica, diseno de sistemas y robotica, con un protocolo de comunicacion denominado Harmony. La model card distingue entre capacidades planificadas y capacidades verificadas: la unica validacion declarada es la carga del backbone consolidado y la generacion basica en hardware NVIDIA Blackwell, con evaluaciones de matematicas, ingenieria, codigo y contexto largo pendientes.
 
-Su relevancia es limitada pero concreta: se trata de un experimento abierto con licencia Apache 2.0 que explora activación dispersa de expertos y percepción modular, útil para investigadores interesados en arquitecturas MoE multimodales. No hay benchmarks publicados ni documentación técnica detallada de hiperparámetros, datos de entrenamiento o receta de alineación.
+Su relevancia actual es limitada pero documentable: esta publicado con pesos safetensors, licencia permisiva y soporte para transformers, aunque la propia documentacion advierte que los objetivos de investigacion no constituyen afirmaciones de capacidades validadas. Las etiquetas del Hub lo clasifican como text-generation, mixture-of-experts y compatible con endpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture-of-Experts (MoE), multimodal (lenguaje, visión, audio) |
-| Parametros totales | 21.293.638.080 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; se asume compatibilidad con cuantización estándar vía transformers, sin confirmar) |
-| Idiomas soportados | en, ru |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Pipeline declarado | feature-extraction |
-| Requiere código personalizado | sí (`custom_code`) |
-| Descargas / likes | 738 / 2 |
+| Arquitectura | Transformer de tipo Sparse Mixture-of-Experts, 24 capas, 32 expertos por capa, dimension oculta 2880 |
+| Parametros totales | 20.914.757.184 |
+| Parametros activos | 4 expertos activos por token (numero exacto de parametros activos no disponible) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | No disponible (el checkpoint publicado esta en BF16) |
+| Idiomas soportados | Ingles (en) y ruso (ru) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (411 tensores, 26 shards) |
+| Precision | BF16 |
+| Protocolo de comunicacion | Harmony |
+| Revision de configuracion | CLEAN_R1 |
+| Modalidad | Texto |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura Transformer con mezcla de expertos (MoE) y activación dispersa, con componentes de percepción dedicados para visión y audio conectados mediante interfaces de representación aprendidas. El diseño enfatiza modularidad, separación entre inferencia, percepción y orquestación, y adaptabilidad a hardware acelerado heterogéneo. No se especifican el número de expertos, el tamaño por experto, la top-k de enrutamiento ni la dimensión oculta.
+KLAREN 4E emplea una arquitectura transformer con capas de Mixture-of-Experts disperso: 24 capas, 32 expertos por capa y 4 expertos activados por token sobre una dimension oculta de 2880. El checkpoint consolidado contiene 411 tensores distribuidos en 26 shards verificados por SHA256, con un tamano de repositorio de 515,4 GB en el Hub, coherente con el almacenamiento de pesos en BF16 y multiples artefactos asociados.
 
-No hay información pública sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. Tampoco se documentan innovaciones concretas como decodificación especulativa o atención lineal. La etiqueta `custom_code` implica que la carga del modelo requiere código del repositorio, lo que añade fricción para su uso fuera del entorno `transformers` estándar.
+La informacion sobre datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF o DPO) no esta disponible. La model card describe unicamente una hoja de ruta de entrenamiento que incluye preentrenamiento tecnico continuado, fine-tuning supervisado especifico de dominio, Reinforcement Learning with Verifiable Rewards (RLVR), RL basado en ejecucion y sistemas de recompensa matematicos y de ingenieria. Ninguno de estos elementos se presenta como ya ejecutado; el estado declarado del roadmap indica que las etapas de inteligencia matematica, ingenieria de software avanziada, razonamiento de ingenieria, robotica, RLVR y runtime agentico nativo estan en estado "Planned" o "Future research". La unica etapa marcada como completada es la validacion de inferencia basica en Blackwell.
 
 ## Capacidades
 
-- Procesamiento de lenguaje natural con soporte declarado para inglés y ruso.
-- Percepción visual experimental: generación condicionada por imagen, VQA, alineación semántica imagen-texto y grounding visual (según la model card, sujeto a evaluación en curso).
-- Procesamiento de audio experimental: comprensión de habla e interacción condicionada por audio, descrito como parte de la hoja de ruta más que como capacidad validada.
-- Extracción de características multimodales (pipeline `feature-extraction`), apta para embeddings y representaciones.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, visión o audio en producción: no confirmado; el autor distingue explícitamente entre funcionalidad implementada, evaluada experimentalmente y objetivo a largo plazo.
+- Generacion de texto conversacional en ingles y ruso (unico uso validado explicitamente en la model card).
+- Razonamiento matematico, calculo diferencial, algebra lineal, analisis numerico y optimizacion: objetivo de redevelopment, no validado.
+- Ingenieria de software y razonamiento a nivel de repositorio, desarrollo multi-archivo, CUDA y computacion acelerada: objetivo planificado.
+- Ingenieria mecanica y electrica, modelado de sistemas fisicos, mecanica computacional y verificacion de restricciones: objetivo planificado.
+- Robotica y control: cinematica directa e inversa, dinamica de robots, planificacion de trayectorias, fusion de sensores e integracion con ROS 2: objetivo planificado.
+- Inteligencia agentica: ejecucion estructurada de herramientas, estado persistente de tareas, flujos de ingenieria multi-etapa y recuperacion ante errores: planificado.
+- Compatibilidad con transformers y con endpoints del Hub (etiqueta endpoints_compatible).
+- Capacidad multimodal nativa: no disponible (la modalidad actual es texto; la multimodalidad es investigacion futura).
 
 ## Casos de uso
 
-- Investigación en arquitecturas MoE multimodales: el modelo sirve como base experimental para estudiar enrutamiento de expertos y activación dispersa con pesos abiertos y licencia permisiva.
-- Extracción de embeddings multimodales: al declararse como `feature-extraction`, puede emplearse para generar representaciones de texto, imagen y audio en pipelines de búsqueda o clustering, siempre que se valide su calidad empíricamente.
-- Prototipado de alineación imagen-texto: investigadores pueden probar tareas de VQA o grounding visual en entornos controlados, asumiendo que la capacidad no está validada en producción.
-- Experimentos de percepción de audio: útil para explorar interfaces acústicas en laboratorio, dado que el autor la describe como línea de investigación futura.
-- Evaluación comparativa de sistemas multimodales: sirve como punto de comparación frente a modelos MoE multimodales consolidados en estudios académicos.
-- Estudio de despliegue en hardware heterogéneo: la filosofía de diseño orientada a adaptabilidad permite probar estrategias de partición y orquestación en clústeres mixtos.
-- Docencia y formación: ejemplo práctico de model card con separación explícita entre capacidades implementadas y objetivos, útil para enseñar rigor en documentación de modelos.
+- Generacion de texto en ingles y ruso: el modelo puede utilizarse como base para tareas de generacion y redaccion bilingue mediante transformers, aprovechando la ventana de 131.072 tokens para documentos extensos.
+- Exploracion de arquitecturas MoE en investigacion: con 20,9 mil millones de parametros totales y 4 expertos activos por token, sirve como referencia para estudiar enrutamiento de expertos y comportamiento de inferencia en precision BF16.
+- Base para fine-tuning aplicado: al publicarse bajo Apache 2.0 y en safetensors, puede adaptarse mediante fine-tuning supervisado a dominios tecnicos concretos antes de asumir capacidades avanzadas de matematicas o robotica.
+- Benchmarking de hardware Blackwell: la model card documenta una carga completa con 411 tensores y un pico de memoria de inferencia de aproximadamente 39,2 GiB en una NVIDIA RTX PRO 6000 Blackwell Max-Q, por lo que es un caso de prueba util para validar pipelines de despliegue en esa GPU.
+- Procesamiento de documentos largos: la ventana configurada de 131.072 tokens permite evaluar tareas de recuperacion de informacion y resumen sobre corpus largos, siempre que las evaluaciones de contexto largo pendientes se confirmen.
+- Integracion en pipelines de transformers: al cargarse con la libreria transformers y estar etiquetado como endpoints_compatible, puede incorporarse a prototipos de servicio de generacion de texto en infraestructura existente.
+- Uso como punto de partida para proyectos con identidad conversacional tecnica: la model card define un estilo directo y critico; puede servir como base para asistentes tecnicos en escenarios controlados de evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las evaluaciones exhaustivas de matematicas, ingenieria, codigo y contexto largo estan pendientes, y que los objetivos de investigacion no representan capacidades ya validadas.
+
+Unico dato de rendimiento reportado:
+
+| Metrica | Valor |
+|---|---|
+| Pico de memoria de inferencia observado | Aproximadamente 39,2 GiB (BF16, NVIDIA RTX PRO 6000 Blackwell Max-Q) |
+| Integridad del checkpoint | 26/26 shards verificados por SHA256 |
+| Tensores del modelo | 411 |
+| Validacion funcional | Generacion basica |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 42-45 GB solo para pesos (21,3 mil millones de parámetros × 2 bytes), más overhead de activaciones y del código personalizado.
-- VRAM estimada en cuantización de 8 bits: en torno a 21-24 GB; en 4 bits, aproximadamente 12-14 GB, aunque no se confirma compatibilidad de cuantización con el `custom_code`.
-- GPU recomendadas: A100 80 GB o H100 para precisión completa; A100 40 GB o L40S para 8 bits con margen ajustado.
-- GPU de consumo: posible en RTX 4090 (24 GB) solo con cuantización agresiva y verificando que el código personalizado lo permita; en RTX 3090/4090 con 4-8 bits podría caber, pero sin garantías.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía declarada; vLLM, llama.cpp, Ollama o TGI no están confirmados y probablemente no soporten el `custom_code` sin adaptación.
+- VRAM estimada para inferencia en BF16: aproximadamente 39,2 GiB en el pico observado sobre NVIDIA RTX PRO 6000 Blackwell Max-Q, segun la model card.
+- Otras precisiones (FP8, INT8, INT4, GGUF) no estan documentadas en la informacion disponible; cualquier estimacion de VRAM para cuantizacion seria especulativa.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell Max-Q es la unica GPU con validacion reportada. No hay datos de despliegue en A100, H100 u otras tarjetas.
+- Cabe en GPU de consumo: no hay confirmacion. El pico observado de 39,2 GiB excede la memoria de tarjetas de consumo actuales en BF16.
+- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles del Hub. No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 515,4 GB, por lo que conviene prever espacio en disco equivalente antes de descargar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Notas |
-|---|---|---|---|---|---|
-| NULLXES KLAREN 4E | 21,3 B (MoE) | no disponible | texto, visión, audio (experimental) | Apache 2.0 | `custom_code`, sin benchmarks |
-| Qwen2.5-VL-7B / 72B | 7 B / 72 B | 128 K (aprox.) | texto, visión | Apache 2.0 (7B) / custom (72B) | benchmarks publicados, producción |
-| Llama 3.2 Vision 11B | 11 B | 128 K | texto, visión | Llama Community License | benchmarks publicados |
-| Mixtral 8x7B | 46,7 B (12,9 B activos) | 32 K | texto | Apache 2.0 | MoE consolidado, sin visión ni audio |
+No hay datos de benchmarks publicados para NULLXES-KLAREN-4E, por lo que una comparativa de rendimiento no puede realizarse. Comparativa estructural con alternativas MoE de tamano cercano:
 
-La comparación es orientativa: KLAREN 4E no publica métricas, por lo que no puede situarse cuantitativamente frente a estas alternativas. Su interés es experimental, no de producción.
+| Modelo | Parametros totales | Contexto | Licencia | Rendimiento publicado |
+|---|---|---|---|---|
+| NULLXES-KLAREN-4E | 20.914.757.184 | 131.072 | Apache 2.0 | No disponible |
+| Alternativas MoE comparables | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible |
+
+La informacion proporcionada no incluye modelos comparables con datos verificables; se indica "no disponible" para evitar afirmaciones no respaldadas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia cuantitativa de calidad en ninguna tarea.
-- Capacidades visuales y de audio descritas por el autor como investigación en curso, no validadas.
-- Solo dos idiomas declarados (inglés y ruso); sin soporte documentado de castellano.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor con los riesgos de seguridad asociados.
-- Riesgo elevado de alucinación y de comportamiento impredecible al no existir receta de alineación documentada.
-- Tamaño del repositorio (130,7 GB) y número de parámetros (21,3 B) hacen inviable el despliegue en hardware modesto sin cuantización, cuya compatibilidad no está confirmada.
-- La model card mezcla visión de producto (ORBITAL AI, sistemas espaciales) con estado real del modelo; conviene tratar las afirmaciones como hoja de ruta, no como especificaciones.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de validación desaconseja producción sin evaluación propia exhaustiva.
-- Sin información sobre sesgos, filtrado de datos ni moderación.
+- Estado de desarrollo: la model card declara que el modelo esta "undergoing redevelopment"; las capacidades matematicas, de ingenieria, robotica y agenticas son objetivos planificados, no funcionalidades validadas.
+- Riesgo de alucinacion: sin evaluaciones publicadas de fidelidad, no existen garantias empiricas sobre la tasa de alucinacion.
+- Idiomas: solo se declaran ingles y ruso; no hay soporte documentado de castellano.
+- Contexto: aunque la configuracion indica 131.072 tokens, las evaluaciones de contexto largo estan pendientes, por lo que el uso efectivo de la ventana no esta verificado.
+- Sesgos: no se documenta ninguna evaluacion de sesgos ni de seguridad.
+- Licencia: Apache 2.0 permite uso comercial, pero la model card remite a LICENSE y NOTICE; conviene revisar ambos files por si anaden condiciones.
+- Etiquetas think: la model card no menciona etiquetas de razonamiento, pero el protocolo Harmony podria introducir formatos especiales; validar el tokenizador y el chat template antes de produccion.
+- Fecha de lanzamiento: la model card fija un objetivo de publicacion el 07.07.2027, lo que sugiere que el estado actual es intermedio y no final.
+- Comportamiento conversacional: el autor declara una identidad conductual propia (directa, critica), lo que puede afectar la consistencia en aplicaciones donde se espera un tono neutro.
+- Hardware: la unica validacion reportada es una generacion basica en una GPU Blackwell profesional; no hay datos de estabilidad en produccion ni de latencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MagistrTheOne/NULLXES-KLAREN-4E
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/MagistrTheOne/NULLXES-KLAREN-4E
+- Repositorio y ficha del modelo: no disponible (no se encontraron otros enlaces en la informacion proporcionada)
+- Paper tecnico: no disponible
+- Blog o demo: no disponible
+- Repositorio de codigo: no disponible

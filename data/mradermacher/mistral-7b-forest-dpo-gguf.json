@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/mistral-7B-forest-dpo-GGUF",
+  "slug": "mradermacher-mistral-7b-forest-dpo-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/mistral-7B-forest-dpo-GGUF",
+  "created_at": "2024-11-02T13:40:25.000Z",
+  "updated_at": "2026-12-30T11:31:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:Intel/orca_dpo_pairs",
+    "dataset:nvidia/HelpSteer",
+    "dataset:jondurbin/truthy-dpo-v0.1",
+    "base_model:abhishekchohan/mistral-7B-forest-dpo",
+    "base_model:quantized:abhishekchohan/mistral-7B-forest-dpo",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 156,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929811584,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "abhishekchohan/mistral-7B-forest-dpo",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

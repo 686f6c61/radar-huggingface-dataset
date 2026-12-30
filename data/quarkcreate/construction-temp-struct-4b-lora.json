@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "quarkcreate/construction-temp-struct-4b-lora",
+  "slug": "quarkcreate-construction-temp-struct-4b-lora",
+  "author": "quarkcreate",
+  "url": "https://huggingface.co/quarkcreate/construction-temp-struct-4b-lora",
+  "created_at": "2026-12-30T11:20:32.000Z",
+  "updated_at": "2026-12-30T11:33:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "lora",
+    "construction-engineering",
+    "structural-verification",
+    "tool-use",
+    "safety-critical",
+    "zh",
+    "en",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 129927008,
+  "storage_human": "130 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

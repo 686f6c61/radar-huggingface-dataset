@@ -2,101 +2,100 @@
 
 ## Resumen
 
-GLM-4.6V-Flash-Tenstorrent-Tensix-BFP4-GateUp8 es una cuantización de los pesos del decodificador de texto del modelo multimodal zai-org/GLM-4.6V-Flash, publicada por Xylolabs para su ejecución en aceleradores Tenstorrent Tensix (Blackhole y Wormhole) mediante el runtime tensix-runner. El paquete contiene únicamente los pesos del decodificador de texto y la cabeza LM en formato tile-packed para Tensix, no el modelo completo con torre de visión.
+GLM-4.6V-Flash-Tenstorrent-Tensix-BFP4-GateUp8 es una cuantizacion especializada de zai-org/GLM-4.6V-Flash, un modelo multimodal de tipo image-text-to-text, publicada por Xylolabs (proyecto comunitario independiente no afiliado a Tenstorrent Inc.). El paquete contiene los pesos del decodificador de texto y de la LM head empaquetados en mosaicos (tiles) de Tenstorrent Tensix, en precision mixta de punto flotante de bloque (block floating point) orientada a la ejecucion con el runtime tensix-runner (v0.4.0 o superior).
 
-La cuantización emplea block floating point (BFP) con precisión mixta: atención y proyecciones down del MLP en `bfloat4_b` (con `bfloat8_b` en las capas 0-2), gate/up del MLP en `bfloat8_b` y el resto en `bf16`. El repositorio ocupa 9,4 GB y reporta una degradación media de KL de 0,02167 y un Top-1 del 92,8 % frente al modelo original en 16.256 posiciones de evaluación en inglés y coreano.
-
-Su relevancia radica en que habilita la inferencia de un modelo vision-language en hardware Tenstorrent con un consumo medido de 50 W en una única chip Blackhole p300c, lo que lo convierte en una alternativa de bajo consumo para despliegues en el borde o en entornos con restricciones energéticas.
+La propuesta resuelve un problema muy concreto: permitir desplegar un modelo base de la familia GLM-4.6V sobre aceleradores Tenstorrent (Tensix, Blackhole, Wormhole) empleando bfloat4_b y bfloat8_b, formatos soportados nativamente por tt-metal, ttnn y tt-forge, y no precisiones convencionales de GPU. Segun la model card, el mezclado de precision concentra bfloat4_b en atencion y MLP down (bfloat8_b en las capas 0-2), bfloat8_b en MLP gate/up y bf16 en el resto, con un tamano de repositorio de 9.4 GB y una divergencia media KL de 0.02167 y top-1 del 92.8 % frente al modelo original sobre 16.256 posiciones en ingles y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (modelo base: zai-org/GLM-4.6V-Flash, multimodal image-text-to-text; este paquete solo incluye el decodificador de texto y la cabeza LM) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Block floating point: `bfloat4_b` (atención y MLP down, capas 0-2 en `bfloat8_b`), `bfloat8_b` (MLP gate/up), `bf16` (resto) |
-| Idiomas soportados | Chino (zh), inglés (en) |
+| Arquitectura | Decoder basado en transformer (derivada del modelo base GLM-4.6V-Flash, multimodal image-text-to-text); pesos empaquetados en tiles Tensix |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE en la informacion proporcionada) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BFP4-mix: `bfloat4_b` (atencion y MLP down, salvo capas 0-2 en `bfloat8_b`), `bfloat8_b` (MLP gate/up), `bf16` (resto); formatos block floating point de Tenstorrent |
+| Idiomas soportados | zh, en |
 | Licencia | MIT |
-| Formato de pesos | safetensors tile-packed para Tenstorrent Tensix (`bfp4-mix-packed/`) |
+| Formato de pesos | safetensors empaquetados en tiles Tensix dentro de `bfp4-mix-packed/`; posibilidad de desempaquetar a `bf16` para Transformers con `tensix_bfp.packed unpack` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base GLM-4.6V-Flash (número de capas, dimensión oculta, mecanismo de atención ni datos de entrenamiento). El paquete aquí descrito es una cuantización post-entrenamiento (GPTQ con block floating point) de los pesos del decodificador de texto y la cabeza LM, empaquetados en tiles nativos de Tensix para su carga directa en el runtime tensix-runner (v0.2.0 o superior).
+El modelo no es un entrenamiento nuevo, sino una cuantizacion (post-entrenamiento) del modelo base zai-org/GLM-4.6V-Flash, identificado en los metadatos como `base_model:quantized`. Los pesos se reorganizan en tiles Tensix y se representan con formatos de bloque de punto flotante (BFP) que agrupan un conjunto de valores en un exponente compartido, lo que permite reducir el ancho de bit efectivo manteniendo el rango dinamico. La politica de precision es heterogenea: capas de atencion y la proyeccion down del MLP usan `bfloat4_b` (con `bfloat8_b` en las tres primeras capas), las proyecciones gate/up del MLP usan `bfloat8_b` y el resto de tensores permanecen en `bf16`.
 
-La técnica de cuantización es BFP con precisión mixta: las proyecciones de atención y las proyecciones down del MLP se almacenan en `bfloat4_b` (con `bfloat8_b` en las tres primeras capas para preservar precisión), las proyecciones gate y up del MLP en `bfloat8_b`, y el resto de pesos en `bf16`. El proceso de cuantización se implementa en el repositorio tensix-bfp-gptq, que también permite desempaquetar a `bf16` para su uso con Transformers.
+No se documentan en la informacion disponible datos de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO) ni innovaciones de inferencia como decodificacion especulativa o atencion lineal. Si se aporta una evaluacion de la degradacion de calidad frente al original: divergencia media KL de 0.02167 y top-1 del 92.8 % sobre 16.256 posiciones en ingles y coreano (WikiText-2 y Wikipedia en coreano). La model card remite a `BENCHMARKS.md` del repositorio para las tablas completas.
 
 ## Capacidades
 
-- Generación de texto e imagen-a-texto (pipeline declarado: image-text-to-text), aunque este paquete solo contiene los pesos del decodificador de texto y la cabeza LM, no la torre de visión.
-- Capacidades multilingües en chino e inglés.
-- Razonamiento multimodal heredado del modelo base GLM-4.6V-Flash (no verificable con los datos disponibles).
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
-- Ejecución en aceleradores Tenstorrent Tensix mediante tensix-runner, con paridad greedy 32/32 verificada frente al modelo de referencia en la ruta de texto.
+- Generacion de texto y comprension de imagen a texto (pipeline `image-text-to-text`) heredadas del modelo base GLM-4.6V-Flash.
+- Conversaciones multi-turno y respuestas a instrucciones en chino e ingles.
+- Razonamiento y resolucion de problemas en texto, segun las capacidades declaradas por el modelo base.
+- El paquete incluye unicamente los pesos del decodificador de texto y de la LM head; las demas componentes del modelo multimodal deben obtenerse del repositorio original.
+- Compatibilidad con ejecucion en hardware Tenstorrent mediante tensix-runner y con el entorno oTensix (nombre corto `glm4.6v:flash`).
+- Posibilidad de conversión a `bf16` y carga en Transformers mediante el desempaquetado de `tensix-bfp-gptq`.
+- No se documenta soporte de tool calling, function calling ni comportamiento de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia de bajo consumo en el borde: el modelo se ejecuta en una única chip Tenstorrent Blackhole p300c con 50 W de consumo medido y 3,931 J/token, adecuado para despliegues donde la eficiencia energética es prioritaria.
-- Servicio de chat de texto en inglés y chino: el decodificador de texto cuantizado mantiene un Top-1 del 92,8 % y KL medio de 0,02167 frente al original, suficiente para asistentes conversacionales en esos dos idiomas.
-- Evaluación e investigación en hardware Tenstorrent: el paquete permite reproducir benchmarks de inferencia (pp512 de 3.934 tok/s, tg128 de 11,57 tok/s) en Blackhole y comparar configuraciones de cuantización BFP.
-- Prototipado de pipelines multimodal en entornos con Transformers: desempaquetando los pesos a `bf16` con `tensix_bfp.packed unpack` se puede integrar el decodificador en un flujo estándar de Hugging Face para experimentar con el modelo base.
-- Despliegue en clústeres TT-QuietBox 2: el modelo está empaquetado para tensix-runner v0.2.0+, lo que facilita su integración en nodos de inferencia Tenstorrent con múltiples chips.
-- Generación de texto en contextos con ventana larga: los benchmarks muestran rendimiento estable entre d0 y d4096 (11,57 frente a 11,58 tok/s), lo que indica que la cuantización no degrada el throughput al aumentar la longitud de contexto evaluada.
+- Despliegue sobre aceleradores Tenstorrent: ejecutar el decodificador de texto de GLM-4.6V-Flash en una Blackhole p300c sin GPU, cargando `bfp4-mix-packed/` con tensix-runner y obteniendo 3.934 tok/s en prefill pp512 y 11,57 tok/s en generacion tg128 con un solo chip.
+- Sistemas con restriccion energetica: la medicion publicada de 50,0 W y 3,931 J/token en Blackhole p300c (TT-QuietBox 2, 180 W TDP) resulta adecuada para entornos con presupuesto termico o energetico estricto, como estaciones de borde o nodos de investigacion.
+- Evaluacion de cuantizacion BFP4 en investigacion: el paquete sirve para reproducir el analisis de degradacion (KL 0.02167, top-1 92,8 %) y comparar politicas de precision mixta sobre el mismo modelo base.
+- Integracion en pipelines de Transformers tras desempaquetado: usar `tensix_bfp.packed unpack` para obtener `bf16` y cargar el decodificador con la libreria `transformers`, por ejemplo para evaluaciones internas o ajuste superficial.
+- Prototipado multimodal en chino e ingles: construir flujos image-text-to-text combinando el decodificador cuantizado con el resto de componentes del modelo base zai-org/GLM-4.6V-Flash.
+- Pruebas de portabilidad entre backends: comparar la misma carga de trabajo sobre Tenstorrent (tt-metal/ttnn/tt-forge) y sobre GPU con Transformers, verificando la paridad greedy documentada (32/32 en el camino de texto).
+- Entornos de desarrollo en oTensix: invocar el modelo como `glm4.6v:flash` para experimentar con la pila de Xylolabs antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
 
-Calidad de la cuantización (KL sobre 16.256 posiciones en inglés y coreano, WikiText-2 y Wikipedia en coreano):
+| Metrica | Valor |
+|---|---|
+| Divergencia media KL frente al modelo original | 0.02167 (16.256 posiciones, WikiText-2 y Wikipedia coreana) |
+| Top-1 de coincidencia | 92.8 % |
+| Paridad greedy | 32/32 en el camino de texto |
+| Prefill pp512 (1 chip Blackhole p300c) | 3.934 tok/s |
+| Generacion tg128 d0 (1 chip) | 11.57 tok/s |
+| Generacion tg128 d4096 (1 chip) | 11.58 tok/s |
+| Consumo | 50.0 W |
+| Eficiencia energetica | 3.931 J/token |
 
-| Carpeta | Precisión | Tamaño (GB) | KL medio | Top-1 (%) |
-|---|---|---:|---:|---:|
-| `bfp4-mix-packed/` | Atención y MLP down `bfloat4_b` (`bfloat8_b` en capas 0-2); MLP gate/up `bfloat8_b`; resto `bf16` | 9,430 | 0,02167 | 92,8 |
-
-Rendimiento en una chip Tenstorrent Blackhole p300c (TT-QuietBox 2, 180 W TDP, batch 1, decodificación eager, ttnn 0.83.0, paridad greedy 32/32 en la ruta de texto):
-
-| Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | Potencia (W) | Energía (J/tok) |
-|---|---:|---:|---:|---:|---:|---:|
-| `bfp4-mix-packed/` | 1 | 3.934 | 11,57 | 11,58 | 50,0 | 3,931 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Mediciones realizadas sobre una sola chip Tenstorrent Blackhole p300c (TT-QuietBox 2, 180 W TDP, batch 1, decodificacion eager sin optimizaciones, ttnn 0.83.0). No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) del modelo base en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: aceleradores Tenstorrent Tensix (Blackhole p300c y Wormhole), mediante el runtime tensix-runner v0.2.0 o superior.
-- Tamaño del repositorio: 9,4 GB, correspondiente a los pesos empaquetados en `bfp4-mix-packed/`. No se dispone de estimación de VRAM porque el formato está diseñado para memoria de chip Tensix, no para GPU convencional.
-- Consumo medido: 50 W en una chip Blackhole p300c (TDP de 180 W en el TT-QuietBox 2), con 3,931 J por token generado.
-- Throughput medido: 3.934 tok/s en prefill (pp512) y 11,57-11,58 tok/s en generación (tg128) con una sola chip.
-- Despliegue: tensix-runner (comando `tensix-runner run`) para ejecución nativa en Tensix; para Transformers es necesario desempaquetar a `bf16` con `python -m tensix_bfp.packed unpack` del repositorio tensix-bfp-gptq.
-- Compatibilidad con GPU consumer (RTX 4090, etc.): no disponible; el paquete está empaquetado para Tensix y no está pensado para CUDA.
-- Opciones de despliegue adicionales (vLLM, llama.cpp, Ollama, TGI): no disponibles en la información proporcionada.
+- Hardware objetivo: Tenstorrent Blackhole p300c (mediciones) y plataformas Tensix compatibles con tt-metal/ttnn; las mediciones se realizaron en un TT-QuietBox 2.
+- Tamano del repositorio: 9.4 GB, correspondiente a los pesos empaquetados en `bfp4-mix-packed/`; la memoria real de dispositivo necesaria no se indica en la informacion disponible.
+- Inferencia en consumer GPU: no disponible; este paquete esta pensado para Tensix y no incluye pesos en GGUF u otros formatos para GPU.
+- Despliegue: tensix-runner (v0.4.0 o superior) para ejecucion nativa; `tensix_bfp.packed unpack` para obtener `bf16` y usar Transformers; integracion en oTensix como `glm4.6v:flash`.
+- Rendimiento medido: 3.934 tok/s en pp512 y 11,57-11,58 tok/s en tg128 con batch 1, con 50,0 W y 3,931 J/token.
+- Nota de ejecucion: la primera ejecucion compila los kernels y tarda mas de lo habitual.
+- VRAM estimada: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
+| Modelo | Tipo | Licencia | Contexto | Rendimiento | Notas |
 |---|---|---|---|---|---|
-| GLM-4.6V-Flash-Tenstorrent-Tensix-BFP4-GateUp8 (este) | No disponible | No disponible | MIT | Tenstorrent Tensix | Hugging Face, 40 descargas |
-| zai-org/GLM-4.6V-Flash (modelo base) | No disponible | No disponible | MIT (según la model card) | GPU/CPU convencionales | Hugging Face |
-| Otras cuantizaciones BFP para Tensix de Xylolabs | No disponible | No disponible | MIT | Tenstorrent Tensix | Model Zoo de Xylolabs |
-
-No se dispone de datos suficientes en la información proporcionada para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría.
+| Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix-BFP4-GateUp8 | Cuantizacion BFP4-mix del decodificador de texto para Tensix | MIT | no disponible | KL 0.02167, top-1 92,8 %; 11,57 tok/s tg128 en Blackhole p300c | Solo decodificador de texto y LM head; 9,4 GB |
+| zai-org/GLM-4.6V-Flash | Modelo base multimodal image-text-to-text | MIT (segun la model card del paquete) | no disponible | Referencia frente a la cual se mide la cuantizacion | Pesos completos, incluida la parte visual |
+| Otras cuantizaciones del mismo modelo base | Packets para GPU/CPU con formatos tipo GGUF o similares | no disponible | no disponible | no disponible | No se identifican en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Este paquete solo contiene los pesos del decodificador de texto y la cabeza LM; no incluye la torre de visión, por lo que no puede realizar tareas de imagen-a-texto de extremo a extremo sin el resto del modelo base.
-- La cuantización introduce una degradación medible: KL medio de 0,02167 y Top-1 del 92,8 % frente al modelo original, evaluado únicamente en inglés y coreano.
-- Los idiomas soportados declarados son chino e inglés; el resto de idiomas no está verificado.
-- El modelo está empaquetado específicamente para Tenstorrent Tensix y requiere tensix-runner v0.2.0+; no es directamente utilizable en GPU NVIDIA o AMD sin desempaquetar a `bf16`.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; deben evaluarse con el modelo base zai-org/GLM-4.6V-Flash.
-- La licencia MIT se hereda del modelo base según la model card original; los cambios de la cuantización se documentan en el archivo NOTICE.
-- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- El paquete contiene unicamente los pesos del decodificador de texto y de la LM head en formato Tensix empaquetado; no es directamente cargable en Transformers sin ejecutar el desempaquetado a `bf16`.
+- La cuantizacion introduce degradacion medible frente al modelo original (KL 0.02167 y top-1 92,8 %); la perdida puede ser mayor en tareas fuera de la distribucion evaluada.
+- La evaluacion de calidad cubre 16.256 posiciones en ingles y coreano; no se reportan resultados en otros idiomas ni en tareas multimodales.
+- El modelo base solo declara soporte de chino e ingles.
+- Licencia MIT heredada del modelo base; el paquete incluye un archivo `NOTICE` con los cambios. Se debe citar a zai-org/GLM-4.6V-Flash.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Los benchmarks de rendimiento se limitan a batch 1 con decodificacion eager y una sola chip; no hay datos de throughput con batching ni de concurrencia.
+- La primera ejecucion exige compilacion de kernels, con mayor tiempo de arranque.
+- Riesgo de alucinacion y sesgos del modelo base: no cuantificados en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix-BFP4-GateUp8
 - Modelo base: https://huggingface.co/zai-org/GLM-4.6V-Flash
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/glm-4.6v-flash-tenstorrent-tensix/
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Tablas completas de benchmarks: https://github.com/XylolabsInc/tensix-bfp-gptq/blob/main/BENCHMARKS.md (referenciado como ./BENCHMARKS.md en la model card)
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/glm-4.6v-flash-tenstorrent-tensix/
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Herramienta de cuantizacion/desempaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq
+- oTensix: https://github.com/XylolabsInc/oTensix
+- Tablas completas de benchmarks: BENCHMARKS.md dentro del repositorio del modelo

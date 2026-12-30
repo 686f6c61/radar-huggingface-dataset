@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/INTELLECT-4-GGUF",
   "created_at": "2026-12-21T11:06:37.000Z",
-  "updated_at": "2026-12-28T20:33:27.000Z",
+  "updated_at": "2026-12-30T00:50:34.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,15 +23,16 @@
     "base_model:quantized:PrimeIntellect/INTELLECT-4",
     "license:mit",
     "endpoints_compatible",
-    "region:us"
+    "region:us",
+    "imatrix"
   ],
   "likes": 1,
   "downloads_30d": 4679,
   "trending_score": 0,
   "parameters": 284334567511,
   "parameters_human": "284.33B",
-  "storage_bytes": 305065900640,
-  "storage_human": "305.1 GB",
+  "storage_bytes": 629546790254,
+  "storage_human": "629.5 GB",
   "context_length": 1048576,
   "base_model": "PrimeIntellect/INTELLECT-4",
   "formats": [

@@ -1,102 +1,91 @@
 # ambitionmagician/drbrentallenjensen-woodwork
 
 ## Resumen
+drbrentallenjensen-woodwork es un ajuste fino (fine-tune) especializado del modelo Qwen/Qwen2.5-1.5B-Instruct, desarrollado por Dr. Brent Allen Jensen dentro de la linea "Deep Archives" de Radical Blueprinting Research. Resuelve un problema muy concreto: responder preguntas sobre carpinteria, ebanisteria y trabajo de la madera fundamentadas en la tradicion historica, empleando el lenguaje propio de los artesanos que escribieron los textos originales.
 
-`drbrentallenjensen-woodwork` es un ajuste fino (LoRA fusionado y cuantizado a GGUF Q4_K_M) del modelo Qwen2.5-1.5B-Instruct, orientado a responder preguntas sobre carpintería y ebanistería históricas. Lo publica el usuario de Hugging Face `ambitionmagician`, que atribuye el trabajo a "Dr. Brent Allen Jensen — Radical Blueprinting Research" dentro de una línea denominada Deep Archives / Forgotten Crafts. El modelo se entrenó sobre 168.000 palabras extraídas de tres libros de carpintería de dominio público verificados, con 263 pasos de actualización (updates) y una partición de evaluación sin fuga garantizada por construcción (se retuvo el 15 % final de cada libro antes del entrenamiento).
+El modelo se entrenio sobre tres libros de dominio publico verificados, con un total de 168.000 palabras de literatura artesanal de epoca, procedentes de fuentes como Project Gutenberg. La propuesta es un especialista pequeno (1.543 millones de parametros en pesos completos) distribuido en formato GGUF Q4_K_M, con licencia Apache-2.0, pensado para ejecutarse en hardware modesto y consumirse desde herramientas como Ollama.
 
-El problema que aborda es de dominio estrecho: recuperar y exponer práctica de taller histórica (ensambles, selección de madera, herramientas manuales y método de taller) con respuestas más breves y directas que las de su modelo base. Su relevancia es acotada: es un ejemplo de especialización por ajuste fino de bajo coste sobre un modelo de 1.500 millones de parámetros, con evaluación propietaria ("sealed exam") de 50 preguntas y una mejora declarada de precisión de 0,176 a 0,271. La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct, un transformer decoder-only denso (no MoE) con 1.543.714.304 parámetros totales en el repositorio cuantizado.
+Su relevancia actual radica en el enfoque metodologico: el autor evalua el ajuste contra su modelo base con un examen sellado de 50 preguntas (ultimo 15% de cada libro excluido antes del entrenamiento), reportando una subida de precision de 0.176 a 0.271 y 39 victorias en 50 comparaciones cara a cara. Es un ejemplo de especializacion vertical sobre un modelo pequeno con trazabilidad de evaluacion.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct), ajuste fino LoRA fusionado |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct declara 32.768 tokens, no confirmado para este derivado) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct); ajuste LoRA (q/v, r=8, alpha=16) fusionado y cuantizado a GGUF |
+| Parametros totales | 1.543.714.304 (pesos completos, metadatos del Hub) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada en la informacion disponible) |
-| Idiomas soportados | Ingles (`en`) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
-Otros metadatos del Hub: pipeline `text-generation`, libreria `gguf`, etiquetas `conversational` y `endpoints_compatible`, tamano del repositorio 1,0 GB, 339 descargas y 0 likes en el momento de la consulta. Creado el 2026-12-01 y actualizado el 2026-12-24.
-
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5B parametros, y aplica un ajuste fino LoRA sobre los modulos de proyeccion query y value, con rango 8 y alpha 16. El adaptador se fusiono con los pesos base y el resultado se cuantizo a GGUF en formato Q4_K_M (repo de 1.0 GB). El entrenamiento consistio en 263 actualizaciones sobre un corpus de 168.000 palabras procedentes de tres libros de dominio publico sobre ebanisteria, tipos de madera, herramientas manuales y metodo de taller.
 
-El modelo parte de `Qwen/Qwen2.5-1.5B-Instruct` y aplica un ajuste fino LoRA sobre las proyecciones q/v con rango 8 y alpha 16, que posteriormente se fusiona en los pesos base y se cuantiza a GGUF Q4_K_M. El entrenamiento consistio en 263 actualizaciones sobre 168.000 palabras procedentes de tres libros de carpinteria de dominio publico verificados (la model card menciona "Project Gutenberg" y "public-domain" entre las etiquetas, pero no detalla los titulos concretos ni la composicion exacta del dataset). No se documenta uso de RLHF, DPO ni datos sinteticos.
-
-La evaluacion se realizo sobre un conjunto sellado de 50 preguntas: se retuvo el 15 % final de cada libro fuente antes de iniciar el entrenamiento para evitar fuga de datos. La model card reporta una precision del modelo base de 0,176 frente a 0,271 del ajustado, y una victoria en 39 de 50 comparaciones cara a cara contra su propio modelo base, con mejora en todas las categorias evaluadas (la mas pronunciada en "cantidades", de 0,143 a 0,306). La longitud media de respuesta bajó de unos 690 caracteres a unos 106. No se describen innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La metodologia de evaluacion merece atencion: el ultimo 15% de cada libro fuente se aparto antes de iniciar el entrenamiento para construir un examen sellado de 50 preguntas, de modo que ninguna respuesta evaluada estuvo presente en los datos de entrenamiento. No se informa del uso de RLHF o DPO, ni de adaptacion al contexto largo, ni de tecnicas como decodificacion especulativa. El efecto observable del ajuste no es solo de dominio, sino tambien de estilo: segun el autor, la longitud media de respuesta cae de aproximadamente 690 a 106 caracteres frente al modelo base.
 
 ## Capacidades
-
-- Generacion de texto conversacional (etiqueta `conversational` en el Hub), heredada del formato instruct de Qwen2.5-1.5B-Instruct.
-- Respuesta sobre conocimiento de carpinteria historica: ensambles y uniones de epoca, uso de herramientas manuales, seleccion y comportamiento de la madera, practica de taller.
-- Redaccion concisa: la model card reporta una reduccion de longitud media de respuesta de ~690 a ~106 caracteres frente al base.
-- Capacidad multilingue limitada al ingles segun el metadato `language: en`; no se declara soporte de otros idiomas.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Modo "thinking" explicito: no disponible en la informacion proporcionada.
-- Vision y audio: no disponibles (modelo de texto, pipeline `text-generation`).
-- Compatibilidad con endpoints: etiqueta `endpoints_compatible` en el Hub.
+- Generacion de texto en ingles orientada a consultas tecnicas de carpinteria, ebanisteria y trabajo de la madera.
+- Respuestas concisas y directas, con estilo de manual de epoca (segun la documentacion del autor).
+- Conocimiento especializado en juntas y ensambles de epoca, seleccion de maderas, uso de herramientas manuales y practica de taller.
+- Capacidad de respuesta a preguntas cuantitativas (proporciones y cantidades), la categoria donde el autor reporta la mayor mejora (0.143 a 0.306).
+- Modo conversacional (hereda `pipeline_tag: text-generation` y la naturaleza de instruct del modelo base).
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Capacidades de tool calling, uso de agentes, razonamiento multi-paso, vision, audio o modo de pensamiento no documentadas en la informacion disponible.
+- Sin mas idiomas que el ingles documentados.
 
 ## Casos de uso
-
-- Asistente de consulta para aficionados a la carpinteria tradicional: responder dudas sobre ensambles de epoca e identificacion de juntas, aprovechando que el ajuste fino reduce la verbosidad y devuelve respuestas cortas y operativas (~106 caracteres de media).
-- Recuperacion y digitalizacion de conocimiento de oficio: servir como interfaz conversacional sobre 168.000 palabras de literatura de carpinteria de dominio publico, útil en proyectos de archivo o divulgacion patrimonial.
-- Material didactico para talleres de carpinteria historica: generar explicaciones breves sobre herramientas manuales y metodo de taller para fichas de curso, con la advertencia de que debe revisarse frente a fuentes modernas.
-- Base para ampliar el corpus de una linea especializada: reutilizar el proceso (LoRA q/v r8 alpha 16 sobre 168.000 palabras con retencion del 15 % final para evaluacion) en otros dominios de oficio, dado que la libreria Deep Archives aplica la misma metodologia a chocolate, caramelos y recetas antiguas.
-- Prototipado rapido en local y en CPU: al ser un GGUF Q4_K_M de ~1,5B parametros y 1,0 GB de repositorio, es adecuado para pruebas en portatil o entornos sin GPU mediante Ollama o llama.cpp.
-- Demo/ejemplo de evaluacion "sellada" de ajustes finos: usar la particion de examenes con fuga nula como plantilla de validacion interna para modelos de nicho.
-- Clasificacion o etiquetado asistido de preguntas de dominio: filtrar consultas entrantes de un foro o chat de carpinteria y derivar solo las pertinentes al modelo, si bien esta capacidad no esta validada en la informacion disponible.
+- Asistencia en taller para consultas de juntas historicas: el modelo responde directamente sobre tipos de ensamble de epoca (por ejemplo, ensambles de caja y espiga o de cola de milano) con vocabulario tecnico propio de los textos fuente, util en contextos de restauracion o artesania tradicional.
+- Educacion y divulgacion de oficios: sirve como generador de explicaciones concisas de metodo tradicional de taller en articulos, fichas o materiales didacticos, aprovechando la reduccion de longitud de respuesta (~106 caracteres de media) que lo hace adecuado para formatos breves.
+- Prototipado rapido de asistentes especializados en local: al ser un GGUF Q4_K_M de 1.0 GB, puede empaquetarse en aplicaciones de escritorio o entornos sin internet con Ollama, lo que permite crear un chatbot de nicho sin coste de API.
+- Generacion de glosarios y fichas de referencia: el corpus de 168.000 palabras y la evaluacion con mejor rendimiento en cantidades lo hacen adecuado para extraer descripciones breves de herramientas y proporciones, siempre con revision humana.
+- Investigacion sobre especializacion de modelos pequenos: su documentacion de entrenamiento y la metodologia de examen sellado lo convierten en un caso reproducible para estudiar los efectos de LoRA sobre dominio estrecho en modelos de 1.5B.
+- Base para ampliacion de la linea "Deep Archives": el autor indica modelos hermanos (drbrentallenjensen-chocolate, drbrentallenjensen-candy, drbrentallenjensen-old-recipes) con la misma metodologia, por lo que woodwork puede servir como plantilla para crear especialistas equivalentes en otros dominios.
+- Sugerencia de uso interno en pipelines de documentacion: como generador de notas de trabajo o resumenes de taller en ingles, integrado como modelo auxiliar en herramientas de productividad.
 
 ## Benchmarks y rendimiento
+Unica evaluacion disponible: examen sellado de 50 preguntas apartadas (ultimo 15% de cada libro), segun la model card del autor.
 
-Resultados declarados por el autor sobre un "sealed exam" de 50 preguntas retenidas (precision medida; no se indica la metrica exacta ni el juez):
+| Metrica | Modelo base | Fine-tune | Comentario |
+|---|---|---|---|
+| Precision en el examen sellado (50 preguntas) | 0.176 | 0.271 | Mejora de +0.095 absolutos |
+| Duels cara a cara contra el modelo base | — | 39 de 50 victorias | Comparacion directa del autor |
+| Categoria de cantidades | 0.143 | 0.306 | Mayor mejora reportada por categoria |
+| Longitud media de respuesta | ~690 caracteres | ~106 caracteres | Estilo mas directo tras el ajuste |
 
-| Metrica | Modelo base (Qwen2.5-1.5B-Instruct) | drbrentallenjensen-woodwork |
-|---|---|---|
-| Precision en el examen sellado (50 preguntas) | 0,176 | 0,271 |
-| Categoria "cantidades" | 0,143 | 0,306 |
-| Comparaciones cara a cara ganadas | — | 39 de 50 |
-| Longitud media de respuesta (caracteres) | ~690 | ~106 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. No se indican el prompt de evaluacion, el criterio de correccion ni el detector de respuestas correctas, por lo que los numeros no son comparables con resultados publicados de terceros.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las cifras anteriores proceden exclusivamente de la evaluacion propia del autor y no son comparables con benchmarks publicos de terceros.
 
 ## Requisitos de hardware
-
-- VRAM estimada: con GGUF Q4_K_M y 1,54 mil millones de parametros, el peso ocupa aproximadamente 1 GB; la inferencia real esta dominada por la tabla KV. No se proporciona contexto configurado por el autor, de modo que la estimacion depende del valor que se aplique.
-- Caben en GPU de consumo: si, con holgura en tarjetas de 8 GB o superiores (RTX 3060 8GB, RTX 4060, RTX 4090) y tambien en GPUs integradas o CPU mediante llama.cpp/Ollama, dado el bajo tamano. No se confirman cifras concretas en la informacion disponible.
-- GPU profesionales: A100 o H100 no son necesarias; serian sobredimensionadas para este tamano, salvo en escenarios de alta concurrencia.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-woodwork`, segun la model card), llama.cpp y compatibilidad declarada con endpoints del Hub (`endpoints_compatible`). vLLM y TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: el unico fichero publicado es GGUF Q4_K_M dentro de un repo de 1.0 GB, por lo que la inferencia requiere aproximadamente 1-1.2 GB de memoria (VRAM o RAM) considerando los pesos cuantizados y la ventana de contexto.
+- GPU recomendadas: cualquier GPU con >= 2 GB de VRAM es suficiente; el modelo esta claramente en el rango de consumer GPU. Tarjetas como RTX 3060, RTX 4090 o incluso integradas con acceso a memoria son adecuadas. No requiere A100 ni H100.
+- Tambien cabe en CPU: el tamano de los pesos permite ejecucion en CPU con buen rendimiento mediante llama.cpp u Ollama.
+- Opciones de despliegue: Ollama (el propio autor publica `ollama run ambitionmagician/drbrentallenjensen-woodwork`), llama.cpp y cualquier runtime compatible con GGUF; vLLM y TGI requieren normalmente formatos safetensors, no disponibles publicamente. El tag `endpoints_compatible` sugiere soporte en endpoints del Hub.
+- Latencia y throughput estimados: no disponibles; no se reportan medidas de tokens por segundo ni latencia en la documentacion.
+- Longitud de contexto: no disponible, por lo que la memoria adicional por contexto no puede estimarse con precision.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Rendimiento reportado | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-woodwork | 1,54B (denso) | No disponible | Apache-2.0 | 0,271 de precision en examen sellado propio (50 preguntas) | GGUF en Hub; 339 descargas |
-| Qwen/Qwen2.5-1.5B-Instruct (base) | 1,54B (denso) | 32.768 tokens (segun el fabricante, no confirmado en esta ficha) | Apache-2.0 | 0,176 en el mismo examen sellado del autor | Pesos originales en Hub |
-| drbrentallenjensen-chocolate | No disponible | No disponible | Apache-2.0 (presumible, misma linea) | No disponible | Mencionado en la model card como modelo hermano de la linea |
-| drbrentallenjensen-candy | No disponible | No disponible | No disponible | No disponible | Mencionado como modelo hermano de la linea |
-| drbrentallenjensen-old-recipes | No disponible | No disponible | No disponible | No disponible | Mencionado como modelo hermano de la linea |
+| drbrentallenjensen-woodwork | 1.5B (LoRA sobre Qwen2.5-1.5B-Instruct) | No disponible | Precision 0.271 en examen propio de 50 preguntas; sin benchmarks publicos | Apache-2.0 | GGUF en Hugging Face y Ollama |
+| Qwen/Qwen2.5-1.5B-Instruct (modelo base) | 1.5B | No disponible en la informacion proporcionada | Precision 0.176 en el mismo examen propio | Apache-2.0 | Safetensors y GGUF en Hugging Face |
+| drbrentallenjensen-chocolate / candy / old-recipes (linea Deep Archives) | Tamano no disponible | No disponible | Metodologia identica de examen sellado; resultados no disponibles en esta ficha | Apache-2.0 segun el autor | Listados por el autor como modelos hermanos |
 
-Nota: los datos de los modelos hermanos solo se citan como existentes en la model card; no se ha accedido a sus fichas, por lo que sus especificaciones se marcan como no disponibles. La comparacion cuantitativa con modelos de terceros del mismo tamano (por ejemplo, Phi, Gemma o Llama de rango 1-2B) no resulta posible con los datos proporcionados.
+No se dispone de datos para comparar con otros especialistas de dominio equivalente del mismo tamano, ni con modelos de referencia generalistas; no disponible.
 
 ## Limitaciones y advertencias
-
-- Dominio muy acotado: entrenado sobre 168.000 palabras de tres libros historicos; fuera del ambito de carpinteria historica su calidad no esta evaluada mas alla de comparaciones contra su propio modelo base.
-- Evaluacion propietaria: los resultados (0,176 -> 0,271) provienen de un examen de 50 preguntas definido por el autor, sin detalle de la metrica ni de los prompts; no son comparables con benchmarks publicos.
-- Conocimiento de epoca: la propia model card advierte de que metodos, materiales y supuestos de epoca pueden no cumplir normas modernas de seguridad. No debe usarse como asesoramiento profesional actual.
-- Riesgo de alucinacion: al ser un modelo de 1,5B parametros sin datos de evaluacion de fidelidad, puede producir detalles tecnicos o citas inexistentes; la model card recomienda verificar todo dato critico con fuentes primarias modernas.
-- Idioma: solo ingles (`language: en`); no hay cobertura declarada de castellano ni de otros idiomas.
-- Contexto: no se especifica la longitud de contexto efectiva del modelo ajustado; no debe asumirse la del base sin comprobacion.
-- Licencia: Apache-2.0 permite uso comercial, pero la propia model card se desmarca de la idoneidad del contenido como asesoramiento; el texto de dominio publico proviene de libros historicos y las atribuciones personales ("Dr. Brent Allen Jensen", "Radical Blueprinting Research") no son verificables con los datos disponibles.
-- Cuantizacion unica: solo se ofrece Q4_K_M, lo que introduce perdida de precision; no hay variantes de mayor calidad (Q8, FP16) en la informacion disponible.
-- Repositorios con 0 likes y etiquetado poco convencional (`region:us`, etiquetas de nombre personal): conviene validar la procedencia y reproducibilidad antes de integrarlo en produccion.
+- Dominio muy acotado: entrenado unicamente con 168.000 palabras de tres libros en ingles; fuera de carpinteria tradicional el comportamiento esperado es el del modelo base, sin garantias.
+- Idioma: solo ingles documentado; no hay soporte multilingue declarado.
+- Contexto: no se ha publicado la longitud de contexto maxima; no se deben asumir ventanas largas como las del Qwen2.5 original.
+- Riesgo de alucinacion: como todo modelo de 1.5B, puede inventar procedimientos o medidas, especialmente en preguntas cuantitativas, la categoria donde el propio autor evalua y obtiene la mejora mas notable pero con exactitud aun baja (0.306).
+- Precaucion historica y de seguridad: el autor advierte explicitamente de que los metodos, materiales y suposiciones de epoca pueden no cumplir los estandares modernos de seguridad y que el contenido no constituye asesoramiento profesional actual.
+- Precaucion de licencia: Apache-2.0 permite uso comercial y modificaciones, pero al tratarse de un derivado del modelo base conviene verificar las condiciones originales de Qwen/Qwen2.5-1.5B-Instruct.
+- Metodologia de evaluacion limitada: el examen sellado consta solo de 50 preguntas generadas por el autor; no es un benchmark estandarizado y no permite comparaciones fiables con terceros.
+- Aviso de contenido del repositorio: la model card incluye enlaces a una tienda (Gumroad) del autor; no afectan al uso del modelo pero deben tratarse como material promocional.
+- Cuantizacion unica: solo Q4_K_M; no hay variantes de mayor precision para medir el efecto de la cuantizacion.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-woodwork
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Modelos hermanos citados en la model card (sin URL especifica en la informacion proporcionada): `drbrentallenjensen-chocolate`, `drbrentallenjensen-candy`, `drbrentallenjensen-old-recipes`
-- No se han encontrado papers, blogs, repositorios adicionales ni demos más allá de los enlaces anteriores en la informacion disponible.
+- Tienda del autor (kits Pro y biblioteca): https://drbrentallenjensen.gumroad.com
+- Ejecucion con Ollama: `ollama run ambitionmagician/drbrentallenjensen-woodwork`
+- Paper, blog o repositorio adicionales: no disponibles en la informacion proporcionada.

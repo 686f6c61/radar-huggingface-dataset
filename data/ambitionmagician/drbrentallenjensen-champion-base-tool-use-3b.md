@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Champion Tool Use 3B es un modelo de generacion de texto de 3.075.098.624 parametros (aproximadamente 3B) afinado para invocacion de herramientas (tool calling) por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) y publicado bajo el identificador `ambitionmagician/drbrentallenjensen-champion-base-tool-use-3b`. Deriva del modelo base `HuggingFaceTB/SmolLM3-3B-Base` y se distribuye unicamente como archivo GGUF cuantizado en Q4_K_M de 1,92 GB, pensado para ejecutarse completamente offline en Ollama o en cualquier runtime compatible con llama.cpp.
+Champion Tool Use 3B es un ajuste de SmolLM3-3B-Base de HuggingFaceTB, publicado por el investigador independiente Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador `ambitionmagician/drbrentallenjensen-champion-base-tool-use-3b`. Está especializado en una tarea acotada: interpretar una petición del usuario, emitir una llamada a herramienta como JSON estricto dentro de etiquetas de tipo `tool_call` y responder después estrictamente a partir del resultado devuelto por la herramienta.
 
-El problema que resuelve es el de dotar a un modelo pequeno de un protocolo fiable de emision de llamadas a herramientas en JSON dentro de etiquetas `tool_call`, de modo que el codigo anfitrion decida que se ejecuta y el modelo responda despues a partir del resultado devuelto por la herramienta, sin inventar dichos resultados. Es relevante ahora porque permite montar agentes ligeros y desplegables en hardware de consumo, con un formato de prompt fijo y una tasa de JSON valido reportada del 98,125 % en el examen de retencion del autor.
+El artefacto distribuido es un único fichero GGUF cuantizado en Q4_K_M de 1,92 GB, lo que permite ejecutarlo completamente en local con Ollama o cualquier runner compatible con llama.cpp sin conexión a red. El autor informa de una mejora en un examen retenido de n=160 casos: la base pasa de 0,13125 a 0,5 tras el ajuste (delta +0,36875), con una tasa de JSON válido del 98,125 %.
 
-El modelo esta etiquetado solo para ingles (`en`), se publica con licencia Apache-2.0 y con el pipeline `text-generation`. La informacion disponible no detalla la longitud de contexto, los datos exactos de entrenamiento ni resultados de benchmarks estandar.
+Su relevancia práctica radica en el nicho: modelos de 3.000 millones de parámetros con soporte fiable de tool calling y despliegue offline en hardware modesto, útiles para agentes ligeros, automatizaciones locales y pipelines donde no es viable llamar a una API externa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de SmolLM3-3B-Base); detalles internos no disponibles |
-| Parametros totales | 3.075.098.624 |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer (heredada de SmolLM3-3B-Base; no se detalla en la model card) |
+| Parametros totales | 3.075.098.624 (3,075 mil millones) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (unica publicada en el repositorio) |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantizacion | Q4_K_M (formato GGUF); no se listan otras variantes |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`llama.cpp`, compatible con Ollama) |
+| Formato de pesos | GGUF (tamano del repositorio: 1,9 GB; quantizado Q4_K_M de 1,92 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura no se documenta en la informacion proporcionada mas alla de indicar que el modelo parte de `HuggingFaceTB/SmolLM3-3B-Base` y que el artefacto publicado es una cuantizacion GGUF Q4_K_M. No se especifican el numero de capas, dimensiones de atencion, tipo de atencion ni si se aplicaron tecnicas de decodificacion especulativa.
+El modelo es un ajuste (fine-tuning) sobre `HuggingFaceTB/SmolLM3-3B-Base`, por lo que la arquitectura de red subyacente es la de SmolLM3-3B. La model card no documenta detalles de capas, mecanismos de atención, dimensiones del modelo ni datos de entrenamiento del ajuste (número de tokens, composición del dataset, uso de RLHF o DPO). Tampoco hay información sobre el proceso de cuantización más allá del resultado: un fichero GGUF Q4_K_M de 1,92 GB.
 
-Sobre el entrenamiento solo se dispone del ajuste realizado por el autor para tool calling. El autor reporta un examen de retencion (*held-out exam*) con `n=160`, donde la base obtiene 0,13125 y el modelo afinado 0,5, con un delta de +0,36875 y una tasa de JSON valido de 0,98125, veredicto PASS. No se informa del numero de tokens de entrenamiento, composicion del dataset, ni del uso de RLHF o DPO. Tampoco se indican mejoras en la arquitectura base.
-
-El contrato de prompt esta fijado en tres turnos con marcadores `<|system|>`, `<|user|>` y `<|assistant|>`, con instrucciones de emitir llamadas como JSON exacto dentro de etiquetas `tool_call`, nunca inventar resultados de herramientas, nunca ejecutar acciones destructivas y fundamentar la respuesta final en los datos devueltos. La etiqueta de sistema la preconfigura el Modelfile de Ollama.
+La innovación declarada es de tipo conductual más que arquitectónica: un formato de prompt explícito con marcadores tipo `|system|`, `|user|` y `|assistant|` que instruye al modelo a emitir llamadas a herramienta como JSON exacto dentro de etiquetas de tipo `tool_call`, no inventar resultados de herramienta, no ejecutar acciones destructivas y fundamentar la respuesta final en los datos devueltos. El autor publica una única métrica de evaluación propia denominada "held-out exam": base 0,13125 frente a ajustado 0,5 (delta +0,36875, n=160, tasa de JSON válido 98,125 %).
 
 ## Capacidades
 
-- Generacion de texto en ingles con formato de chat de tres rol activado por los marcadores `<|system|>`, `<|user|>` y `<|assistant|>`.
-- Tool calling y function calling: emision de llamadas como JSON dentro de etiquetas `tool_call`, con campos `name` y `arguments`.
-- Encadenamiento de multiples pasos simple: emitir llamada, recibir resultado de herramienta y redactar una respuesta final fundamentada en ese resultado.
-- Razonamiento agentico limitado a un ciclo de llamada y respuesta, segun la forma de ejemplo de la model card.
-- Ejecucion totalmente offline mediante GGUF Q4_K_M en Ollama o llama.cpp.
-- Retencion de instrucciones de seguridad explicitas en el prompt de sistema (no inventar resultados, no ejecutar acciones destructivas).
+- Generación de texto e interpretación de peticiones en inglés.
+- Soporte de tool calling / function calling mediante salida JSON estructurada en etiquetas de tipo `tool_call`.
+- Flujo de dos pasos: emisión de la llamada y respuesta posterior basada en el resultado de la herramienta.
+- Integración en agentes simples con razonamiento multipaso acotado (el autor recomienda prompts y salidas de herramienta compactos).
+- Capacidad multilingüe limitada: solo se declara inglés.
+- Ejecución completamente offline en runners compatibles con llama.cpp y Ollama.
+- No se declaran capacidades de visión, audio ni modo de razonamiento explícito adicional.
 
 ## Casos de uso
 
-- Asistente de consultas sobre APIs locales: el modelo recibe la peticion del usuario, emite un JSON con el nombre de la herramienta y sus argumentos, y tras la respuesta del servicio redacta una frase corta. Es adecuado por su bajo coste en CPU/GPU de consumo y su formato JSON fijo.
-- Integracion en un agente de escritorio offline con Ollama: se usa el Modelfile ya preparado y un dispatcher en el host que valida el JSON antes de ejecutar la accion; la tasa de JSON valido reportada (0,98125) encaja con validacion estricta en produccion.
-- Automatizacion de tareas de calendario o listas internas en entornos sin conexion: el modelo solo propone la llamada y el host decide si se aplica, reduciendo el riesgo de ejecucion involuntaria de acciones destructivas.
-- Prototipado rapido de agentes en portatiles con 8-16 GB de RAM: al pesar 1,92 GB en Q4_K_M, permite iterar sobre prompts de sistema y esquemas de herramientas sin GPUs dedicadas.
-- Clasificacion y extraccion estructurada de consultas a traves de herramientas: el modelo genera JSON con campos normalizados que el host mapea a un backend de datos, util para pruebas de regresion sobre el contrato de la herramienta.
-- Educacion y experimentacion sobre tool calling: el examen de retencion del autor (n=160, base 0,13125 frente a afinado 0,5) sirve como ejemplo reproducible para estudiar como cambia la capacidad de llamar herramientas con un ajuste ligero sobre un modelo base de 3B.
+- Atención al cliente local: el modelo cierra el ciclo petición, lookup a base de datos mediante llamada JSON y respuesta fundamentada en el resultado. Adecuado porque el host controla qué se ejecuta y el modelo solo emite la llamada.
+- Automatización de consultas a APIs internas: el sistema intercepta el JSON de la etiqueta de tipo `tool_call`, ejecuta la petición HTTP y devuelve el resultado al modelo para redactar la respuesta en lenguaje natural.
+- Asistentes de consulta meteorológica, de inventario o de estado de pedidos: dominios de herramienta única con salidas cortas, exactamente el escenario de tamaño de prompt que el autor recomienda.
+- Prototipado de agentes offline en entornos air-gapped: al caber en 1,92 GB en GGUF Q4_K_M, se ejecuta sin conectividad en estaciones de trabajo modestas.
+- Orquestación de herramientas de solo lectura en pipelines internos: el modelo puede encadenar la emisión de una llamada y la redacción de la respuesta final sin exponer datos a terceros.
+- Enrutado ligero de peticiones a herramientas seleccionadas: clasificar la petición y emitir el nombre y argumentos de la herramienta adecuada como cálculo previo a una ejecución supervisada.
+- Pruebas de humo de infraestructura de tool calling: validar muestreadores, plantillas de chat y runners compatibles con llama.cpp con un modelo de huella reducida antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de evaluacion es el examen de retencion del autor:
+No se han publicado resultados de benchmarks en la información disponible. La única métrica documentada por el autor es el "held-out exam" propio:
 
-| Evaluacion | Resultado |
-|---|---|
-| Examen de retencion, `n=160`, exactitud del modelo base | 0,13125 |
-| Examen de retencion, `n=160`, exactitud del modelo afinado | 0,5 |
-| Delta | +0,36875 |
-| Tasa de JSON valido en el examen | 0,98125 |
-| Veredicto del autor | PASS |
+| Evaluacion | Modelo base | Modelo ajustado | Delta | n | JSON valido | Veredicto |
+|---|---|---|---|---|---|---|
+| Held-out exam (autor) | 0,13125 | 0,5 | +0,36875 | 160 | 0,98125 | PASS |
 
-No se han proporcionado comparaciones con modelos similares.
+No hay datos de MMLU, HumanEval, GSM8K ni de comparativas contra otros modelos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF Q4_K_M ocupa 1,92 GB en disco; la huella en memoria es ligeramente superior por los buffers de contexto y los tensores de atencion no cuantizados, que dependen de la longitud de contexto (no disponible).
-- GPU recomendadas: no se recomienda una GPU concreta en la informacion disponible. El empaquetado en GGUF hace viable la ejecucion en CPU.
-- Compatibilidad con GPU de consumo: cabe en GPUs consumer de 4-8 GB VRAM siempre que el contexto sea moderado; no hay datos oficiales de prueba por modelo.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-champion-base-tool-use-3b`), llama.cpp y cualquier runtime compatible con GGUF; el repositorio tiene la etiqueta `endpoints_compatible`, lo que sugiere compatibilidad con endpoints de inferencia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: alrededor de 2 GB para el fichero GGUF Q4_K_M (1,92 GB) más la sobrecarga de contexto y el KV cache; el tamaño exacto depende de la ventana configurada, que no está documentada.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 4 GB o más de VRAM, como una RTX 3050 8 GB, RTX 3060, RTX 4060, RTX 4090, o incluso en inferencia parcialmente en CPU.
+- GPU de datacenter: no las necesita; A100 o H100 son enormemente sobredimensionadas para un modelo de 3B quantizado a Q4_K_M.
+- Opciones de despliegue: Ollama (comando de lanzamiento publicado por el autor), llama.cpp y cualquier runner compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo API de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible.
+| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
+|---|---|---|---|---|---|
+| ambitionmagician/drbrentallenjensen-champion-base-tool-use-3b | 3,075B | No disponible | Apache-2.0 | GGUF Q4_K_M publicado (308 descargas, 0 likes) | Ajuste de SmolLM3-3B-Base orientado a tool calling |
+| HuggingFaceTB/SmolLM3-3B-Base | 3B | No disponible en la informacion | No disponible en la informacion | Modelo base en Hugging Face | Es el modelo de partida; el held-out exam del autor lo sitúa en 0,13125 frente a 0,5 del ajuste |
+| Alternativas de tool calling de tamano similar | No disponible | No disponible | No disponible | No disponible | No hay datos en la información proporcionada para comparar directamente |
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno (3B) y el propio autor advierte de que puede equivocarse; conviene mantener prompts y salidas de herramientas compactos.
-- Solo soporta ingles de forma declarada (`en`); el comportamiento en castellano u otros idiomas no esta documentado.
-- La longitud de contexto no se publica, lo que impide planificar conversaciones largas o respuestas de herramientas extensas con garantias.
-- El modelo solo emite llamadas; la ejecucion real es responsabilidad del codigo anfitrion. Cualquier accion destructiva debe quedar detras de una confirmacion humana o de una lista de permitidos estricta.
-- Riesgo de alucinacion de argumentos o de resultados si el host no valida el JSON ni impide que el modelo conteste sin recibir el resultado de la herramienta; el prompt de sistema lo prohibe, pero no es una garantia tecnica.
-- La evaluacion del autor usa una muestra de 160 casos y un criterio propio; no sustituye a benchmarks publicos ni a pruebas en el caso de uso final.
-- La cuantizacion Q4_K_M degrada la precision frente a pesos en precision completa; no hay datos publicados comparando exactitud entre cuantizaciones.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero exige conservar avisos de licencia y no concede garantias.
-- Repositorio con 0 descargas y 0 likes en el momento de redactar esta ficha, y actualizado segundos despues de su creacion; se recomienda verificar el contenido del archivo GGUF antes de desplegarlo.
+- Solo inglés: el campo `language` del repositorio declara únicamente `en`.
+- Tasa de JSON válido del 98,125 % en el examen del autor: aproximadamente 1 de cada 53 llamadas en ese conjunto no produjo JSON válido, por lo que el host debe validar y gestionar errores de parseo.
+- Rendimiento absoluto bajo incluso tras el ajuste: puntuación de 0,5 sobre 1 en el examen del autor. El propio autor advierte que "es un modelo pequeño y puede equivocarse".
+- Riesgo de alucinación: la model card instruye explícitamente no inventar resultados de herramienta y fundamentar la respuesta en los datos devueltos, señal de que el comportamiento puede desviarse si no se respeta el prompt.
+- El modelo solo emite llamadas; la ejecución corresponde al código anfitrión. Cualquier acción destructiva debe quedar tras aprobación humana o una lista blanca estricta.
+- Sin contexto máximo documentado: el límite efectivo de la ventana debe verificarse empíricamente antes de asignar contexto largo.
+- Prompts y salidas de herramienta deben mantenerse compactos, según recomendación del autor.
+- Antes de ponerlo en producción hay que verificar cualquier dato crítico y probarlo contra el entorno propio.
+- El repositorio no presenta ningún "like" y solo 308 descargas: no hay validación de la comunidad ni resultados reproducidos por terceros.
+- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales más allá de las condiciones estándar de la propia licencia, incluyendo obligaciones de conservación de avisos.
+- El README promociona un enlace de Gumroad del autor para kits de pago; ese material no forma parte del artefacto Apache-2.0.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-champion-base-tool-use-3b
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-champion-base-tool-use-3b
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base
+- Tienda del autor (material adicional de pago): https://drbrentallenjensen.gumroad.com

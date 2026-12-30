@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 240,
+  "downloads_30d": 256,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Dynamics 365 ERP Copilot: Now in public preview - microsoft.com",
-      "url": "https://www.microsoft.com/en-us/dynamics-365/blog/it-professional/2026/12/10/microsoft-copilot-in-dynamics-365-erp-apps-now-in-public-preview-chat-with-copilot-in-the-apps-you-use-every-day/?msockid=3265572d61b76e5938e94f1160706ff4",
-      "snippet": "Dec 10, 2026 · Discover Dynamics 365 ERP Copilot in public preview. Ask questions, access live ERP data, and take supported …"
-    }
-  ]
+  "sources": []
 }

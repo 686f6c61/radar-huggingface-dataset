@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Slayer140M-A10-balwar",
+  "renamed_at": "2026-12-30T06:29:54.146Z",
   "benchmarks": [],
   "sources": []
 }

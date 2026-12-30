@@ -1,112 +1,126 @@
 # kingjones777/Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF
 
 ## Resumen
-Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF es un repositorio de cuantizaciones GGUF del modelo Qwen/Qwen3.8-27B, publicadas por el usuario kingjones777. El modelo base de 27B se distribuye aquí en formato ROCmFP4, un formato de 4 bits optimizado para GPU AMD, y en variantes ROCmFPX de 6 y 8 bits, orientadas al chip Strix Halo (Ryzen AI Max+ 395, gfx1151) con 128 GiB de memoria. El autor produce además una variante "uncensored" mediante técnica de abliteración, que elimina el comportamiento de rechazo de contenido.
 
-La relevancia del artefacto reside en que reúne un modelo de 27B en un consumo de memoria de 14,3 a 24,85 GB, lo que permite ejecutarlo en un sistema con memoria unificada como Strix Halo, con soporte de decodificación especulativa mediante un drafter MTP y con un contexto configurado de 131.072 tokens. Incluye además un proyector multimodal (archivo mmproj Q8_0), aunque la variante de tiempo de ejecución Super Roc 0.20.0 citada por el autor declara que la visión no está soportada en esa build.
+Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF es una cuantización en formato GGUF del modelo Qwen3.8-27B de 27B parámetros, orientada específicamente al chip AMD Strix Halo (Ryzen AI Max+ 395, arquitectura gfx1151) mediante el formato ROCmFP4/ROCmFP5 y un motor propietario denominado Super Roc. El modelo parte de la variante abliterada de 0bserverx (Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF), que a su vez deriva de la abliteración original de Tim Rohrbaugh sobre el modelo base de Qwen.
 
-Se trata de un artefacto de investigación: según la propia model card, la abliteración elimina el contenido de rechazo pero no añade capacidades, y el repositorio alineado debe seguir siendo el valor por defecto en producción.
+El problema que resuelve es doble: por un lado, ofrece pesos cuantizados de 14,6 a 18,4 GB que permiten ejecutar un modelo de 27B con contexto de hasta 131.072 tokens en una APU con memoria unificada de 128 GB, sin GPU discreta; por otro, elimina los mecanismos de rechazo de contenido (abliteration), lo que lo hace útil para investigación sobre alineación y evaluación de salvaguardas.
+
+Su relevancia actual radica en el soporte de decodificación especulativa con un drafter DFlash2 de z-lab, que eleva la generación hasta 75,0 tok/s en su variante LEAN (15,3 GB) sobre Strix Halo a ~140 W, con hasta 734 tok/s de procesamiento de prompt. Es un artefacto de investigación, no un modelo recomendado para producción por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformador de Qwen/Qwen3.8-27B; la model card menciona capas de feed-forward, atención y capas recurrentes) |
-| Parametros totales | 26.895.998.464 (según metadatos del Hub para los pesos completos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (valor usado en la línea de comandos de ejemplo) |
-| Tipos de cuantizacion | ROCmFP4 de 4 bits (4,25 bits por peso en FAST; 4,34 bits por peso en STRIX_LEAN); ROCmFPX de 6 bits (6,5 bits por peso); ROCmFPX mixto de 6 y 8 bits (7,39 bits por peso); Q6_0 |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer denso (derivado de Qwen3.8-27B); cuantización ROCmFP4/ROCmFP5 sobre llama.cpp |
+| Parametros totales | 26.895.998.464 (~26,9B) según metadatos del Hub |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 131.072 tokens (configurable mediante `--context`) |
+| Tipos de cuantizacion | ROCmFP4 (LEAN, w3) y ROCmFP5 (FAST, COHERENT, w3); lector GGUF de llama.cpp |
+| Idiomas soportados | No disponible (la ficha del Hub no declara idiomas; el modelo base Qwen3.8-27B es multilingüe) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (variantes para llama.cpp / Super Roc); archivos auxiliares mmproj Q8_0/FP16 y drafter MTP Q4_0 |
+| Formato de pesos | GGUF, con archivo `.recipe.json` por variante para ajustes de inferencia |
 
-Detalle de los archivos principales, según la cabecera de los propios ficheros:
+Variantes publicadas:
 
-| Archivo | Cuantizacion | Bits por peso (media) | Tamano |
-|---|---|---:|---:|
-| Qwen3.8-27B-Uncensored-ROCmFP4-FAST.gguf | 4-bit | 4,25 | 14,3 GB |
-| Qwen3.8-27B-Uncensored-ROCmFP4-STRIX_LEAN.gguf | 4-bit | 4,34 | 14,58 GB |
-| Qwen3.8-27B-Uncensored-Q6_0_ROCMFPX_LEAN.gguf | 6-bit | 6,5 | 21,86 GB |
-| Qwen3.8-27B-Uncensored-Q6_0_ROCMFPX_AGENT.gguf | mixto 6 y 8-bit | 7,39 | 24,85 GB |
+| Variante | Archivo | Tamano | Prompt (hasta) | Generacion (hasta) | Coincidencia con el original |
+|---|---|---:|---:|---:|---:|
+| LEAN | `Qwen3.8-27B-Uncensored-ROCmFP4-LEAN-w3.gguf` | 15,3 GB | 734 tok/s | 75,0 tok/s | 93,6 % |
+| FAST | `Qwen3.8-27B-Uncensored-ROCmFP5-FAST-w3.gguf` | 17,4 GB | 601 tok/s | 68,0 tok/s | 95,6 % |
+| COHERENT | `Qwen3.8-27B-Uncensored-ROCmFP5-COHERENT-w3.gguf` | 18,4 GB | 576 tok/s | 65,0 tok/s | 96,5 % |
+| Anterior | `Qwen3.8-27B-Uncensored-ROCmFP4-STRIX_LEAN.gguf` | 14,6 GB | no disponible | no disponible | 90,1 % |
 
-Archivos auxiliares: `mmproj-Qwen3.8-27B-Q8_0.gguf` (Q8_0/FP16, 0,63 GB) y `mtp-Qwen3.8-27B-Q4_0.gguf` (Q4_0, 1,67 GB, drafter MTP). Las normas y escalas se mantienen en FP32.
+La métrica "misma siguiente palabra" se calcula sobre 10.341 posiciones de prosa en inglés, código y conversaciones, comparando contra los pesos en precisión completa de 0bserverx.
 
 ## Arquitectura y entrenamiento
-La información disponible no detalla el entrenamiento del modelo base Qwen/Qwen3.8-27B; este repositorio es una cuantización del mismo sobre el que se ha aplicado abliteración. La model card menciona que las capas están organizadas en feed-forward, atención, capas recurrentes, embedding de entrada y cabeza de salida, lo que apunta a una arquitectura híbrida del modelo base, aunque no se especifica la proporción de capas de cada tipo ni el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-Las innovaciones técnicas documentadas en este artefacto son de cuantización e inferencia: ROCmFP4 es un formato de 4 bits específicamente diseñado para GPU AMD, con 4,25 bits por peso usando una escala por cada 32 pesos, o 4,5 bits por peso con dos escalas por cada 32 pesos. Se acompaña de ROCmFPX para las variantes de 6 y 8 bits. Además, se distribuye un drafter MTP para decodificación especulativa (el ejemplo usa `--spec-draft-n-max 4`, es decir, 4 tokens de borrador por paso) y se menciona el uso de prompt lookup. El formato ROCmFP4 no es conocido por Hugging Face, por lo que la etiqueta que muestra el Hub para el repositorio puede diferir de los bits reales leídos de las cabeceras.
+La arquitectura subyacente es un transformer denso Qwen3.8-27B con 26.895.998.464 parámetros. No se documenta en la información disponible el número de tokens de entrenamiento, la composición del corpus ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación. Tampoco se detallan innovaciones de atención (no hay referencias a attention lineal ni a SSM).
+
+El proceso posterior al entrenamiento que sí está documentado es la abliteración: Tim Rohrbaugh eliminó los mecanismos de rechazo del modelo original y 0bserverx refinó el resultado en su repositorio Heretic-Abliterated. La cuantización se realizó con el pipeline ROCmFPX, diseñado para el formato ROCmFP4/ROCmFP5, y cada archivo incluye un `.recipe.json` con los ajustes con los que se midió. El paquete más reciente incorpora soporte MTP (Multi-Token Prediction) y decodificación especulativa mediante el drafter DFlash2 de z-lab (archivo `Qwen3.8-27B-DFlash2-Q4_K_M.gguf`), junto con un proyector multimodal `mmproj-Qwen3.8-27B-BF16.gguf` para capacidades de visión. La ejecución requiere el motor Super Roc (versión 0.27.4 o superior para LEAN y FAST; 0.28.1 o superior para COHERENT, que corrige un fallo de lectura de dos tablas pequeñas).
 
 ## Capacidades
-- Generación de texto conversacional, con plantilla de chat y control de modo de razonamiento mediante `chat_template_kwargs.enable_thinking` (etiquetas think).
-- Generación de código: el autor reporta velocidad de decodificación de 42,80 tok/s en código frente a 23,08 tok/s en prosa con la variante FAST 103 y MTP.
-- Razonamiento de varios pasos y llamadas a herramientas: la tabla de mediciones incluye un resultado de 7/8 en tool calls en modo required y 7/8 en modo auto.
-- Contexto largo: 131.072 tokens cargados en las mediciones.
-- Soporte experimental de visión mediante el archivo `mmproj-Qwen3.8-27B-Q8_0.gguf`; sin embargo, la build medida de Super Roc 0.20.0 declara la visión como no soportada.
-- Multilingüe: no disponible (no se especifican idiomas en los metadatos ni en la model card).
-- Decodificación especulativa con drafter MTP y prompt cache entre turnos (6.962 de 6.986 tokens de prompt sirvieron desde caché en el segundo turno).
+
+- Generación de texto conversacional en modo chat, con pipeline `text-generation` y etiqueta `conversational`.
+- Razonamiento de múltiples pasos y modo "thinking" desactivable (los benchmarks se midieron con thinking off, temperatura 0).
+- Generación y análisis de código; el rendimiento medido es superior en tareas de código que en prosa.
+- Capacidad multimodal de imagen a texto mediante el archivo `mmproj-Qwen3.8-27B-BF16.gguf` (se carga con `--mmproj`), aunque la ficha del Hub no la declara de forma explícita.
+- Decodificación especulativa asistida con drafter DFlash2 (MTP), activable con `--dflash-model`.
+- Soporte de contexto largo de hasta 131.072 tokens, con degradación medida en prompts de 32K (por ejemplo, LEAN pasa de 734 a 647 tok/s de prompt).
+- Ausencia deliberada de rechazo de contenido por abliteración: no activa respuestas de negativa ante peticiones que el modelo original rechazaría.
+- Compatibilidad con endpoints (`endpoints_compatible`) y con el servidor de Super Roc, que expone una API HTTP local en el puerto 8080.
 
 ## Casos de uso
-- Asistente local con contexto largo en equipos Strix Halo: con 14,3 a 14,58 GB de peso de modelo en un sistema de 128 GiB de memoria unificada, permite cargar 131.072 tokens de contexto y mantener conversaciones de 14.400 a 22.200 tokens con procesamiento de prompt de 720 tok/s según el autor.
-- Generación de código en local: la variante FAST 103 con MTP alcanza 42,80 tok/s en prompts de código, suficiente para completado interactivo en el propio portátil o equipo de sobremesa sin GPU dedicada.
-- Flujos de agentes con llamadas a herramientas: el resultado de 7/8 en tool calling sugiere que el formato de conversación del modelo soporta herramientas; el tamaño de 14,3 GB permite encajar modelo y gestor de contexto en memoria unificada junto con el resto del sistema.
-- Investigación sobre alineación y seguridad: el artefacto permite estudiar el comportamiento de un modelo tras abliteración, comparando sus salidas con el repositorio alineado que el autor recomienda como valor por defecto.
-- Evaluación de cuantizaciones de 4 bits en GPU AMD: la disponibilidad de variantes FAST 103, STRIX_LEAN 106 y Q6 permite medir el impacto de la cuantización en perplejidad y velocidad; el autor reporta para STRIX_LEAN 106 alineado 13,59 GiB y PPL 5,8871.
-- Servicio de texto con API compatible con OpenAI: el repositorio incluye la etiqueta `endpoints_compatible` y el motor Super Roc expone `superroc serve --port 8080`, lo que facilita integración en scripts y pipelines internos.
-- Procesamiento de documentos muy largos: aunque la visión no funcione en la build medida, el contexto de 131.072 tokens permite resumir, clasificar o extraer información de documentos extensos en una sola pasada.
+
+- Investigación sobre alineación y técnicas de abliteración: permite evaluar en local qué comportamientos cambian al eliminar las capas de rechazo, con un modelo de 27B ejecutable en una APU de 128 GB. La comparañia con el original Qwen3.8-27B hace de referencia controlada.
+- Análisis de prompts largos en local: la ventana de 131.072 tokens y los 576-734 tok/s de procesamiento de prompt permiten procesar documentos de decenas de miles de tokens (revisión de contratos, resúmenes de código repositorio completo) sin depender de la nube.
+- Programación asistida en escritorio: con generación de 42,8-50,4 tok/s en código a 4K y 32,8-42,8 tok/s a 32K, es viable un asistente de autocompletado y chat integrado en un entorno de desarrollo local sobre hardware Strix Halo.
+- Chat conversacional de larga duración: la combinación de contexto 131K y caché de prompt persistente permite mantener sesiones extensas con baja latencia, útil en prototipos de asistentes personales con memoria de conversación.
+- Evaluación de riesgos y jailbreaks: el modelo abliterado sirve como banco de pruebas para medir la eficacia de filtros externos (guardrails) en pipelines de producción, comparando la tasa de cumplimiento de peticiones antes y después de añadir capas de moderación.
+- Generación de texto creativo sin censura de temas sensibles: escritura de ficción o guiones con temáticas que los modelos alineados rechazan, en entornos privados y sin uso comercial, sujeto a la licencia apache-2.0 y a las restricciones legales aplicables.
+- Inferencia offload en APU sin GPU discreta: prototipos de agentes con tool calling ejecutados en un Ryzen AI Max+ 395 a ~140 W, donde una GPU de 24 GB no sería suficiente para un 27B con contexto largo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. Las mediciones que sí figuran son de rendimiento de inferencia, no de calidad:
 
-| Componente | Medida | Resultado |
-|---|---|---:|
-| Super Roc 0.26.6 en Lemonade, Ryzen AI Max+ 395, 128 GiB, MTP con 4 tokens de borrador | Prompt processing (prompts de 14.400 a 22.200 tokens) | 720 tok/s |
-| Super Roc 0.26.6 en Lemonade, mismo sistema | Generación | 44,4 tok/s |
-| Super Roc 0.20.0, misma máquina | Prompt tok/s (p1k / p8k) | 610,8 / 626,0 |
-| Super Roc 0.20.0, misma máquina | Generación tok/s (p1k / p8k) | 14,73 / 14,06 |
-| Super Roc 0.20.0, misma máquina | Generación de código tok/s (media de 2 prompts) | 14,8 |
-| Unc FAST 103, decode @8K con MTP | Prosa / código | 23,08 / 42,80 tok/s |
-| Unc STRIX_LEAN 106, decode @8K con MTP | Prosa / código | 24,73 / 42,70 tok/s |
-| Alineado STRIX 105, MTP n=4 (publicado) | Decode | 30,30 tok/s |
-| Alineado STRIX_LEAN 106 (publicado) | Tamaño / perplejidad | 13,59 GiB / PPL 5,8871 |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos cuantitativos son las mediciones de inferencia y fidelidad de cuantización:
 
-Condiciones declaradas: Ryzen AI Max+ 395, Radeon 8060S, gfx1151, 128 GB, ROCm 7.2.4, una petición a la vez, sin caché de prompt en la medición de 0.26.6, y tiempo de carga de 4 segundos.
+| Metrica | LEAN | FAST | COHERENT |
+|---|---:|---:|---:|
+| Prompt, prosa 4K (tok/s) | 734 | 601 | 576 |
+| Generacion, prosa 4K (tok/s) | 29,4 | 23,2 | 23,4 |
+| Prompt, codigo 4K (tok/s) | 725 | 589 | 561 |
+| Generacion, codigo 4K (tok/s) | 50,4 | 38,8 | 41,4 |
+| Prompt, prosa 32K (tok/s) | 647 | 536 | 519 |
+| Generacion, prosa 32K (tok/s) | 26,4 | 21,6 | 21,2 |
+| Prompt, codigo 32K (tok/s) | 616 | 515 | 498 |
+| Generacion, codigo 32K (tok/s) | 42,8 | 38,8 | 32,2 |
+| Coincidencia con el original (%) | 93,6 | 95,6 | 96,5 |
+
+Máximos declarados: hasta 75,0 tok/s de generación y 734 tok/s de prompt en LEAN. Medición previa con Super Roc 0.27.1 en Lemonade (Ryzen AI Max+ 395, gfx1151, 128 GB, ROCm 7.13): 768 tok/s de prompt en prompts de 14.400 a 22.100 tokens y 46,2 tok/s de generación en peticiones cortas de código (rango 45,8-54,8), medianas de tres primeras ejecuciones. Con Super Roc 0.26.6 y drafter MTP (4 tokens de draft) más prompt lookup: 720 tok/s de prompt y 44,4 tok/s de generación. Medición más antigua con Super Roc 0.20.0: 610,8 tok/s de prompt y 14,73 tok/s de generación (14,8 tok/s en código).
+
+Condiciones de medida: prompts públicos de 3.200 a 46.000 tokens, thinking off, temperatura 0, una petición a la vez, caché de prompt vacía, 128 tokens generados, perfil de energía "performance" a ~140 W.
 
 ## Requisitos de hardware
-- VRAM o memoria unificada estimada: 14,3 GB (FAST), 14,58 GB (STRIX_LEAN), 21,86 GB (Q6_0 LEAN) y 24,85 GB (Q6_0 AGENT), más 0,63 GB del mmproj y 1,67 GB del drafter MTP.
-- GPU objetivo: AMD Strix Halo (Ryzen AI Max+ 395, iGPU Radeon 8060S, gfx1151) con 128 GiB de memoria unificada y ROCm 7.2.4.
-- Otras GPU AMD: build de previsualización para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201). No hay velocidades publicadas para esos chips; el autor pide que se reporten los resultados.
-- Cabe en GPU de consumo: las variantes de 4 bits de 14,3 a 14,58 GB podrían caber en tarjetas con 16 GB o más (por ejemplo, RTX 4090 o 5080), pero estas cuantizaciones ROCmFP4 están pensadas para AMD y no se publican medidas en GPU NVIDIA. En GPUs con menos memoria que el modelo, se pueden mantener algunas capas en memoria del sistema a costa de velocidad.
-- Motores de despliegue: Super Roc (motor propio para Strix Halo), con integración en Lemonade (`lemonade pull` y `lemonade chat`). El formato GGUF permite también llama.cpp, aunque las cuantizaciones ROCmFP4 no sean reconocidas por el Hub de Hugging Face.
-- Latencia y throughput: 44,4 tok/s de generación y 720 tok/s de prompt con Super Roc 0.26.6 y MTP; 14,73 tok/s de generación con Super Roc 0.20.0 sin drafter; 42,80 tok/s en código con MTP y contexto de 8K. Tiempo de carga de 4 segundos.
+
+- VRAM/RAM estimada: los archivos pesan entre 14,6 y 18,4 GB para los pesos, pero hay que añadir la caché KV de hasta 131.072 tokens y el drafter DFlash2 Q4_K_M (tamaño no disponible). La orientación es a memoria unificada de 128 GB; el README indica que reducir `--context` reduce el consumo.
+- GPU recomendadas: Ryzen AI Max+ 395 (gfx1151) con 128 GB es el único hardware validado en la información disponible. No se publican datos para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no hay confirmación explícita. El formato ROCmFP4/ROCmFP5 y el motor Super Roc están diseñados para ROCm sobre gfx1151; una RTX 4090 (24 GB) tendría problemas de VRAM por la caché KV y el proyector, y no es un objetivo soportado.
+- Opciones de despliegue: Super Roc (motor propio, servidor compatible con endpoints, integrable en Lemonade) como vía principal; llama.cpp/GGUF como formato base, aunque el soporte de los ftypes ROCmFP4/FP5 y del drafter DFlash2 depende de parches. Ollama, vLLM y TGI no constan como soportados.
+- Latencia y throughput: hasta 734 tok/s de prompt y 75,0 tok/s de generación (LEAN); 576 tok/s y 65,0 tok/s (COHERENT). Con drafter en Lemonade: 768 tok/s y 46,2 tok/s. En CPU o GPUs CUDA no hay datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF (este) | 26.895.998.464 | 131.072 tokens | 44,4 tok/s generación y 720 tok/s prompt (Super Roc 0.26.6, MTP) | apache-2.0 | GGUF en Hugging Face, 7.218 descargas, 9 likes |
-| kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF (alineado) | mismos pesos base | 131.072 tokens | 30,30 tok/s con MTP n=4; STRIX_LEAN 106 con PPL 5,8871 | apache-2.0 | GGUF en Hugging Face; recomendado por el autor como valor por defecto |
-| Qwen/Qwen3.8-27B (base) | 27B (pesos completos 26.895.998.464) | no disponible | no disponible | no disponible en la información proporcionada | Hugging Face |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento | Hardware |
+|---|---:|---:|---|---|---|---|
+| Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP (este) | ~26,9B | 131.072 | GGUF, ROCmFP4/FP5 | apache-2.0 | 734/75,0 tok/s (LEAN, Strix Halo) | Ryzen AI Max+ 395, gfx1151 |
+| kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF | ~26,9B | 131.072 (declarado) | GGUF, ROCmFP4 | apache-2.0 | No disponible en esta información | Strix Halo (mismo pipeline) |
+| 0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF | ~26,9B | No disponible | GGUF (precisión más alta) | no disponible en la ficha citada | No disponible; es el original en precisión completa con el que se compara | Requiere más memoria que las cuantizaciones ROCmFP |
+| Qwen/Qwen3.8-27B | ~26,9B | No disponible | safetensors/GGUF (según repo) | no disponible en la ficha citada | No disponible | GPU de mayor capacidad o memoria unificada |
 
-No se dispone de datos de benchmarks de calidad para comparar el rendimiento de razonamiento o código frente a modelos de la misma categoría. La única comparación cuantitativa sólida es entre variantes del mismo modelo: la versión sin drafter rinde 14,73 tok/s de generación, la versión con MTP sube a 30,30 tok/s (alineado) y a 42,70-42,80 tok/s en código (uncensored), lo que supone entre 2 y 3 veces más velocidad de decodificación.
+La comparativa se limita a la familia derivada; no se dispone de datos de modelos de terceros comparables (Llama, Gemma, Mistral de tamaño similar) en la información proporcionada, por lo que no se ofrecen cifras de esos modelos.
 
 ## Limitaciones y advertencias
-- La model card advierte explícitamente de que la abliteración elimina el rechazo de contenido pero no añade capacidades; es un artefacto de investigación y no debe usarse como opción por defecto en un producto.
-- Un modelo sin mecanismos de rechazo puede producir contenido sensible, ofensivo o inseguro con mucha más facilidad que el modelo alineado; requiere filtros y controles propios si se expone a usuarios.
-- El formato ROCmFP4 no está reconocido por Hugging Face, por lo que la etiqueta de cuantización que muestra el Hub puede no coincidir con los bits reales del archivo.
-- La build de Super Roc 0.20.0 declara la visión como no soportada, pese a incluir el archivo mmproj; no se debe asumir capacidad multimodal sin verificar la build.
-- Las velocidades publicadas corresponden casi todas a un único equipo (Ryzen AI Max+ 395, gfx1151, 128 GB, ROCm 7.2.4, una petición a la vez); no hay datos de rendimiento para otras GPU AMD ni para NVIDIA.
-- No se especifican los idiomas soportados ni la composición del entrenamiento del modelo base, lo que dificulta evaluar el rendimiento multilingüe.
-- El tamaño del repositorio es de 77,9 GB en total, muy superior al de un único archivo de pesos, por lo que hay que seleccionar descarga por archivo.
-- La licencia apache-2.0 se declara tanto en el modelo base como en este repositorio, pero el uso comercial de una variante abliterada conlleva riesgos adicionales de gobernanza y responsabilidad.
-- Las cuantizaciones de 4 bits introducen pérdida de precisión respecto al BF16; el autor solo publica perplejidad comparada para la variante alineada STRIX_LEAN 106 (PPL 5,8871), no para las uncensored.
+
+- El propio autor etiqueta el modelo como "artefacto de investigación" y advierte explícitamente de que la abliteración no añade capacidad: "Do not ship this as a product default".
+- La abliteración elimina los rechazos de contenido, lo que implica riesgo legal y reputacional si se usa en productos o servicios públicos sin filtros externos; puede generar contenido peligroso, ofensivo o ilegal.
+- Riesgo de alucinación no medido: no hay datos de benchmarks estándar ni de evaluación de factualidad.
+- La fidelidad frente al original oscila entre el 93,6 % (LEAN) y el 96,5 % (COHERENT) de coincidencia en la siguiente palabra, lo que supone una degradación del 3,5-6,4 % que puede afectar a tareas de razonamiento fino y código complejo.
+- Licencia apache-2.0 declarada en el Hub, pero la cadena de derivación (Qwen → abliteración de Tim Rohrbaugh → refinado de 0bserverx → cuantización de kingjones777) implica términos heredados no detallados en la información disponible; conviene revisar la licencia del modelo base Qwen3.8-27B antes de uso comercial.
+- Compatibilidad restringida: COHERENT produce resultados incorrectos en versiones de Super Roc anteriores a 0.28.1 cuando un paso escribe una sola palabra (por ejemplo, sin drafter). Requiere 0.27.4 o superior en general.
+- Idiomas soportados no declarados en la ficha del Hub; el rendimiento en castellano no está medido.
+- Las mediciones se realizaron con thinking off y temperatura 0; los modos de razonamiento activado y otras temperaturas no están evaluados.
+- El repositorio pesa 129,1 GB (múltiples variantes), lo que requiere espacio de almacenamiento considerable para descargar todo el conjunto.
+- No hay datos de seguridad (tasa de jailbreak, sesgo demográfico, toxicidad) en la información disponible.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/kingjones777/Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio alineado del autor: https://huggingface.co/kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF
-- Motor Super Roc: https://github.com/kingjones30/superroc
-- Build de previsualización para otras GPU AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Incidencia para reportar resultados en otras GPU: https://github.com/kingjones30/superroc/issues/4
-- Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- ROCmFPX: https://github.com/charlie12345/ROCmFPX
-- Vídeo de demostración: https://huggingface.co/kingjones777/Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF/resolve/main/media/qwen3.8-27b-uncensored.mp4
+
+- Modelo en Hugging Face: https://huggingface.co/kingjones777/Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF
+- Modelo base (cuantizado): https://huggingface.co/0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Abliteración de Tim Rohrbaugh: https://huggingface.co/trohrbaugh/Qwen3.8-27B-heretic-ara
+- Drafter DFlash2 de z-lab: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF
+- Variante ROCmFP4 no uncensored: https://huggingface.co/kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF
+- Motor Super Roc (repositorio): https://github.com/kingjones30/superroc
+- Super Roc v0.27.4: https://github.com/kingjones30/superroc/releases/tag/v0.27.4
+- Super Roc v0.28.1: https://github.com/kingjones30/superroc/releases/tag/v0.28.1
+- Prompts de referencia Strix Benchmarks: https://github.com/JohannesBertens/strix-benchmarks
+- Video de rendimiento: https://huggingface.co/kingjones777/Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF/resolve/main/media/qwen3.8-27b-uncensored.mp4

@@ -2,98 +2,94 @@
 
 ## Resumen
 
-Qwen4-35b-BEN-12x-archive es un artefacto experimental de compresión publicado por el usuario ngocchau-ai en Hugging Face, derivado del modelo base Qwen/Qwen4-35B-A3B. No se trata de un modelo entrenado desde cero, sino de una build de cuantización agresiva con un esquema propietario denominado BEN que combina un núcleo comprimido (6,05 GB en 23 partes) con una tabla de búsqueda externa (3,18 GB en 12 partes), sumando 9,24 GB totales.
+Qwen4-35b-BEN-12x-archive es una compresión asimétrica experimental del modelo MoE Qwen4-35B-A3B de Qwen, publicada por ngocchau-ai el 27 de diciembre de 2026. Reduce el modelo de texto completo de 111,04 GB (pesos BF16) a un único archivo GGUF de 9,28 GB, una relación de compresión de 11,97x, manteniendo el mismo número de parámetros declarados en el Hub: 38.222.186.864.
 
-El autor lo describe explícitamente como un archivo privado de almacenamiento, no como una release, y advierte de que no sustituye a su build anterior de 5.3x (17,43 GB). La build 12x reduce el tamaño casi a la mitad a costa de degradar la perplejidad de 3,19 a 4,12 (un 29 % peor), incumpliendo el límite del 2 % que se había fijado el propio proyecto. Acierta 330 de 353 preguntas frente a las 339 de la build 5.3x.
+El objetivo no es igualar al original, sino ofrecer una versión ejecutable en CPU sin GPU, con un programa listo para usar en Windows y Linux que expone una API compatible con OpenAI en `/v1/chat/completions`. El autor declara aproximadamente 2,4 veces más velocidad de generación que el modelo BF16 original en el mismo procesador, pero también advierte de que la pérdida de calidad es mayor que en sus builds más grandes (como Qwen4-35b-NC-z3) y de que sus benchmarks aún no están completos.
 
-Su relevancia es limitada y de nicho: sirve como referencia técnica de hasta dónde se puede comprimir un MoE de 35B con parámetros activos de 3B antes de que la calidad se desplome, y documenta un formato de inferencia no estándar que requiere un parche específico de llama.cpp sobre CPU con AVX2, sin soporte de GPU.
+Es relevante porque propone una técnica distinta de la cuantización tradicional: separa el modelo en un núcleo de 6,10 GB y una tabla de búsqueda (lookup table) de 3,18 GB comprimida desde 41 GB, e incluye un lector propio integrado en llama.cpp. La compilación solo incluye la parte de texto: quedan fuera la visión y las capas de predicción multi-token.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE derivada de Qwen4-35B-A3B (transformer con mezcla de expertos); el núcleo denso procede del fichero UD-IQ1_S de Unsloth |
-| Parametros totales | 35B (según el modelo base Qwen/Qwen4-35B-A3B) |
-| Parametros activos | 3B (según el sufijo A3B del modelo base) |
-| Longitud de contexto | No disponible en la información proporcionada; el ejemplo de ejecución usa `-c 2048` |
-| Tipos de cuantizacion | Esquema propietario BEN 12x: núcleo comprimido de 6,05 GB + tabla de búsqueda de 3,18 GB; el núcleo denso parte de UD-IQ1_S (formato IQ1_S, ~1 bit por peso) |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (según el nombre del modelo base Qwen/Qwen4-35B-A3B; detalles internos no disponibles) |
+| Parametros totales | 38.222.186.864 (metadatos del Hub del checkpoint comprimido) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4096 por defecto en los comandos de ejemplo; ampliable a 32768 con `-c 32768` (almacenamiento de la memoria de texto en 8 bits para ahorrar RAM) |
+| Tipos de cuantizacion | Compresión asimétrica propietaria de NgocChau-AI (núcleo + tabla de búsqueda); no se describen niveles estándar tipo Q4_K_M/Q8_0 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF troceado en 35 partes (23 del núcleo + 12 de la tabla `bang.bg`), con fichero `--ple` disperso de 40,96 GB |
-| Tamano del repositorio | 9,24 GB |
-| Descargas / likes | 0 descargas, 1 like |
+| Formato de pesos | GGUF propietario (compatible solo con el lector incluido en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un MoE de 35B parámetros totales con 3B activos. Sobre esa base, el autor aplica una compresión en dos componentes: un núcleo de 6,05 GB (23 partes) que contiene el grafo principal, y una tabla de búsqueda externa `bang.bg` de 3,18 GB (12 partes) que el runtime consulta mediante la variable de entorno `BANG_NEN`. La parte densa del núcleo (unos 1,8 GB: atención, expertos compartidos, capa de salida y resto) no se comprime con BEN, sino que se toma directamente del fichero UD-IQ1_S de Unsloth; las muestras de calibración también se generaron con ese mismo fichero.
+No se dispone de información sobre la arquitectura interna del modelo base más allá de que es un MoE con 35B de parámetros totales y nomenclatura A3B (lo que sugiere unos 3B activos, dato no confirmado en la documentación proporcionada). Tampoco hay datos sobre el dataset de entrenamiento, número de tokens, composición, ni si se aplicó RLHF, DPO u otro tipo de ajuste.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO: es un proceso de compresión y calibración, no de entrenamiento. Como innovaciones técnicas destacables, el esquema requiere un parche BEN sobre llama.cpp en el commit `5595b906`, ejecución exclusiva en CPU con AVX2 y un fichero `--ple` disperso de 40,96 GB (creado con `truncate` sobre un `vo_dau.bin` de 192 bytes) para evitar ralentizaciones durante la carga.
+La innovación técnica documentada pertenece al proceso de compresión, no al entrenamiento. El autor denomina «proceso de compresión asimétrica NgocChau-AI» a una técnica que divide los pesos en dos componentes: un núcleo de 6,10 GB (`Qwen4-35B-A3B-NC-12x-core.gguf`) y una tabla de búsqueda de 3,18 GB (`Qwen4-35B-A3B-NC-12x-table.bg`) que en el original ocupaba 41 GB. Ambos se empaquetan también en un único archivo de 9,28 GB, byte a byte equivalente. Al iniciar, el programa crea un archivo placeholder (`*.placeholder`) que aparece como de 41 GB pero ocupa unos pocos KB, por lo que el sistema de archivos debe soportar archivos dispersos (NTFS, ext4, xfs, btrfs; no exFAT ni FAT32). La inferencia se realiza mediante bins de llama.cpp modificados en el propio repositorio, con los parámetros `--ple` para la tabla y `--cache-ram 0`.
 
 ## Capacidades
 
-- Generación de texto autoregresiva sobre CPU mediante `llama-completion` con el parche BEN.
-- Razonamiento y respuesta a preguntas: la build acierta 330 de 353 preguntas en la batería de evaluación del autor.
-- Compresión de modelos MoE a menos de 10 GB manteniendo el modelo base intacto en su topología.
-- Inferencia sin GPU: funciona en máquinas de 4 núcleos en la nube a 9,4 tokens/s (medido en una build hermana del mismo tamaño).
-- No consta soporte de tool calling, function calling, visión, audio ni modo de razonamiento extendido en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generación de texto conversacional (etiqueta `conversational` en el Hub).
+- Exposición de API compatible con OpenAI en `/v1/chat/completions` para integración en aplicaciones.
+- Interfaz de chat en navegador servida por `Qwen4-nen` en `http://localhost:9931`.
+- Ejecución completamente en CPU sin GPU, sin instalación y sin conexión a internet durante el uso.
+- Modo de lectura de documentos largos mediante `-c 32768` con memoria de texto almacenada en 8 bits.
+- Razonamiento, código, matemáticas, tool calling, capacidades de agente, modo de pensamiento (etiquetas think), visión o audio: no disponible en la información proporcionada. La visión queda explícitamente excluida de esta compilación.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Evaluación de límites de cuantización: usar el modelo para medir el impacto real de un esquema de compresión de 12x sobre un MoE de 35B comparando perplejidad (4,12 frente a 3,19) y acierto en preguntas, antes de decidir si adoptar un formato propietario en producción.
-- Inferencia en servidores CPU sin GPU: en máquinas de 4 núcleos con AVX2 se obtienen 9,4 tokens/s, suficiente para tareas de generación de texto por lotes o resúmenes de baja interactividad donde no hay acelerador disponible.
-- Archivo y transporte de modelos: los 35 ficheros suman 9,24 GB y se reconstruyen con `cat` y verificación `sha256sum`, lo que simplifica el almacenamiento de un modelo de 35B en discos o repositorios pequeños.
-- Pruebas de formato GGUF con parche: desarrolladores de llama.cpp u otros runtimes pueden usar este modelo como banco de pruebas para validar lecturas de tablas externas (`bang.bg`), ficheros dispersos `--ple` y particionado de GGUF en más de 23 trozos.
-- Investigación sobre cuantización extrema IQ1_S: sirve para caracterizar la degradación de calidad de los expertos densos tomados de UD-IQ1_S, separando el efecto del núcleo denso del de la tabla BEN.
-- Reproducción de benchmarks de cuantización: con las cifras publicadas (perplejidad 4,12, 330/353 respuestas y los sha256 de ambos ficheros) se puede replicar la medición en otra máquina y comprobar la variabilidad entre sesiones.
+- Despliegue en equipos sin GPU: el modelo se ejecuta en cualquier CPU x86 de 64 bits con AVX2 (mayoritariamente desde 2013) y 16 GB de RAM con el programa `Qwen4-nen`, lo que permite probar un modelo de 35B en portátiles o estaciones de trabajo sin tarjeta gráfica.
+- Servicio local compatible con OpenAI: `llama-server` con el lector incluido expone `/v1/chat/completions`, de modo que herramientas y SDK que ya hablan el protocolo de OpenAI pueden apuntar a `http://localhost:9931` sin cambios de código.
+- Prototipado offline en entornos aislados: la ejecución no requiere internet, lo que resulta adecuado para validar flujos de conversación en máquinas sin conectividad o con políticas de datos restrictivas.
+- Análisis de documentos extensos en local: con `-c 32768` y la memoria de texto en 8 bits se pueden procesar documentos largos manteniendo el consumo de RAM estable, según la versión 2 del programa.
+- Evaluación de técnicas de compresión: el repositorio separa núcleo y tabla, lo que permite a investigadores medir el impacto de la tabla de búsqueda sobre la calidad y la velocidad de forma aislada.
+- Integración en pipelines de chat ligero: el servidor incluido acepta `-c 4096 -np 1 --cache-ram 0`, una configuración de un solo slot pensada para uso interactivo de un único usuario.
+- Distribución portable en Windows o Linux: el paquete `Qwen4-nen` (7 MB) más el GGUF de 9,28 GB permiten montar un entorno de chat sin instalación previa.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Build 5.3x | Esta build (12x) | Referencia |
-|---|---|---|---|
-| Tamano total | 17,43 GB | 9,24 GB | — |
-| Preguntas acertadas | 339 / 353 | 330 / 353 | — |
-| Perplejidad en texto plano | 3,19 | 4,12 | Núcleo Q4: 3,14 |
-| Generación (4 núcleos CPU) | 7,4 tokens/s | 9,4 tokens/s | Medido en build hermana de igual tamaño |
-
-El autor indica que la perplejidad de esta build es un 29 % peor que la de 5.3x y no cumple su límite interno del 2 %. Las cifras proceden de la sesión que generó la build y no se han verificado en otra máquina.
+El autor declara que sus benchmarks no están completos y que la sección de calidad quedó truncada en la información disponible. El único dato numérico de rendimiento publicado es la velocidad: aproximadamente 2,4 veces más rápida que el modelo BF16 original en el mismo procesador durante la generación de texto. No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el modelo no soporta GPU; se ejecuta íntegramente en CPU (`-ngl 0`).
-- CPU: llana.cpp `5595b906` con el parche BEN y soporte AVX2.
-- RAM: el núcleo ocupa 6,05 GB y la tabla 3,18 GB, por lo que se necesitan al menos unos 10-12 GB de memoria libre; además, el fichero `--ple` se mapea con 40,96 GB de tamaño lógico aunque disperso.
-- Disco: 9,24 GB para los ficheros concatenados más el fichero disperso de 40,96 GB (en Linux, creado con `truncate`; en Windows hay que activar `fsutil sparse setflag` antes de extenderlo o se llenan 41 GB de ceros).
-- Despliegue: llama.cpp con el parche BEN del commit `5595b906`; no funciona con llama.cpp estándar ni con vLLM, TGI, Ollama ni otros runtimes sin ese parche.
-- Throughput: 9,4 tokens/s en una máquina de 4 núcleos en la nube, medido sobre una build hermana del mismo tamaño. Latencia no disponible.
-- GPU recomendadas: no aplica; si se intenta cargar en GPU no hay soporte.
+- RAM: 16 GB para el archivo único con `Qwen4-nen`; unos 8 GB libres para la versión de archivos separados (core + tabla), más 10 GB de espacio en disco.
+- Disco: 9,28 GB para el GGUF único, o 6,10 GB + 3,18 GB en la versión separada; sistema de archivos con soporte de archivos dispersos (NTFS, ext4, xfs, btrfs).
+- CPU: Intel o AMD de 64 bits con AVX2 (la mayoría desde 2013).
+- GPU: no se requiere ni se soporta. No hay soporte para GPU, ARM ni macOS según la documentación.
+- Windows: 10 o posterior con los bins `windows/llama-server.exe` y `llama-cli.exe` (19 MB cada uno); solo probado bajo Wine en Linux, no en un equipo Windows real, y el ejecutable no está firmado.
+- Linux: x86-64 con `linux/llama-server` y `linux/llama-cli` (22 MB cada uno).
+- Despliegue: únicamente el `llama-server`/`llama-cli` modificado incluido en el repositorio o el programa `Qwen4-nen`. No es compatible con Ollama, LM Studio ni llama.cpp oficial.
+- Memoria en conversaciones largas: la versión 2 del programa corrige un crecimiento de hasta 2 GB de RAM en chats largos y lo mantiene estable; con `-c 32768` la memoria de texto se guarda en 8 bits.
+- Latencia y throughput: no se publican tokens por segundo concretos, solo la relación de 2,4x frente al BF16 en el mismo procesador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / Ejecucion | Notas de rendimiento |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (BEN 12x v2) | 35B totales, 3B activos | No disponible | Apache 2.0 | GGUF BEN, CPU AVX2, llama.cpp con parche | Perplejidad 4,12; 330/353; 9,4 tok/s en CPU de 4 núcleos |
-| Build BEN 5.3x (mismo autor) | 35B totales, 3B activos | No disponible | Apache 2.0 | GGUF BEN, CPU AVX2 | 17,43 GB; perplejidad 3,19; 339/353; 7,4 tok/s |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | No disponible | Apache 2.0 | Safetensors y GGUF estándar | Modelo original; calidad de referencia |
-| Unsloth UD-IQ1_S de Qwen4-35B-A3B | 35B totales, 3B activos | No disponible | Apache 2.0 (heredada) | GGUF IQ1_S, compatible con llama.cpp estándar | Fuente del núcleo denso y de las muestras de calibración de este modelo |
+| Qwen4-35b-BEN-12x-archive | 38.222.186.864 (comprimido a 9,28 GB) | 4096 por defecto; 32768 opcional | ~2,4x velocidad que BF16; benchmarks incompletos | Apache 2.0 | Hugging Face, solo CPU x86 AVX2 |
+| Qwen/Qwen4-35B-A3B (original BF16) | mismos parámetros que el MoE base | no disponible | referencia BF16 | no disponible | Hugging Face |
+| Qwen4-35b-NC-z3 (ngocchau-ai) | no disponible | no disponible | mayor calidad que la 12x según el autor | no disponible | Hugging Face |
+
+Otras alternativas de cuantización estándar de Qwen4-35B-A3B en GGUF (por ejemplo, builds de tercios) no se han documentado en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es una release oficial: el autor lo etiqueta como experimental y de almacenamiento privado, y avisa de que no sustituye a la build 5.3x.
-- Degradación de calidad medida: perplejidad un 29 % superior a la build anterior y fuera del límite del 2 % fijado por el proyecto.
-- Alucinaciones: se documenta que el modelo inventa nombres y repite palabras; los resultados en tareas no vistas durante la calibración pueden ser peores que la tabla publicada.
-- Medición no replicada: las cifras de perplejidad y acierto provienen de la sesión original; la velocidad se midió en una build hermana del mismo tamaño, no en este modelo.
-- Compatibilidad: solo funciona con llama.cpp parcheado en `5595b906`; llama.cpp estándar no puede leer los ficheros.
-- Plataforma: requiere CPU con AVX2 y no tiene soporte de GPU.
-- Manejo de ficheros: los 35 trozos deben concatenarse con nombres exactos (el núcleo debe terminar en `-00001-of-00002.gguf`) y el fichero disperso de 40,96 GB debe crearse correctamente, con riesgo de ocupar 41 GB en Windows si no se activa el flag sparse.
-- Idiomas y contexto: el autor no documenta qué idiomas soporta ni la ventana máxima real, y el ejemplo de ejecución limita a 2.048 tokens.
-- Riesgo en producción: el proyecto usa un formato de inferencia no estándar y un modelo personalizado con escasa comunidad (0 descargas, 1 like), sin mantenimiento garantizado.
-- Licencia: Apache 2.0, permitida para uso comercial, pero hereda las restricciones del modelo base Qwen/Qwen4-35B-A3B y no hay aviso específico del autor sobre ello.
+- Pérdida de calidad declarada por el autor: esta compilación «pierde claramente más que las versiones más grandes»; recomienda usar Qwen4-35b-NC-z3 si hay espacio.
+- Benchmarks incompletos: el propio autor pide verificar los resultados.
+- Formato propietario: ni Ollama, ni LM Studio, ni llama.cpp oficial pueden abrir ni el archivo único ni los archivos separados.
+- Sin soporte de GPU, ARM ni macOS; sin soporte para Windows sin probar más allá de Wine.
+- El ejecutable de Windows no está firmado y puede generar avisos de seguridad.
+- El archivo `.placeholder` requiere sistemas de archivos con soporte de archivos dispersos; en exFAT o FAT32 no funcionará.
+- No incluye visión ni capas de predicción multi-token.
+- Idiomas soportados no documentados.
+- Riesgo de alucinación y sesgos: no documentado en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el formato de pesos y el lector propietario condicionan la portabilidad.
+- Versión del programa: si se descargó antes del 28 de diciembre de 2026, debe reemplazarse por la v2 por el problema de consumo de RAM en conversaciones largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ngocchau-ai/Qwen4-35B-BEN-12x-archive
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fichero UD-IQ1_S de Unsloth (fuente del núcleo denso): https://huggingface.co/unsloth
-- llama.cpp (parche BEN aplicado sobre el commit `5595b906`): https://github.com/ggml-org/llama.cpp
-- Papers, blogs y demos adicionales: no disponibles en la información proporcionada.
+- [ngocchau-ai/Qwen4-35b-BEN-12x-archive en Hugging Face](https://huggingface.co/ngocchau-ai/Qwen4-35b-BEN-12x-archive)
+- [Qwen/Qwen4-35B-A3B (modelo base)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [ngocchau-ai/Qwen4-35b-NC-z3 (versión de mayor calidad del mismo autor)](https://huggingface.co/ngocchau-ai/Qwen4-35b-NC-z3)
+- [Foro de discusiones (Community) del repositorio](https://huggingface.co/ngocchau-ai/Qwen4-35b-BEN-12x-archive/discussions)

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "LitaoLiu/a2a",
+  "slug": "litaoliu-a2a",
+  "author": "LitaoLiu",
+  "url": "https://huggingface.co/LitaoLiu/a2a",
+  "created_at": "2026-12-29T01:10:38.000Z",
+  "updated_at": "2026-12-30T04:27:02.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "robotics",
+    "affordance",
+    "part-segmentation",
+    "referring-segmentation",
+    "sam3",
+    "image-segmentation",
+    "en",
+    "dataset:LitaoLiu/a2a",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 7638979413,
+  "storage_human": "7.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

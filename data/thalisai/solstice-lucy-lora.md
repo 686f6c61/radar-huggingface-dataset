@@ -2,87 +2,95 @@
 
 ## Resumen
 
-Solstice Lucy LoRA es un adaptador LoRA de bajo rango (rank 16) para el modelo de generacion de imagenes Solstice 62M, especializado en pixel art de 32x32. Lo desarrolla ThalisAI (thalismind) y permite generar sprites del personaje Lucy, de la serie Cyberpunk: Edgerunners, con su pelo corto pastel con puntas rosas, azules y verdes, a partir de prompts de texto. El adaptador se entrena sobre 308 sprites sinteticos y se publica como pesos safetensors en fp32 y bf16.
+Solstice Lucy LoRA es un adaptador LoRA de bajo rango para generacion de imagenes de arte pixelado (text-to-image), desarrollado por ThalisAI y publicado el 14 de diciembre de 2026. Se entrena sobre el modelo base ThalisAI/solstice-62m-pixel-art, un modelo de difusion de 62 millones de parametros especializado en sprites pixel art de 32x32 pixeles, y anade la capacidad de generar representaciones consistentes del personaje Lucy de Cyberpunk: Edgerunners.
 
-El modelo resuelve un problema muy concreto: la generacion consistente de un personaje concreto en un formato artistico muy restringido (sprites de 32x32 pixeles) sin necesidad de reentrenar el modelo base. Es relevante ahora porque demuestra un flujo completo de personalizacion via LoRA sobre un modelo pequeno (62M de parametros) que puede ejecutarse en 1.0-1.4 GB de VRAM con el text encoder ligero Solstice Prism 60M, lo que lo hace viable en GPUs de consumo.
+El adaptador permite controlar el aspecto del personaje mediante palabras clave en el prompt: `game proportions` produce una cabeza grande y cuerpo corto al estilo de sprites clasicos, mientras que `film proportions` genera una figura esbelta de aproximadamente siete cabezas de altura. El LoRA aprendio la cara y el pelo del personaje (pelo corto pastel con puntas rosa, azul y verde) y toma la ropa del prompt, funcionando con atuendos vistos en entrenamiento y con atuendos nuevos.
 
-La ficha cubre el adaptador, no el modelo base. La informacion disponible sobre arquitectura, datos de entrenamiento y benchmarks del modelo base es limitada; los detalles que no aparecen se marcan como no disponibles.
+Es relevante porque demuestra un caso de personalizacion ligera sobre un modelo de difusion muy pequeno (62M de parametros), ejecutable en 1,0-1,4 GB de memoria GPU, lo que permite generar sprites de personajes concretos en hardware de consumo. El repositorio ocupa 0,1 GB y contiene los pesos en formato safetensors con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Solstice 62M (arquitectura del modelo base no disponible) |
-| Parametros totales | No disponible (el LoRA tiene rank 16; el modelo base tiene 62M de parametros) |
+| Arquitectura | LoRA (rank 6) sobre modelo base de difusion ThalisAI/solstice-62m-pixel-art |
+| Parametros totales | No disponible (adaptador LoRA de rank 6; el modelo base tiene 62M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; pesos publicados en fp32 y bf16 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 para los pesos (ver "Sources and rights" para el personaje) |
-| Formato de pesos | safetensors (`lucy.safetensors` en fp32, `lucy.bf16.safetensors` en bf16) |
+| Longitud de contexto | No disponible (modelo text-to-image) |
+| Tipos de cuantizacion | fp32 (lucy.safetensors) y bf16 (lucy.bf16.safetensors) |
+| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos de la model card) |
+| Licencia | Apache 2.0 (pesos); derechos del personaje: ver seccion Sources and rights de la model card |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rank 16 disenado para encajar exclusivamente con los pesos d62-1211 del modelo base Solstice 62M. El modelo base es un generador texto-a-imagen de 62M de parametros; su arquitectura interna no se detalla en la informacion disponible. El LoRA se aplica sobre el modelo en modo Regular y tambien funciona sobre las variantes Turbo, donde el efecto puede ser mas fuerte y conviene reducir la fuerza si se sobrepasa.
+Se trata de un adaptador LoRA de rango 6 entrenado sobre el modelo de difusion Solstice 62M en su version d62-1224 (1.0), modelo Regular. El LoRA se ajusta a los pesos del modelo base y modifica su comportamiento de generacion sin reentrenar el modelo completo. Existe tambien una version beta previa (d62-1211) con archivos compatibles en el directorio `d62-1211/`.
 
-El entrenamiento se realizo con 308 sprites sinteticos de 32x32 en RGBA, generados para el personaje Lucy. El LoRA aprende la cara y el pelo del personaje, mientras que la ropa se toma del prompt. Se documenta que en 256 sprites ordinarios de validacion el LoRA incrementa la loss del modelo base un 3,9% cuando el prompt no incluye el nombre del personaje, lo que indica cierto grado de deriva sobre prompts ajenos. La version del adaptador es d62-1211 (2026-12-14). No se especifican hiperparametros de entrenamiento, numero de pasos ni composicion detallada del dataset.
+El adaptador fue entrenado con sprites sinteticos del personaje Lucy, cubriendo siete atuendos distintos (chaqueta blanca corta sobre body negro, traje de netrunner negro con hombreras teal, traje espacial blanco sin casco, sudadera gris con vaqueros, body negro sin mangas, top negro corto con pantalon corto gris y abrigo largo rojo oscuro con bufanda blanca), asi como multiples vistas (frontal, tres cuartos, trasera), encuadres (cuerpo entero y retrato de cabeza y hombros) y dos proporciones corporales (`game proportions` y `film proportions`). El entrenamiento ensena la cara y el pelo del personaje, dejando la ropa a cargo del prompt, de modo que tambien funciona con atuendos no vistos durante el entrenamiento. No se detallan en la informacion disponible el numero de pasos de entrenamiento ni la composicion exacta del dataset sintetico.
 
 ## Capacidades
 
-- Generacion de sprites pixel art de 32x32 del personaje Lucy a partir de prompts de texto.
-- Control de proporciones mediante palabras clave: `game proportions` (cabeza grande, cuerpo corto) y `film proportions` (figura esbelta de unas siete cabezas).
-- Generacion de vistas frontales, tres cuartos, laterales y traseras, tanto en cuerpo completo como en retratos de cabeza y hombros.
-- Aprendizaje de la cara y el pelo del personaje; la ropa, pose y encuadre se controlan desde el prompt.
-- Acepta outfits nuevos no vistos en entrenamiento (por ejemplo, un impermeable amarillo con botas marrones).
-- Funciona sobre el modelo base Regular y sobre las variantes Turbo.
-- Integracion con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues, al ser un modelo texto-a-imagen.
+- Generacion text-to-image de sprites pixel art de 32x32 pixeles del personaje Lucy.
+- Control de proporciones corporales mediante las palabras clave `game proportions` (cabeza grande, cuerpo corto) y `film proportions` (figura esbelta, aproximadamente siete cabezas de altura).
+- Control de atuendo mediante descripcion textual en el prompt, incluyendo prendas no vistas en entrenamiento.
+- Control de pose y encuadre: cuerpo entero, retrato de cabeza y hombros, vistas frontal, tres cuartos y trasera, direccion de la mirada.
+- Consistencia del rostro y el pelo del personaje entre generaciones.
+- Compatible con las variantes Turbo del modelo base (con efecto potencialmente mas fuerte).
+- Integracion con ComfyUI mediante Pixel Art Nodes.
+- No dispone de tool calling, capacidades de agente, vision de entrada, audio ni razonamiento multi-paso: es un adaptador puramente generativo de imagenes.
 
 ## Casos de uso
 
-- Generacion de sprites para videojuegos 2D: el adaptador produce sprites de 32x32 de un personaje concreto en distintas vistas y poses, listos para integrar en un atlas de sprites o en un pipeline de animacion. La consistencia de cara y pelo entre semillas lo hace adecuado para mantener identidad visual.
-- Prototipado rapido de personajes: con `game proportions` o `film proportions` el disenador puede generar variantes de proporcion y encuadre sin reentrenar, acelerando la exploracion de estilos.
-- Creacion de assets para mods o fan games: al aceptar outfits nuevos desde el prompt, se pueden generar variantes de vestuario del personaje sin datos adicionales.
-- Generacion de retratos para interfaces o avatares: los retratos de cabeza y hombros son la parte mas solida del adaptador y llenan el encuadre con claridad.
-- Experimentacion academica con LoRA sobre modelos pequenos: el flujo completo (62M de parametros, 1.0-1.4 GB de VRAM con Prism 60M) permite estudiar personalizacion de modelos generativos en hardware de consumo.
-- Automatizacion de pipelines de arte pixelado en ComfyUI: mediante Pixel Art Nodes se puede encadenar el LoRA en flujos de generacion por lotes con semillas fijas para reproducibilidad.
+- Generacion de sprites para videojuegos 2D: el LoRA produce sprites de 32x32 de Lucy en cuerpo entero con vista frontal o trasera, listos para usar como assets de personaje jugable o NPC en motores como Godot o Unity.
+- Creacion de retratos para dialogos: la generacion de retratos de cabeza y hombros con vistas de tres cuartos permite crear avatares consistentes para cajas de dialogo o interfaces de personaje.
+- Prototipado rapido de personajes para game jams: al ejecutarse en 1,0-1,4 GB de GPU y requerir solo un prompt, permite iterar variantes de atuendo y pose en minutos durante la fase de diseno.
+- Edicion visual de vestuario: manteniendo la cara y el pelo del personaje, se pueden probar atuendos nuevos (por ejemplo, un impermeable amarillo con botas marrones) sin reentrenar, util para explorar disenos alternativos.
+- Creacion de hojas de sprites para animacion: combinando las vistas frontal, trasera y tres cuartos con poses como caminar, se pueden componer hojas de referencia para animadores pixel art.
+- Contenido de fans y publicaciones: generacion de ilustraciones pixel art del personaje para blogs, redes o wikis, siempre respetando los derechos del personaje descritos en la model card.
+- Integracion en pipelines ComfyUI: mediante el nodo LoRA de Pixel Art Nodes, el adaptador puede encadenarse en flujos de trabajo automatizados de generacion de assets por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de rendimiento es que el LoRA incrementa la loss del modelo base un 3,9% en 256 sprites ordinarios de validacion cuando el prompt no incluye el nombre del personaje.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1.0 a 1.4 GB de GPU con el text encoder ligero Solstice Prism 60M (`--text-encoder prism-60m`). Con el text encoder por defecto (gated) el requisito no esta detallado.
-- GPU recomendadas: no se especifican modelos concretos; por el rango de VRAM, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU de consumo: si, con el text encoder Prism 60M.
-- Opciones de despliegue: script `generate.py` del modelo base, ComfyUI con Pixel Art Nodes. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo texto-a-imagen de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 1,0-1,4 GB de memoria GPU usando el text encoder Solstice Prism 60M (`--text-encoder prism-60m`); el text encoder por defecto esta restringido (gated) y no se especifica su consumo.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; no se detallan modelos concretos en la informacion disponible.
+- Cabe en GPU de consumo: si, dado el requisito de 1,0-1,4 GB de VRAM, es compatible con GPU de consumo modernas e incluso con GPU integradas con suficiente memoria.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base, y ComfyUI mediante Pixel Art Nodes (nodo LoRA).
+- Latencia y throughput estimados: no disponibles.
+- Tamanio del repositorio del adaptador: 0,1 GB (ambos archivos de pesos incluidos).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (LoRA de pixel art sobre modelos texto-a-imagen pequenos). Como referencia interna, el propio modelo base Solstice 62M sin LoRA sigue las palabras de ropa pero no dibuja el personaje, y el LoRA anade la identidad de Lucy con una deriva del 3,9% de loss en prompts ajenos.
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Lucy LoRA (este) | LoRA sobre difusion 62M para pixel art | Adaptador rank 6 (base de 62M) | No aplica (text-to-image) | Apache 2.0 (pesos) | Hugging Face: ThalisAI/solstice-lucy-lora |
+| Solstice 62M pixel art | Modelo base de difusion text-to-image | 62M | No aplica | No disponible en la informacion | Hugging Face: ThalisAI/solstice-62m-pixel-art |
+| Otros LoRA para Solstice 62M | Adaptadores de personaje/estilo | No disponible | No aplica | No disponible | Listados en Hugging Face con base_model:adapter:ThalisAI/solstice-62m-pixel-art |
+
+No se dispone de datos de rendimiento comparativo ni de otros modelos comparables fuera del ecosistema Solstice en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El LoRA solo encaja con los pesos d62-1211 del modelo base Solstice 62M; no es portable a otras versiones.
-- A fuerza 0.5 el pelo sale blanco o marron plano y el personaje apenas se reconoce; se recomienda fuerza 1.0.
-- En las variantes Turbo el efecto puede ser mas fuerte y conviene bajar la fuerza si se sobrepasa.
-- Deriva sobre prompts ajenos: en 256 sprites ordinarios de validacion la loss del modelo base sube un 3,9% sin el nombre del personaje.
-- Un prompt que describe el aspecto de Lucy sin su nombre (pelo blanco corto con puntas rosas y azules, chaqueta blanca corta) tambien activa el personaje, lo que puede ser indeseado.
-- Los retratos de cabeza y hombros se entrenaron sin palabra clave de proporciones; incluirla en retratos puede degradar el resultado.
-- La direccion y la pose varian segun la semilla.
-- La licencia Apache 2.0 cubre los pesos, pero los derechos sobre el personaje Lucy se rigen por la seccion "Sources and rights" de la model card; para uso comercial hay que revisar esa seccion.
-- El text encoder por defecto es gated; sin el, hay que usar `--text-encoder prism-60m`.
-- No hay datos sobre sesgos, alucinacion o soporte multilingue del modelo base.
+- Resolucion fija de 32x32 pixeles: el modelo esta disenado para sprites de pixel art; no es adecuado para imagenes de alta resolucion.
+- Sesgos: no se documentan sesgos conocidos, pero el modelo se entrena con datos sinteticos de un unico personaje, por lo que su generalizacion fuera de ese personaje es limitada.
+- Riesgo de alucinacion visual: al tomar la ropa del prompt, las prendas descritas pueden generarse de forma imprecisa o inconsistente; el autor indica que funciona mejor nombrando el atuendo con descripciones de las prendas de entrenamiento.
+- Compatibilidad de pesos: los archivos actuales solo encajan con los pesos d62-1224 (1.0); la carpeta `d62-1211/` es exclusiva de la version beta.
+- Efecto amplificado en variantes Turbo: el autor advierte que en los modelos Turbo el efecto puede ser mas fuerte y recomienda bajar la fuerza del LoRA si se sobrepasa.
+- Encuadre: las palabras clave de proporciones no deben usarse en retratos, ya que estos se entrenaron sin palabra clave.
+- Restricciones de licencia: los pesos son Apache 2.0, pero los derechos sobre el personaje Lucy (Cyberpunk: Edgerunners) se remiten a la seccion Sources and rights de la model card; el uso comercial del personaje puede estar sujeto a derechos de terceros.
+- Dependencia de un text encoder restringido (gated) en la configuracion por defecto; para evitar la descarga restringida hay que usar Solstice Prism 60M.
+- Prompts: los ejemplos y la documentacion estan en ingles; no se documenta soporte multilingue.
+- Repositorio con 0 descargas en el momento de la consulta: ecosistema muy reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ThalisAI/solstice-lucy-lora
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-lucy-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
 - Text encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=lucy
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Repositorio Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor: https://github.com/thalismind
-- Todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Repositorio ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Perfil del autor en GitHub: https://github.com/thalismind
+- Listado de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

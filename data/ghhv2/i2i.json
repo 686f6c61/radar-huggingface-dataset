@@ -5,7 +5,7 @@
   "author": "ghhv2",
   "url": "https://huggingface.co/ghhv2/i2i",
   "created_at": "2026-08-27T22:12:38.000Z",
-  "updated_at": "2026-08-27T22:28:02.000Z",
+  "updated_at": "2026-12-28T21:54:54.000Z",
   "license": "2",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ghhv2/flux2klein_qwen2511",
+  "renamed_at": "2026-12-30T10:35:39.006Z",
   "benchmarks": [],
   "sources": [
     {

@@ -2,109 +2,99 @@
 
 ## Resumen
 
-SakThai Context 1.5B Tools SFT v6 es un adaptador LoRA (PEFT) para llamada a herramientas (tool calling) desarrollado por Nanthasit (House of Sak) sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Resuelve el problema de la selección y generación de llamadas a funciones en inglés con un modelo compacto de 1.5B parámetros, ajustado mediante QLoRA de 4 bits (NF4, rango 16) sobre el conjunto de datos Nanthasit/sakthai-cycle-suite-v1 (versión 1.6.0).
+SakThai Context 1.5B Tools SFT v6 es un adaptador LoRA para tool calling entrenado por Nanthasit (House of Sak) sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. El adaptador se ha ajustado con QLoRA (4 bits NF4, rango 16) sobre el dataset Nanthasit/sakthai-cycle-suite-v1 v1.6.0, en una única GPU T4 de Kaggle con precisión fp16, batch 1x16 y longitud de secuencia 1024.
 
-Este ajuste se centra en dos frentes: la selección correcta de la herramienta ante funciones del dominio que parecen atractivas pero no deben invocarse (pista de irrelevancia, 600 filas repetidas dos veces) y la abstención correcta cuando no procede llamar a ninguna herramienta (pista no-tool repetida dos veces). La relevancia inmediata es que el modelo declara una puntuación de selección de herramientas de 88,8 % en SakThai Bench v2 y un 57,81 % de precisión AST en BFCL v3 Non-Live, con un tamaño de adaptador de 0,1 GB que cabe en GPU de consumo.
+El objetivo del modelo es mejorar la selección y generación de llamadas a funciones con un modelo pequeño de 1.5B parámetros, incorporando datos de "irrelevance near-miss" para reducir llamadas alucinadas cuando existe una función tentadora en el dominio pero la respuesta correcta es texto. El autor declara 88.8 % de selección en SakThai Bench v2 y 57.81 % de AST en BFCL v3 Non-Live, aunque la propia model card califica el modelo como obsoleto y recomienda usar la versión v7.
 
-No obstante, la propia model card marca este adaptador como obsoleto y recomendado en su lugar por la versión v7 de la misma familia, además de advertir que la puntuación de irrelevancia en BFCL v3 (70,42 %) puede estar inflada por contaminación del conjunto de entrenamiento.
+Su relevancia radica en que permite desplegar tool calling en hardware muy modesto (incluso consumer) y sirve como referencia para evaluar el efecto de datos de irrelevancia en modelos de 1.5B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA (PEFT) |
-| Parametros totales | 1,5B (modelo base) + adaptador LoRA; dimensiones del adaptador no disponibles |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la model card (heredada del modelo base Qwen2.5-1.5B-Instruct); el entrenamiento se realizó con seq 1024 |
-| Tipos de cuantizacion | QLoRA 4-bit NF4 durante el entrenamiento; cuantizaciones de inferencia no especificadas |
-| Idiomas soportados | Inglés (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT, no pesos fusionados); librería PeFT |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-1.5B-Instruct) con adaptador LoRA (QLoRA 4-bit NF4, r=16) |
+| Parametros totales | 1.5B (sobre el modelo base; parametros del adaptador no disponibles) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la model card (heredada del modelo base) |
+| Tipos de cuantizacion | Entrenado con QLoRA 4-bit NF4; cuantizaciones de inferencia no disponibles |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (formato PEFT/LoRA); tamano del repo 0.1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 con cuantización QLoRA de 4 bits NF4 sobre Qwen/Qwen2.5-1.5B-Instruct, entrenado con la librería TRL (SFT). Los detalles declarados del entrenamiento son: GPU Kaggle T4 única, precisión fp16, batch size de 1 con 16 pasos de acumulación, longitud de secuencia 1024, 2 épocas, learning rate 2e-4 y entrenamiento paralelo por 2. La duración total fue de 3 horas y 9 minutos, con una pérdida de entrenamiento de 0,727, precisión de tokens de evaluación de 0,909, 0 valores NaN y 0 fugas de datos declaradas (leak-checked).
+Se trata de un adaptador LoRA sobre Qwen/Qwen2.5-1.5B-Instruct. El entrenamiento se realizó con trl y PEFT usando QLoRA en 4 bits NF4 con rango 16, en una GPU T4, fp16, batch 1x16 y secuencia de 1024 tokens durante 2 épocas, con learning rate 2e-4 y doble pasada (parallel x2) sobre las pistas del dataset sakthai-cycle-suite-v1 v1.6.0.
 
-El conjunto de datos es Nanthasit/sakthai-cycle-suite-v1 v1.6.0. Respecto a la versión anterior (v5), esta iteración añade la pista `irrelevance_near_miss` (600 filas con una función del dominio presente pero que no debe invocarse, repetidas dos veces) y la pista no-tool también repetida dos veces. La model card advierte que esta pista de irrelevancia incluye nombres de herramientas que coinciden con funciones de BFCL v3 (19 de sus 33 nombres de herramientas; 15 solo aparecen en las pruebas de irrelevancia de BFCL) y que 92 preguntas se parecen mucho a prompts de BFCL, lo que puede contaminar esa métrica concreta. No se indica uso de RLHF ni DPO.
+La novedad de la versión v6 frente a la v5 es la incorporación de la pista `irrelevance_near_miss` (600 filas: existe una función tentadora del dominio, pero el asistente debe responder en texto) con factor x2, además de la pista no-tool también a x2. El entrenamiento duró 3 h 09 min, con train_loss 0.727, eval token-acc 0.909, 0 valores NaN y 0 fugas detectadas (leak-checked). No se indica uso de RLHF ni DPO.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés.
-- Llamada a herramientas (tool calling) y selección de función con el esqueleto y argumentos esperados.
-- Abstención (no-tool): el modelo puede responder en texto en lugar de invocar una función cuando ninguna es aplicable.
-- Manejo de preguntas de irrelevancia con herramientas del dominio presentes pero no aplicables (pista near-miss).
-- Llamadas paralelas (según la familia, el entrenamiento emplea paralelismo ×2).
-- Razonamiento multi-paso: no se documenta explícitamente soporte de agentes encadenados más allá del tool calling.
-- Capacidades multilingües: restringidas al inglés (en).
-- Capacidad especial: ninguna declarada (sin visión, audio ni modo de razonamiento explícito).
+- Tool calling / function calling: selección de herramienta y generación de argumentos en formato de función.
+- Manejo de preguntas irrelevantes (sin herramienta) para evitar llamadas alucinadas, gracias a la pista `irrelevance_near_miss`.
+- Llamadas paralelas (el autor indica parallel x2 en el entrenamiento).
+- Integración con el stack PEFT/TRL para adaptadores y con el modelo base Qwen2.5-1.5B-Instruct.
+- Capacidades multilingües: no disponibles (solo inglés declarado).
+- No se declaran capacidades de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Asistentes de atención al cliente con integración de API: el modelo traduce la intención del usuario en una llamada a función (crear ticket, consultar pedido) y sabe abstenerse cuando la solicitud no corresponde a ninguna herramienta disponible, gracias al entrenamiento en la pista no-tool.
-- Enrutamiento de solicitudes en pipelines internos: selecciona la función correcta entre un catálogo reducido y devuelve argumentos tipados, lo que permite integrarlo como primer eslabón antes de un orquestador.
-- Automatización de RPA y flujos de back-office: generar invocaciones a funciones de negocio (agendar, facturar, consultar saldo) en entornos donde el coste de inferencia debe ser mínimo (1,5B y adaptador de 0,1 GB).
-- Filtro de seguridad o guardarraíles de enrutamiento: detectar cuándo una petición parece corresponder a una herramienta del dominio pero no debe invocarse, reduciendo llamadas erróneas en producción.
-- Prototipado rápido en GPU de consumo: ajustar o evaluar nuevas funciones (held-out tools) sin un desplegable pesado, gracias a que el adaptador PEFT se carga sobre el modelo base de 1,5B.
-- Evaluación de metodologías de entrenamiento de tool calling en investigación: el autor publica un banco de pruebas propio (sakthai-bench-v2) y resultados contra BFCL v3 Non-Live, lo que permite replicar y comparar experimentos con un hardware modesto.
+- Enrutado de herramientas en asistentes ligeros: el adaptador decide qué función invocar y con qué argumentos en un modelo de 1.5B, adecuado para entornos con poca VRAM donde no cabe un modelo mayor.
+- Agentes de bajo coste en edge: al ocupar el repositorio 0.1 GB como adaptador y poder ejecutarse sobre el base 1.5B, se puede desplegar en GPUs consumer para flujos de automatización simples.
+- Filtrado de falsos positivos en invocación de funciones: la pista de irrelevancia permite que el modelo devuelva texto en lugar de llamar a una función cuando la consulta no la requiere, reduciendo errores en producción.
+- Evaluación de pipelines de tool calling: puede usarse como referencia para comparar enfoques de datos (near-miss, no-tool) frente a otros adaptadores de la misma familia.
+- Prototipado de asistentes conversacionales en inglés: con contexto conversacional y llamadas a función para tareas acotadas (consulta de datos, agenda, cálculos).
+- Base para destilación o fine-tuning posterior en dominios específicos: al ser un adaptador LoRA sobre Qwen2.5-1.5B-Instruct, es fácil de reentrenar o mezclar con otros adaptadores.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden del model-index declarado por el autor en la model card (marcados como no verificados, `verified: false`).
+Datos declarados por el autor (no verificados):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| SakThai Bench v2 | Overall Selection | 88,8 % |
-| SakThai Bench v2 | Overall Strict | 31,0 % |
-| SakThai Bench v2 | Held-Out Tools (n=41) | 82,9 % |
-| BFCL v3 Non-Live (n=1240) | Selection (macro) | 88,81 % |
-| BFCL v3 Non-Live (n=1240) | AST (macro) | 57,81 % |
-| BFCL v3 (n=1240) | Overall AST (micro) | 62,02 % |
-| BFCL v3 (n=1240) | Irrelevance (selection) | 70,42 % |
+| SakThai Bench v2 | Overall Selection | 88.8 |
+| SakThai Bench v2 | Overall Strict | 31.0 |
+| SakThai Bench v2 | Held-Out Tools (n=41) | 82.9 |
+| BFCL v3 (n=1240) | Non-Live Selection | 88.81 |
+| BFCL v3 (n=1240) | Non-Live AST | 57.81 |
+| BFCL v3 (n=1240) | Overall AST | 62.02 |
+| BFCL v3 (n=1240) | Irrelevance | 70.42 |
 
-Metas de entrenamiento declaradas: duración 3 h 09 min, pérdida de entrenamiento 0,727, precisión de tokens en evaluación 0,909, 0 NaN y 0 fugas de datos.
-
-La model card advierte explícitamente que la puntuación de irrelevancia de BFCL (70,42 %) probablemente está inflada por contaminación del conjunto de entrenamiento y debe leerse como cota superior; las puntuaciones de AST, bench-v2 y held-out tools no están afectadas según el autor.
+El autor advierte que la puntuación de irrelevancia de BFCL (70.4 %) probablemente esté inflada por contaminación del dataset de entrenamiento con nombres y preguntas similares a BFCL v3; debe leerse como cota superior hasta reevaluar con una pista despurificada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 0,1 GB; el modelo base Qwen2.5-1.5B-Instruct en fp16 requiere aproximadamente 3 GB de VRAM (pesos) más memoria adicional para la ventana de contexto (el entrenamiento se realizó con seq 1024). En cuantización de 4 bits, la estimación ronda los 1,0-1,5 GB, si bien el autor no publica cifras específicas de inferencia.
-- GPU recomendadas: el adaptador se entrenó en una GPU Kaggle T4; para inferencia, cualquier GPU con al menos 4 GB de VRAM debería ser suficiente una vez cargado el modelo base.
-- GPU de consumo: sí, cabe en GPUs de consumo como RTX 3060/4060 o superiores; en configuraciones de 4 bits puede ejecutarse incluso en GPU integradas con suficiente memoria compartida.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI son compatibles con el modelo base Qwen2.5-1.5B-Instruct; el adaptador PEFT debe fusionarse previamente o cargarse mediante la librería PEFT/Transformers. La model card no detalla procedimientos de despliegue concretos.
+- VRAM estimada: no disponible de forma explícita; al ser un adaptador sobre Qwen2.5-1.5B-Instruct, la inferencia cabe en GPU consumer (el autor entrenó en una T4).
+- GPU recomendadas: cualquier GPU consumer moderna con suficiente VRAM para el modelo base de 1.5B (por ejemplo, T4, RTX 3060/4090); GPU de datacenter no necesarias para este tamaño.
+- Cabe en GPU consumer: sí, al tratarse de un modelo de 1.5B.
+- Opciones de despliegue: no especificadas en la model card; el stack PEFT permite cargar el adaptador sobre el base con Hugging Face Transformers.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La model card incluye una tabla comparativa de la propia familia SakThai (puntuaciones declaradas por el autor):
+| Modelo | Tamano | Tipo | BFCL v3 AST | bench-v2 sel | Licencia |
+|---|---|---|---|---|---|
+| sakthai-context-1.5b-tools-sft-v6 (este) | 1.5B | LoRA adapter | 57.81 % (Non-Live) | 88.8 % | Apache-2.0 |
+| sakthai-context-1.5b-tools-sft-v7 | 1.5B | LoRA adapter | 65.6 % | 90.6 % | Apache-2.0 (familia) |
+| sakthai-context-0.5b-merged-v8 | 0.5B | Pesos completos | 47.6 % | 84.4 % | Apache-2.0 (familia) |
+| sakthai-context-3b-merged-v8.1 | 3B | Pesos completos | 86.5 % | 86.0 % | Apache-2.0 (familia) |
 
-| Modelo | Tamano / tipo | BFCL v3 AST | bench-v2 selection | bench-v2 strict |
-|---|---|---|---|---|
-| sakthai-context-3b-merged-v8.1 (flagship) | 3B / pesos completos + GGUF | 86,5 % | 86,0 % | 30,3 % |
-| sakthai-context-1.5b-tools-sft-v7 | 1,5B / adaptador LoRA | 65,6 % | 90,6 % | — |
-| sakthai-context-1.5b-tools-sft-v6 (este modelo) | 1,5B / adaptador LoRA | 57,8 % | 88,8 % | 31,0 % |
-| sakthai-context-0.5b-merged-v8 (edge) | 0,5B / pesos completos | 47,6 % | 84,4 % | — |
-
-Fuera de la familia SakThai no se han proporcionado comparativas con modelos externos en la información disponible.
+Datos de la propia familia SakThai declarados por el autor; otros modelos comparables externos no disponibles.
 
 ## Limitaciones y advertencias
 
-- Modelo obsoleto: la propia model card marca este adaptador como deprecado y recomienda sakthai-context-1.5b-tools-sft-v7 en su lugar. No debería usarse en producción sin justificación explícita.
-- Posible contaminación de benchmarks: la puntuación de irrelevancia de BFCL (70,42 %) se declara probablemente inflada por coincidencias de nombres de herramientas y prompts con el conjunto de entrenamiento; debe tratarse como cota superior.
-- Solo inglés: el modelo declara entrenamiento exclusivamente en inglés; su rendimiento en otros idiomas no está documentado.
-- Únicamente adaptador: los pesos son un adaptador LoRA (PEFT) y requieren cargar el modelo base Qwen2.5-1.5B-Instruct para funcionar; no se proporcionan pesos fusionados en este repositorio.
-- Riesgo de alucinación en tool calling: el autor señala que la pista near-miss buscaba corregir llamadas inventadas; la puntuación Overall Strict de 31,0 % sugiere que una fracción significativa de invocaciones no cumple estrictamente el esquema esperado.
-- Sesgos: no se documentan sesgos específicos; por el tamaño del modelo base y los datos, los sesgos del modelo base Qwen2.5-1.5B-Instruct son aplicables.
-- Licencia apache-2.0: permite uso comercial, pero hay que verificar el cumplimiento de la licencia del modelo base Qwen2.5-1.5B-Instruct, que no se especifica en la información disponible.
-- Contexto operativo: el entrenamiento se realiza a 1024 tokens de secuencia; el comportamiento del adaptador en contextos muy superiores al de entrenamiento no está demostrado.
-- Tamaño del repositorio: 0,1 GB (solo el adaptador); la model card advierte además del estado experimental ("v6 DONE") y de que las métricas no están verificadas externamente.
+- Modelo marcado como obsoleto por el propio autor: recomienda usar sakthai-context-1.5b-tools-sft-v7.
+- La puntuación de irrelevancia de BFCL (70.4 %) está probablemente inflada por contaminación del dataset de entrenamiento; no debe tomarse como rendimiento real.
+- Solo inglés declarado; no hay soporte multilingüe verificado.
+- Es un adaptador LoRA: requiere cargar el modelo base Qwen/Qwen2.5-1.5B-Instruct para su uso.
+- Riesgo de alucinación en llamadas a funciones fuera del dominio de entrenamiento (held-out tools 82.9 %, strict 31.0 %).
+- Licencia Apache-2.0 permisiva para uso comercial, pero las métricas no están verificadas por terceros.
+- Contexto máximo no documentado en la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v6
+- Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v6
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-cycle-suite-v1
-- Modelo recomendado (sucesor): https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7
-- Tabla de clasificación SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
-- Modelo de la familia: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
-- Modelo de la familia: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8
-- BFCL v3: https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard
+- Dataset: https://huggingface.co/datasets/Nanthasit/sakthai-cycle-suite-v1
+- Leaderboard: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
+- Version recomendada: https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7

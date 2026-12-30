@@ -2,94 +2,108 @@
 
 ## Resumen
 
-ThoxPhi-3.8B es un modelo de lenguaje de 3.800 millones de parámetros desarrollado por THOX.ai mediante fine-tuning del modelo base microsoft/Phi-4-mini-instruct. El ajuste se realizó con un adaptador LoRA de rango 32 entrenado sobre el corpus de factualidad propietario "THOX Wave B" (publicado como dataset Thox-ai/thox-factory-sft-v5) y posteriormente fusionado con los pesos completos en bf16. El objetivo declarado es que el modelo responda preguntas sobre productos y empresa de THOX a partir de hechos canónicos, rechace aquello que la compañía no ha publicado y se detenga en lugar de fabricar respuestas.
+ThoxPhi-3.8B es un ajuste fino (SFT) del modelo microsoft/Phi-4-mini-instruct desarrollado por Thox-ai, orientado a responder preguntas sobre productos y hechos corporativos de THOX. Se publica como un modelo de generacion de texto de 3,8B de parametros con pesos fusionados (merged) en bf16 y versiones cuantizadas GGUF (Q4_K_M y Q8_0) listas para ejecucion local con llama.cpp y Ollama.
 
-El modelo se posiciona como el asistente insignia de la línea ThoxMini y como payload de host para ThoxKey/ThoxBeam: ThoxKey no ejecuta el modelo en el dispositivo, sino que es servido desde el host (ThoxBeam). La arquitectura subyacente es la de Phi-4-mini, un transformer decoder-only denso con atención de longitud de contexto de 128.000 tokens según la especificación de Microsoft; el repo incluye pesos safetensors en bf16, dos cuantizaciones GGUF (Q4_K_M y Q8_0) y un Modelfile para Ollama.
+El modelo parte de la arquitectura Phi-3/Phi-4-mini de Microsoft, con una ventana de contexto de 32.768 tokens segun la model card, y se ha entrenado mediante un adaptador LoRA (r32) sobre el corpus THOX Wave B, un dataset de hechos canonicos de la compania. El objetivo es que el asistente responda con precision sobre productos THOX (ThoxMini, ThoxClip, ThoxKey), decline lo que la empresa no ha publicado y evite la fabricacion de datos.
 
-El estado declarado por el autor es "BASELINE ESTABLISHED — NOT PROMOTED": el modelo obtiene 47 de 49 en el conjunto de desarrollo GATE49 (empatando con el mejor de la flota) pero solo 3 de 6 en la sonda insignia, por lo que no se ha promocionado. La licencia es MIT y el idioma declarado es únicamente inglés.
+Su relevancia actual reside en su enfoque local-first y on-device: con 2,49 GB en cuantizacion Q4_K_M y un pico de RAM medido de 6.815 MB, esta disenado para ejecutarse en dispositivos de borde con 8-12 GB de memoria (Allwinner A733, host PC). La model card advierte, no obstante, que el ajuste degrada las capacidades de razonamiento general respecto al modelo base y que su estado es "BASELINE ESTABLISHED — NOT PROMOTED", con 3 de 6 en la sonda de promocion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Phi-4-mini de Microsoft), fine-tuning LoRA r32 fusionado |
-| Parametros totales | 3,8 B (según el autor; recuento no verificado) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el modelo base Phi-4-mini soporta 128.000 tokens) |
-| Tipos de cuantizacion | bf16 (safetensors), GGUF Q4_K_M, GGUF Q8_0 |
-| Idiomas soportados | inglés (declarado en la model card) |
+| Arquitectura | Transformer (familia Phi-3/Phi-4-mini, base microsoft/Phi-4-mini-instruct) |
+| Parametros totales | 3,8B (segun denominacion del modelo; alcance no verificado) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | Q4_K_M (2,49 GB), Q8_0 (4,08 GB), bf16 (safetensors) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (2 shards, bf16), GGUF (Q4_K_M, Q8_0), Modelfile para Ollama |
+| Formato de pesos | safetensors (2 shards: 4,90 GB y 2,77 GB), GGUF (Q4_K_M y Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de microsoft/Phi-4-mini-instruct, un transformer decoder-only denso de aproximadamente 3,8 B de parámetros. Sobre esa base, THOX entrenó un adaptador LoRA de rango 32 sobre el corpus de factualidad "THOX Wave B" (dataset Thox-ai/thox-factory-sft-v5) y lo fusionó con los pesos completos en bf16 en el propio repositorio de THOX. El repositorio de pesos fusionados original (Thox-ai/ThoxPhi-3.8B-Merged) se conserva como registro de build.
+ThoxPhi-3.8B es un modelo transformer derivado de microsoft/Phi-4-mini-instruct, la linea de modelos pequenos de Microsoft basada en el diseno Phi-3. El proceso de adaptacion consistio en entrenar un adaptador LoRA de rango 32 (r32) sobre el corpus de factibilidad THOX Wave B (dataset Thox-ai/thox-factory-sft-v5) y fusionarlo en los pesos completos, generando una build bf16 que despues se cuantizo a GGUF.
 
-El ajuste está orientado a un comportamiento concreto: responder preguntas sobre productos y empresa de THOX a partir de hechos canónicos, declinar lo no publicado y detenerse en lugar de divagar hacia la fabricación. Según la model card, Phi-4-mini fue la elección "insignia" tras ganar la evaluación interna de THOX y el retest "thinking-off" del 28 de octubre de 2026 en finalización de tareas y enrutamiento de herramientas. La configuración desplegada incluye el adaptador fusionado junto con un system prompt de hechos de dispositivo ("grounded device-facts system prompt"), nunca el modelo desnudo. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron etapas de RLHF o DPO adicionales.
+El ajuste es claramente SFT (supervised fine-tuning) centrado en factualidad: el modelo aprende a responder preguntas sobre productos y datos de compania THOX desde hechos canonicos, a rechazar preguntas sobre informacion no publicada y a detener la generacion en lugar de divagar hacia fabricaciones. La model card no reporta datos sobre RLHF, DPO, numero de tokens de entrenamiento ni composicion detallada del dataset, por lo que esa informacion no esta disponible. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a preguntas y respuestas sobre productos y empresa de THOX.
-- Cumplimiento de instrucciones con comportamiento de rechazo: declina preguntas sobre hechos no publicados por THOX en lugar de inventar.
-- Enrutamiento de herramientas (tool routing), evaluado en el retest interno de THOX del 28 de octubre de 2026.
-- Finalización de tareas multi-turno en el contexto del asistente de dispositivo ThoxMini.
-- Capacidad de razonamiento y conocimiento general heredada de Phi-4-mini-instruct (matemáticas, código, razonamiento), aunque el fine-tuning se centró en factualidad de producto.
-- Despliegue local-first: disponible en Ollama con Modelfile incluido, y compatible con endpoints de text-generation-inference.
-- No se declaran capacidades de visión, audio ni modo thinking explícito en la información disponible.
+- Generacion de texto conversacional en ingles con respuestas concisas (la mediana de tokens de respuesta se reduce de 116 a 77 en GSM8K y de 151 a 98 en MATH respecto al base).
+- Respuesta factual sobre productos y compania THOX a partir de hechos canonicos.
+- Rechazo controlado de preguntas fuera de ambito (100% de no-llamada cuando ninguna herramienta aplica).
+- Capacidades basicas de matematicas y razonamiento heredadas del base, aunque degradadas por el fine-tuning (GSM8K 63,3%, MATH L1-4 38,0%).
+- Capacidades de conocimiento general (ARC-Challenge 78,0%).
+- Soporte de tool calling / function calling: no operativo en las pruebas (0% de llamadas nativas y 0% de coincidencia exacta en 146 prompts de function calling).
+- Multilingue: limitado a ingles; no se reportan otros idiomas.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Asistente de producto en el dispositivo ThoxMini: el modelo responde preguntas sobre especificaciones, funciones y disponibilidad de los productos THOX a partir de hechos canónicos, y declina lo no publicado; es el caso de uso declarado como insignia.
-- Atención al cliente con contención de alucinaciones: al estar ajustado para detenerse en lugar de fabricar, es adecuado para flujos donde una respuesta incorrecta sobre producto o empresa tiene coste reputacional o legal.
-- Payload de host para ThoxKey/ThoxBeam: ThoxKey no ejecuta modelo en el dispositivo; este build es el payload que el host sirve a través de la malla, de modo que un solo modelo insignia cubre el slot ThoxMini y el slot ThoxKey.
-- Despliegue en hardware de borde y consumer: las cuantizaciones Q4_K_M (2,49 GB) y Q8_0 (4,08 GB) permiten ejecución local en GPU de consumo y en CPU, adecuado para entornos sin infraestructura de servidor.
-- Enrutamiento de herramientas en agentes ligeros: el modelo fue evaluado en tool routing, por lo que puede integrarse como planificador de llamadas a funciones en pipelines de agentes con presupuesto de cómputo reducido.
-- Base para fine-tuning vertical: al ser MIT y de tamaño contenido, sirve como punto de partida para adaptaciones LoRA sobre dominios factuales propios (catálogos, políticas internas, documentación de producto).
-- Prototipado rápido con Ollama: el Modelfile incluido permite `ollama run` directo para validar conversaciones multi-turno antes de integrar en producción.
+- Asistente de producto THOX on-device: desplegado en ThoxMini, ThoxClip o ThoxKey, responde a usuarios finales sobre especificaciones, compatibilidad y funciones de los dispositivos ThoxMini, ThoxClip y ThoxKey usando los hechos canonicos del corpus de entrenamiento.
+- Atencion al cliente con contexto largo: con 32.768 tokens de ventana, puede mantener conversaciones multi-turno extensas en las que el cliente acumula preguntas e historial, y decline correctamente lo que la empresa no ha publicado.
+- Chatbot de soporte con rechazo controlado: el 100% de no-llamada cuando no hay herramienta aplicable lo hace adecuado para flujos donde importa no inventar respuestas ni invocar funciones inexistentes.
+- Documentacion tecnica asistida: puede resumir y responder preguntas sobre manuales internos de THOX que se inyecten en el contexto, aprovechando el prompt de grounding disenado para el modelo.
+- Asistente offline en dispositivos de borde: con Q4_K_M (2,49 GB) y 6.815 MB de pico de RAM, encaja en dispositivos con 8-12 GB de memoria (Allwinner A733, host PC), sin conexion a la nube.
+- Prototipado de agentes con salida concisa: sus respuestas cortas (mediana de 77 tokens en GSM8K) lo hacen viable para pipelines donde la latencia y el ancho de banda importan mas que la profundidad de razonamiento.
+- Evaluacion de contingencia: aunque no debe usarse para matematicas ni razonamiento general, puede servir como fallback ligero en entornos con restricciones severas de recursos donde el modelo base no cabe.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Resultado | Referencia |
-|---|---|---|
-| GATE49 (conjunto de desarrollo, 49 preguntas) | 47/49 | Empata con el mejor de la flota THOX |
-| Sonda insignia (6 prompts) | 3/6 | Requiere 6/6 para promoción; no promocionado |
+Evaluacion estandar THOX (una ejecucion el 2026-12-29, 150 items por set, Ollama 0.40.26, seed por item, sin modo thinking, prompt de sistema plano, Apple M4 Pro):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de GATE49 y de la sonda insignia son evaluaciones internas de THOX sin comparación pública con otros modelos.
+| Test | Base (Phi-4-mini-instruct) | ThoxPhi-3.8B |
+|---|---|---|
+| GSM8K accuracy | 74,7% | **63,3%** |
+| MATH L1-4 accuracy | 58,0% | **38,0%** |
+| ARC-Challenge accuracy | 82,0% | **78,0%** |
+| Tool calls: llamada nativa | 0,0% | **0,0%** |
+| Tool calls: coincidencia exacta | 0,0% | **0,0%** |
+| No llamada cuando no aplica herramienta | 100,0% | **100,0%** |
+| GSM8K median reply tokens | 116 | **77** |
+| MATH median reply tokens | 151 | **98** |
+| ARC median reply tokens | 9 | **9** |
+
+Notas: la model card indica que el modelo puntua por debajo de su base en GSM8K, MATH L1-4 y ARC-Challenge, que el fine-tuning se hizo para responder sobre productos THOX y que para matematicas o razonamiento general conviene usar el base. El cero en tool calls se debe a que tanto este modelo como el base responden en texto a traves de Ollama, no a un efecto del fine-tune. La THOX facts gate (47/49, set de desarrollo) y la sonda de promocion (3/6) se midieron antes y no se repitieron. Los conjuntos son pequenos: ±4 puntos con 150 items y ±7 con 50.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8-9 GB en bf16 (pesos de 7,67 GB más overhead de activaciones y KV cache); unos 3-4 GB en Q4_K_M (2,49 GB de pesos); unos 5 GB en Q8_0 (4,08 GB de pesos).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 (RTX 3060 Ti/4060 Ti en adelante); para Q4_K_M basta con 4-6 GB, por lo que cabe en GTX 1650, RTX 3050 y similares. En servidor, A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en todas las cuantizaciones GGUF; en bf16 en RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090 y equivalentes.
-- Opciones de despliegue: Ollama (Modelfile incluido), llama.cpp con los GGUF, transformers con safetensors, text-generation-inference (tag endpoints_compatible), vLLM.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para inferencia (estimacion segun cuantizacion): Q4_K_M ~2,5-7 GB, Q8_0 ~4,1-9 GB, bf16 ~8-14 GB. Los picos medidos en dispositivos THOX son de 6.815 MB con Q4_K_M a 32.768 tokens de contexto.
+- GPU recomendadas: no se reportan especificamente; por tamano cabe en RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090, A100 y H100 con holgura.
+- Compatibilidad con consumer GPU: si, cabe en cualquier GPU con 8 GB o mas en Q4_K_M, y en 6-8 GB en cuantizaciones agresivas.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run Thox-ai/thoxphi-3.8b`), transformers (safetensors bf16), text-generation-inference y endpoints compatibles (tags de la model card).
+- Dispositivos de borde validados: ThoxMini (Allwinner A733, 12 GB), ThoxClip (Allwinner A733 + XIAO ESP32-S3 Sense, 12 GB) y ThoxKey (host PC, 8 GB asumidos).
+- Latencia y throughput: no disponible. La evaluacion se ejecuto en Apple M4 Pro, sin cifras de latencia publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento (GSM8K / MATH L1-4 / ARC-C) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxPhi-3.8B | 3,8 B | no disponible | MIT | Hugging Face, Ollama | Fine-tuning factual de Phi-4-mini; GATE49 47/49, sonda 3/6 |
-| microsoft/Phi-4-mini-instruct | ~3,8 B | 128.000 tokens | MIT | Hugging Face | Modelo base; conocimiento general, sin ajuste factual de THOX |
-| Llama 3.2 3B Instruct | 3,2 B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, Ollama | Alternativa de tamaño similar con licencia restrictiva para algunos usos |
-| Qwen2.5 3B Instruct | 3,1 B | 32.768 tokens | Apache 2.0 | Hugging Face, Ollama | Multilingüe, sin ajuste factual vertical |
+| ThoxPhi-3.8B | 3,8B | 32.768 | 63,3% / 38,0% / 78,0% | MIT | Hugging Face + Ollama |
+| microsoft/Phi-4-mini-instruct (base) | ~3,8B | 32.768 | 74,7% / 58,0% / 82,0% | MIT | Hugging Face + Ollama |
+| Phi-3-mini | 3,8B | 4.096-128K | No disponible en la informacion | MIT | Hugging Face |
+| Qwen2.5-3B-Instruct | 3,1B | 32.768 | No disponible en la informacion | Apache 2.0 | Hugging Face |
 
-La comparación de rendimiento con alternativas no está disponible: THOX solo publica evaluaciones internas (GATE49 y sonda insignia) sin resultados de benchmarks estándar que permitan comparación directa.
+La comparativa directa mas relevante es con el modelo base: ThoxPhi-3.8B sacrifica entre 11 y 20 puntos en razonamiento y matematicas para especializarse en factualidad de productos THOX. La model card no aporta datos de benchmarks de Qwen2.5-3B ni de Phi-3-mini, por lo que la comparacion con esos modelos no puede establecerse con cifras.
 
 ## Limitaciones y advertencias
 
-- Estado no promocionado: el propio autor declara "BASELINE ESTABLISHED — NOT PROMOTED"; la sonda insignia está en 3/6 y se requiere 6/6 para promoción. No debe tratarse como un modelo validado para producción crítica.
-- Idioma: solo se declara inglés; el rendimiento en castellano u otros idiomas no está evaluado y probablemente sea deficiente.
-- Sesgos: no se documentan evaluaciones de sesgo en la información disponible; el fine-tuning sobre un corpus factual de una sola empresa puede introducir sesgo hacia sus productos y puntos de vista.
-- Alucinación: el ajuste busca reducirla mediante rechazo de lo no publicado, pero no hay métricas públicas de tasa de alucinación; la sonda insignia fallida (3/6) sugiere que el comportamiento no está completamente resuelto.
-- Contexto: la longitud de contexto efectiva tras el fine-tuning no está documentada; aunque el base soporta 128.000 tokens, el adaptador se entrenó sobre un corpus específico y podría degradar el rendimiento en contextos muy largos.
-- Dependencia de configuración: el autor indica que el modelo se despliega con un system prompt de hechos de dispositivo y "nunca desnudo"; usarlo sin esa configuración puede degradar la factualidad.
-- Licencia MIT: permite uso comercial sin restricciones adicionales, pero el modelo base Phi-4-mini también es MIT, por lo que no hay obligaciones de atribución más allá de la propia licencia.
-- Recuento de parámetros no verificado: el tamaño de 3,8 B es la cifra declarada por el autor; el recuento no está verificado de forma independiente.
-- Model card con contenido promocional y notas del fundador: parte del README es material de marca (eslóganes, notas sobre "DigitalHumans") que no constituye documentación técnica verificable.
+- Degradacion de capacidades: el fine-tuning empeora GSM8K (74,7% a 63,3%), MATH L1-4 (58,0% a 38,0%) y ARC-C (82,0% a 78,0%) respecto al base. Para matematicas y razonamiento general se recomienda el modelo base.
+- Tool calling no operativo: 0% de llamadas nativas y 0% de coincidencia exacta en 146 prompts de function calling. No debe usarse en flujos que dependan de invocacion de herramientas.
+- Estado no promovido: "BASELINE ESTABLISHED — NOT PROMOTED". La sonda de promocion de 6 prompts arroja 3/6, por debajo del umbral de promocion. Los artefactos llevan esta marca en todas las superficies.
+- Idioma: solo ingles. No hay soporte multilingue, lo que lo inutiliza para castellano u otros idiomas sin desarrollo adicional.
+- Dependencia del prompt de grounding: la evaluacion se hizo sin el prompt de persona de la pagina, de modo que los numeros miden los pesos y el template, no el rendimiento con el prompt de produccion. El modelo esta pensado para ejecutarse con su prompt de grounding; sin el, el comportamiento no esta caracterizado.
+- Riesgo de alucinacion: aunque se entreno para declinar y detenerse, la model card reconoce fallos en la sonda de promocion (3/6) y en la facts gate (47/49). Cualquier despliegue en produccion debe validar respuestas factuales contra la base canonica.
+- Alcance del modelo: especializado en hechos de THOX; fuera de ese dominio su utilidad es limitada y su rendimiento general esta por debajo del base.
+- Sesgos: no se documentan sesgos especificos, pero hereda los del modelo base microsoft/Phi-4-mini-instruct.
+- Licencia: MIT, permite uso comercial sin restricciones conocidas; no obstante, la procedencia de los hechos THOX y su posible uso como material propietario debe verificarse con el titular.
+- Tamanos de evaluacion pequenos (150 items): diferencias de ±4 a ±7 puntos no son significativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxPhi-3.8B
-- Repositorio de pesos fusionados: https://huggingface.co/Thox-ai/ThoxPhi-3.8B-Merged
-- Dataset de fine-tuning: https://huggingface.co/datasets/Thox-ai/thox-factory-sft-v5
+- Repo fusionado (citado en model card): https://huggingface.co/Thox-ai/ThoxPhi-3.8B-Merged
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
+- Dataset: https://huggingface.co/datasets/Thox-ai/thox-factory-sft-v5
+- Ollama: `ollama run Thox-ai/thoxphi-3.8b` (imagen `Thox-ai/thoxphi-3.8b:latest`)
+- Otros enlaces (paper, blog, demo): no disponibles en la informacion proporcionada.

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "dubeymnthn/manthan-dense-70m",
+  "slug": "dubeymnthn-manthan-dense-70m",
+  "author": "dubeymnthn",
+  "url": "https://huggingface.co/dubeymnthn/manthan-dense-70m",
+  "created_at": "2026-12-30T06:36:42.000Z",
+  "updated_at": "2026-12-30T06:37:06.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "hi",
+    "sa"
+  ],
+  "tags": [
+    "safetensors",
+    "manthan",
+    "pytorch",
+    "text-generation",
+    "en",
+    "hi",
+    "sa",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 73421568,
+  "parameters_human": "73.4M",
+  "storage_bytes": 293702000,
+  "storage_human": "294 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

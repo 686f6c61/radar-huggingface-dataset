@@ -24,13 +24,13 @@
     "agentic-base",
     "pl",
     "en",
-    "base_model:SlayerLab/Slayer1B-1.10-checkpoints",
-    "base_model:finetune:SlayerLab/Slayer1B-1.10-checkpoints",
+    "base_model:FabrykaAI/Slayer1B-1.10-checkpoints",
+    "base_model:finetune:FabrykaAI/Slayer1B-1.10-checkpoints",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1115,
+  "downloads_30d": 1117,
   "trending_score": 0,
   "parameters": 1073912851,
   "parameters_human": "1.07B",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Slayer1B-1.10-Base-08.12",
+  "renamed_at": "2026-12-30T06:30:00.374Z",
   "benchmarks": [],
   "sources": []
 }

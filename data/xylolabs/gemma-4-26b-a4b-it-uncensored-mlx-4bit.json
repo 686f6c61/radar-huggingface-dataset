@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-Uncensored-MLX-4bit",
   "created_at": "2026-12-18T19:11:27.000Z",
-  "updated_at": "2026-12-28T11:24:19.000Z",
+  "updated_at": "2026-12-29T16:43:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 292,
+  "downloads_30d": 326,
   "trending_score": 0,
   "parameters": 25233141790,
   "parameters_human": "25.23B",
@@ -43,7 +43,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

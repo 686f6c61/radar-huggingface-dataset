@@ -2,52 +2,49 @@
 
 ## Resumen
 
-`getwavery/nemotron-3-diarization` es una redistribución sin modificaciones del modelo de diarización de hablantes de NVIDIA, `nvidia/Nemotron-3-Diarization`, en formato GGUF y cuantizado a 8 bits (Q8_0) para su uso con la librería transcribe.cpp. Lo publica el usuario getwavery como artefacto consumido por su aplicación Wavery Studio. El modelo resuelve la tarea de *speaker diarization*: determinar qué persona habla en cada segmento de una grabación de audio, sin transcribir texto.
+Nemotron-3-Diarization es un modelo de diarización de hablantes (identificación de "quién habla y cuándo") desarrollado por NVIDIA y redistribuido por el usuario getwavery en formato GGUF cuantizado para su uso con transcribe.cpp. El modelo determina la actividad de voz y segmenta el audio asignando cada tramo a uno de hasta ocho hablantes distintos, resolviendo el problema de separación de interlocutores en grabaciones multipartícipes.
 
-El archivo GGUF procede de una conversión previa de handy-computer (`handy-computer/Nemotron-3-Diarization-gguf`, commit `dfb4385`), realizada a partir del modelo original de NVIDIA en el commit `f667ed7`. El modelo maneja hasta 8 hablantes distintos y su pipeline declarado en el Hub es `voice-activity-detection`, lo que encaja con su función auxiliar de segmentación de voz y atribución de turnos.
+Esta ficha corresponde a una conversión cuantizada a 8 bits (Q8_0) del modelo original nvidia/Nemotron-3-Diarization, realizada por el proyecto handy-computer (transcribe.cpp). Los pesos no fueron reentrenados; la cuantización puede alterar la asignación de hablantes respecto al modelo original. El repositorio ocupa 0,1 GB y los metadatos del Hub indican 99.259.800 parámetros totales.
 
-Es relevante ahora porque permite ejecutar diarización de hablantes en local con un único archivo GGUF de unos 108 MB (99,26 millones de parámetros), sin depender de servicios en la nube ni de transcripción de texto, lo que facilita integrarlo en pipelines de audio en tiempo real o en entornos con restricciones de privacidad.
+Su relevancia radica en la disponibilidad de un modelo de diarización de NVIDIA en formato GGUF, lo que permite ejecutarlo con runtimes ligeros basados en C++ sin depender de infraestructura GPU pesada, un caso de uso frecuente en transcripción de reuniones, entrevistas y llamadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de diarizacion de hablantes de NVIDIA; arquitectura interna no detallada en la informacion disponible) |
-| Parametros totales | 99.259.800 (99,26 M) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (el repositorio solo indica el formato GGUF y la tarea de diarización; no se detalla la arquitectura interna del modelo base) |
+| Parametros totales | 99.259.800 (según metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (8 bits), un unico archivo GGUF |
-| Idiomas soportados | no disponible (modelo de audio, no de texto; no se especifican idiomas) |
-| Licencia | OpenMDW License Agreement 1.1 (`openmdw-1.1`) |
-| Formato de pesos | GGUF (`Nemotron-3-Diarization-Q8_0.gguf`, 108.664.384 bytes) |
+| Tipos de cuantizacion | Q8_0 (8 bits) |
+| Idiomas soportados | no disponible (el modelo procesa audio; no se especifican idiomas hablados) |
+| Licencia | OpenMDW License Agreement 1.1 (openmdw-1.1) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles de arquitectura en la información proporcionada. El modelo base es `nvidia/Nemotron-3-Diarization`, desarrollado por NVIDIA Corporation, y se distribuye aquí como una conversión a GGUF cuantizada a 8 bits realizada por el proyecto transcribe.cpp (handy-computer). La model card indica explícitamente que los pesos cuantizados no se reentrenaron y que pueden detectar hablantes de forma distinta a los pesos originales; las modificaciones quedan registradas en el archivo `NOTICE`.
+La información disponible no detalla la arquitectura interna del modelo base nvidia/Nemotron-3-Diarization (no se especifica si es un transformer, un modelo de embeddings de hablante, una arquitectura híbrida o basada en SSM). Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-Tampoco se especifican en la información disponible el número de tokens o horas de audio de entrenamiento, la composición del dataset ni si hubo etapas de ajuste fino o refuerzo. Se conoce únicamente que la tarea es diarización de hablantes con un máximo de 8 personas y que el modelo no genera texto, lo que sugiere un cabezal de clasificación/segmentación sobre representaciones de audio más que un modelo generativo.
+Lo que sí se documenta es que el archivo GGUF fue convertido y cuantizado a Q8_0 por el proyecto transcribe.cpp (handy-computer) a partir del modelo original de NVIDIA, sin reentrenamiento. La cuantización a 8 bits reduce el tamaño del repositorio a unos 0,1 GB, pero el propio autor advierte de que puede producir asignaciones de hablantes distintas a las del modelo original.
 
 ## Capacidades
 
-- Diarización de hablantes: identifica quién habla en cada tramo de una grabación de audio.
-- Límite de 8 hablantes distintos por grabación.
-- Detección de actividad de voz (VAD), coherente con el pipeline `voice-activity-detection` declarado.
-- Segmentación temporal de turnos de habla.
-- No produce transcripción de texto: solo atribución de hablante y segmentos.
-- Ejecución local mediante transcribe.cpp en formato GGUF cuantizado Q8_0.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades de agentes o razonamiento multi-paso: no aplica / no disponible.
-- Capacidades multilingües: no disponible (no se documentan idiomas).
+- Diarización de hablantes: identifica quién habla y cuándo, con un máximo de ocho hablantes simultáneos o presentes en la grabación.
+- Detección de actividad de voz (voice-activity-detection), tarea declarada en el pipeline_tag del repositorio.
+- Segmentación temporal del audio en tramos atribuidos a distintos interlocutores.
+- Integración con transcribe.cpp, runtime en C++ orientado a transcripción que consume pesos en formato GGUF.
+- Ejecución con cuantización de 8 bits para reducir requisitos de memoria.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes, visión ni modo thinking.
 
 ## Casos de uso
 
-- Transcripción de reuniones con etiquetado de hablante: se combina este modelo con un ASR para asignar cada frase transcrita a la persona que la pronunció, aprovechando el límite de 8 participantes típico de una reunión.
-- Generación de actas y resúmenes por participante: tras la diarización, se agrupan los segmentos por hablante para producir resúmenes individualizados de lo que dijo cada asistente.
-- Análisis de entrevistas y podcasts: separar las intervenciones del entrevistador y del entrevistado en grabaciones de dos o más voces para facilitar la edición y el etiquetado.
-- Atención al cliente y grabaciones de call center: atribuir turnos entre agente y cliente en llamadas grabadas para auditar tiempos de habla, interrupciones y cumplimiento de guiones.
-- Investigación cualitativa y ciencias sociales: procesar grabaciones de grupos focales de hasta 8 participantes y obtener métricas de participación por persona sin enviar audio a la nube.
-- Pipelines de privacidad y cumplimiento: al ejecutarse en local con un GGUF de ~108 MB, permite diarizar audio sensible (sanitario, legal, RRHH) sin salida de datos a servicios externos.
-- Preprocesado para sistemas de subtitulado: generar marcas de cambio de hablante que luego consume un motor de subtítulos para etiquetar diálogos en vídeo.
+- Transcripción de reuniones: el modelo permite etiquetar cada segmento de una reunión con el hablante correspondiente (hasta ocho personas), lo que facilita generar actas con intervenciones atribuidas cuando se combina con un sistema de reconocimiento de voz.
+- Entrevistas y podcasts multiparticipantes: al segmentar el audio por hablante, se pueden separar automáticamente las intervenciones del entrevistador y del entrevistado para producir transcripciones legibles.
+- Análisis de llamadas de atención al cliente: la diarización permite separar las voces del agente y del cliente en grabaciones de call center, habilitando métricas como tiempos de habla por rol.
+- Investigación cualitativa: en estudios con grupos focales o entrevistas grabadas, el modelo ayuda a atribuir cada fragmento transcrito a un participante, reduciendo el trabajo manual de etiquetado.
+- Sistemas de subtitulado con identificadores de hablante: en producción audiovisual, permite añadir etiquetas de interlocutor a los subtítulos de contenido con varios participantes.
+- Pipelines de transcripción en local: al estar en GGUF y pensado para transcribe.cpp, encaja en flujos de transcripción que deben ejecutarse sin conexión o con hardware modesto, manteniendo la separación de hablantes en el mismo entorno.
+- Preprocesado para resúmenes automáticos: separar los turnos por hablante antes de alimentar un modelo de lenguaje con la transcripción mejora la coherencia de resúmenes de reuniones y su atribución de acuerdos.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q8_0 ocupa 108.664.384 bytes (~104 MiB); con overhead de runtime y buffers de audio, el consumo esperado es de unos pocos cientos de MiB, aunque no se documenta una cifra oficial.
-- GPU recomendadas: no disponible; por el tamaño del modelo (99,26 M de parámetros) es plausible ejecutarlo en GPU consumer, pero la información proporcionada no especifica modelos concretos.
-- Cabe en GPU consumer: sí, por tamaño de pesos (Q8_0 de ~0,1 GB), aunque no se confirma oficialmente.
-- Opciones de despliegue: transcribe.cpp (librería declarada en el Hub); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI para este artefacto.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: con 99,26 millones de parámetros en cuantización Q8_0 (8 bits), el peso ronda los 0,1 GB; la memoria total en inferencia (con buffers de audio y activaciones) será del orden de unos pocos cientos de megas, aunque no se han publicado cifras oficiales.
+- GPU recomendadas: no disponible; la ficha del repositorio no especifica GPU objetivo.
+- Cabe en GPU de consumo: sí, por tamaño (menos de 0,1 GB de pesos), cualquier GPU de consumo reciente como una RTX 3060 o superior debería alojarlo holgadamente; también es viable su ejecución en CPU.
+- Opciones de despliegue: transcribe.cpp (runtime para el que está preparado); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo de referencia estructural:
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| getwavery/nemotron-3-diarization | 99,26 M | no disponible | GGUF Q8_0 | OpenMDW 1.1 | Redistribucion de nvidia/Nemotron-3-Diarization |
-| nvidia/Nemotron-3-Diarization | no disponible | no disponible | no disponible | OpenMDW 1.1 | Modelo base original de NVIDIA |
-| handy-computer/Nemotron-3-Diarization-gguf | no disponible | no disponible | GGUF | OpenMDW 1.1 | Conversion GGUF de origen (commit dfb4385) |
+| getwavery/nemotron-3-diarization (este) | 99.259.800 | no disponible | OpenMDW 1.1 | GGUF (Q8_0) | Conversión cuantizada del modelo de NVIDIA para transcribe.cpp; hasta 8 hablantes |
+| nvidia/Nemotron-3-Diarization | no disponible en esta busqueda | no disponible | OpenMDW 1.1 | no disponible | Modelo base original sin cuantizar del que deriva esta ficha |
+| handy-computer/Nemotron-3-Diarization-gguf | no disponible | no disponible | OpenMDW 1.1 | GGUF | Fuente directa de la conversión Q8_0 |
+
+No se dispone de datos de benchmarks ni de otros modelos comparables de diarización en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Máximo de 8 hablantes: grabaciones con más voces distintas no se separarán correctamente.
-- No transcribe texto: requiere un modelo ASR adicional si se necesita el contenido hablado.
-- La cuantización Q8_0 no se reentrenó y puede producir detecciones de hablante distintas a los pesos originales de NVIDIA.
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo de audio, puede heredar sesgos de los datos de entrenamiento de NVIDIA no documentados aquí.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero puede haber errores de atribución de hablante o segmentación en audio con solapamiento, ruido o voces similares; no se documentan tasas de error.
-- Idiomas soportados: no disponibles; no se especifica si el modelo es independiente del idioma.
-- Licencia: OpenMDW 1.1; es necesario revisar el texto completo en el enlace de licencia para confirmar condiciones de uso comercial y obligaciones de atribución.
-- Redistribución no oficial: Wavery no convirtió el modelo y ni NVIDIA ni handy-computer respaldan Wavery Studio; para producción conviene evaluar el modelo base o la conversión original.
-- Sin datos de benchmarks ni de latencia: no es posible estimar precisión ni rendimiento en producción a partir de la información disponible.
+- La cuantización Q8_0 puede alterar la asignación de hablantes respecto al modelo original; el autor lo advierte explícitamente.
+- Límite de ocho hablantes: el modelo está diseñado para un máximo de ocho personas; grabaciones con más interlocutores probablemente degradarán la correcta separación.
+- Riesgo de confusión de hablantes en condiciones de solapamiento vocal, ruido o cambios de canal, típico en sistemas de diarización, aunque no se han cuantificado tasas de error en la información disponible.
+- No se documentan idiomas soportados ni datos de entrenamiento, por lo que no se puede garantizar el rendimiento en idiomas o acentos concretos.
+- Licencia: OpenMDW 1.1; el uso comercial está sujeto a los términos de dicha licencia, que deben revisarse en https://openmdw.ai/license/1-1/ antes de usar el modelo en producción.
+- El modelo solo realiza diarización y detección de actividad de voz; no transcribe ni genera texto por sí mismo, por lo que necesita combinarse con un modelo ASR para aplicaciones de transcripción.
+- El repositorio tiene pocas descargas (186) y ninguna valoración, lo que limita la validación comunitaria de la calidad de la conversión.
+- El usuario getwavery no es el autor original: los pesos proceden de handy-computer y el modelo base de NVIDIA; conviene verificar el archivo NOTICE para trazabilidad.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/getwavery/nemotron-3-diarization
-- Modelo base de NVIDIA: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Conversión GGUF original: https://huggingface.co/handy-computer/Nemotron-3-Diarization-gguf
+- Repositorio en Hugging Face: https://huggingface.co/getwavery/nemotron-3-diarization
+- Modelo base original: https://huggingface.co/nvidia/Nemotron-3-Diarization
+- Fuente de la conversión GGUF: https://huggingface.co/handy-computer/Nemotron-3-Diarization-gguf (revisión dfb4385f5adcd8a108821404b787dbf3835b4590)
+- Proyecto transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/

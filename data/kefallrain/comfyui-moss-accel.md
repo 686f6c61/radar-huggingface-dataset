@@ -2,112 +2,127 @@
 
 ## Resumen
 
-comfyui-moss-accel es un paquete de nodos y flujos de trabajo para ComfyUI, distribuido como adaptador LoRA, que acelera la generacion de imagenes con MOSS-Image-Base (OpenMOSS-Team). El autor, kefallrain, publica un LoRA de guia de rango 32 (`moss_base_guide_r32.safetensors`) que traslada a los pesos el efecto del guidance (CFG), reduciendo el numero de evaluaciones del modelo (NFE) necesarias por imagen. En lugar de los 50 pasos originales (100 NFE con CFG mayor que 1), el flujo de 13 pasos realiza 17 NFE.
+`comfyui-moss-accel` es un paquete de nodos, flujos de trabajo y adaptadores LoRA para ComfyUI que acelera la generacion de imagenes con el modelo MOSS-Image, desarrollado por OpenMOSS y disponible como modelo base `OpenMOSS-Team/MOSS-Image-Base`. El autor del repositorio es kefallrain y el proposito principal es reducir de forma drastica el coste de muestreo: pasa de 100 NFE (50 pasos con CFG activado) a 17 NFE mediante una combinacion de destilacion de pasos, eliminacion del clasificador libre de guia y una LoRA guia de rango 32 entrenada sobre el modelo base.
 
-El repo ocupa 6,8 GB e incluye los flujos, el instalador y el LoRA; los pesos principales (modelo de difusion INT8 de 5,41 GB, codificador de texto Qwen3.5 de 9,75 GB y VAE de 0,25 GB) se descargan desde Comfy-Org/MOSS-Image. Sobre una RTX 5080, el tiempo mediano de muestreo pasa de 16,4 s (50 pasos originales, INT8) a 2,9 s con 17 NFE y el LoRA de guia, a 1,0-1,4 megapixeles y sin contar codificador de texto ni VAE.
+La relevancia practica del paquete es la mejora de latencia medida y reproducible: en una RTX 5080 con pesos INT8, los 50 pasos originales tardan 16,4 s (mediana del nodo de muestreo, 1,0-1,4 megapixeles), frente a 2,9 s con 17 NFE + Guide LoRA y 4,0 s con 24 NFE. El repositorio incluye instalador automatico para Windows y Linux, comprobacion de integridad SHA-256, y flujos listos para arrastrar al lienzo de ComfyUI, lo que lo convierte en una pieza de infraestructura de inferencia mas que en un modelo independiente.
 
-Es relevante ahora porque las arquitecturas de difusion con codificador de texto de 9B tienen costes de inferencia altos en hardware de consumo, y esta propuesta reduce las pasadas por imagen sin reentrenar el modelo base. No es un modelo de lenguaje: no tiene parametros de generacion de texto, contexto ni cuantizaciones GGUF; las especificaciones se orientan a difusion de imagenes.
+El repositorio pesa 6,8 GB y la instalacion completa descarga alrededor de 15,6 GB repartidos entre el difusor INT8, el codificador de texto Qwen3.5 de 9B en INT8, el VAE de Flux 2 y la LoRA guia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (adaptador LoRA rango 32 sobre modelo de difusion MOSS-Image-Base; codificador de texto Qwen3.5 9B) |
+| Arquitectura | No disponible (adaptador LoRA y flujos para el modelo de difusion MOSS-Image-Base) |
 | Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (aplica al codificador de texto Qwen3.5 de 9B; no publicado en la ficha) |
-| Tipos de cuantizacion | INT8 (pesos `int8_convrot` en los ficheros del modelo base); el LoRA se distribuye en safetensors sin cuantizacion indicada |
-| Idiomas soportados | en, zh (etiquetas de la model card; prompts de texto en ingles y chino) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8 (difusor y codificador de texto `int8_convrot`) |
+| Idiomas soportados | Ingles (`en`) y chino (`zh`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (LoRA de 0,15 GB); flujos en JSON para ComfyUI |
+| Formato de pesos | safetensors (`diffusion-single-file`); LoRA en safetensors (`moss_base_guide_r32.safetensors`) |
+| Modelo base | OpenMOSS-Team/MOSS-Image-Base |
+| Relacion con el base | Adaptador (LoRA guia de rango 32) |
+| Libreria | diffusion-single-file |
+| Tarea | text-to-image |
+| Tamano del repo | 6,8 GB |
+| Descargas registradas | 1223 |
+
+Artefactos necesarios para la instalacion manual:
+
+| Archivo | Carpeta destino | Tamano |
+|---|---|---:|
+| `moss_image_base_int8_convrot.safetensors` | `ComfyUI/models/diffusion_models` | 5,41 GB |
+| `qwen3.5_9b_int8_convrot.safetensors` | `ComfyUI/models/text_encoders` | 9,75 GB |
+| `flux2-vae_small.safetensors` | `ComfyUI/models/vae` | 0,25 GB |
+| `moss_base_guide_r32.safetensors` | `ComfyUI/models/loras` | 0,15 GB |
 
 ## Arquitectura y entrenamiento
 
-El objeto publicado es un adaptador LoRA de rango 32 (`moss_base_guide_r32.safetensors`, 0,15 GB) que se carga sobre MOSS-Image-Base, un modelo de difusion de imagenes con codificador de texto Qwen3.5 de 9B en INT8 y VAE `flux2-vae_small`. La finalidad del adaptador es absorber el efecto del guidance (CFG) en los propios pesos: con CFG mayor que 1, un paso normal cuesta dos pasadas (prompt positivo y negativo), de modo que los 50 pasos originales son 100 NFE; con el LoRA de guia, la mayoria de pasos necesitan una sola pasada y 13 pasos equivalen a 17 NFE. El paquete incluye nodos propios (`MOSSQuantLoRADelivery`, que permite anadir LoRA sin alterar los pesos INT8) y flujos preconfigurados.
+El componente diferencial es una LoRA guia (`moss_base_guide_r32`) de rango 32 entrenada como adaptador sobre `OpenMOSS-Team/MOSS-Image-Base`. Su funcion es incorporar en los pesos el efecto del clasificador libre de guia (CFG), de modo que la red pueda aproximar la trayectoria de muestreo sin necesidad de evaluar dos veces el modelo por paso. Con CFG mayor que 1, cada paso convencional cuesta dos pasadas (prompt positivo y prompt negativo); al absorber ese efecto en los pesos, la mayoria de los pasos requiere una sola pasada, y 13 pasos de muestreo se traducen en 17 NFE.
 
-No se detalla en la informacion disponible el procedimiento de entrenamiento del LoRA (dataset, tokens, pasos de entrenamiento, si uso destilacion o RLHF/DPO). Si se indica que los LoRA de estilo adicionales deben entrenarse sobre MOSS-Image-Base y que, si se combinan con el LoRA de guia, se cargan despues de el con `LoraLoaderModelOnly`.
+La canalizacion se apoya en tres piezas cuantizadas en INT8 con formato `convrot`: el difusor MOSS-Image-Base, un codificador de texto Qwen3.5 de 9B y un VAE derivado de Flux 2 (`flux2-vae_small`). No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en la informacion disponible. Los dos articulos referenciados en las etiquetas del repositorio (arXiv:2503.07274 y arXiv:2609.38154) no se han podido verificar en detalle con la informacion proporcionada.
+
+El flujo `MOSSQuantLoRADelivery` permite cargar LoRA de estilo adicionales sin alterar los pesos INT8 previamente fusionados, lo que resuelve el problema habitual de degradacion al apilar adaptadores sobre pesos cuantizados.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen con MOSS-Image-Base, con reduccion de NFE (17 y 24 NFE frente a 100 NFE del flujo original).
-- Efecto de guidance incorporado en pesos mediante el LoRA de guia, sin negativa explicita en la mayoria de pasos.
-- Redaccion de texto en imagen ("lettering") mas fiable que los flujos rapidos sin LoRA, segun el autor.
-- Soporte de prompts negativos cuando se usa el flujo de 17 NFE sin LoRA de guia.
-- Compatibilidad con LoRA de estilo sobre MOSS-Image-Base (carga detractores baypaseados y en serie con el de guia).
-- Adicion de LoRA sobre los pesos INT8 sin recuantizar gracias al nodo `MOSSQuantLoRADelivery`.
-- Instalacion asistida por script (`install.py`, `install.bat`) y por agente (`AGENT_SETUP.md`), con reanudacion de descargas y comprobacion de SHA-256.
-- Soporte de prompts en ingles y chino.
-- Sin capacidades de tool calling, agentes, audio, codigo ni razonamiento multi-paso: no es un LLM.
+- Generacion de imagenes texto-a-imagen con el modelo MOSS-Image-Base en ComfyUI.
+- Muestreo acelerado: 17 NFE (2,9 s), 24 NFE (4,0 s) y `tcfg_20` con 33 NFE (9,65 s a 896x1600) frente a los 100 NFE del flujo original.
+- Render de texto y rotulacion fiable: el flujo de 17 NFE + Guide LoRA se presenta como el de mejor detalle y letras mas consistentes entre los flujos rapidos.
+- Composición y control: el flujo `tcfg_20` esta pensado para LoRA de estilo fuertes o como referencia comparativa.
+- Encadenamiento de LoRA de estilo mediante `LoraLoaderModelOnly` despues de la LoRA guia.
+- Instalacion automatizada con instalador en Python, soporte de `--dry-run`, `--yes`, `--workflow` y `--models`, reanudacion de descargas y verificacion SHA-256.
+- Compatibilidad con flujos para la API de prompts (archivos `.api.json`).
+- Soporte multilenguaje: prompts en ingles y chino.
+- No dispone de: generacion de video, audio, tool calling, capacidades de agente ni modo de razonamiento (es un adaptador de difusion, no un LLM).
 
 ## Casos de uso
 
-- Prototipado rapido de imagenes en local: permite iterar sobre un prompt en menos de 3 segundos por muestreo en una RTX 5080, lo que facilita probar composicion y estilo antes de lanzar un render final de mayor calidad.
-- Produccion de lotes en hardware de consumo: el flujo de 17 NFE con LoRA de guia reduce el coste por imagen un orden de magnitud respecto al flujo de 50 pasos, adecuado para generar bancos de variaciones.
-- Integracion en ComfyUI existente: el instalador anade las cuatro dependencias (modelo, codificador, VAE y LoRA) y los flujos en la lista de Workflows, permitiendo reutilizar la instalacion sin configuracion manual.
-- Aplicacion de LoRA de estilo sin perder la aceleracion: el flujo de 24 NFE con ranuras LoRA y `MOSSQuantLoRADelivery` permite combinar estilos sobre pesos INT8 manteniendo el esquema de muestreo rapido.
-- Generacion de imagenes con texto legible: el flujo de 17 NFE + LoRA de guia se presenta como el mas fiable en "lettering", util para carteles, portadas y mock-ups con texto corto.
-- Comparativa de calidad frente al flujo original: el flujo `tcfg_20` (33 NFE, 9,65 s a 896x1600) sirve de referencia para evaluar la perdida de detalle de los modos rapidos antes de fijar uno en produccion.
-- Despliegue automatizado en entornos gestionados: los ficheros API JSON permiten lanzar los flujos desde la API de prompts de ComfyUI, util para pipelines por lotes.
+- Prototipado rapido de imagenes en estudio: con 2,9 s por imagen a 1,0-1,4 megapixeles en RTX 5080, un disenador puede iterar decenas de variaciones en pocos minutos, y la LoRA guia mantiene el detalle del flujo de 50 pasos.
+- Generacion de carteles y rotulacion publicitaria: el flujo de 17 NFE + Guide LoRA es el mas fiable en renderizado de letras, lo que lo hace adecuado para portadas, banners y piezas con texto en ingles o chino.
+- Produccion de ilustraciones a mayor resolucion: con `tcfg_20` a 896x1600 (9,65 s) se obtiene mayor fidelidad de estilo con LoRA de estilo apiladas, util para assets de comic, fondos y material editorial.
+- Automatizacion de pipelines de contenido mediante la API de ComfyUI: los archivos `.api.json` permiten lanzar generaciones desde sistemas externos, integrando el flujo de 17 o 24 NFE en un backplane de creacion de contenido bajo demanda.
+- Catalogos de e-commerce y fondos de producto: el detalle de la LoRA guia a baja latencia permite generar fondos y escenas para fichas de producto en lote, reduciendo el coste por imagen frente al muestreo de 50 pasos.
+- Investigacion en destilacion de difusion: el paquete es una implementacion reproducible de un metodo de absorcion de CFG en pesos, util para comparar estrategias de aceleracion (17 NFE con guia frente a 17/24 NFE sin guia frente a `tcfg_20`).
+- Despliegue asistido por agentes: el repositorio incluye `AGENT_SETUP.md` y un prompt pensado para que un agente de codigo (Claude Code, Codex y similares) instale y valide el flujo `moss_base_guide_17nfe` en una maquina, util para equipos que estandarizan entornos de generacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son tiempos medianos de muestreo del nodo sampler en INT8, a 1,0-1,4 megapixeles, RTX 5080, ComfyUI 0.46, sin contar codificador de texto ni VAE:
+No se han publicado resultados de benchmarks de calidad (FID, CLIP score, MMLU/HumanEval/GSM8K, etc.) en la informacion disponible. El unico dato cuantitativo es de latencia, medido por el autor en el nodo de muestreo (sin contar codificador de texto ni VAE), con el modelo en INT8, ComfyUI 0.46 y una RTX 5080:
 
-| Flujo | NFE | Tiempo mediano |
-|---|---|---|
-| Original 50 pasos | 100 | 16,4 s |
-| Original 50 pasos a 896 x 1600 | 100 | 28,32 s |
-| 17 NFE + Guide LoRA | 17 | 2,9 s |
-| 17 NFE | 17 | 2,9 s |
-| 24 NFE | 24 | 4,0 s |
-| `tcfg_20` a 896 x 1600 | 33 | 9,65 s |
+| Flujo | NFE | Tiempo de muestreo (mediana) | Notas |
+|---|---:|---:|---|
+| 17 NFE + Guide LoRA | 17 | 2,9 s | Mejor detalle y letras fiables entre los rapidos |
+| 17 NFE (sin LoRA) | 17 | 2,9 s | Permite prompt negativo propio |
+| 24 NFE (sin LoRA) | 24 | 4,0 s | Mas detalle que 17 NFE |
+| `tcfg_20` | 33 | 9,65 s | Medido a 896x1600 |
+| 50 pasos originales | 100 | 16,4 s (28,32 s a 896x1600) | Referencia base |
 
-Con dos LoRA de estilo cargados, los tiempos medianos son 2,9 s (17 NFE + Guide LoRA), 2,9 s (17 NFE) y 4,0 s (24 NFE). No se proporcionan cifras de calidad subjetiva ni metricas FID/CLIP.
+Con dos LoRA de estilo apiladas sobre 17 NFE + Guide LoRA, la mediana se mantiene en 2,9 s en el mismo equipo, segun la model card.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA obligatoria segun la model card; no se menciona soporte AMD, Apple o CPU.
-- VRAM estimada: no disponible de forma explicita. Los pesos suman 15,56 GB en INT8 (5,41 GB de modelo de difusion, 9,75 GB de codificador de texto, 0,25 GB de VAE, 0,15 GB de LoRA), por lo que se requiere una GPU con holgura por encima de esa cifra.
-- GPU recomendada por el autor: RTX 5080 (tiempos publicados). No se publican datos para A100, H100 u otras.
-- Espacio en disco: unos 20 GB libres (descarga total de 15,6 GB mas el entorno de ComfyUI).
-- Software: ComfyUI 0.46.0 o superior y Python del entorno de ComfyUI.
-- Despliegue: ComfyUI (nodos propios, flujos Canvas y API JSON). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia: 2,9 s por imagen a 1,0-1,4 megapixeles en el modo de 17 NFE (RTX 5080); el flujo con `MOSSQuantLoRADelivery` no tiene tiempo medido ("slower, not timed here"). No se publica throughput agregado.
+- GPU NVIDIA con soporte CUDA; el autor indica explicitamente que se necesita una GPU NVIDIA.
+- ComfyUI 0.46.0 o superior.
+- Espacio libre en disco: aproximadamente 20 GB (la instalacion descarga 15,6 GB en cuatro archivos; el repo pesa 6,8 GB).
+- Medidas de referencia en RTX 5080 con pesos INT8: 2,9 s por imagen a 1,0-1,4 megapixeles en 17 NFE.
+- Cabe en GPU de consumo en tanto en cuanto se use una NVIDIA con memoria suficiente para el difusor INT8 (5,41 GB), el codificador de texto Qwen3.5 9B INT8 (9,75 GB), el VAE (0,25 GB) y la LoRA (0,15 GB); la cifra exacta de VRAM no esta publicada y depende de si los componentes se cargan y descargan de forma secuencial.
+- Opciones de despliegue soportadas: ComfyUI (nodos y flujos), API de prompts de ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia estimada de extremo a extremo no disponible (el autor solo publica la mediana del nodo de muestreo, sin codificador de texto ni VAE).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / peso | NFE o pasos | Contexto o resolucion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| comfyui-moss-accel (LoRA + flujos) | LoRA 0,15 GB; base 15,56 GB en INT8 | 17 / 24 / 33 NFE | 1,0-1,4 Mpx; 896 x 1600 medido | Apache 2.0 | Hugging Face, GitHub, Civitai |
-| MOSS-Image-Base (sin aceleracion) | Mismo base | 100 NFE (50 pasos) | Igual | No disponible en la ficha | OpenMOSS-Team/MOSS-Image-Base |
-| Comfy-Org/MOSS-Image (pesos empaquetados) | INT8 convrot | Sin flujo rapido propio | Igual | No disponible en la ficha | Hugging Face |
+| `comfyui-moss-accel` (adaptador sobre MOSS-Image-Base) | No disponible (LoRA r32 + pesos base en INT8) | No disponible | 2,9 s por imagen a 17 NFE (RTX 5080) | Apache 2.0 | Hugging Face, GitHub, ModelScope, Civitai |
+| MOSS-Image-Base original (OpenMOSS-Team) | No disponible | No disponible | 16,4 s a 50 pasos / 100 NFE (misma GPU) | No disponible | Hugging Face |
+| Otros aceleradores de difusion cuantizados compatibles con ComfyUI | No disponible | No disponible | No disponible | Licencias varias | Hugging Face |
 
-No se dispone de datos en la informacion proporcionada para comparar con otros modelos de difusion (por ejemplo, familia Flux o SD) en parametros, contexto o rendimiento.
+No se han podido identificar en la informacion proporcionada alternativas directamente comparables con datos verificables de parametros, contexto y rendimiento; el único punto de comparacion solido es el modelo base MOSS-Image-Base frente a su version acelerada.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan sesgos conocidos del adaptador ni del modelo base en la informacion disponible; al ser texto-a-imagen puede heredar sesgos del dataset de MOSS-Image-Base, no auditado aqui.
-- Alucinacion: en difusion el equivalente es la generacion de texto en imagen defectuosa o composiciones incoherentes; el autor solo indica que el flujo de 17 NFE + LoRA tiene el "lettering" mas fiable entre los flujos rapidos, sin garantias.
-- Ambiguedad de nomenclatura: la ficha de Hugging Face publica la etiqueta de idiomas como no disponible, mientras que la model card declara en y zh; tratar el soporte multilingue como limitado a esos dos idiomas.
-- Licencia: Apache 2.0 para el repositorio del adaptador; no se detalla la licencia del modelo base ni de los pesos de Comfy-Org/MOSS-Image en la ficha, por lo que debe verificarse antes de uso comercial.
-- Requisitos estrictos: solo GPU NVIDIA y ComfyUI 0.46.0 o superior; el instalador no sobrescribe ficheros existentes y descarga 15,6 GB, lo que exige ~20 GB libres.
-- LoRA de estilo: deben entrenarse sobre MOSS-Image-Base y cargarse despues del LoRA de guia; ignorar el orden puede degradar el resultado.
-- Rendimiento no medido: el flujo de 24 NFE con `MOSSQuantLoRADelivery` no tiene tiempos publicados; todos los tiempos son medianas del nodo sampler, sin incluir codificador de texto ni VAE, a 1,0-1,4 Mpx y en una unica GPU, por lo que no son extrapolables a otras tarjetas.
-- Sin resultados cuantitativos de calidad: no hay benchmarks de fidelidad, FID ni CLIP que respalden la equivalencia calidad-frente-a-50-pasos; la evaluacion depende de las comparativas visuales enlazadas por el autor.
-- Comunidad minima: el repo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia externa de estabilidad en produccion.
+- Solo se han documentado prompts en ingles y chino; el comportamiento con castellano u otros idiomas no esta verificado.
+- Los tiempos publicados corresponden a una RTX 5080 con ComfyUI 0.46 y pesos INT8; en GPUs menos potentes la mejora relativa se mantiene, pero los valores absolutos seran mayores.
+- La LoRA guia absorbe el efecto de CFG, lo que en la practica reduce el margen para controlar la composicion mediante prompt negativo; para ese caso el autor ofrece el flujo de 17 NFE sin LoRA.
+- La cuantizacion INT8 introduce una perdida de calidad frente a pesos en mayor precision que no se cuantifica en la model card.
+- Riesgo de alucinacion visual y artefactos propios de la difusion a bajo NFE: los flujos de 17 NFE estan pensados para maximizar velocidad, y el autor recomienda `tcfg_20` cuando se necesitan LoRA de estilo agresivas.
+- La licencia del repositorio es Apache 2.0, pero no se explicita la licencia del modelo base MOSS-Image-Base ni las condiciones de uso comercial de este; conviene revisar la ficha del modelo base antes de un uso en produccion.
+- El instalador descarga contenido desde GitHub y Hugging Face; en entornos corporativos habra que revisar los binarios y configurar `HF_ENDPOINT` si se usa un espejo.
+- El repositorio esta vinculado a dos articulos en arXiv; uno de los identificadores (2609.38154) corresponde a una fecha posterior a la actual, por lo que no ha podido verificarse su contenido.
+- No se documentan sesgos ni evaluaciones de seguridad del modelo generativo subyacente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kefallrain/comfyui-moss-accel
+- Repositorio en Hugging Face: https://huggingface.co/kefallrain/comfyui-moss-accel
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Pesos empaquetados de Comfy-Org: https://huggingface.co/Comfy-Org/MOSS-Image
-- Repositorio GitHub: https://github.com/lepetitprince716-prog/comfyui-moss-accel
-- Instrucciones para agentes: https://github.com/lepetitprince716-prog/comfyui-moss-accel/blob/main/AGENT_SETUP.md
-- Manifiesto de ficheros y SHA-256: https://github.com/lepetitprince716-prog/comfyui-moss-accel/blob/main/models.json
-- Instalador: https://raw.githubusercontent.com/lepetitprince716-prog/comfyui-moss-accel/main/install.py
-- Paquete para Windows: https://github.com/lepetitprince716-prog/comfyui-moss-accel/releases/latest/download/moss_image_setup.zip
-- Comparativas visuales: https://lepetitprince716-prog.github.io/comfyui-moss-accel/
-- Civitai: https://civitai.com/models/3072907
-- Flujo 17 NFE + Guide LoRA: https://huggingface.co/kefallrain/comfyui-moss-accel/blob/main/workflows/moss_base_guide_17nfe.json
-- LoRA de guia: https://huggingface.co/kefallrain/comfyui-moss-accel/resolve/main/loras/moss_base_guide_r32.safetensors
-- Referencias citadas en las etiquetas: arXiv:2503.07274 y arXiv:2609.38154 (no descritos en la ficha)
+- Codigo fuente en GitHub: https://github.com/lepetitprince716-prog/comfyui-moss-accel
+- Guia de instalacion para agentes: https://github.com/lepetitprince716-prog/comfyui-moss-accel/blob/main/AGENT_SETUP.md
+- Inventario de archivos con tamano y SHA-256: https://github.com/lepetitprince716-prog/comfyui-moss-accel/blob/main/models.json
+- Instalador Windows: https://github.com/lepetitprince716-prog/comfyui-moss-accel/releases/latest/download/moss_image_setup.zip
+- Instalador Python: https://raw.githubusercontent.com/lepetitprince716-prog/comfyui-moss-accel/main/install.py
+- Comparativas a resolucion completa: https://lepetitprince716-prog.github.io/comfyui-moss-accel/
+- Espejo en ModelScope: https://modelscope.cn/models/mypr1nce/comfyui-moss-accel
+- Ficha en Civitai: https://civitai.com/models/3072907
+- Pesos en Hugging Face (organizacion Comfy-Org): https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_base_int8_convrot.safetensors
+- Articulos referenciados: https://arxiv.org/abs/2503.07274 y https://arxiv.org/abs/2609.38154

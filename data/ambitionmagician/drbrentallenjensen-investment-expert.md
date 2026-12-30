@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Investment Expert es un modelo especializado en responder preguntas sobre presentaciones ante la SEC (formularios 10-K, 10-Q y 8-K), concretamente sobre las secciones de negocio y factores de riesgo: qué declara un documento, qué cifras reporta, qué partes menciona y qué condiciones establece. Lo publica el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador `ambitionmagician/drbrentallenjensen-investment-expert`.
+Investment Expert es un modelo especializado de generación de texto derivado de SmolLM2-1.7B y ajustado mediante LoRA para responder preguntas sobre documentos de la SEC (Form 10-K, 10-Q y 8-K), en particular sobre secciones de negocio, factores de riesgo, cifras reportadas, partes implicadas y condiciones contractuales. Lo publica el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador ambitionmagician/drbrentallenjensen-investment-expert en Hugging Face.
 
-El modelo parte de SmolLM2-1.7B de Hugging Face TB y se ha ajustado con LoRA (rango 8) fusionado en los pesos base, usando 1.362 pares pregunta/respuesta extraídos de 120 secciones de presentaciones. Se distribuye en formato GGUF cuantizado (Q4_K_M) y también está disponible en Ollama, con un tamaño de repositorio de 1,1 GB y 1.711.376.384 parámetros en los metadatos del Hub.
+El modelo parte de SmolLM2-1.7B, un transformer de 1.711.376.384 parámetros, y se distribuye como GGUF cuantizado en Q4_K_M (tamaño del repositorio: 1,1 GB), compatible con Ollama y con endpoints de inferencia. Su relevancia es acotada: demuestra un flujo de especialización económica sobre un modelo pequeño con licencia Apache-2.0 y publicación de recibos de evaluación, aunque con mejoras modestas frente a la base.
 
-Su relevancia es acotada pero clara: demuestra que un modelo de 1,7B puede mejorar de forma medible en una tarea de dominio muy concreto (lectura de documentos regulatorios) sin necesidad de hardware de gama alta ni de ventanas de contexto grandes, lo que lo hace desplegable en portátiles y entornos de borde.
+La evaluación declarada por el autor sobre 50 preguntas retenidas de filings, con F1 de conjuntos de tokens y decodificación greedy, otorga 0,2737 al checkpoint-125 frente a 0,2038 del modelo base, una ganancia de +0,0699. El repositorio registra 154 descargas y 0 likes en el momento de los datos disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de SmolLM2-1.7B); no se detallan capas ni dimensiones en la informacion disponible |
-| Parametros totales | 1.711.376.384 (1,7 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); no se enumeran otras variantes |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only (SmolLM2-1.7B, base del ajuste) |
+| Parámetros totales | 1.711.376.384 |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | GGUF Q4_K_M (único archivo publicado) |
+| Idiomas soportados | Inglés (etiqueta `en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (archivo `drbrentallenjensen-investment-expert-Q4_K_M.gguf`) |
+| Formato de pesos | GGUF (`drbrentallenjensen-investment-expert-Q4_K_M.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de tipo LoRA con rango 8 sobre HuggingFaceTB/SmolLM2-1.7B, con los adaptadores fusionados dentro de los pesos base. El conjunto de entrenamiento consta de 1.362 filas de pares pregunta/respuesta procedentes de 120 secciones de presentaciones SEC; las empresas retenidas para evaluación quedaron excluidas por construcción, de modo que el examen mide generalización dentro del dominio y no memorización directa de las compañías evaluadas.
+El modelo hereda la arquitectura transformer decoder-only de SmolLM2-1.7B, con 1.711.376.384 parámetros. Sobre esa base se aplicó un ajuste LoRA con rango 8, posteriormente fusionado en los pesos del modelo base. El conjunto de entrenamiento consta de 1.362 filas de pares pregunta/respuesta extraídas de 120 secciones de filings, con exclusión de las empresas reservadas para el examen por construcción, de modo que la evaluación no solapa con el entrenamiento.
 
-El formato de prompt es `Instruction: <pregunta>` seguido de `Response: <respuesta>`. No se documentan en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset, ni fases de RLHF o DPO. Tampoco se describen innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El formato de instrucción es fijo: `Instruction: <question>` seguido de `Response: <answer>`. El autor declara que los 12 checkpoints de entrenamiento puntuaron por encima del modelo base en el examen retenido, y que el checkpoint-125 es el que se publica. No se detallan hiperparámetros adicionales, composición exacta del corpus (más allá de las 120 secciones de 10-K, 10-Q y 8-K) ni uso de técnicas de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés especializada en consultas sobre formularios SEC 10-K, 10-Q y 8-K.
-- Extracción de contenido declarativo de una presentación: qué afirma una sección, qué cifras reporta, qué partes nombra y qué términos fija.
-- Respuesta a preguntas de tipo factual sobre secciones de negocio y factores de riesgo.
-- Funciona con el formato de instrucción específico `Instruction:` / `Response:`.
-- Compatible con puntos de conexión tipo API (`endpoints_compatible` en los metadatos).
-- Despliegue directo con Ollama recurriendo al modelo publicado.
-- No se documentan capacidades de tool calling, uso de agentes, razonamiento multi-paso, matemáticas avanzadas, visión, audio ni modo de razonamiento (etiquetas think).
+- Generación de texto en inglés orientada a preguntas y respuestas sobre filings de la SEC (Form 10-K, 10-Q y 8-K).
+- Extracción de hechos concretos: cifras reportadas, partes nombradas, condiciones y cláusulas descritas en las secciones de negocio y factores de riesgo.
+- Seguimiento de un formato de instrucción estricto (`Instruction:` / `Response:`).
+- Especialización por dominio: el ajuste se centra en el vocabulario y la estructura de documentos regulatorios financieros.
+- No se documentan capacidades de razonamiento matemático avanzado, generación de código, visión, audio, tool calling ni uso de agentes.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Extracción rápida de cláusulas de riesgo: dado un fragmento de la sección de factores de riesgo de un 10-K, el modelo responde qué riesgos concretos enumera y con qué términos contractuales los describe, útil para revisiones preliminares antes de leer el documento completo.
-- Preguntas factuales sobre cifras reportadas: interrogar al modelo por importes, periodos y magnitudes citados en una sección de negocio o de resultados, con verificación posterior en EDGAR.
-- Triaje de presentaciones 8-K: comprobar rápidamente qué partes intervienen y qué operaciones se anuncian en un registro para decidir si requiere revisión manual.
-- Análisis comparativo preliminar de secciones de negocio de distintos años para una misma empresa: consultar qué cambia en la descripción de líneas de negocio o en las condiciones de contratos.
-- Punto de contacto de consulta documental en herramientas internas de bajo coste: al ejecutarse en Ollama sobre una GPU de consumo o CPU, se puede integrar como asistente de búsqueda en una base documental financiera con presupuesto reducido.
-- Generación de borradores de fichas resumen de secciones 10-Q para apoyo a analistas junior, siempre con verificación obligatoria contra la fuente.
-- Automatización de extracción de entidades (partes, filiales, términos) en flujos ligeros de procesamiento por lotes en equipos sin GPU dedicada, dados los requisitos de memoria bajos del GGUF Q4_K_M.
+- Consulta rápida sobre factores de riesgo: un analista introduce la pregunta en formato `Instruction:` y obtiene un resumen de los riesgos declarados en la sección correspondiente de un 10-K entrenado, útil como primer cribado antes de leer el documento completo.
+- Extracción de cifras de un 10-Q: el modelo responde a preguntas sobre importes reportados en secciones incluidas en su conjunto de entrenamiento, lo que permite generar borradores de fichas de seguimiento que después se validan contra EDGAR.
+- Identificación de partes y condiciones en un 8-K: para eventos corporativos ya presentes en los datos de entrenamiento, el modelo puede listar las partes nombradas y los términos descritos, agilizando la clasificación de comunicados.
+- Prototipado de asistentes documentales: al ser un GGUF de 1,1 GB ejecutable en local, sirve para validar pipelines RAG o de Q&A sobre corpus financieros antes de escalar a modelos mayores.
+- Evaluación de técnicas de especialización: el recibo de examen (F1 medio, checkpoint seleccionado) lo convierte en un caso de referencia para comparar metodologías de ajuste LoRA sobre modelos de 1-2 mil millones de parámetros.
+- Despliegue en entornos con recursos muy limitados: al caber en memoria de una CPU o de una GPU de gama baja, puede integrarse en herramientas internas de consulta documental sin infraestructura dedicada.
+- Filtrado y etiquetado previo de secciones de filings: uso como clasificador generativo de preguntas frecuentes sobre un documento concreto, siempre con verificación humana posterior.
 
 ## Benchmarks y rendimiento
 
-Examen retenido de 50 preguntas de presentaciones, métrica F1 por conjuntos de tokens con decodificación voraz (greedy):
+El único dato de evaluación disponible es el examen retenido declarado por el autor: 50 preguntas de filings, métrica F1 sobre conjuntos de tokens, decodificación greedy.
 
 | Modelo | F1 medio |
 |---|---|
-| Base (SmolLM2-1.7B) | 0,2038 |
+| SmolLM2-1.7B (base) | 0,2038 |
 | Investment Expert v2 (checkpoint-125) | 0,2737 |
 
-La mejora es de +0,0699 frente a un umbral de aprobación prefijado de +0,05, resultado declarado como PASS. Los doce checkpoints de entrenamiento puntuaron por encima del modelo base. No se publican resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+La ganancia declarada es de +0,0699 frente a un umbral preestablecido de +0,05. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra oficial; el archivo Q4_K_M de un modelo de 1,7B ocupa del orden de 1 a 1,2 GB, por lo que la inferencia cabe en unos 2-3 GB de memoria considerando contexto y sobrecarga.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente para el GGUF Q4_K_M; para GPUs de datacenter (A100, H100) el modelo queda muy sobredimensionado en capacidad.
-- GPU de consumo: sí, cabe ampliamente en RTX 3060, RTX 4060, RTX 4090 y similares; también puede ejecutarse en CPU.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-investment-expert`), llama.cpp y cualquier runtime compatible con GGUF; la placa indica `endpoints_compatible`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB para el archivo Q4_K_M en disco; la memoria en ejecución depende del backend y de la longitud de contexto configurada (no disponible).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre permite cargar la cuantización Q4_K_M; no se requieren aceleradores de datacenter.
+- Cabe en GPU de consumo: sí, en tarjetas de gama baja y media (por ejemplo, series GTX 16xx, RTX 20xx en adelante) y también en CPU.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-investment-expert`), llama.cpp y otros runners compatibles con GGUF; el tag `endpoints_compatible` indica compatibilidad con endpoints de inferencia.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en el examen del autor | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Investment Expert (este modelo) | 1,7B | no disponible | F1 0,2737 en el examen de 50 preguntas | Apache-2.0 | Hugging Face (GGUF) y Ollama |
-| SmolLM2-1.7B (base) | 1,7B | no disponible | F1 0,2038 | Apache-2.0 | Hugging Face |
-| Otros ajustes especializados en finanzas de ~1,7B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Investment Expert (este modelo) | 1.711.376.384 | No disponible | F1 0,2737 en examen propio de 50 preguntas | Apache-2.0 | Hugging Face (GGUF) y Ollama |
+| SmolLM2-1.7B (base) | 1.711.376.384 | No disponible | F1 0,2038 en el mismo examen | Apache-2.0 | Hugging Face |
+| Otros especialistas financieros de la misma familia | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La única comparación cuantificada disponible en la información proporcionada es frente al modelo base, con una mejora de 0,0699 en F1 en el conjunto de examen declarado por el autor.
+La comparación directa solo es posible frente al modelo base, ya que el autor no publica comparativas con otros especialistas financieros y no se dispone de datos de alternativas equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conocimiento cerrado: el modelo solo sabe lo que contiene su conjunto de entrenamiento; no tiene datos en vivo ni conocimiento de presentaciones posteriores a las fechas de su entrenamiento.
-- Riesgo de alucinación en cifras y condiciones contractuales: el propio autor recomienda verificar cualquier dato contra la presentación original en EDGAR antes de tomar decisiones.
-- No es asesoramiento financiero; la placa lo declara explícitamente.
-- Idiomas: solo inglés; cualquier consulta en castellano u otro idioma queda fuera de la cobertura declarada.
-- Contexto: no se documenta la longitud máxima de contexto, lo que impide garantizar el procesamiento de secciones completas de 10-K sin truncado.
-- Rendimiento modesto en términos absolutos: un F1 de 0,2737 indica coincidencia parcial de tokens, adecuado para recuperación de información, no para transcripción fiel ni para uso sin revisión humana.
-- Licencia Apache-2.0 permite uso comercial, pero no se documentan avisos adicionales sobre los datos de entrenamiento ni sobre las presentaciones SEC utilizadas.
-- Repositorio con escasa tracción: 90 descargas y 0 likes en el momento de la consulta, sin validación independiente del examen declarado.
+- Conocimiento cerrado: el modelo solo conoce los filings incluidos en su conjunto de entrenamiento; no tiene datos en vivo ni cobertura de documentos posteriores a las fechas de entrenamiento.
+- Riesgo de alucinación: al tratarse de un modelo de 1,7 mil millones de parámetros ajustado sobre 1.362 pares de pregunta/respuesta, puede generar cifras o partes plausibles pero incorrectas; el propio autor recomienda verificar cualquier dato contra el filing original en EDGAR.
+- No es asesoramiento financiero: el autor lo declara explícitamente; no debe usarse para decisiones de inversión sin validación humana.
+- Idioma: únicamente inglés; no hay soporte multilingüe documentado.
+- Contexto: la longitud de contexto no está documentada en la información disponible, lo que impide planificar usos con documentos largos.
+- Licencia: Apache-2.0 permite uso comercial, pero la responsabilidad sobre la exactitud de la información financiera recae en el usuario.
+- Distribución única en Q4_K_M: no se publican otras cuantizaciones ni pesos en safetensors, lo que limita el ajuste fino posterior a partir del repositorio.
+- Métrica de evaluación limitada: el examen consta de 50 preguntas con F1 de tokens, una señal poco robusta para estimar el rendimiento en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-investment-expert
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-investment-expert
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
-- Ollama: `ollama run ambitionmagician/drbrentallenjensen-investment-expert`
-- EDGAR (verificación de presentaciones): https://www.sec.gov/edgar/search/
+- Ollama: `ambitionmagician/drbrentallenjensen-investment-expert`
+- Tienda del autor (kits Pro): https://drbrentallenjensen.gumroad.com
+- EDGAR (verificación de filings): https://www.sec.gov/edgar/search/

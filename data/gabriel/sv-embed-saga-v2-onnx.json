@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "Gabriel/sv-embed-saga-v2-onnx",
+  "slug": "gabriel-sv-embed-saga-v2-onnx",
+  "author": "Gabriel",
+  "url": "https://huggingface.co/Gabriel/sv-embed-saga-v2-onnx",
+  "created_at": "2026-12-30T06:20:14.000Z",
+  "updated_at": "2026-12-30T06:20:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "onnx",
+  "languages": [
+    "sv",
+    "da",
+    "no",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "embeddings",
+    "swedish",
+    "matryoshka",
+    "webgpu",
+    "sentence-similarity",
+    "sv",
+    "da",
+    "no",
+    "en",
+    "base_model:naiss-se/sv-embed-saga-v2",
+    "base_model:quantized:naiss-se/sv-embed-saga-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 259924625,
+  "storage_human": "260 MB",
+  "context_length": null,
+  "base_model": "naiss-se/sv-embed-saga-v2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GABRIEL - Organisation du système d'information de l'Enseignement ...",
+      "url": "https://www.ec-gabriel.fr/",
+      "snippet": "GABRIEL permet à l'Enseignement catholique de disposer de son propre annuaire de TOUS ses établissements avec un annuaire …"
+    },
+    {
+      "title": "Gabriel (archange) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Gabriel_(archange)",
+      "snippet": "Gabriel (de l' hébreu : גַּבְרִיאֵל (gabriel)) ou encore Cebrail dans certaines cultures, est un ange du livre de Daniel dans la Bible. Son …"
+    },
+    {
+      "title": "Najoua Belyzel - Gabriel (Clip officiel) - YouTube",
+      "url": "https://www.youtube.com/watch?v=XAwqxx-M0mE",
+      "snippet": "Dec 11, 2014 · \"Gabriel\", premier single du premier album, \"Entre Deux Mondes... En Équilibre\" (2006)."
+    },
+    {
+      "title": "Gabriel bois – L’expert des produits bois et dérivés",
+      "url": "https://www.gabriel-sa.fr/",
+      "snippet": "Entreprise familiale créée en 1987 par Michel et Christiane GABRIEL, la société GABRIEL est aujourd’hui leader dans la distribution …"
+    },
+    {
+      "title": "Gabriel - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Gabriel",
+      "snippet": "Michael and Gabriel often work together, but Michael is mainly occupied in heaven, while Gabriel (as the messenger of God) typically …"
+    }
+  ]
+}

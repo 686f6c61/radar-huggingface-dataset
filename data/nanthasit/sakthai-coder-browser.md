@@ -2,89 +2,92 @@
 
 ## Resumen
 
-SakThai Coder Browser es un experimento de ajuste fino (fine-tuning) sobre Qwen2.5-Coder-1.5B-Instruct orientado a ensenar al modelo a emitir acciones de navegador como llamadas a herramientas (tool calling). Lo desarrolla Nanthasit, autor de la familia SakThai, y se publica como pesos fusionados en formato safetensors. El modelo cuenta con 1.543.714.304 parametros y hereda el contexto de Qwen2.5-Coder-1.5B-Instruct (32K tokens segun la documentacion del modelo base, aunque no se explicita en la ficha). La licencia es Apache 2.0 y el unico idioma declarado es ingles.
+SakThai Coder Browser es un ajuste fino (fine-tuning) de Qwen/Qwen2.5-Coder-1.5B-Instruct, desarrollado por el usuario Nanthasit, orientado a la emision de acciones de navegador como llamadas a herramientas (tool calling). El repositorio contiene los pesos fusionados (merged) resultantes de combinar el modelo base con un adaptador rsLoRA entrenado sobre un conjunto de datos propio de 247 filas para automatizacion de navegador.
 
-La relevancia practica de esta ficha es sobre todo de advertencia: el propio autor marca el modelo como roto ("Broken. Do not use") tras comprobar el 31 de julio de 2026 que, en todas las pruebas, producia respuestas vacias o en blanco y ninguna llamada a herramienta valida. La causa del fallo se desconoce; la model card retira explicitamente la hipotesis anterior sobre valores `bias` no nulos en las capas de atencion, que resulto ser incorrecta.
+El modelo tiene 1.543.714.304 parametros y una ventana de contexto que hereda del modelo base Qwen2.5-Coder-1.5B-Instruct (32.768 tokens segun la documentacion publica de Qwen, aunque la model card no lo explicita). Sin embargo, el propio autor lo marca explicitamente como **roto** con la etiqueta `broken` y advierte de que no debe usarse: la evaluacion realizada el 30 de diciembre de 2026 en una Tesla T4 con PyTorch y bfloat16 muestra fallos intermitentes de generacion (una respuesta vacia de un solo token EOS en el benchmark `bench_nav_click_extract_s42`) y argumentos JSON con doble serializacion.
 
-El repositorio incluye datos de entrenamiento, adaptador LoRA y una version GGUF, todos relacionados con este mismo experimento. Para un modelo funcional, el autor remite a SakThai 3B v8.1.
+Su relevancia actual es, por tanto, documental y de aprendizaje: sirve como caso practico de que un adaptador LoRA defectuoso puede reproducir los mismos errores tras una re-fusion limpia, y como ejemplo de diagnostico de fallos en fine-tuning para tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2.5, segun tag `qwen2`) |
-| Parametros totales | 1.543.714.304 (~1.5B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la ficha (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible en la ficha (existe version GGUF del autor) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer (Qwen2, decodificador denso) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (heredada de Qwen2.5-Coder-1.5B-Instruct) |
+| Tipos de cuantizacion | no disponible en este repositorio (el autor publica un GGUF F32 defectuoso en un repo aparte) |
+| Idiomas soportados | en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers), compatible con text-generation-inference y endpoints |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un ajuste fino de Qwen2.5-Coder-1.5B-Instruct mediante adaptador LoRA (el propio autor referencia `Nanthasit/sakthai-coder-browser-lora` como "la parte que se entreno") y posterior fusion en los pesos base. La tarea de entrenamiento consiste en generar acciones de navegador como llamadas a herramientas (browser-automation, tool-calling). El dataset asociado es `Nanthasit/sakthai-coder-browser`, complementado con `Nanthasit/sakthai-irrelevance-supplement`.
+El modelo parte de Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer decodificador denso de 1.500 millones de parametros aproximadamente, especializado en codigo. Sobre el se entreno un adaptador rsLoRA (Low-Rank Adaptation con rank-stabilized) que posteriormente se fusiono en los pesos base para generar este repositorio. Los datos de entrenamiento provienen del dataset Nanthasit/sakthai-coder-browser (247 filas), complementado con Nanthasit/sakthai-irrelevance-supplement, orientados a ensenar al modelo a emitir acciones de navegador (navegacion, clic, extraccion) como llamadas a herramientas en formato estructurado.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Los registros de evaluacion se publican en el directorio `.eval_results/` del repositorio, pero no se reflejan cifras concretas en la ficha. El fallo detectado (respuestas vacias y ausencia de tool calls validos) impide considerar el resultado de este pipeline como funcional; el autor sugiere depurar cargando el adaptador directamente sobre Qwen2.5-Coder-1.5B-Instruct y fusionarlo de nuevo con `merge_and_unload()` de PEFT.
+No se documenta el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplico RLHF o DPO. El autor si documenta un diagnostico tecnico relevante: el fallo de bucle de espacios en blanco observado en julio de 2026 no se debia a sesgos de atencion (Qwen2.5-Coder-1.5B-Instruct tiene sesgos no nulos de forma nativa, con `layer0.k_proj.bias` absmean 27,6991 y absmax 354,0), sino a la evaluacion mediante una exportacion GGUF malformada. La re-fusion desde el modelo base limpio con el adaptador `sakthai-coder-browser-lora` reproduce exactamente los mismos resultados defectuosos (6/7 salidas correctas, con fallo en `bench_nav_click_extract_s42` de un token EOS y argumentos JSON doblemente serializados), lo que confirma que el defecto reside en el adaptador entrenado.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`).
-- Intentos de tool calling / function calling para automatizacion de navegador: **no funcional segun el autor** (ninguna llamada a herramienta valida en las pruebas).
-- Mencion explicita de capacidades de browser-automation y tool-calling en los tags, pero sin evidencia funcional en las pruebas del 31 de julio de 2026.
-- Idiomas: solo ingles declarado.
-- No se documentan capacidades de vision, audio, razonamiento con modo think ni multi-step agentic fuera del tool calling previsto.
+- Generacion de texto conversacional y de codigo (heredadas del modelo base).
+- Tool calling / function calling orientado a automatizacion de navegador: emision de acciones como llamadas a herramientas en JSON.
+- Capacidad de navegacion, clic y extraccion de informacion en prompts especificos de browser automation (con fallos intermitentes documentados).
+- Razonamiento multi-paso limitado, no validado como agente autonomo en produccion.
+- Multilingue: solo ingles (`en`).
+- Sin capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-- **Ninguno en produccion**: el autor indica explicitamente "Broken. Do not use", tras comprobar respuestas vacias y ausencia de tool calls validos en todas las pruebas.
-- **Debug de pipelines de fusión LoRA**: el repositorio permite reproducir el flujo de carga de adaptador sobre Qwen2.5-Coder-1.5B-Instruct y comparar respuestas antes y despues de `merge_and_unload()`, lo que resulta util para diagnosticar fallos de fusion.
-- **Referencia para datasets de tool calling**: el dataset `Nanthasit/sakthai-coder-browser` y el suplemento de irrelevancia pueden reutilizarse para entrenar otros modelos de automatizacion de navegador, sin depender de estos pesos rotos.
-- **Validacion de hipotesis de depuracion**: la correccion de la model card (retirar la atribucion a valores `bias` no nulos) sirve como caso practico para evitar diagnosticos erroneos en modelos Qwen2.5; se documenta el valor medio de la primera capa (~27.7) como referencia para comparar pesos sanos.
-- **Base para reentrenamiento**: al ser un fine-tune pequeno (1.5B) sobre una licencia Apache 2.0, es un punto de partida economico para experimentos propios de tool calling; se recomienda partir del adaptador y no de los pesos fusionados.
-- **Evaluacion comparativa de modelos rotos**: util como ejemplo de buenas practicas (etiquetado de fallo, registro de evaluaciones, retractacion documentada) en proyectos de investigacion abierta.
+- Investigacion sobre fallos de fusion de LoRA: replicar el pipeline de re-fusion desde el modelo base limpio con el adaptador defectuoso para estudiar por que un defecto persiste tras merging. El repositorio incluye los logs en `.eval_results/` y el benchmark de reproduccion.
+- Auditoria de datasets de tool calling: el dataset de 247 filas y el suplemento de irrelevancia sirven como ejemplo de como estructurar datos para ensenar formato de llamada a herramientas, identificando problemas de doble serializacion JSON.
+- Formacion en diagnostico de modelos: usar la comparacion entre GGUF malformado (freq\_base 10000, sin merges ni chat template) y evaluacion PyTorch en bfloat16 como caso practico de depuracion de exportaciones.
+- Referencia negativa en benchmarks internos: emplear `bench_nav_click_extract_s42` (seed 42, temperatura 0,2) como prueba de regresion para validar que un candidato nuevo no repite el fallo de un token EOS vacio.
+- Exploracion de modelos pequenos para automatizacion web en entornos con poca VRAM: con 1.5B parametros el modelo cabe en GPUs consumer, lo que permite prototipar pipelines de agentes de navegador aunque el resultado no sea apto para produccion.
+- Base comparativa para el resto de la familia SakThai: el autor recomienda SakThai 3B v8.1 como modelo funcional de la misma linea, por lo que este repositorio sirve para trazar la evolucion entre versiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor senala que existen registros de evaluacion en `.eval_results/`, pero sin cifras publicadas en la ficha; el unico resultado cualitativo conocidos es que el modelo devolvio sistematicamente respuestas vacias o en blanco y ninguna llamada a herramienta valida en las pruebas del 31 de julio de 2026.
+El autor publica un unico resultado en la model card: en pruebas de humo con PyTorch y bfloat16 el 30 de diciembre de 2026 se obtuvieron 0 tensores NaN/Inf y 6/7 respuestas no vacias (4/5 prompts de tool calling de navegador y 2/2 prompts sin herramientas), pero `bench_nav_click_extract_s42` fallo con un unico token EOS vacio (`output_tokens=1`) y se emitieron argumentos JSON doblemente serializados. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Modelo de ~1.5B parametros en safetensors: el repositorio pesa 6.2 GB.
-- VRAM estimada de inferencia (referencia general para 1.5B, no documentada por el autor): aproximadamente 3-4 GB en FP16/BF16; en torno a 1-2 GB con cuantizacion de 4 bits, aunque el modelo **no es funcional**, por lo que estas cifras solo tienen referencia estructural.
-- GPU recomendadas: no disponible en la ficha; por tamano cabria en GPUs de consumo tipo RTX 3060 12 GB, RTX 4070, RTX 4090, y en profesionales A100/H100.
-- Despliegue: el repo esta etiquetado como compatible con text-generation-inference y endpoints; el autor publico tambien una version GGUF (`Nanthasit/sakthai-coder-browser-gguf`), igualmente rota, para uso con llama.cpp u Ollama.
-- Latencia y throughput: no disponibles; no tiene sentido medirlos en un modelo no funcional.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB en bfloat16 o float16 para 1.543.714.304 parametros, mas overhead de activaciones y cache KV segun longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; el autor valido en una Tesla T4 (16 GB) en Google Colab.
+- Cabe en GPU consumer: si, incluidas RTX 3060 12 GB, RTX 4060 8 GB y superiores; en cuantizacion de 4 bits podria caber en GPU de 4 GB.
+- Opciones de despliegue: transformers (validado por el autor con bfloat16), text-generation-inference (el repo incluye la etiqueta `text-generation-inference` y `endpoints_compatible`), vLLM previsiblemente por compatibilidad con Qwen2, llama.cpp/Ollama no validados (el GGUF publicado por el autor esta malformado).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Estado de rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SakThai Coder Browser 1.5B | 1.5B | No disponible en la ficha | Roto: respuestas vacias, sin tool calls validos | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-1.5B-Instruct (modelo base) | 1.5B | 32K (segun documentacion del modelo base) | Modelo sano de referencia | Apache 2.0 | Hugging Face |
-| SakThai 3B v8.1 (`sakthai-context-3b-merged-v8.1`) | ~3B | No disponible en la ficha | Senalado por el autor como modelo funcional | No disponible en la ficha | Hugging Face |
-| SkyReels/Qwen2.5-Coder-1.5B-Instruct finetunes con tool calling | 1.5B | Variable | No evaluado en esta ficha | Segun autor | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Estado / disponibilidad |
+|---|---|---|---|---|
+| SakThai Coder Browser | 1,54 B | no disponible en la card | Apache 2.0 | Roto; el autor recomienda no usarlo |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct | 1,54 B | 32.768 tokens (segun doc. publica de Qwen) | Apache 2.0 | Operativo; modelo base limpio |
+| Nanthasit/sakthai-coder-browser-lora | adaptador sobre 1,5 B | depende del base | Apache 2.0 | Adaptador fuente con el mismo defecto |
+| Nanthasit/sakthai-context-3b-merged-v8.1 | aproximadamente 3 B | no disponible | no disponible | Modelo recomendado por el autor como alternativa funcional |
 
-El modelo base Qwen2.5-Coder-1.5B-Instruct y la version funcional SakThai 3B v8.1 son las alternativas directas. No hay benchmarks publicados en la ficha que permitan una comparativa numerica fiable.
+No se proporcionan resultados de benchmarks comparativos entre estos modelos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- **Modelo roto**: el autor lo etiqueta con el tag `broken` y advierte "Broken. Do not use" tras comprobar respuestas vacias y ausencia total de tool calls validos.
-- **Causa desconocida**: se retira la hipotesis previa sobre valores `bias` en las capas de atencion; se advierte explicitamente de no poner a cero esos valores, ya que el propio Qwen los usa y hacerlo danaria un modelo sano.
-- **Idioma**: solo ingles declarado; no se debe asumir soporte multilingue.
-- **Riesgo de alucinacion**: no evaluado; no aplica por el estado roto del modelo.
-- **Sesgos**: no evaluados.
-- **Licencia**: Apache 2.0 permite uso comercial, pero la recomendacion expresa del autor es no desplegarlo en produccion en su estado actual.
-- **Versiones relacionadas**: el adaptador (`sakthai-coder-browser-lora`) y la version GGUF (`sakthai-coder-browser-gguf`) comparten el mismo fallo; conviene verificarlo antes de reutilizarlos como base de un nuevo entrenamiento.
-- **Contexto y cuantizaciones**: no documentados en la ficha; si se repara el modelo habra que revalidar rendimiento y comportamiento de tool calling antes de integrarlo.
+- El autor etiqueta explicitamente el modelo como `broken` y advierte: "Do not use". No es apto para produccion.
+- Fallo documentado de generacion: en `bench_nav_click_extract_s42` (seed 42, temperatura 0,2) emite un unico token EOS vacio, generando respuestas en blanco.
+- Argumentos de llamada a herramientas doblemente serializados en JSON, lo que rompe parsers estrictos de function calling.
+- El defecto persiste tras re-fusion desde el modelo base limpio con el adaptador, por lo que no se corrige re-mergeando: requiere re-entrenamiento desde cero.
+- La exportacion GGUF asociada esta malformada (7,11 GB en F32, `rope.freq_base=10000`, `pre="default"`, sin merges ni chat template).
+- Idiomas: solo ingles; sin soporte multilingue validado.
+- Riesgo de alucinacion no evaluado y sesgos no cuantificados.
+- Contexto: no explicitado en el repositorio; depende del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero el estado roto lo desaconseja en cualquier caso.
+- La model card contiene extensa narrativa personal del autor (historia de la familia SakThai) que no aporta informacion tecnica y no debe confundirse con documentacion de capacidades.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/Nanthasit/sakthai-coder-browser
+- Repositorio Hugging Face: https://huggingface.co/Nanthasit/sakthai-coder-browser
 - Adaptador LoRA: https://huggingface.co/Nanthasit/sakthai-coder-browser-lora
-- Version GGUF: https://huggingface.co/Nanthasit/sakthai-coder-browser-gguf
+- Version GGUF (defectuosa): https://huggingface.co/Nanthasit/sakthai-coder-browser-gguf
 - Dataset de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-coder-browser
 - Dataset complementario: https://huggingface.co/datasets/Nanthasit/sakthai-irrelevance-supplement
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Modelo funcional SakThai 3B v8.1: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
-- Coleccion SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
+- Alternativa funcional recomendada por el autor: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
+- Coleccion de la familia SakThai: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02

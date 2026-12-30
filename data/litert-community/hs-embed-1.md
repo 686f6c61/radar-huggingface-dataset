@@ -2,116 +2,100 @@
 
 ## Resumen
 
-hs-embed-1 en formato LiteRT es una conversión del modelo de embeddings multilingüe hindsight-ai/hs-embed-1, publicada por la comunidad litert-community, que lo empaqueta como archivos TFLite optimizados para ejecutarse en teléfonos Android mediante el runtime LiteRT (antes TensorFlow Lite). El modelo resuelve la tarea de sentence-similarity: convierte textos en vectores de 384 dimensiones que permiten búsqueda semántica, recuperación de documentos y comparación de similitud por coseno. Su relevancia radica en que traslada un embedder multilingüe completo al dispositivo, sin conexión y con latencias de milisegundos.
+hs-embed-1 es un modelo de embeddings de texto desarrollado por hindsight-ai y redistribuido por la comunidad litert-community en formato LiteRT/TFLite para su uso en dispositivos. Convierte cada texto en un vector de 384 dimensiones numericas, de modo que la similitud coseno entre dos vectores mide la cercania semantica entre los textos originales, incluso cuando estan en idiomas distintos.
 
-La conversión ofrece ventanas de contexto fijas de 64, 128, 256 y 512 tokens (frente a los 8.192 del modelo original) y dos variantes por ventana: una cuantizada a FP16 con embeddings en INT8 para CPU y GPU, y otra en FP16 para NPU. El repositorio ocupa 2,4 GB e incluye también el tokenizador. En un Snapdragon Galaxy S26, un texto de hasta 64 tokens se procesa en 2,2 ms en NPU, 2,7 ms en GPU a FP16 y 3,5 ms en CPU, con una desviación máxima de 0,002 respecto al modelo float32 del editor en los conjuntos JSTS, STS17 y JSQuAD.
+La version publicada por litert-community esta cuantizada y empaquetada como archivo TFLite (`hs_embed_1_multi_fp16_int8emb.tflite`, 130,7 MB), pensada para ejecutarse en CPU de moviles Android, portatiles y equipos de escritorio mediante `ai-edge-litert`. Sustituye a cuatro archivos CPU anteriores (517,8 MB en total) y reduce la latencia a 1,6 ms para un texto de 10 tokens en un Mac M4 Max y a 2,0-2,4 ms para textos de hasta 16 tokens en un Snapdragon Galaxy S26.
+
+Su relevancia actual reside en la busqueda semantica offline y en despliegues de edge computing: el modelo no requiere conexion a internet, cabe en un repositorio de 2,5 GB y dispone de 8 idiomas soportados (ingles, castellano, frances, aleman, portugues, japones, coreano y chino) con salida fija de 384 dimensiones compatible con indices vectoriales como FAISS, Qdrant o Pinecone.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (embedder de frases); detalles internos no disponibles en la informacion proporcionada |
+| Arquitectura | Transformer encoder (familia de modelos de embeddings; detalles de capas y dimensiones no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 64, 128, 256 o 512 tokens segun el archivo; el modelo base admite 8.192 |
-| Tipos de cuantizacion | FP16 + embeddings INT8 (`_fp16_int8emb`); FP16 (`_fp16`); compilacion ahead-of-time para SM8850 (`_fp16_sm8850`) |
-| Idiomas soportados | en, es, fr, de, pt, ja, ko, zh |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventanas multiples de 16, 32, 64, 128, 256 y 512 tokens via firmas TFLite (L16 a L512) |
+| Tipos de cuantizacion | fp16 con embeddings int8 (`multi_fp16_int8emb`) |
+| Idiomas soportados | Ingles, castellano, frances, aleman, portugues, japones, coreano y chino |
 | Licencia | MIT |
-| Formato de pesos | TFLite (LiteRT); incluye tokenizer.json |
-| Dimension del embedding | 384 |
-| Tamano de los archivos | 128,3-131,7 MB (CPU/GPU); 223,6-224,4 MB (NPU) |
-| Runtime | ai-edge-litert 2.3.0, tokenizers 0.23.3, numpy 2.5.4 |
-| Plataforma objetivo | Android 8.0 o superior (arm64) |
+| Formato de pesos | TFLite (LiteRT); el tokenizer se distribuye como `tokenizer.json` |
+| Dimensiones del embedding | 384 numeros por texto |
+| Tamano del archivo de modelo | 130,7 MB |
+| Tamano del repositorio | 2,5 GB |
+| Libreria requerida | `ai-edge-litert==2.5.0` (Python), `ai-edge-litert` 2.5.0 y Kotlin 2.3+ (Android) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un embedder de frases multilingüe de hindsight-ai que produce representaciones densas de 384 dimensiones. La model card de esta conversión no detalla la arquitectura interna (número de capas, dimensión oculta, cabezas de atención) ni los datos de entrenamiento del modelo original; esa información no está disponible en la documentación proporcionada. Lo que sí se documenta es el proceso de conversión: cada archivo define una ventana de tokens fija (64, 128, 256 o 512, contando los tokens de inicio y fin que añade el tokenizador) y expone una firma `serving_default` con entradas `input_ids` y `attention_mask` y salida `embedding`.
+El modelo es un encoder de texto de tipo transformer orientado a generar representaciones vectoriales densas de 384 dimensiones. La version LiteRT expone varias firmas con ventanas fijas (`L16`, `32`, `64`, `128`, `256`, `512`) de modo que el runtime selecciona dinamicamente la firma mas pequena que encaje con el numero de tokens del texto de entrada, incluyendo los tokens de inicio y fin. Esta estrategia de ventanas fijas evita el coste de recompilacion de grafos en dispositivos Android y reduce la latencia en textos cortos.
 
-La innovación técnica principal es la compilación para aceleradores heterogéneos en el dispositivo. Las variantes `_fp16_int8emb` mantienen los pesos en FP16 pero almacenan los embeddings en INT8, reduciendo el tamaño a unos 128 MB para CPU y GPU. Las variantes `_fp16` están pensadas para la NPU y, en el caso del Snapdragon Galaxy S26, existe una versión precompilada para el chip SM8850 que reduce la primera carga de 1,2-3,5 s a 0,19-0,25 s. Las diferencias de similitud frente al modelo float32 del editor se mantienen por debajo de 0,002 en JSTS, STS17 y JSQuAD.
+La cuantizacion combina pesos en fp16 con embeddings en int8, lo que reduce el tamaño a 130,7 MB manteniendo la salida de 384 dimensiones con calidad equivalente en similitud coseno: sobre el ejemplo de la documentacion, la similitud coseno con `L` en CPU coincide con la de los archivos anteriores. No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO para el modelo base `hindsight-ai/hs-embed-1`. La version comunitaria no ha sido reentrenada; es una conversion y cuantizacion del modelo original.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para similitud semantica y busqueda por coseno.
-- Recuperacion de documentos multilingue en ocho idiomas: ingles, espanol, frances, aleman, portugues, japones, coreano y chino.
-- Ejecucion totalmente offline en el dispositivo, sin llamadas a servidor.
-- Aceleracion por hardware: NPU, GPU (FP16) y CPU, con latencias de 2,2-3,5 ms por texto de 64 tokens.
-- Integracion en aplicaciones Android mediante el runtime LiteRT y un tokenizador Hugging Face (tokenizers) empaquetado.
-- Uso en equipos de escritorio (probado en macOS arm64) como referencia de validacion.
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo de embeddings.
-- No dispone de vision ni audio.
+- Generacion de embeddings de 384 dimensiones para similitud coseno entre frases, parrafos y documentos.
+- Busqueda semantica multilingue: recuperacion de pasajes en un idioma usando una consulta en otro de los 8 idiomas soportados.
+- Seleccion en cascada con re-ranking: combinacion opcional con `litert-community/hs-rerank-1` para recalcular con probabilidades de relevancia los hasta 20 mejores pasajes obtenidos por similitud coseno.
+- Ejecucion offline: una vez descargados los archivos no se requiere conexion ni servicio remoto.
+- Integracion en Android mediante `com.google.ai.edge.litert:litert:2.5.0`, con soporte de aceleracion por CPU en la nueva version de archivo unico y por GPU/NPU en los archivos antiguos.
+- API en Python (`embed`, `embed_many` y `search`) que devuelve arrays de NumPy.
+- Soporte de tokenizacion personalizada mediante `tokenizer.json` y la clase `SearchTokenizer` en Kotlin.
+- No incluye generacion de texto, razonamiento, codigo, vision ni audio: es exclusivamente un modelo de representacion.
 
 ## Casos de uso
 
-- Busqueda semantica local en aplicaciones Android: la app de ejemplo `hs_embed_search` indexa notas del usuario y documentos de viaje en japones y responde a preguntas en ingles ejecutando los archivos L64 y L128 en la CPU del telefono, sin conexion.
-- Clasificacion y deduplicacion de textos en el dispositivo: calcular embeddings de entradas de un formulario o de mensajes y agrupar por similitud de coseno antes de sincronizar con el servidor, reduciendo trafico y preservando privacidad.
-- Sistemas de recomendacion de contenido offline: comparar el embedding de un articulo o nota con un catalogo preindexado para sugerir lecturas relacionadas con latencias de pocos milisegundos.
-- Deteccion de duplicados y near-duplicates en bases de datos locales: indexar registros con el archivo L512 y filtrar pares con coseno superior a un umbral, aprovechando la fidelidad de 0,002 respecto al modelo float32.
-- Enrutamiento ligero de consultas en asistentes moviles: decidir a que modulo o FAQ corresponde una pregunta del usuario comparando su embedding con prototipos precalculados.
-- Filtrado previo en pipelines RAG moviles: recuperar los fragmentos mas relevantes de un corpus pequeno en el telefono y enviar solo esos fragmentos a un LLM remoto, reduciendo coste y latencia de red.
-- Moderacion o etiquetado semantico de textos cortos (hasta 64 tokens) en tiempo real dentro de apps de mensajeria, gracias a los 2,2 ms por inferencia en NPU.
+- **Busqueda semantica offline en aplicaciones Android**: integrar `Embedder` y `SearchTokenizer` en una app Kotlin para permitir consultas en lenguaje natural sobre notas o documentos almacenados localmente, con una latencia de 2,0-2,4 ms por texto de hasta 16 tokens en un Snapdragon Galaxy S26.
+- **Indice documental personal en escritorio**: generar embeddings de todos los pasajes de una coleccion de archivos UTF-8 (separados por lineas en blanco) y permitir consultas como "When does the ferry leave?", con un tiempo de 1,6 ms por texto de 10 tokens en un Mac M4 Max.
+- **Recuperacion en pipelines RAG de bajo coste**: usar hs-embed-1 como embedder inicial y `hs-rerank-1` como re-ranker acotado a los 20 mejores candidatos por similitud coseno, sin salir del dispositivo ni depender de APIs de terceros.
+- **Clasificacion y deduplicacion de contenidos**: aprovechar las 384 dimensiones para agrupar pasajes similares (por ejemplo, noticias o tickets de soporte en castellano e ingles) mediante umbrales de similitud coseno y clustering.
+- **Procesado por lotes en entornos embebidos**: emplear `embed(texts)` desde Python para vectorizar grandes colecciones en CPU con dos hilos sin GPU, guardando los vectores y reutilizandolos en consultas posteriores.
+- **Sistemas de recomendacion basados en texto**: calcular la similitud entre perfiles o descripciones cortas de usuario e items en aplicaciones multilingues sin conexion.
+- **Buscador de documentacion tecnica multilingue**: indexar manuales en castellano, ingles, aleman y frances y consultar en cualquiera de los ocho idiomas soportados.
 
 ## Benchmarks y rendimiento
 
-La model card no publica puntuaciones absolutas de benchmarks, sino la desviacion respecto al modelo float32 del editor en tres conjuntos de evaluacion:
+No se han publicado resultados de benchmarks academicos (MMLU, MTEB, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento publicados son latencias medidas de inferencia:
 
-| Conjunto | Desviacion maxima frente a float32 | Backends medidos |
-|---|---|---|
-| JSTS | <= 0,002 | NPU, GPU FP16, CPU (Galaxy S26 y Pixel 11 Pro) |
-| STS17 | <= 0,002 | NPU, GPU FP16, CPU (Galaxy S26 y Pixel 11 Pro) |
-| JSQuAD | <= 0,002 | NPU (subconjunto indicado en la model card) |
-
-Latencias por texto de hasta 64 tokens en Snapdragon Galaxy S26:
-
-| Backend | Latencia |
-|---|---|
-| NPU | 2,2 ms |
-| GPU (FP16) | 2,7 ms |
-| CPU | 3,5 ms |
-
-Ejemplo de similitud del codigo de referencia (query "Where did Maya move last spring?"):
-
-| Documento | Float32 del editor | L64 fp16_int8emb | L64 fp16 |
+| Escenario | Texto | Version actual | Version anterior |
 |---|---|---|---|
-| "Maya moved to Lisbon in April." | 0,680318 | 0,680422 | 0,680330 |
-| "Maya's brother lives in Porto." | 0,478295 | 0,478124 | 0,478252 |
+| CPU Mac M4 Max | 10 tokens | 1,6 ms | 3,6 ms |
+| CPU Snapdragon Galaxy S26 | <= 16 tokens | 2,0-2,4 ms | 3,9-4,6 ms |
 
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible, ya que el modelo no es generativo.
+Ademas, el ejemplo de la documentacion reporta similitud coseno de 0,806701 para la frase relevante ("The ferry leaves at noon.") y de 0,277354 para una frase no relevante ("The library is closed.") frente a la consulta "When does the ferry leave?".
 
 ## Requisitos de hardware
 
-- VRAM/RAM: los archivos ocupan entre 128 MB (CPU/GPU) y 224 MB (NPU); la memoria de trabajo adicional para tensores de entrada y salida es minima (ventanas de hasta 512 tokens).
-- GPU recomendadas: no aplica en servidor; en movil, GPU integradas de Snapdragon con soporte FP16. En escritorio se ha probado en un Mac arm64 en CPU.
-- Consumer GPU: el modelo esta disenado para telefonos, no para GPU de escritorio; puede ejecutarse en CPU de cualquier equipo mediante ai-edge-litert.
-- Despliegue: ai-edge-litert 2.3.0 (Python) y el runtime LiteRT en Android; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son compatibles con el formato TFLite.
-- Latencia: 2,2-3,5 ms por texto de 64 tokens en Snapdragon Galaxy S26; primera carga en NPU de 1,2-3,5 s (0,19-0,25 s con el archivo precompilado SM8850).
-- Almacenamiento: 2,4 GB para el repositorio completo; basta con descargar los archivos de la ventana necesaria (unos 128-224 MB).
+- VRAM/RAM: el archivo TFLite ocupa 130,7 MB en disco; en memoria el modelo compilado mas el tokenizer cabe en una fraccion de gigabyte, apto para moviles Android.
+- GPU recomendadas: no se especifican; la nueva version de archivo unico esta pensada para CPU. Para GPU o NPU hay que usar los archivos antiguos descritos en la model card.
+- Caben en GPU de consumo (RTX 4090, portatiles con GPU integrada) con holgura, aunque el caso principal de uso es CPU; no hay datos de rendimiento en GPU para esta version.
+- Opciones de despliegue: `ai-edge-litert` 2.5.0 en Python (Linux y macOS) y en Android; tambien es interoperable con el runtime LiteRT para Kotlin (`CompiledModel`, `Accelerator.CPU`).
+- Latencia estimada: 1,6 ms por texto de 10 tokens en CPU de Mac M4 Max; 2,0-2,4 ms por texto de hasta 16 tokens en CPU de Snapdragon Galaxy S26, con cuatro hilos en Android y dos hilos en Python.
+- El tokenizador tarda aproximadamente un segundo en cargar `tokenizer.json` en un Pixel 11 Pro; conviene mantener la instancia viva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Formato | Licencia |
-|---|---|---|---|---|---|
-| litert-community/hs-embed-1 | no disponible | 64-512 tokens (base: 8.192) | 8 | TFLite | MIT |
-| hindsight-ai/hs-embed-1 (original) | no disponible | 8.192 tokens | 8 | safetensors (presumiblemente) | MIT |
-| Otros embedders multilingues (p. ej. familia multilingual-e5, paraphrase-multilingual) | no disponible en esta busqueda | tipicamente 512 tokens | variable | safetensors, ONNX, GGUF | variable |
-
-No se dispone de datos de rendimiento comparativo frente a otros embedders en la informacion proporcionada; la comparativa se limita a formato, contexto y licencia.
+| Modelo | Dimensiones | Longitud de contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| litert-community/hs-embed-1 | 384 | 512 tokens (ventanas 16-512) | 8 | MIT | TFLite | Conversion cuantizada de hindsight-ai/hs-embed-1 |
+| hindsight-ai/hs-embed-1 | 384 | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva la version LiteRT |
+| litert-community/hs-rerank-1 | no disponible | no disponible | no disponible | no disponible | TFLite | Re-ranker complementario del mismo autor comunitario |
+| Otros modelos de embeddings comparables | no disponible | no disponible | no disponible | no disponible | no disponible | No disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto truncada: los archivos LiteRT llegan como maximo a 512 tokens, frente a los 8.192 del modelo original; los textos mas largos deben dividirse en fragmentos.
-- Una entrada que supera la ventana lanza una excepcion en el codigo de ejemplo; no hay truncamiento silencioso.
-- La NPU solo se ha medido en el Snapdragon Galaxy S26 (y con archivo precompilado SM8850); en otros dispositivos puede no cargarse el acelerador NPU y recurrirse a CPU.
-- La primera carga de los archivos `_fp16` en NPU compila el grafo en el telefono (1,2-3,5 s), lo que afecta al arranque en frio de la aplicacion.
-- Solo se han validado dos telefonos (Galaxy S26 y Pixel 11 Pro) y un Mac arm64; el soporte en el resto de dispositivos no esta documentado.
-- Al ser un modelo de embeddings, puede heredar sesgos del corpus de entrenamiento del modelo base, pero no se documentan sesgos concretos en la informacion disponible.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si puede producir similitudes erroneas en dominios alejados de los datos de entrenamiento.
-- Licencia MIT: permite uso comercial y modificacion, pero conviene conservar el aviso de copyright; no se documentan restricciones adicionales.
-- El repositorio tiene pocas descargas (251) y cero likes en el momento de la consulta, por lo que la validacion comunitaria es escasa.
+- No se han publicado datos de sesgos demograficos o linguisticos; cualquier uso en produccion con poblaciones diversas debe validarse empiricamente.
+- Riesgo de alucinacion bajo en su tarea (representacion vectorial), pero las similitudes coseno no garantizan relevancia factual: un pasaje puede tener similitud alta sin responder a la consulta, motivo por el que se recomienda el re-ranker.
+- La ventana maxima es de 512 tokens por pasaje; los textos mas largos deben dividirse en fragmentos separados por lineas en blanco.
+- La nueva version de archivo unico no funciona con GPU/NPU; para aceleracion por hardware hay que usar los archivos antiguos de la model card.
+- Requiere `ai-edge-litert==2.5.0` y `tokenizers==0.23.3`; en Android, Kotlin 2.3 o posterior, o compilar con `-Xskip-metadata-version-check` en Kotlin 2.2.
+- En Android, ni `SearchTokenizer` ni `Embedder` leen desde `assets`: hay que copiar modelo y tokenizer a `context.filesDir`.
+- La carga del tokenizer cuesta aproximadamente un segundo por primera vez; si se recrea en cada peticion se penaliza la latencia.
+- La licencia MIT del artefacto puede no reflejar la del modelo base si este tuviera condiciones adicionales; debe verificarse antes de uso comercial.
+- Despues de cambiar archivos de modelo en Python es necesario reiniciar el interprete porque el script mantiene los modelos en memoria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/hs-embed-1
-- Modelo base: https://huggingface.co/hindsight-ai/hs-embed-1
-- Revision concreta del modelo base citada en la model card: https://huggingface.co/hindsight-ai/hs-embed-1/tree/cfb6c7d6bfd0ed423be7ebde16d035084ff06fe7
-- App de ejemplo para Android (hs_embed_search): https://github.com/john-rocky/LiteRT-Models/tree/main/hs_embed_search
-- Runtime LiteRT para Python (ai-edge-litert): no se proporciona URL en la informacion disponible
+- Hugging Face: https://huggingface.co/litert-community/hs-embed-1
+- Modelo base: https://huggingface.co/hindsight-ai/hs-embed-1/tree/cfb6c7d6bfd0ed423be7ebde16d035084ff06fe7
+- Re-ranker complementario: https://huggingface.co/litert-community/hs-rerank-1
+- Tokenizador Kotlin (`SearchTokenizer.kt`): https://github.com/john-rocky/LiteRT-Models/blob/main/hs_embed_search/app/src/main/java/com/johnrocky/documentsearch/SearchTokenizer.kt

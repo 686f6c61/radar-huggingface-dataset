@@ -2,130 +2,112 @@
 
 ## Resumen
 
-OneFormer es un modelo de segmentación universal presentado por Jain et al. en 2023 (paper "OneFormer: One Transformer to Rule Universal Image Segmentation"). Se trata de un modelo de tipo Mask2Former con backbone Swin que unifica segmentación semántica, de instancias y panóptica mediante un token de tarea que condiciona la predicción. Este repositorio concreto, `fastforks/oneformer`, no aloja pesos: es una model card de infraestructura que apunta a los pesos originales de `shi-labs/oneformer_ade20k_swin_large` y los verifica mediante SHA-256.
+OneFormer es un modelo de segmentacion de imagenes presentado por Jain et al. en 2023 que unifica segmentacion semantica, de instancias y panoptica en una unica arquitectura de tipo Mask2Former condicionada por un token de tarea. Este repositorio concreto, publicado por el usuario fastforks, no aloja pesos: es una model card que describe y verifica el checkpoint `shi-labs/oneformer_ade20k_swin_large` mediante hashes SHA-256 y lo ejecuta con la libreria fastforks para la tarea semantica sobre ADE20K (150 clases).
 
-El modelo resuelve el problema de la segmentación de imágenes con un único conjunto de pesos, evitando mantener tres arquitecturas separadas para las tres tareas de segmentación. La variante publicada aquí corresponde al checkpoint entrenado sobre ADE20K (150 clases) con backbone Swin-Large, ejecutado en modo semántico.
+El modelo emplea un backbone Swin Large con un decodificador de mascaras y un modulo de consultas condicionado por la tarea. Su relevancia practica estriba en que permite obtener segmentacion densa de alta calidad con un unico checkpoint, y en que la implementacion de fastforks reduce el coste de inferencia hasta 5x frente al codigo original (41,2 ms frente a 205 ms en fp16 a 1024x2048) y rebaja la memoria pico de 7395 MiB a 798 MiB en el backend de kernels.
 
-La relevancia de esta ficha es doble: por un lado documenta el modelo original de Shi Labs; por otro, describe el envoltorio `fastforks`, una librería de inferencia con backend portable y backend de kernels optimizados que reporta mejoras de velocidad de hasta 1,9x frente al código original y reducciones de memoria de aproximadamente 4x en fp16.
+Es una opcion interesante para desarrolladores que necesitan segmentacion semantica de imagenes de alta resolucion en GPUs de consumo, con licencia MIT en los pesos y soporte de backends portable y kernels.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con backbone Swin-Large y cabecera tipo Mask2Former, condicionada por token de tarea |
+| Arquitectura | Transformer de segmentacion tipo Mask2Former con backbone Swin Large y token de tarea |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de cualquier resolucion H x W >= 1) |
-| Tipos de cuantizacion | fp32 y fp16 documentados; otras cuantizaciones no disponibles |
-| Idiomas soportados | no aplica (modelo de segmentacion de imagenes) |
-| Licencia | MIT (pesos); codigo original Apache-2.0 |
-| Formato de pesos | PyTorch `.bin` (state dict) y `config.json`; no se publican safetensors ni GGUF |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen de cualquier H x W >= 1, redimensionada o con padding interna) |
+| Tipos de cuantizacion | fp16 y fp32 (segun la informacion disponible); no se documentan cuantizaciones de 8 o 4 bits |
+| Idiomas soportados | no aplica (modelo de vision) |
+| Licencia | MIT en los pesos; Apache-2.0 en el codigo original |
+| Formato de pesos | PyTorch (`pytorch_model.bin`) mas `config.json`; los pesos no se alojan en este repo |
 
 ## Arquitectura y entrenamiento
 
-OneFormer sigue el diseno de Mask2Former: un backbone Swin-Large extrae caracteristicas multi-escala, un transformer decoder con attention enmascarada procesa queries aprendidas y una cabeza de prediccion genera mascaras y logits por clase. La innovacion clave es el token de tarea: una representacion aprendida que se inyecta en las queries y que permite al mismo conjunto de pesos resolver segmentacion semantica, de instancias y panoptica segun el token seleccionado. En este repositorio la variante se ejecuta en modo semantico con 150 clases de ADE20K.
+OneFormer sigue el diseno de Mask2Former: un backbone Swin Transformer extrae caracteristicas multiescala y un decodificador de transformer con consultas de objeto produce mascaras y etiquetas de clase. La innovacion clave es la condicionacion por token de tarea: el modelo recibe un token que indica si la tarea es semantica, de instancias o panoptica, lo que permite un unico conjunto de pesos para las tres tareas en lugar de entrenar modelos separados. En este repositorio se ejecuta la variante semantica sobre ADE20K.
 
-El entrenamiento se realizo sobre ImageNet-21k/22k (release completa de otono de 2011) y ADE20K SceneParsing. No se documenta en la informacion disponible el numero exacto de tokens de imagen, la composicion detallada del dataset ni si hubo etapas de RLHF o DPO (no aplicables en un modelo de vision). El modelo acepta entradas de cualquier resolucion H x W mayor o igual a 1, redimensionando o rellenando internamente; se ha probado hasta 1988x2880 en fp16 sobre una RTX 5060 Ti de 16 GB con 8,4 GiB de pico asignado.
+El entrenamiento original utiliza ImageNet-21k / ImageNet-22k (release completa de fall 2011) para el pretraining del backbone y ADE20K SceneParsing (150 clases) para el ajuste. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo discriminativo de vision. La implementacion de fastforks anade backends optimizados (`portable` y `kernels`) con paridad numerica verificada frente al codigo original (error maximo absoluto <= 0,002 en CPU float32 y error medio <= 0,001 en GPU float16).
 
 ## Capacidades
 
-- Segmentacion semantica de imagenes RGB con 150 clases de ADE20K.
-- Salida de logits por pixel; la etiqueta final se obtiene por argmax.
-- Soporte de resoluciones arbitrarias, incluyendo imagenes de alta resolucion (probado hasta 1988x2880).
-- Backend portable (PyTorch puro) y backend kernels optimizado para CUDA.
-- Compatibilidad con `torch.compile` y exportacion a TensorRT (fp16) documentada.
-- Verificacion de integridad de pesos mediante SHA-256 contra los ficheros del autor original.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual de segmentacion.
+- Segmentacion semantica densa por pixel sobre 150 clases de ADE20K.
+- Salida de logits por pixel (con `logits=True`) o etiquetas de clase tras argmax.
+- Entrada de una unica imagen RGB de cualquier resolucion H x W >= 1, con redimensionado o padding interno.
+- Soporte de las tareas semantica, de instancias y panoptica en el modelo base (en este repo se ejecuta la semantica).
+- Backends de ejecucion `portable` y `kernels`, con soporte de `torch.compile` y exportacion a TensorRT/ONNX.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues (es un modelo exclusivamente visual).
 
 ## Casos de uso
 
-- Segmentacion semantica de escenas urbanas: el modelo clasifica cada pixel de una imagen de calle en las 150 clases de ADE20K (carretera, edificio, arbol, persona, etc.), util para pipelines de conduccion autonoma o analisis de imagenes de trafico.
-- Preprocesado para modelos generativos con control espacial: las mascaras semanticas producidas pueden alimentar pipelines de edicion de imagen (inpainting, recoloreado por region) que necesitan una separacion fiable de objetos.
-- Analisis de imagenes satelitales o aereas: con resoluciones de hasta 1988x2880 y un pico de 8,4 GiB en fp16, el modelo puede procesar ortofotos de alta resolucion para inventariado de cubierta vegetal o edificaciones.
-- Automatizacion de tareas de anotacion: generacion de mascaras previas para acelerar el etiquetado humano en proyectos de vision por computador, reduciendo el coste de anotacion por imagen.
-- Control de calidad industrial: deteccion y delimitacion de defectos o componentes en imagenes de inspeccion, aprovechando que el modelo acepta cualquier resolucion de entrada.
-- Investigacion en segmentacion universal: el checkpoint sirve como referencia para comparar variantes semantica, de instancias y panoptica con el mismo backbone, dado que el token de tarea permite cambiar de modo sin recargar pesos.
-- Despliegue en produccion con latencias ajustadas: el backend kernels reporta 106 ms por imagen de 1024x2048 en una RTX 5060 Ti, y 59 ms a 480x640, lo que permite procesar en tiempo casi real en GPU de gama media.
+- Segmentacion de escenas en pipelines de vision por computador: el modelo etiqueta cada pixel con una de las 150 clases de ADE20K, adecuado para preprocesar imagenes antes de tareas de deteccion o analisis.
+- Analisis de imagenes aereas o de satelite de alta resolucion: gracias a su soporte de entradas de hasta 1988x2880 (probado en fp16) y a la baja memoria pico del backend de kernels, puede procesar imagenes grandes sin trocear en exceso.
+- Automatizacion de anotacion de datasets: generar mascaras semanticas preliminares que luego revisa un etiquetador humano, reduciendo el coste de creacion de ground truth.
+- Edicion de imagenes y efectos por region: usar las mascaras por clase para aplicar cambios selectivos (cielo, vegetacion, edificios) en herramientas de retoque.
+- Sistemas de conduccion o robotica en entornos simulados: segmentar la escena para identificar carretera, vehiculos, peatones y vegetacion con latencias de 24,5 ms a 480x640 en el backend de kernels.
+- Monitorizacion de espacios urbanos: clasificar regiones de imagenes de camaras fijas (calles, parques, edificios) para analisis de ocupacion o mantenimiento.
+- Despliegue en GPU de consumo para prototipado: con 798 MiB de memoria pico en kernels a 1024x2048, cabe en GPUs como la RTX 5060 Ti 16 GB y permite iterar sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor del repositorio `fastforks` sobre una RTX 5060 Ti 16 GB (sm_120), torch 2.14.1+cu130.
+Resultados de precision en ADE20K val (cada 40a imagen, mIoU / aAcc %):
 
-Precision en ADE20K val (cada 4a imagen, mIoU / aAcc %):
+| Variante | Dataset | original fp32 | original fp16 | portable | portable fp32 | kernels | portable + torch.compile |
+|---|---|---|---|---|---|---|---|
+| oneformer-swinl-ade20k | ADE20K val, cada 4a imagen | 54,49 / 85,06 | 54,26 / 85,05 | 54,37 / 85,05 | 54,46 / 85,05 | 54,38 / 85,14 | no disponible |
+| oneformer-swinl-ade20k | ADE20K val (50 imagenes), 1024x2048 fijo | no disponible | no disponible | 50,54 / 88,27 | no disponible | 50,11 / 88,25 | no disponible |
 
-| Variante | fp32 original | fp16 original | portable | portable fp32 | kernels | portable + compile |
+Rendimiento y memoria (RTX 5060 Ti 16 GB, sm_120; tiempos en ms, memoria en MiB asignada / reservada):
+
+| Entrada | original fp32 | original fp16 | portable | kernels | torch.compile | TensorRT fp16 |
 |---|---|---|---|---|---|---|
-| oneformer-swinl-ade20k | 54,49 / 85,06 | 54,26 / 85,05 | 54,37 / 85,05 | 54,46 / 85,05 | 54,38 / 85,14 | no disponible |
+| 1024x2048 | 307 ms | 205 ms (7395 / 7792) | 137 ms (1765 / 1896) | 41,2 ms (798 / 886) | 182 ms (2372 / 2426) | 83,3 ms (4524 / 4576) |
 
-Precision en ADE20K val (50 imagenes, 1024x2048 fijo, mIoU / aAcc %):
+Rendimiento a resoluciones fijas (portable / kernels):
 
-| Variante | portable | portable + compile |
+| Resolucion | portable | kernels |
 |---|---|---|
-| oneformer-swinl-ade20k | 50,54 / 88,27 | 50,11 / 88,25 |
+| 480x640 | 83,1 ms / 1012 / 1260 | 24,5 ms / 728 / 792 |
+| 720x1280 | 113,7 ms / 1223 / 1662 | 33,3 ms / 826 / 1144 |
+| 1080x1920 | 124,0 ms / 1762 / 2266 | 36,8 ms / 805 / 928 |
+| 12 MP 3000x4000 | 219,7 ms / 6675 / 7048 | 142,3 ms / 6622 / 6940 |
 
-Velocidad y memoria en segmentacion sintetica (1024x2048):
-
-| Variante | Tiempo (ms) | Pico asignado / reservado (MiB) |
-|---|---|---|
-| original fp32 | 307 | 7395 / 7792 |
-| original | 205 | no disponible |
-| portable | 145 | 1768 / 1994 |
-| kernels | 106 | 1768 / 1914 |
-| TensorRT fp16 | 83,3 | 4524 / 4576 (motor + torch) |
-
-Rendimiento a resoluciones fijas (tiempo ms / pico asignado / reservado MiB):
-
-| Modo | 480x640 | 720x1280 | 1080x1920 | 12 MP (3000x4000) |
-|---|---|---|---|---|
-| portable | 86,2 / 1295 / 1940 | 120,8 / 2220 / 3960 | 138,9 / 3772 / 6702 | OOM |
-| kernels | 59,0 / 1295 / 1858 | 85,4 / 2222 / 3854 | 103,3 / 3772 / 6642 | OOM |
-
-Tiempos de arranque y primera llamada (512x512):
-
-| Variante | Carga (s) | Primera llamada (s) |
-|---|---|---|
-| original | 5,08 | 0,81 |
-| portable | 6,95 | 0,50 |
-| kernels | 4,46 | 0,49 |
-
-Paridad con el codigo original: en CPU float32 la diferencia maxima absoluta es <= 0,002; en GPU float16 la media es <= 0,001 y el p99 <= 0,01 sobre los logits de salida.
+Arranque y primera llamada a 512x512: carga de 5,08 s (original), 2,94 s (portable), 2,97 s (kernels); primera llamada de 0,81 s (original), 0,27 s (portable), 0,18 s (kernels). La preparacion de `torch.compile` cuesta 85,8 s y la de ONNX + engine de TensorRT 140 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1768 MiB asignados (1994 reservados) para 1024x2048 en fp16 con backend portable o kernels; 1295 MiB a 480x640; 3772 MiB a 1080x1920. En fp32 el original consume 7395 MiB para la misma entrada.
-- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia), RTX 4090, A100, H100. Cualquier GPU con al menos 4 GB de VRAM puede ejecutar resoluciones moderadas en fp16.
-- Cabe en GPU de consumo: si, con 8 GB o mas para resoluciones de hasta 1080x1920; 16 GB permite alcanzar 1988x2880.
-- Opciones de despliegue: libreria `fastforks` (backends portable y kernels), PyTorch nativo, `torch.compile`, exportacion ONNX + TensorRT. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de segmentacion).
-- Latencia y throughput: 106 ms por imagen 1024x2048 con kernels (145 ms portable, 83,3 ms TensorRT fp16); 59 ms a 480x640 con kernels. El tiempo de compilacion con `torch.compile` es de 85,8 s en frio y la construccion de motor ONNX + TensorRT de 140 s.
+- VRAM estimada para inferencia: 798 MiB pico asignados en kernels a 1024x2048; 1765 MiB en portable a la misma resolucion; 4524 MiB en TensorRT fp16; 6675 MiB a 12 MP en portable.
+- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks); cualquier GPU NVIDIA con soporte CUDA y sm_120 o inferior deberia funcionar. No se documentan resultados en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, con margen amplio en fp16 usando el backend de kernels (menos de 1 GiB a 1024x2048).
+- Opciones de despliegue: fastforks con backends `portable` y `kernels`, `torch.compile`, exportacion a ONNX y TensorRT fp16. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM).
+- Latencia y throughput: 41,2 ms por imagen a 1024x2048 en kernels (5x mas rapido que el original fp16 y 3,3x que portable); 24,5 ms a 480x640. No se documenta throughput en imagenes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | ADE20K mIoU | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OneFormer (Swin-L, este repo) | no disponible | cualquier H x W | 54,49 (fp32 original, subconjunto val) | MIT | Hugging Face (shi-labs) + fastforks |
-| Mask2Former (Swin-L) | no disponible | cualquier H x W | no disponible en esta informacion | no disponible | Hugging Face |
-| SegFormer (MiT-B5) | no disponible | cualquier H x W | no disponible en esta informacion | no disponible | Hugging Face |
+| OneFormer (Swin-L, ADE20K) via fastforks | no disponible | imagen de cualquier H x W; probado hasta 1988x2880 | 54,38 mIoU en ADE20K val (kernels) | MIT (pesos), Apache-2.0 (codigo) | Hugging Face (`shi-labs/oneformer_ade20k_swin_large`) y repo fastforks |
+| Mask2Former (Swin-L, ADE20K) | no disponible en la informacion | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face (repo original de Facebook) |
+| SegFormer (ADE20K) | no disponible en la informacion | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face (repo original de NVIDIA) |
 
-No se dispone de datos comparativos de benchmarks de Mask2Former o SegFormer en la informacion proporcionada; la comparativa se limita a la categoria (segmentacion universal con backbone Swin) y a la licencia MIT del checkpoint de OneFormer.
+No se dispone en la informacion proporcionada de resultados comparativos con otros modelos de segmentacion, por lo que la comparativa se limita a senalar la existencia de alternativas de la misma categoria (Mask2Former, del que OneFormer deriva, y SegFormer como enfoque mas ligero) sin cifras verificables.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: solo model card y verificacion SHA-256. La inferencia requiere descargar los ficheros de `shi-labs/oneformer_ade20k_swin_large`.
-- Entrenado exclusivamente sobre ADE20K (150 clases); las clases fuera de ese vocabulario no se segmentan correctamente.
-- En resoluciones de 12 MP (3000x4000) el modelo produce OOM en la GPU de referencia de 16 GB; para imagenes mayores hay que trocear o reducir resolucion.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si de falsos positivos en clases poco representadas del dataset.
-- Sesgos heredados de ImageNet y ADE20K: posible infrarrepresentacion de escenas no occidentales, clases minoritarias o condiciones de iluminacion atipicas.
-- La model card indica "research-use package" en las cadenas de licencia del codigo original; aunque los pesos son MIT, conviene revisar los terminos antes de uso comercial en produccion.
-- No soporta otras tareas de segmentacion (instancias, panoptica) en esta variante concreta, aunque la arquitectura las contemple con el token de tarea adecuado.
-- El backend kernels esta ligado a CUDA sm_120 en los benchmarks; el rendimiento en otras arquitecturas puede diferir.
+- Es un modelo de segmentacion semantica de 150 clases fijas (ADE20K); no reconoce clases fuera de ese vocabulario.
+- El repositorio no aloja pesos: requiere descargar el checkpoint desde `shi-labs/oneformer_ade20k_swin_large` y verificar los SHA-256 indicados.
+- Riesgo de alucinacion entendido como asignacion erronea de clases en regiones ambiguas o mal segmentadas; la mIoU rondando 54% en ADE20K val implica errores frecuentes en clases poco representadas.
+- La precision medida en un subconjunto (cada 4a imagen de validacion) puede no ser representativa del conjunto completo.
+- La licencia MIT en los pesos permite uso comercial, pero la model card advierte de que el paquete original es de uso de investigacion y recomienda revisar las condiciones antes de otros usos.
+- Los benchmarks se limitan a una unica GPU (RTX 5060 Ti 16 GB, sm_120) y a versiones concretas de torch (2.14.1+cu130) y fastforks; el rendimiento en otras arquitecturas no esta verificado.
+- No se documentan sesgos demograficos ni de contenido del dataset ADE20K/ImageNet, pero al tratarse de datos de escenas interiores y exteriores es esperable un sesgo hacia escenas comunes en dichos datasets.
+- Los resultados de TensorRT requieren 140 s de construccion de engine, lo que puede no ser rentable en cargas de trabajo con pocas peticiones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/oneformer
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/oneformer
 - Pesos originales: https://huggingface.co/shi-labs/oneformer_ade20k_swin_large
-- Codigo de la libreria fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Codigo original en transformers (commit c4c4605f9618): https://github.com/huggingface/transformers
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/segmentation/models/oneformer/card.toml
-- Evidencia de licencia del autor: https://huggingface.co/shi-labs/oneformer_ade20k_swin_large/blob/4a5bac8e64f82681a12db2e151a4c2f4ce6092b2/README.md
+- Codigo de fastforks: https://github.com/kleinicke/fastforks
+- Kernels de fastforks: https://huggingface.co/fastforks/kernel-libs
+- Codigo original de transformers (commit c4c4605f9618): https://github.com/huggingface/transformers
+- Documentacion de benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Configuracion del modelo (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/segmentation/models/oneformer/card.toml
+- Model card original: https://huggingface.co/shi-labs/oneformer_ade20k_swin_large/blob/4a5bac8e64f82681a12db2e151a4c2f4ce6092b2/README.md

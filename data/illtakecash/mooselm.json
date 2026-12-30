@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "illtakecash/MooseLM",
+  "slug": "illtakecash-mooselm",
+  "author": "illtakecash",
+  "url": "https://huggingface.co/illtakecash/MooseLM",
+  "created_at": "2026-12-30T06:17:36.000Z",
+  "updated_at": "2026-12-30T06:32:04.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "safetensors",
+    "alignment",
+    "moose",
+    "joke",
+    "text-generation",
+    "multilingual",
+    "license:mit",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2840,
+  "parameters_human": "2840",
+  "storage_bytes": 6560,
+  "storage_human": "6560 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

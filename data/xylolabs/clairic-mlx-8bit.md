@@ -1,92 +1,104 @@
 # Xylolabs/clairic-MLX-8bit
 
 ## Resumen
-Clairic MLX 8-bit es una conversión cuantizada a 8 bits, en formato MLX, del modelo Cloudflare/clairic, un modelo multimodal de 27B parámetros orientado a la extracción estructurada de información. Lo publica Xylolabs y está pensado para ejecutarse en Apple Silicon mediante `mlx-lm`. El modelo convierte un estado de entrada (texto o JSON) y un esquema de campos tipados en respuestas estructuradas, con valores tipados, listas, nulos, estimaciones y trayectorias de pronóstico, e incluye confianza de extracción y probabilidades de nulo.
 
-Esta versión MLX 8-bit se ha generado a partir del commit `2c161be5cc` de Cloudflare/clairic, pero incluye solo el modelo de texto: no incorpora el vision tower ni la cabeza de scoring del original. Por tanto, aunque la etiqueta de pipeline sea `image-text-to-text`, las capacidades de imagen del modelo base no están disponibles en esta conversión. La cuantización a 8 bits preserva un acuerdo top-1 del 98,2% frente al modelo BF16 en WikiText-2, lo que la hace adecuada para despliegues locales en macOS con Apple Silicon que priorizan fidelidad.
+Clairic MLX 8-bit es una conversion cuantizada a 8 bits del modelo Cloudflare/clairic (27B parametros, familia Qwen3.5) realizada por Xylolabs para su ejecucion con MLX y mlx-lm en hardware Apple Silicon. El modelo original esta disenado para transformar un estado (texto o JSON) y un esquema de campos tipados en respuestas estructuradas, con soporte de extraccion, estimacion numerica y prediccion. Esta version concreta elimina la torre de vision y la cabeza de scoring, por lo que es un modelo de solo texto orientado a inferencia local en Mac.
 
-El modelo base deriva de Qwen3.8-27B y se distribuye bajo licencia Apache-2.0. Su relevancia actual radica en la combinación de un modelo grande (27B) con un esquema de salida tipado y un runtime ligero (MLX) para inferencia local sin GPU NVIDIA.
+La relevancia de esta variante radica en que permite ejecutar un modelo de 27B en equipos con memoria unificada de Apple, manteniendo una fidelidad alta respecto al modelo BF16 de referencia: la propia model card reporta una divergencia KL media de 0,00100 en WikiText-2 a 512 tokens de contexto y un 98,23% de acuerdo top-1. El repositorio ocupa 28,58 GB y se publica bajo licencia Apache-2.0.
+
+La ficha describe la variante MLX 8-bit, pero se incluyen notas sobre la familia original para contextualizar capacidades y limitaciones.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.8-27B); conversión MLX solo texto, sin vision tower ni scoring head |
-| Parametros totales | 27B (modelo base Cloudflare/clairic, según model card del base; recuento no verificado) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible (la evaluación de precisión usa contexto de 512 tokens) |
-| Tipos de cuantizacion | 8-bit MLX (existe versión alternativa MLX 4-bit mixed de 17,83 GB) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer de la familia Qwen3.5 (base: Qwen3.8-27B), convertida a MLX para mlx-lm; sin torre de vision ni cabeza de scoring en esta cuantizacion |
+| Parametros totales | 27B (modelo base; el recuento del repo no esta verificado) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible (la evaluacion de cuantizacion se hizo a 512 tokens) |
+| Tipos de cuantizacion | 8 bits (MLX 8-bit); existe tambien variante 4-bit mixed de 17,83 GB |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (tamaño del repo: 28,6 GB) |
+| Formato de pesos | safetensors en formato MLX (libreria mlx) |
 
 ## Arquitectura y entrenamiento
-La versión MLX 8-bit es una conversión del checkpoint Cloudflare/clairic (commit `2c161be5cc`) al framework MLX de Apple para su uso con `mlx-lm` (versión recomendada 0.32.2). Se ha eliminado el vision tower y la cabeza de scoring del modelo original, por lo que el artefacto es únicamente un modelo de texto cuantizado a 8 bits. El modelo base Cloudflare/clairic se construye sobre Qwen3.8-27B y está especializado en transformar un estado de entrada (texto o JSON) más un esquema de campos tipados en salidas estructuradas, incluyendo valores, listas, nulos, estimaciones y pronósticos.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada. La model card del modelo base menciona soporte de `xgrammar` para restricciones de esquema mediante un logits processor de Transformers, pero esa funcionalidad pertenece al runtime PyTorch/Transformers original, no a esta conversión MLX. La evaluación de precisión de la cuantización se realizó comparando la divergencia KL media y el acuerdo top-1 contra el modelo BF16 de texto en contexto de 512 tokens.
+Esta variante es una conversion de Cloudflare/clairic (commit 2c161be5cc) al formato MLX mediante la libreria ml-explore/mlx-lm. Se han eliminado la torre de vision y la cabeza de scoring, de modo que el modelo resultante procesa solo texto y no devuelve las probabilidades de confianza ni las cuantiles propuestas por la cabeza original. El modelo base Clairic se construye sobre Qwen3.8-27B y acepta como entrada un estado textual o JSON, imagenes opcionales y un mapeo de campos con sus especificaciones; las salidas son valores tipados, listas, nulos, estimaciones y trayectorias de prediccion.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO ni innovaciones tecnicas especificas del entrenamiento del modelo base. La cuantizacion 8-bit de Xylolabs se evalua frente al modelo BF16 de solo texto con 512 tokens de contexto, midiendo divergencia KL media y acuerdo top-1 en WikiText-2, chat y un conjunto held-out. La variante 4-bit mixed de la misma casa sirve como punto de comparacion de compactacion y perdida de precision.
 
 ## Capacidades
-- Generación de texto y salida estructurada a partir de un estado y un esquema de campos tipados (texto, número, fecha, lista, nulo).
-- Extracción de información con confianza de extracción y probabilidades de nulo por campo (capacidad del modelo base; en esta conversión MLX no se incluye la cabeza de scoring).
-- Estimaciones numéricas dentro de un rango declarado y pronósticos con horizonte e intervalo (capacidad del modelo base).
-- Razonamiento y matemáticas básicas orientadas a la extracción de valores numéricos.
-- Capacidades multilingües: no disponibles (no se especifican idiomas).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión: no disponibles en esta conversión (se ha eliminado el vision tower, aunque el pipeline del repo figure como `image-text-to-text`).
+
+- Generacion de texto en espanol e ingles tecnicamente, con el modelo base orientado a tareas de extraccion y generacion estructurada.
+- Extraccion de campos tipados a partir de un estado textual o JSON y un esquema de campos (texto, numero, fecha, listas, nulos).
+- Estimacion numerica con rutas y cuantiles opcionales en el modelo base; en esta variante MLX no hay cabeza de scoring ni modulo de vision.
+- Prediccion de series con horizonte e intervalo configurable en el modelo base.
+- Lectura de imagenes y documentos PDF en el modelo base; **no disponible en esta variante** por haber eliminado la torre de vision.
+- Tool calling y function calling: no documentado de forma especifica; el modelo base se usa con restricciones de esquema mediante xgrammar, pero no se describe un protocolo de funcionamiento de agentes.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo "thinking" formal: no documentado.
 
 ## Casos de uso
-- Extracción de datos de facturas y recibos en local: usando el modelo base con entrada de texto (por ejemplo, el texto de una factura) y un esquema de campos, se obtienen vendor, total, fecha e ítems estructurados; esta conversión MLX permite ejecutarlo en un Mac sin GPU dedicada.
-- Procesamiento de documentos financieros con salida tipada: el esquema de campos fuerza tipos (número con decimales, fecha, lista) y reduce errores de formato en pipelines downstream.
-- Estimación de valores numéricos con rango: declarando campos de tipo `estimate` con mínimo y máximo, el modelo devuelve estimaciones acotadas para magnitudes inciertas.
-- Pronóstico de series temporales simples: con campos de tipo `forecast` y horizonte e intervalo, el modelo base genera trayectorias de pronóstico a partir de secuencias históricas cortas.
-- Integración en pipelines de datos en macOS: mediante `mlx-lm` y el comando `mlx_lm.generate`, se puede invocar el modelo desde scripts locales para normalizar registros JSON en lotes.
-- Prototipado de agentes de extracción en Apple Silicon: al ser una conversión MLX con 28,6 GB de pesos, permite pruebas de concepto en equipos con memoria unificada amplia antes de desplegar el modelo completo en CUDA.
-- Evaluación de cuantización y fidelidad: los datos de KL y top-1 permiten usar esta versión como referencia para comparar cuantizaciones (8-bit frente a 4-bit mixed) en tareas de extracción.
+
+- Extraccion de datos de facturas y recibos: en el modelo base se pasa el texto de la factura y un esquema de campos (proveedor, total, fecha, lineas) y se obtienen valores tipados; en esta variante MLX se usaria sobre el texto ya extraido por OCR.
+- Automatizacion de formularios y CRM: parseo de correos o transcripciones a campos estructurados (cliente, importe, fecha) usando el modelo como extractor de esquemas con `mlx_lm.generate` en local.
+- Clasificacion y normalizacion de registros: conversion de texto libre en JSON conforme a un esquema predefinido, aprovechando la fidelidad del 8-bit (98,45% de acuerdo top-1 en held-out).
+- Prototipado en portatiles Apple Silicon: ejecucion local de un modelo 27B sin GPU dedicada, util para iterar prompts y esquemas antes de desplegar en servidor.
+- Generacion asistida de informes estructurados: transformacion de notas o estados en JSON con campos validables por un parser posterior.
+- Analisis de series temporales simple: en el modelo base, dada una secuencia historica, solicitar estimaciones y predicciones con cuantiles; en esta variante MLX las predicciones son texto, no salida con cuantiles.
+- Servicio interno de bajo coste: despliegue en Mac Studio o similares con memoria unificada, usando mlx-lm como runtime, reduciendo coste frente a GPU en cloud.
+- Evaluacion de precision de cuantizacion: uso como referencia 8-bit para estudiar el compromiso tamano-precision frente a la variante 4-bit mixed del mismo autor.
 
 ## Benchmarks y rendimiento
-Datos de precisión de la cuantización frente al modelo BF16 de texto en contexto de 512 tokens (proporcionados en la model card):
 
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
+La model card publica mediciones de fidelidad frente al modelo BF16 de solo texto a 512 tokens de contexto:
+
+| Variante | Tamano | WikiText-2 KL | Top-1 WikiText-2 | Chat KL | Top-1 chat | Held-out KL | Top-1 held-out |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 8-bit | 28,58 GB | 0,001003 | 98,230% | 0,009460 | 97,858% | 0,001054 | 98,451% |
-| Xylolabs MLX 4-bit mixed | 17,83 GB | 0,012139 | 94,765% | 0,079188 | 91,510% | 0,028625 | 94,412% |
+| Xylolabs MLX 8-bit | 28,58 GB | 0,00100 | 98,23% | 0,00946 | 97,86% | 0,00105 | 98,45% |
+| Xylolabs MLX 4-bit mixed | 17,83 GB | 0,01214 | 94,77% | 0,07919 | 91,51% | 0,02863 | 94,41% |
 
-No se han publicado resultados de benchmarks de tareas estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
-- VRAM/memoria: el repo ocupa 28,6 GB, por lo que la inferencia requiere al menos esa cantidad de memoria unificada o VRAM para cargar los pesos en 8 bits (sin contar overhead de contexto y activaciones).
-- GPU recomendadas: Apple Silicon con memoria unificada de 32 GB o superior para el modelo completo; no requiere GPU NVIDIA, ya que el formato es MLX.
-- ¿Cabe en consumer GPU?: en Apple Silicon de gama alta (M-series con 32-128 GB) sí; en GPUs NVIDIA consumer no es el formato nativo y requeriría conversión.
-- Opciones de despliegue: `mlx-lm` (versión 0.32.2 en el quickstart) en macOS; el modelo base original se ejecuta con PyTorch y Transformers en CUDA.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+
+- El repositorio ocupa 28,58 GB, por lo que se necesita memoria unificada o VRAM suficiente para cargar los pesos mas el trabajo temporal de inferencia; como referencia practica, planificar al menos unos 32 GB de memoria unificada en Apple Silicon para esta variante de 8 bits.
+- GPUs recomendadas: no hay lista oficial para esta variante; para las versiones originales en PyTorch, el modelo base se describe para CUDA (`device="cuda"`), y se necesitarian GPUs de 40-80 GB (A100 80GB, H100) para BF16. Para esta variante MLX, el objetivo son equipos Apple Silicon: M2 Max/Ultra, M3 Max/Ultra y M4 Max/Ultra con 32 o mas GB de memoria unificada.
+- No cabe en GPU de consumo con menos de 24-32 GB en su variante 8-bit; la variante 4-bit mixed (17,83 GB) puede entrar en GPUs de 24 GB en su version multimedia original, pero esta build normal se orienta a MLX.
+- Opciones de despliegue: `mlx-lm` (0.32.2 segun la propia guia), `mlx_lm.generate`, y el runtime MLX de Apple; no se han publicado instrucciones para vLLM, llama.cpp, Ollama o TGI con estos pesos MLX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento (KL / top-1) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/clairic-MLX-8bit | 27B (base) | No disponible | WikiText-2 KL 0,001003 / 98,230% | Apache-2.0 | Hugging Face, MLX |
-| Xylolabs/clairic-MLX-4bit | 27B (base) | No disponible | WikiText-2 KL 0,012139 / 94,765% | Apache-2.0 | Hugging Face, MLX |
-| Cloudflare/clairic | 27B | No disponible | Referencia BF16 | Apache-2.0 | Hugging Face, PyTorch/Transformers |
+
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| Xylolabs/clairic-MLX-8bit | 27B (base) | No disponible | MLX safetensors | Apache-2.0 | Hugging Face (descargas reportadas: 410) |
+| Xylolabs/clairic-MLX-4bit | 27B (base) | No disponible | MLX safetensors | Apache-2.0 | Hugging Face |
+| Cloudflare/clairic | 27B | No disponible | PyTorch/Transformers | Apache-2.0 | Hugging Face |
 | Cloudflare/clairic-flash | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
+La alternativa mas directa es la variante 4-bit mixed de Xylolabs: reduce el tamano de 28,58 GB a 17,83 GB con un coste medible en precision (KL 0,01214 frente a 0,00100 en WikiText-2). Frente a Cloudflare/clairic, la build 8-bit es solo texto sin torre de vision ni cabeza de scoring. No se dispone de datos de modelos comparables de terceros en la misma categoria.
+
 ## Limitaciones y advertencias
-- Esta conversión MLX es solo texto: no incluye el vision tower ni la cabeza de scoring del modelo base, por lo que no puede procesar imágenes ni devolver confianza de extracción ni probabilidades de nulo.
-- La evaluación de precisión se limita a 512 tokens de contexto y a las métricas de KL y top-1 frente al BF16; no hay benchmarks de tareas de extracción en la información disponible.
-- No se especifican idiomas soportados; el rendimiento multilingüe es desconocido.
-- Riesgo de alucinación y sesgos: no evaluados en la información proporcionada.
-- El recuento de parámetros de 27B procede de la model card del modelo base y no está verificado para esta conversión.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribución y NOTICE correspondientes.
-- Requiere macOS con Apple Silicon y `mlx-lm`; no es ejecutable directamente en entornos CUDA sin conversión.
-- El tamaño del repo (28,6 GB) exige hardware con memoria unificada amplia; en equipos de 16 GB no es viable cargar los pesos completos.
+
+- Esta variante pierde capacidades respecto al modelo original: no incluye torre de vision ni cabeza de scoring, por lo que no procesa imagenes ni devuelve probabilidades de confianza o cuantiles.
+- La evaluacion de cuantizacion se hace a 512 tokens de contexto; el comportamiento a contextos largos no esta documentado.
+- El modelo es un extractor estructurado; fuera de tareas de extraccion/estimacion/prediccion su utilidad general esta menos documentada.
+- Riesgo de alucinacion en valores extraidos: la salida debe validarse contra el esquema y, si es critico, con reglas posteriores.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponibles; la model card no especifica cobertura multilingue.
+- Restricciones legales: licencia Apache-2.0, permite uso comercial con cumplimiento de la licencia y NOTICE; no se especifican restricciones adicionales para este build.
+- En produccion: esta build MLX esta pensada para Apple Silicon; en infraestructura con GPU NVIDIA habria que usar el modelo base en PyTorch/Transformers o convertir los pesos.
+- La ficha no puede confirmar el recuento de parametros activos ni la arquitectura exacta del build; el identificador de tags indica `qwen3_5` y el modelo base es Qwen3.8-27B.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Xylolabs/clairic-MLX-8bit
+
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/clairic-MLX-8bit
+- Variante 4-bit mixed: https://huggingface.co/Xylolabs/clairic-MLX-4bit
 - Modelo base: https://huggingface.co/Cloudflare/clairic
-- Variante 4-bit: https://huggingface.co/Xylolabs/clairic-MLX-4bit
-- Clairic Flash: https://huggingface.co/Cloudflare/clairic-flash
-- Modelo Qwen base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Guía de ejecución Model Zoo: https://modelzoo.xylolabs.com/m/clairic-mlx-8bit/
-- Repositorio ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- BENCHMARKS.md: ./BENCHMARKS.md (en el repositorio de Hugging Face)
-- LICENSE: ./LICENSE (en el repositorio de Hugging Face)
+- Modelo Clairic Flash: https://huggingface.co/Cloudflare/clairic-flash
+- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Libreria MLX: https://github.com/ml-explore/mlx
+- MLX-LM: https://github.com/ml-explore/mlx-lm
+- Guia del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/clairic-mlx-8bit/
+- Repositorio de Xylolabs tensix-bfp-gptq (logos): https://github.com/XylolabsInc/tensix-bfp-gptq

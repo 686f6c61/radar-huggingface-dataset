@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Strata-tt-model",
   "created_at": "2026-12-17T20:29:10.000Z",
-  "updated_at": "2026-12-27T01:35:07.000Z",
+  "updated_at": "2026-12-29T09:48:59.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -19,7 +19,6 @@
     "bfloat8_b",
     "p300x2",
     "quietbox2",
-    "strata",
     "tenstorrent",
     "thin",
     "tp4-ep4",
@@ -49,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Xylolabs/NemoChonk-Nano-95B-A7B-Preview-tt-model",
+  "renamed_at": "2026-12-30T07:19:15.670Z",
   "benchmarks": [],
   "sources": []
 }

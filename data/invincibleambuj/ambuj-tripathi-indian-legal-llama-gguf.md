@@ -1,92 +1,83 @@
 # invincibleambuj/Ambuj-Tripathi-Indian-Legal-Llama-GGUF
 
 ## Resumen
-
-Ambuj-Tripathi Indian Legal Llama GGUF es una adaptacion de Llama 3.2 1B Instruct afinada con QLoRA de 4 bits sobre 14.543 pares de preguntas y respuestas de derecho indio (Constitucion, IPC y CrPC) y distribuida en formato GGUF con cuantizacion Q4_K_M. La desarrolla Ambuj Kumar Tripathi como prueba de concepto educativa de la version 0.1 Alpha, con el objetivo de validar el pipeline completo QLoRA a GGUF sobre infraestructura gratuita y permitir inferencia local en CPU sin GPU.
-
-El modelo cuenta con 1.235.814.432 parametros (aproximadamente 1,24 mil millones) y hereda la arquitectura transformer densa de Llama 3.2 1B, con una ventana de contexto no documentada en la informacion disponible. Su relevancia actual es limitada pero ilustrativa: demuestra como adaptar un modelo pequeno a un dominio juridico concreto con recursos minimos y como empaquetarlo para herramientas de escritorio como LM Studio o Jan.
-
-Conviene subrayar que el propio autor advierte de que el entrenamiento se detuvo a los 100 pasos (alrededor del 5,5 % del dataset y menos de una epoca), por lo que el modelo presenta underfitting y alucinaciones factuales en numeros de articulo y seccion. Es un artefacto de investigacion, no una herramienta juridica.
+Ambuj-Tripathi Indian Legal Llama GGUF es el modelo invincibleambuj/Ambuj-Tripathi-Indian-Legal-Llama-GGUF, una adaptacion conversacional en ingles especializada en derecho indio, derivada de Llama 3.2 1B Instruct mediante QLoRA de 4 bits. La ficha del modelo lo presenta como una prueba de concepto educativa y de investigacion (v0.1 Alpha) orientada a inferencia cuantizada en CPU, sin necesidad de GPU. El autor, Ambuj Kumar Tripathi, lo publica bajo la licencia comunitaria de Llama 3.2.
+El modelo responde a consultas sobre la Constitucion de la India, el codigo penal indio (IPC) y el codigo procesal penal (CrPC), y esta disenado para rechazar preguntas ajenas al ambito legal. Su gran limitacion es el bajo entrenamiento: el autor indica que solo se completaron 100 pasos (unos 800 de 14.543 ejemplos, menos de una epoca), lo que provoca errores factuales y alucinaciones en numeros de articulo y seccion.
+Con 1.235.814.432 parametros y un archivo GGUF Q4_K_M de aproximadamente 808 MB, el modelo es util para experimentacion con LLM legales ligeros y para demostrar un pipeline completo de QLoRA a GGUF en recursos gratuitos, no para produccion legal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Llama 3.2 1B, base unsloth/llama-3.2-1b-instruct) |
-| Parametros totales | 1.235.814.432 (aproximadamente 1,24 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); la model card no documenta otras variantes publicadas |
-| Idiomas soportados | Ingles (en); ejemplos de la model card incluyen consultas en hindi romanizado (hinglish) para IPC 302 |
-| Licencia | Llama 3.2 Community License (license: llama3.2) |
-| Formato de pesos | GGUF (archivo llama-3.2-1b-instruct.Q4_K_M.gguf, aproximadamente 808 MB) |
+| Arquitectura | Transformer autoregresivo decoder-only (base Llama 3.2 1B Instruct); inferencia en formato GGUF para llama.cpp |
+| Parametros totales | 1.235.814.432 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Llama 3.2 Community License |
+| Formato de pesos | GGUF; repositorio con model.yaml y plantilla de preset JSON |
 
 ## Arquitectura y entrenamiento
-
-El modelo parte de `unsloth/llama-3.2-1b-instruct`, un transformer denso de 1,24 B de parametros. Sobre esa base se aplico un ajuste fino supervisado con QLoRA: cuantizacion de 4 bits del modelo base mas adaptadores LoRA de bajo rango. El dataset de entrenamiento consta de 14.543 ejemplos de pares pregunta-respuesta en tres bloques: preguntas sobre la Constitucion india, el Indian Penal Code (IPC) y el Criminal Procedure Code (CrPC). Los datos proceden, segun el autor, de recursos publicos de aprendizaje juridico y de un dataset de Kaggle usado con fines no comerciales.
-
-La innovacion tecnica principal no es arquitectonica, sino de flujo de trabajo: se valida la cadena completa QLoRA a GGUF sobre infraestructura de coste cero. El entrenamiento se limito a 100 pasos, lo que equivale a unos 800 de los 14.543 ejemplos vistos (menos de una epoca), y la model card incluye un plan de reentrenamiento hasta aproximadamente 1.820 pasos en GPU de Kaggle. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa. El repositorio incluye ademas `model.yaml` (autoconfiguracion para LM Studio) y `Must-Final-Fixed.preset.json` (preset manual con system prompt, temperatura y penalizacion de repeticion).
+El modelo parte de la base unsloth/llama-3.2-1b-instruct y se ha adaptado mediante QLoRA en 4 bits con adaptadores LoRA. El entrenamiento se realizo sobre 14.543 pares de preguntas y respuestas legales indias que cubren preguntas sobre la Constitucion de la India, el IPC y el CrPC. Segun la ficha, el proceso fue limitado por restricciones de computo en capa gratuita y solo se alcanzaron 100 pasos, aproximadamente el 5,5 % del conjunto de datos completo y menos de una epoca (unos 800 ejemplos vistos).
+El autor describe el trabajo como una validacion del pipeline QLoRA a GGUF. No se informa de tecnicas de refuerzo con retroalimentacion humana, DPO ni de una extension de contexto o innovaciones arquitectonicas adicionales. El resultado es un modelo conversacional de dominio restringido que ha aprendido el formato y el tono de consulta legal india, pero no los hechos legales con fiabilidad.
 
 ## Capacidades
-
-- Generacion de texto conversacional orientada al dominio juridico indio, con bloqueo de consultas fuera de dominio (el modelo responde que solo atiende preguntas legales indias).
-- Comprension del formato de consulta sobre IPC, CrPC y Constitucion india, y del tono y estructura propios del discurso juridico indio.
-- Capacidad multilingue limitada: idioma declarado en ingles, con algun ejemplo en la model card de consulta en hindi romanizado ("IPC 302 kya hai?").
-- Inferencia local en CPU mediante llama.cpp y herramientas compatibles con GGUF (LM Studio, Jan), sin necesidad de GPU.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni modo de razonamiento extendido. El pipeline de Hugging Face figura como no disponible y los tags incluyen `endpoints_compatible` y `conversational`, pero no se acreditan capacidades adicionales.
+- Generacion de texto conversacional sobre derecho indio: Constitucion, IPC y CrPC.
+- Reconocimiento del formato de consulta legal y respuesta en tono y estructura legales.
+- Bloqueo de dominio: rechaza preguntas que no sean legales.
+- Comprension basica de preguntas cortas y en ingles.
+- Despliegue local en CPU mediante llama.cpp o LM Studio, con configuracion automatica v ia model.yaml.
+- No dispone de vision, audio, tool calling, function calling ni modo de razonamiento extendido documentado.
 
 ## Casos de uso
-
-- Experimentacion educativa con QLoRA y GGUF: permite a estudiantes reproducir un ajuste fino de dominio completo, desde el dataset hasta la cuantizacion y la ejecucion en local, con coste practicamente nulo.
-- Evaluacion comparativa de cuantizacion Q4_K_M: sirve para medir la perdida de calidad de un modelo de 1,24 B al pasar de pesos completos a GGUF de 4 bits en tareas de recuperacion de terminologia juridica.
-- Prototipado de asistentes de estudio del derecho indio: aunque no es fiable para casos reales, puede usarse en demos academicas de preguntas sobre IPC o CrPC con revision humana obligatoria de las respuestas.
-- Pruebas de bloqueo de dominio (guardrails): el comportamiento de rechazo ante preguntas no juridicas lo convierte en un banco de pruebas para evaluar filtros tematicos en asistentes verticales.
-- Despliegue de demostraciones offline en portatiles sin GPU: los 808 MB del GGUF permiten ejecutar el modelo en equipos de 4-8 GB de RAM en aulas o talleres sin acceso a internet.
-- Integracion en pipelines RAG de bajo coste como generador de respuestas con recuperacion externa, escenario que el propio autor propone para versiones de produccion con capacidades agenticas y MCP.
-- Evaluacion de system prompts y presets en LM Studio o Jan: el repositorio incluye configuracion automatica y un preset de respaldo, util para probar tecnicas de prompt systems estrictos con temperatura baja.
-- Base para ajustes posteriores de dominio: los adaptadores LoRA y el dataset sirven como punto de partida para un reentrenamiento completo de una epoca sobre GPU de Kaggle, segun la hoja de ruta del autor.
+- Experimentacion academica con modelos legales ligeros: permite probar un LLM de dominio especializado de 1,2 mil millones de parametros en portatiles sin GPU y compararlo con modelos base.
+- Validacion de pipelines de ajuste fino: sirve como ejemplo reproducible de QLoRA seguido de conversion a GGUF y cuantizacion Q4_K_M con Unsloth.
+- Demostraciones docentes sobre derecho indio: util para ilustrar conceptos basicos de Constitucion, IPC y CrPC en un entorno local, siempre que la salida se contraste con fuentes oficiales.
+- Prototipado de asistentes con bloqueo de dominio: el rechazo de consultas no legales resulta util para disenar guardarrailes en chatbots restringidos.
+- Pruebas de integracion en LM Studio y Jan: el repositorio incluye model.yaml y un preset JSON para automatizar parametros de muestra y temperatura.
+- Evaluacion de riesgos de alucinacion: permite medir empiricamente el impacto de un entrenamiento incompleto en un dominio sensible y comparar con un modelo base.
+- Pruebas de infraestructura CPU-first: con un archivo de unos 808 MB resulta practico para validar despliegues en entornos con poca memoria RAM.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La ficha del modelo solo aporta pruebas cualitativas manuales (por ejemplo, preguntas sobre el creador y sobre la seccion 302 del IPC) y cifras de descargas. No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones legales.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 1-1,5 GB con cuantizacion Q4_K_M (archivo de 808 MB mas overhead de contexto y KV cache). El requisito practico es de unos 2 GB de RAM en CPU.
-- GPU recomendadas: no se documentan requisitos de GPU porque el modelo se disena para CPU. Cualquier GPU consumer con 2-4 GB de VRAM (por ejemplo, integradas o GTX/RTX de gama de entrada) es suficiente en la practica.
-- Compatibilidad con GPU consumer: si, cabe en practicamente cualquier GPU consumer actual y tambien en CPU sin acelerador.
-- Opciones de despliegue: llama.cpp, LM Studio (recomendado por el autor gracias a `model.yaml`), Jan (con `Must-Final-Fixed.preset.json`) y cualquier runtime compatible con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints, aunque no hay documentacion adicional.
-- Latencia y throughput estimados: no disponible. La model card no publica cifras de tokens por segundo ni de latencia por consulta.
+- VRAM estimada: no requiere GPU; en CPU se recomienda al menos unos 1,5-2 GB de RAM libres para cargar el GGUF Q4_K_M de unos 808 MB y mantener el espacio de trabajo.
+- GPU recomendadas: cualquiera con 2 GB o mas de memoria puede ejecutarlo; una RTX 3060 o superior es suficiente.
+- GPU de consumo: cabe en todas las tarjetas de consumo modernas, y tambien en equipos solo CPU.
+- Opciones de despliegue: llama.cpp y LM Studio (compatibilidad con model.yaml), Jan mediante el preset JSON. No se documenta soporte especifico de vLLM, TGI, Ollama ni SGLang.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
-|---|---|---|---|---|---|
-| Ambuj-Tripathi Indian Legal Llama GGUF | 1,24 B | No disponible | Ajuste legal indio (QLoRA, 100 pasos) | Llama 3.2 Community License | GGUF Q4_K_M publicado |
-| Llama 3.2 1B Instruct (modelo base) | 1,24 B | No disponible en esta ficha | Proposito general instruct | Llama 3.2 Community License | Pesos oficiales en safetensors y GGUF |
-| Llama 3.2 3B Instruct | 3,2 B (aproximadamente) | No disponible en esta ficha | Proposito general instruct | Llama 3.2 Community License | Pesos oficiales |
-| Qwen2.5 1.5B Instruct | 1,5 B (aproximadamente) | No disponible en esta ficha | Proposito general instruct | Apache 2.0 | Pesos oficiales y GGUF comunitarios |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ambuj-Tripathi Indian Legal Llama GGUF | 1,24 B | no disponible | Llama 3.2 Community | Hugging Face, GGUF Q4_K_M |
+| Llama 3.2 1B Instruct | 1,24 B | no disponible | Llama 3.2 Community | Hugging Face, safetensors y GGUF |
+| Mistral 7B Instruct | 7,24 B | no disponible | Apache 2.0 | Hugging Face |
+| Qwen2.5 1.5B Instruct | 1,54 B | no disponible | Apache 2.0 | Hugging Face |
 
-La comparativa se apoya solo en el conocimiento publico general de estos modelos; la informacion suministrada no incluye datos de rendimiento comparativos. La diferencia clave frente al base es la especializacion de dominio y el bloqueo de consultas no legales; la diferencia frente a modelos mas grandes es el menor coste de inferencia y la mayor tendencia a errores factuales.
+La comparativa con modelos legales especializados en derecho indio no esta disponible. Frente a Llama 3.2 1B Instruct, este modelo anade bloqueo de dominio y formato legal, pero reduce fiabilidad factual por el entrenamiento parcial. Frente a modelos de 7B como Mistral, la diferencia de tamano limita su capacidad de razonamiento, aunque su ventaja en consumo de recursos es considerable.
 
 ## Limitaciones y advertencias
-
-- Underfitting severo: el entrenamiento se detuvo a los 100 pasos, con unos 800 de los 14.543 ejemplos vistos (aproximadamente el 5,5 % del dataset y menos de una epoca).
-- Alucinacion factual: el propio autor advierte de que los numeros de articulo y seccion pueden ser incorrectos. No debe usarse para investigacion juridica real ni para casos judiciales.
-- Sin valoraciones de benchmarks ni evaluacion independiente de calidad de las respuestas.
-- Ocasionales artefactos de atribucion: el modelo puede referirse a otros creadores por sesgos heredados de los datos de entrenamiento; la atribucion correcta es Ambuj Kumar Tripathi.
-- Artefactos de formato: la model card advierte de que pueden aparecer tokens especiales sin procesar en algunos runtimes GGUF.
-- Sesgos y dominio: el dataset es exclusivamente indio y en ingles; no se ha evaluado el comportamiento en otros sistemas juridicos ni el sesgo de los datos de origen.
-- Restricciones de licencia: la Llama 3.2 Community License impone sus terminos de uso, politica de uso aceptable y requisitos de atribucion; el autor limita adicionalmente el uso a fines educativos, de investigacion y de desarrollo de habilidades, y declara que no es un producto legal comercial.
-- Caveat de produccion: el modelo no debe desplegarse en un servicio juridico sin supervision humana, sin RAG con fuentes verificadas y sin un prompt system estricto y temperatura baja, segun recomienda el propio autor.
-- Ventana de contexto: no disponible en la documentacion, lo que limita el diseno de conversaciones largas o de procesamiento de documentos extensos.
+- Alucinacion factual: el autor avisa de que los numeros de articulo y seccion pueden ser incorrectos; no debe usarse para investigacion legal real ni para casos judiciales.
+- Infraentrenamiento: solo se vieron unos 800 de 14.543 ejemplos (100 pasos, menos de una epoca), lo que produce un ajuste incompleto.
+- Sesgos: dependen de los datos publicos de aprendizaje legal y de un conjunto de Kaggle; existen artefactos de datos heredados que pueden atribuir el modelo a otro creador.
+- Artefactos de formato: pueden aparecer tokens especiales en algunos entornos GGUF locales.
+- Idioma: solo ingles; no se documenta soporte de hindi ni de otras lenguas indias.
+- Contexto: no se especifica la longitud de contexto soportada.
+- Licencia: Llama 3.2 Community License, no Apache 2.0; hay que revisar sus condiciones de uso comercial y de atribucion.
+- Uso previsto: educativo y de investigacion no comercial; no es una sustitucion de un abogado ni un producto legal comercial.
+- Riesgo de terceros: el autor advierte de que circulan publicaciones externas que afirman que el modelo "sustituye abogados"; esas afirmaciones no estan avaladas.
+- No hay benchmarks publicados que respalden su calidad.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/invincibleambuj/Ambuj-Tripathi-Indian-Legal-Llama-GGUF
+- Modelo en Hugging Face: https://huggingface.co/invincibleambuj/Ambuj-Tripathi-Indian-Legal-Llama-GGUF
 - Perfil del autor en Hugging Face: https://huggingface.co/invincibleambuj
-- Portfolio del creador: https://ambuj-ai-portfolio.vercel.app/
+- Portfolio del autor: https://ambuj-ai-portfolio.vercel.app/
 - Repositorio GitHub del autor: https://github.com/Ambuj123-lab/agentic-rag-financial-parser
-- Demo Indian Legal AI Expert (RAG): https://indian-legal-ai-expert.onrender.com
-- Demo Agentic Financial Intelligence Parser (RAG): https://agentic-rag-financial-parser.onrender.com
+- Demostracion Indian Legal AI Expert: https://indian-legal-ai-expert.onrender.com
+- Demostracion Agentic Financial Intelligence Parser: https://agentic-rag-financial-parser.onrender.com
 - LM Studio: https://lmstudio.ai/
+- Modelo base: unsloth/llama-3.2-1b-instruct (no se proporciona URL directa en la informacion disponible)

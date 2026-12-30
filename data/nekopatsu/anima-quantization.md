@@ -2,99 +2,109 @@
 
 ## Resumen
 
-Anima-Quantization es un repositorio de cuantizaciones personalizadas de precisión mixta para la familia de modelos de generación de imágenes **Anima** (desarrollada por circlestone-labs), publicadas por el usuario NekoPatsu. El paquete cubre las variantes oficiales Base V1.0, Aesthetic V1.1 y Turbo V1.2b (todas de aproximadamente 2.000 millones de parámetros) más una variante no oficial de 2,9B en estado de preview. El objetivo es reducir la huella de memoria y acelerar la inferencia en GPU de consumo sin perder fidelidad visual apreciable respecto a los pesos en BF16.
+Anima-Quantization es una colección de cuantizaciones de precisión mixta del modelo de generación de imágenes Anima (desarrollado por circlestone-labs), publicada por el usuario NekoPatsu. El repositorio no contiene un modelo original, sino versiones comprimidas y calibradas de los checkpoints oficiales de Anima (Base V1.0, Aesthetic V1.1 y Turbo V1.2b, de 2.000 millones de parámetros) y de la versión no oficial Anima 2.9B Preview V1, pensadas para ejecutarse en GPUs de consumo con ComfyUI y Forge-Neo.
 
-La propuesta técnica combina rotación Hadamard (ConvRot-256), GPTQ con calibración de activaciones, asignación de precisión mixta guiada por análisis de sensibilidad extremo a extremo y diseños nativos de `comfy-kitchen`. Se ofrecen cuatro niveles: `int-quality`, `int-balanced` (recomendado), `int-compact` e `int-fast`, que reducen el tamaño entre un 35 % y un 62 % respecto a los pesos BF16 y mantienen el flujo de trabajo estándar en ComfyUI y Forge-Neo sin plugins adicionales más allá de `comfy-kitchen >= 0.2.43`.
+El problema que resuelve es el coste de memoria de los modelos de difusión de texto a imagen: mediante una combinación de rotación Hadamard (ConvRot-256), GPTQ calibrado sobre activaciones y asignación dinámica de precisión por sensibilidad, los ficheros reducen el peso de los checkpoints a entre el 38 % y el 65 % del tamaño en BF16, con cuatro niveles (quality, balanced, compact y fast) que permiten elegir la relación calidad-velocidad según la VRAM disponible.
 
-La relevancia actual reside en que permite ejecutar un modelo de difusión texto-a-imagen de 2B/2.9B en GPU NVIDIA Turing o superiores con 6-8 GB de VRAM efectivos, algo poco común en cuantizaciones de modelos de difusión que suelen degradar la calidad por debajo de 8 bits.
+Ahora es relevante porque el repositorio incorpora además una edición EXL3 Trellis para Forge-Neo (ficheros de 1,45 GiB y 2,05 GiB) y detalla métricas de fidelidad PSNR/dB por semilla, además de incluir módulos de carga sin compilación y bypass de LoRA para checkpoints cuantizados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión texto-a-imagen (no se especifica la arquitectura interna; el modelo base es circlestone-labs/Anima) |
-| Parametros totales | 2B (Base/Aesthetic/Turbo) y 2.9B (preview) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, INT8 (ConvRot-GPTQ), W6A8 (g=64), W5A8 (g=64), W4A8 (g=32), W4A4 (ConvRot), precisiones mixtas |
-| Idiomas soportados | no disponible (los prompts se gestionan mediante el codificador Qwen3-0.6B/4B del modelo base) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (con layouts nativos de comfy-kitchen) |
+| Arquitectura | No disponible en detalle; modelo de difusión texto a imagen para ComfyUI y Forge-Neo |
+| Parámetros totales | 2B (Base V1.0, Aesthetic V1.1, Turbo V1.2b) y 2.9B (Preview V1) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo texto a imagen) |
+| Tipos de cuantización | INT8 GPTQ con rotación ConvRot-256, W6A8, W5A8, W4A8, W4A4, precisión mixta BF16 + INT8, y EXL3 Trellis (EXL3 compact) |
+| Idiomas soportados | No disponibles (el encoder de texto Qwen3 0.6B a 4B es multilingüe, según los ficheros auxiliares referenciados) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (layouts nativos de comfy-kitchen; edición EXL3 compatible con Forge-Neo) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena un modelo nuevo, sino que cuantiza el modelo base `circlestone-labs/Anima`, un modelo de difusión texto-a-imagen de aproximadamente 2.000 millones de parámetros (y una variante no oficial de 2,9B). El procedimiento de cuantización aplica una rotación Hadamard de bloque denominada **ConvRot-256**, seguida de calibración de activaciones mediante GPTQ (variante SafeD008) y una asignación de precisión mixta por capa guiada por un análisis de sensibilidad extremo a extremo (DP, *dynamic programming*). El resultado se serializa en layouts propios del proyecto `comfy-kitchen`, por lo que no requiere plugins externos como `bitsandbytes`.
+El modelo base es Anima, un difusor de 2.000 millones de parámetros (o 2.900 millones en la variante Preview) con cadena de texto a imagen que emplea un codificador de texto (Qwen3 0.6B base, con puente opcional a 4B) y el VAE Qwen Image. Sobre esa base, NekoPatsu construye cuantizaciones posteriores al entrenamiento con tres componentes propios: rotación de Hadamard ConvRot-256 sobre las capas lineales para aplanar valores atípicos, GPTQ con calibración sobre activaciones (denominado SafeD008), y una asignación dinámica de precisión guiada por un análisis de sensibilidad extremo a extremo que decide qué capas quedan en BF16, INT8, W6A8, W5A8, W4A8 o W4A4.
 
-Cada nivel de cuantización aplica una mezcla distinta. `int-quality` mantiene capas BF16 y bloques INT8 (ConvRot-GPTQ), sin pesos por debajo de 8 bits. `int-balanced` incorpora también bloques W6A8 con grupo 64 pero evita W4 y W5. `int-compact` introduce W4A8 con grupo 32 y W5/W6A8 con grupo 64, manteniendo anclas BF16. `int-fast` incorpora W4A4 (precisión ternaria pura en Tensor Cores) pensado para minimizar latencia. El codificador de texto puede ser el `qwen_3_06b_base.safetensors` oficial o un puente Qwen3-0.6B a 4B publicado por el mismo autor, y el VAE puede ser el `qwen_image_vae.safetensors` o un decodificador rápido QwenVAE-to-PixelDecoder.
+Los niveles resultantes se empaquetan en layout nativo de `comfy-kitchen` (>= 0.2.43) sin necesidad de nodos o plugins extra. El nivel `int-quality` mantiene BF16 más ConvRot-GPTQ INT8 (ninguna capa por debajo de 8 bits, con aproximadamente 2,52 GiB para 2B y 3,45 GiB para 2.9B, es decir, menos del 65 % de BF16). `int-balanced` usa BF16 + INT8 + W6A8 con grupo 64 (sin 4/5 bits) y multiplica el tamaño de BF16 por menos del 50 % (1,94 GiB / 2,71 GiB). `int-compact` usa W4A8 con grupo 32 y W5/W6A8 con grupo 64 más anchors BF16 (1,47–1,55 GiB para 2B, 2,06 GiB para 2.9B, un 38–40 % de BF16). `int-fast` usa BF16 + INT8 + ConvRot-W4A4 con Tensor Cores ternarios. La edición EXL3 Trellis, orientada a Forge-Neo, añade ficheros Compact de 1,45 GiB (Turbo V1.2b) y 2,05 GiB (2.9B), con afinidad de tamaño a `int-compact` y fidelidad equivalente a `int-quality` según los datos del autor.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto (pipeline `text-to-image`).
-- Cuantización en precisión mixta (BF16, INT8, W6A8, W5A8, W4A8, W4A4) con calibración de activaciones.
-- Ejecución en ComfyUI y Forge-Neo mediante layouts nativos de `comfy-kitchen` sin plugins adicionales.
-- Compatibilidad con LoRA (a través del nodo integrado de ComfyUI o de la extensión `sd-forge-neo-BetterLoRAforQuantized`).
-- Variantes de estilo específicas: Base V1.0, Aesthetic V1.1 y Turbo V1.2b (esta última optimizada para pasos reducidos de muestreo).
-- Soporte para modelos de 2,9B en preview.
-- Inferencia optimizada mediante GPU NVIDIA CUDA (Turing, RTX 20-series o posterior).
+- Generación texto a imagen: creación de imágenes a partir de prompts de texto, con variantes base, estética (Aesthetic) y rápida (Turbo).
+- Soporte de cuantización amplio: INT8 GPTQ, W6A8, W5A8, W4A8, W4A4 y EXL3 Trellis, con calibración de activaciones específica por nivel.
+- Integración nativa en ComfyUI mediante `Load Diffusion Model` (weight_dtype default) y `Shift = 3.0`, con `comfy-kitchen >= 0.2.43`.
+- Integración en Forge-Neo, incluido el plugin `sd-forge-neo-EXL-Loader` para EXL3 Trellis y la extensión `sd-forge-neo-BetterLoRAforQuantized` con bypass automático de LoRA.
+- Compatibilidad con LoRA en checkpoints cuantizados sin truncamiento BF16 ni pérdida sub-LSB, según el fabricante.
+- Control de espacio de trabajo INT8 por bloques (variable `COMFY_KITCHEN_INT4_INT8_WEIGHT_CHUNK_N`) para ajustar el pico de VRAM.
+- Requiere ficheros auxiliares: `qwen_3_06b_base.safetensors` (o el puente 0.6B a 4B de NekoPatsu) y `qwen_image_vae.safetensors` (o el decodificador PixelDecoder de NekoPatsu).
+- No hay soporte declarado para tool calling, agentes, audio ni razonamiento de tipo LLM; la ficha se refiere a un modelo texto a imagen.
 
 ## Casos de uso
 
-- **Despliegue en GPU de consumo con VRAM limitada**: utilizar `int-compact` (~1,47-1,55 GiB en 2B) o `int-balanced` (~1,94 GiB) permite ejecutar Anima en tarjetas de 6-8 GB sin necesidad de técnicas de offloading pesadas, manteniendo calidad visual en el rango de 18,9-21,9 dB de PSNR (medido en las tablas del autor).
-- **Generación interactiva en ComfyUI**: gracias al layout nativo de `comfy-kitchen`, el modelo se carga con el nodo `Load Diffusion Model` estándar (`weight_dtype = default`, `Shift = 3.0`) y sin plugins adicionales, lo que reduce la fricción en flujos de trabajo ya existentes.
-- **Prototipado rápido con Turbo V1.2b**: la variante Turbo combinada con `int-quality` o `int-balanced` permite generar imágenes con menos pasos de muestreo manteniendo calidad (`20,04 dB` en `int-compact` para Turbo, según el autor).
-- **Producción con Forge-Neo**: integración mediante la extensión `sd-forge-neo-BetterLoRAforQuantized` que evita el slowdown de 1,7× típico de LoRA en fp16 sobre checkpoints cuantizados.
-- **Ajuste de estilo con LoRA de personaje**: el soporte de `Load LoRA (Bypass, Model Only)` en ComfyUI permite mantener velocidad cuantizada INT8 sin truncar pesos BF16 ni introducir pérdida sub-LSB.
-- **Ajuste fino de espacio de memoria en GPUs de 6-8 GB**: configurando `COMFY_KITCHEN_INT4_INT8_WEIGHT_CHUNK_N=1024` o `2048` se reduce el workspace INT8 en hasta ~100 MB, permitiendo encajar variantes `int-balanced` o `int-compact` en equipos con VRAM muy justa.
-- **Evaluación comparativa de métodos de cuantización**: el repositorio incluye múltiples variantes (`quality`, `balanced`, `compact`, `fast`) sobre las mismas bases, lo que permite medir empíricamente el compromiso entre fidelidad y velocidad.
+- Generación de imágenes en equipos de consumo con 6–8 GB de VRAM: los niveles `int-balanced` (1,94 GiB en 2B) o `int-compact` (1,47–1,55 GiB) más las variables de chunk permiten ejecutar el checkpooint completo en GPUs de gama media sin degradar el pipeline.
+- Servicios de creación de imágenes en producción con ComfyUI: usar `int-balanced` como opción diaria y `int-quality` en modos de calidad, con Shift 3.0 y el nodo `Load Diffusion Model`, manteniendo un layout compatible con el ecosistema ComfyUI.
+- Prototipado rápido en Forge-Neo con la edición EXL3 Trellis: los ficheros de 1,45 GiB (Turbo) y 2,05 GiB (2.9B) permiten iterar con prompts y semillas sobre una fidelidad cercana a `int-quality` y un tamaño de `int-compact`, según el autor.
+- Integración de LoRA de personajes en checkpoints cuantizados: con `sd-forge-neo-BetterLoRAforQuantized` y el modo `Automatic (Bypassed LoRA)` en Forge-Neo, o `Load LoRA (Bypass, Model Only)` en ComfyUI, se mantienen posiciones estilísticas y de personaje sin la pérdida de velocidad del LoRA fp16 estándar.
+- Evaluación de calidad de cuantización en pipelines de investigación: los valores de PSNR/dB por semilla y por nivel (`int-quality` 22,2–24,3 dB en 2B, `int-balanced` 20,82–21,20 dB, `int-compact` 18,93–20,04 dB, EXL3 Turbo 22,14–22,24 dB) permiten comparar configuraciones objetivamente antes de desplegar.
+- Generación rápida de lotes para prototipos o videojuegos: el nivel `int-fast` (W4A4) reduce la latencia hasta un 31 % en el 2.9B según el autor y está pensado para volúmenes altos donde prima el tiempo sobre la fidelidad.
+- Despliegue empaquetado sin dependencias extra: la falta de necesidad de bitsandbytes ni de plugin de compresión Reduce el coste de mantenimiento en entornos contenerizados de ComfyUI, siempre que se fije `comfy-kitchen >= 0.2.43`.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card (PSNR en dB en 2B y 2.9B, y MAE para el 2.9B):
+| Modelo / nivel | Tamaño | Métrica de fidelidad (PSNR, dB) | Notas |
+|---|---|---|---|
+| Anima Base 2B `int-quality` | ~2,52 GiB | 22,2–24,3 dB | Coincide o supera FP16 según el autor |
+| Anima Base 2B `int-balanced` | ~1,94 GiB | 20,82–21,20 dB | Sin W4A4 |
+| Anima Base 2B `int-compact` | ~1,55 GiB | 18,93 dB (Unseen 19,64 dB) | Sin 3 bits ni W4A4 |
+| Anima Aesthetic V1.1 `int-compact` | ~1,55 GiB | Unseen 18,99 dB; suelo mínimo 16,28 dB | Mejora de +6,22 dB en peor caso frente a referencia no detallada |
+| Anima Turbo V1.2b `int-compact` | ~1,47 GiB | 20,04 dB | |
+| EXL3 Turbo V1.2b Compact | 1,45 GiB | 22,14–22,24 dB (suelo 16,86–17,65 dB) | 20 semillas |
+| Anima 2.9B Preview V1 `int-quality` | ~3,45 GiB | 23,55 dB / MAE 7,45 | |
+| Anima 2.9B Preview V1 `int-balanced` | ~2,71 GiB | 21,94 dB; Unseen 23,40 dB | |
+| Anima 2.9B Preview V1 `int-compact` | ~2,06 GiB | 19,30 dB; Unseen 20,39 dB; mínimo 16,28 dB | |
+| EXL3 2.9B Preview V1 Compact | 2,05 GiB | 22,22–22,74 dB; V4 32,40–32,41 | 10 semillas |
 
-| Variante | Tamano 2B | Tamano 2.9B | 2B (metricas) | 2.9B (metricas) |
-|---|---|---|---|---|
-| `int-quality` | ~2,52 GiB | ~3,45 GiB | 22,2-24,3 dB | 23,55 dB / MAE 7,45 |
-| `int-balanced` | ~1,94 GiB | ~2,71 GiB | 20,82-21,20 dB | 21,94 dB (Unseen 23,40 dB) |
-| `int-compact` | ~1,47-1,55 GiB | ~2,06 GiB | 20,04 dB (Turbo 1,47G); 18,93 dB (Base 1,55G); U=18,99 (Aesthetic) | 19,30 dB / U=20,39 / Min=16,28 |
-| `int-fast` | ~1,94 GiB | ~2,71 GiB | no especificado | -31 % latencia frente a `int-balanced` |
-
-El autor indica ademas que `int-balanced` ofrece `+6,22 dB` de suelo en el peor caso sobre Aesthetic V1.1, y que `int-compact` supera a `int-fast` con 380-650 MB menos de peso. Tambien afirma que `int-quality` iguala o supera a FP16 completo con mayor velocidad. El ahorro de memoria frente a BF16 es inferior al 65 % (quality), inferior al 50 % (balanced y fast) y del 38-40 % (compact). No se han publicado resultados de benchmarks estandar (MMLU, FID, CLIP score) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, FID, CLIP score) en la información disponible; las métricas anteriores son las reportadas por el autor de la cuantización.
 
 ## Requisitos de hardware
 
-- **VRAM estimada (2B, sin overhead de runtime)**: ~2,52 GiB (`int-quality`), ~1,94 GiB (`int-balanced`/`int-fast`), ~1,47-1,55 GiB (`int-compact`). Para 2,9B: ~3,45 GiB / ~2,71 GiB / ~2,06 GiB respectivamente.
-- **GPU recomendadas**: NVIDIA CUDA con arquitectura Turing (RTX 20-series) o posterior. Los kernels INT8/INT4 no están soportados en CPU, MPS ni XPU.
-- **Cabe en GPU consumer**: si, incluidas RTX 2060/3060 de 6-8 GB con `int-compact` o `int-balanced` (con `COMFY_KITCHEN_INT4_INT8_WEIGHT_CHUNK_N=1024/2048` para reducir el workspace INT8 en hasta ~100 MB).
-- **Opciones de despliegue**: ComfyUI (nodo `Load Diffusion Model` con `weight_dtype = default`), Forge-Neo. Requiere `comfy-kitchen >= 0.2.43` (`pip install -U comfy-kitchen`). No requiere `bitsandbytes` ni plugins adicionales.
-- **Latencia y throughput**: el autor reporta que `int-fast` consigue un -31 % de latencia en 2.9B respecto a variantes mas conservadoras. No se publican latencias absolutas por imagen ni throughput.
+- VRAM estimada para inferencia (indicativa, según tamaño de fichero más el espacio de trabajo INT8): alrededor de 2,5–3,5 GB para `int-quality` 2B, 2–2,8 GB para `int-balanced` 2B, 1,5–2,1 GB para `int-compact` 2B y aproximadamente 2,1–3,5 GB para las variantes 2.9B; a esto hay que sumar el encoder de texto Qwen3 y el VAE.
+- GPU recomendadas: NVIDIA CUDA, RTX 20-series (Turing) o más reciente. No hay soporte declarado para CPU, MPS o XPU en los kernels INT8/INT4.
+- Cabe en GPU de consumo de facto: en tarjetas de 6–8 GB se recomiendan `int-balanced`, `int-compact` o los EXL3 Compact; el ajuste `COMFY_KITCHEN_INT4_INT8_WEIGHT_CHUNK_N=1024` (o 2048) reduce el pico de VRAM del espacio de trabajo hasta unos 100 MB.
+- Opciones de despliegue: ComfyUI (nativo con `comfy-kitchen >= 0.2.43`, nodo `Load Diffusion Model`), Forge-Neo (incluido el plugin `sd-forge-neo-EXL-Loader` para EXL3), y `comfy-kitchen` como dependencia base. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: el autor indica hasta un 31 % menos de latencia en `int-fast` para el 2.9B; no se publican cifras de imágenes por segundo ni tiempos por paso en el hardware concreto.
+- Ficheros auxiliares obligatorios: `qwen_3_06b_base.safetensors` o el puente Qwen3-0.6B-to-4B, y `qwen_image_vae.safetensors` o QwenVAE-to-PixelDecoder.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / formato | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Tamaño de pesos | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| **Anima-Quantization (este repo)** | 2B / 2.9B cuantizados | safetensors con layout comfy-kitchen; INT8/INT4/W4A4 | no disponible | Hugging Face (NekoPatsu/Anima-Quantization) | Cuantizaciones de Anima para ComfyUI/Forge-Neo |
-| **circlestone-labs/Anima (modelo base)** | 2B (oficial) / 2.9B preview | BF16 sin cuantizar | no disponible | Hugging Face | Modelo de referencia sin cuantizar; mayor huella de memoria |
-| **SVDQ r128 (referencia citada por el autor)** | 2B | cuantizacion SVD | no disponible | no disponible | Cita el autor como rival de `int-compact`; no se dan mas detalles en la informacion disponible |
-| **FP16 completo de Anima** | 2B | FP16 | no disponible | Hugging Face (modelo base) | Referencia de fidelidad; `int-quality` afirma igualarlo o superarlo |
+| Anima-Quantization (este repositorio) | 2B y 2.9B | 1,45–3,45 GiB según nivel | INT8 GPTQ ConvRot, W4A8/W5A8/W6A8, W4A4, EXL3 Trellis | No disponible | Hugging Face (NekoPatsu/Anima-Quantization) |
+| circleestone-labs/Anima (modelo base) | 2B / 2.9B | BF16 sin cuantizar | No aplica | No disponible | Hugging Face (modelo base del pipeline) |
+| QwenVAE-to-PixelDecoder / Qwen3-0.6B-to-4B | No aplican (VAE y encoder) | No disponible | — | No disponible | Hugging Face (NekoPatsu) |
+| Otras cuantizaciones SVDQ / GGUF / FP8 de Anima | No disponible | No disponible | SVDQ r128, GGUF, FP8 | No disponible | No verificadas en la información |
+
+No se dispone de cifras comparables de FID, CLIP score o latencia de terceros para establecer una comparativa cuantitativa; el autor afirma que `int-compact` supera a SVDQ r128 y que `int-quality` iguala o supera FP16.
 
 ## Limitaciones y advertencias
 
-- **Plataforma**: solo GPU NVIDIA CUDA (Turing o posterior). Sin soporte para CPU, MPS ni XPU en los kernels INT8/INT4.
-- **Licencia**: no disponible. No se puede confirmar si el uso comercial esta permitido; conviene verificar la licencia del modelo base `circlestone-labs/Anima` antes de desplegar en produccion.
-- **Idiomas**: no se especifican en la model card; la cobertura linguistica depende del codificador Qwen3-0.6B/4B del modelo base, no del cuantizador.
-- **Dependencias**: requiere `comfy-kitchen >= 0.2.43`; versiones anteriores pueden no cargar los layouts.
-- **LoRA**: los LoRA en fp16 pueden provocar ralentizacion de hasta 1,7× o truncamiento BF16 en `lowvram`; el autor recomienda usar el nodo `Load LoRA (Bypass, Model Only)` en ComfyUI o la extension `sd-forge-neo-BetterLoRAforQuantized` en Forge-Neo.
-- **Rendimiento por debajo de 8 bits**: `int-compact` usa W4A8 (grupo 32) y pierde fidelidad medida (`18,93 dB` en Base frente a `20,82-21,20 dB` de `int-balanced`); `int-fast` usa W4A4 y prioriza velocidad sobre calidad.
-- **Variante 2.9B**: etiquetada como preview no oficial; no se garantiza estabilidad ni continuidad de soporte.
-- **Riesgo de alucinacion visual**: inherente a modelos de difusion texto-a-imagen; el cuantizador no lo mitiga.
-- **Metricas del autor**: todos los numeros de PSNR/MAE provienen de mediciones del propio autor; no hay evaluacion independiente publicada en la informacion disponible.
+- Licencia no declarada en la model card: antes de uso comercial es necesario confirmar los términos del modelo base circlestone-labs/Anima y del repositorio.
+- Los kernels INT8/INT4 solo funcionan en GPU NVIDIA CUDA (Turing o posterior); CPU, MPS y XPU no son compatibles.
+- Requiere `comfy-kitchen >= 0.2.43` y ficheros auxiliares oficiales (encoder de texto y VAE); sin ellos el pipeline no arranca.
+- Los valores de fidelidad (PSNR en dB) son autoinformados por el autor con 10 o 20 semillas, sin comparación independiente con FID o CLIP score; deben tratarse como orientativos.
+- El nivel `int-fast` usa W4A4 y, por tanto, presenta mayor degradación visual que los demás; no se recomienda para produccion final.
+- La variante Anima 2.9B Preview V1 es no oficial y sus pesos no proceden de un lanzamiento estable de circlestone-labs.
+- El uso de LoRA con checkpoints cuantizados requiere seguir el bypass específico (Forge-Neo o nodo `Load LoRA (Bypass, Model Only)` de ComfyUI); el LoRA fp16 estándar introduce pérdida sub-LSB y puede ralentizar 1,7 veces según el autor.
+- En ComfyUI hay que dejar `weight_dtype = default` y no forzar fp8 ni fp16; hacerlo puede degradar o romper la carga del checkpoint cuantizado.
+- El repositorio ocupa 65,9 GB en total, aunque cada fichero individual ocupa entre 1,45 y 3,45 GiB; hay que descargar solo el nivel y variante deseados.
+- No se documentan sesgos, idiomas de prompt soportados ni riesgos de alucinación específicos; se heredan los del modelo base Anima y el encoder Qwen3.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/NekoPatsu/Anima-Quantization
 - Modelo base: https://huggingface.co/circlestone-labs/Anima
-- Puente Qwen3-0.6B a 4B (codificador de texto): https://huggingface.co/NekoPatsu/Qwen3-0.6B-to-4B-TextEncoder
-- Decodificador QwenVAE-to-PixelDecoder: https://huggingface.co/NekoPatsu/QwenVAE-to-PixelDecoder
-- Extension LoRA para Forge-Neo: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterLoRAforQuantized
-- README en chino: ./README_zh.md (relativo al repositorio)
-- Archivo V1 historico: ./Old_V1 (relativo al repositorio)
+- Plugin EXL3 para Forge-Neo: https://huggingface.co/NekoPatsu/sd-forge-neo-EXL-Loader
+- Extensión de bypass de LoRA para Forge-Neo: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterLoRAforQuantized
+- Puente de encoder de texto Qwen3 0.6B a 4B: https://huggingface.co/NekoPatsu/Qwen3-0.6B-to-4B-TextEncoder
+- Decodificador QwenVAE a PixelDecoder: https://huggingface.co/NekoPatsu/QwenVAE-to-PixelDecoder
+- README en chino: ./README_zh.md (referenciado desde la model card)
+- Ficheros V1 archivados: ./Old_V1 (ruta relativa dentro del repositorio)

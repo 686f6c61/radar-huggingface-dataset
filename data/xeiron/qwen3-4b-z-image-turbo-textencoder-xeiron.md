@@ -2,57 +2,54 @@
 
 ## Resumen
 
-`Xeiron/qwen3-4b-z-image-turbo-textencoder-xeiron` es una cuantización del modelo Qwen3-4B de Alibaba (familia Qwen3) realizada por el desarrollador independiente Xeiron (Axel Rocholl Gullón) mediante su método propietario XEIRON, basado en geometría polar sobre el toro de Clifford. El resultado se almacena en el formato binario `.xeiron`, diseñado para ejecutarse en GPUs de consumo NVIDIA.
+Esta ficha describe `Xeiron/qwen3-4b-z-image-turbo-textencoder-xeiron`, una version cuantizada del modelo Qwen3-4B de Qwen (Alibaba) publicada por el autor Xeiron. El modelo esta disenado para actuar como text encoder dentro del pipeline del generador de imagenes Z-Image-Turbo de Tongyi-MAI, sustituyendo al Qwen3-4B original por una representacion comprimida que ocupa entre 1,75 y 4,17 GB segun la variante.
 
-La pieza corresponde al *text encoder* que utiliza el pipeline de generación de imágenes Z-Image-Turbo (Tongyi-MAI): en lugar del encoder original sin cuantizar, se ofrece una versión comprimida entre 3,44 y 8,25 bits por peso, con ficheros de entre 1,75 y 4,17 GB y picos de VRAM de 2,37 a 4,46 GB. Dado que el modelo subyacente es un Qwen3-4B completo, también puede emplearse como modelo de chat mediante el código de XEIRON.
+La cuantizacion emplea el metodo XEIRON (cuantizacion polar sobre el toro de Clifford), desarrollado por Axel Rocholl Gullon, y se almacena en un formato binario propio `.xeiron`. El repositorio ofrece siete variantes con precisiones efectivas comprendidas entre 3,44 y 8,25 bits por peso, lo que permite ajustar el consumo de VRAM (desde 2,37 GB hasta 4,46 GB en pico) segun el hardware disponible.
 
-Su relevancia radica en dos factores: por un lado, permite ejecutar el pipeline completo de Z-Image-Turbo en tarjetas consumer (una RTX 5070 Ti de 16 GB es el hardware de referencia del autor); por otro, introduce un formato de cuantización alternativo a GGUF/AWQ/GPTQ con métricas propias de fidelidad medida sobre imágenes generadas. Es una primera versión experimental, con 52 descargas y sin likes en el momento de la consulta.
+El modelo conserva la estructura subyacente de Qwen3-4B, por lo que tambien puede emplearse como modelo de lenguaje conversacional mediante el codigo XEIRON. Se trata de una version experimental y de primer lanzamiento: los ficheros `.xeiron` no funcionan directamente con `transformers`, requieren el codigo XEIRON y una GPU NVIDIA. La licencia es Apache 2.0 y el repositorio declara soporte para ingles y espanol.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de Qwen3 (cuantizado con XEIRON, geometría polar sobre toro de Clifford) |
-| Parametros totales | 4B (heredados de Qwen/Qwen3-4B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (depende de Qwen/Qwen3-4B base) |
-| Tipos de cuantizacion | XEIRON `.xeiron`, en variantes A3-S (3,44 bits/peso), A3-L (3,81), A4-S (4,35), A4-L (4,69), A6-S (6,25), A6-L (6,74) y A8-S (8,25) |
-| Idiomas soportados | inglés y español (según la model card; el tag de Hugging Face indica "no disponibles") |
+| Arquitectura | Transformer (base Qwen3-4B, cuantizado, no disponible el detalle interno exacto) |
+| Parametros totales | 4.000 millones (modelo base Qwen3-4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | XEIRON polar sobre toro de Clifford; variantes A3-S, A3-L, A4-S, A4-L, A6-S, A6-L, A8-S (3,44 a 8,25 bits/peso) |
+| Idiomas soportados | Ingles y espanol (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.xeiron` (binario propietario; requiere el código de github.com/Aishor/xeiron y una GPU NVIDIA). No compatible con `transformers` por sí solo |
-| Tamano del repositorio | 19,5 GB en total (incluye los siete ficheros de pesos más las carpetas `evaluation/` y `report/`) |
-| Pipeline declarado | `feature-extraction` |
-| Modelo base | Qwen/Qwen3-4B (relación: cuantizado) |
+| Formato de pesos | `.xeiron` (formato binario propio; no compatible con safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No hay reentrenamiento: se trata de una cuantización post-entrenamiento de los pesos de Qwen3-4B, un transformer decoder-only de la familia Qwen3. La innovación es el método de cuantización XEIRON, descrito en el preprint del autor (*XEIRON: AI Tensor Quantization in Transformed Space. Polar Geometry with Clifford-Torus Angles and the .xeiron Binary Format on Consumer GPUs*, v1.0.0, CC BY 4.0, DOI 10.5281/zenodo.24864290). El método transforma los tensores a un espacio polar con ángulos sobre el toro de Clifford antes de cuantizar, y empaqueta los pesos en el formato binario `.xeiron`.
+El modelo es una cuantizacion derivada de Qwen3-4B, un transformer de 4.000 millones de parametros. No se ha realizado reentrenamiento: el autor aplica una tecnica de cuantizacion post-entrenamiento denominada XEIRON, basada en geometria polar sobre el toro de Clifford, que transforma los tensores antes de reducirlos a precision baja y los serializa en el formato binario `.xeiron`.
 
-La nomenclatura `A<n>-<S|L>` indica los bits por peso efectivos: la parte entera (`n`) más la mitad inferior (`S`) o superior (`L`) de la fracción decimal. Por ejemplo, A4-L corresponde a 4,69 bits/peso. El autor reporta mediciones sobre 10 prompts con imágenes 1024×1024 generadas por Z-Image-Turbo usando cada variante como text encoder, comparando contra la variante A8-S como referencia (no contra el modelo sin cuantizar). La carga precisa `transformers==5.25.0`; con otra versión, la fusión de Qwen3 se desactiva con un aviso y la decodificación se ralentiza.
+La cuantizacion se presenta en siete variantes con precision efectiva creciente (de 3,44 a 8,25 bits por peso). Cada variante se identifica por `A<n>-<S|L>`, donde `n` es la parte entera de los bits por peso y `S`/`L` corresponde a la mitad inferior o superior de la parte decimal. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El codigo de inferencia de XEIRON esta publicado en GitHub y el articulo tecnico en Zenodo (DOI 10.5281/zenodo.24864289).
 
 ## Capacidades
 
-- Generación de texto y chat en inglés y español (el modelo subyacente es Qwen3-4B completo; el autor documenta un script de chat interactivo).
-- Extracción de características y codificación de prompts para el pipeline de generación de imágenes Z-Image-Turbo.
-- Razonamiento y generación de código heredados de la familia Qwen3 (no documentados explícitamente en esta model card).
-- Capacidades específicas del modelo base Qwen3-4B (tool calling, modo de razonamiento, multilingüismo amplio): no están verificadas ni descritas en la ficha del autor, por lo que deben considerarse no confirmadas en esta cuantización.
-- Ejecución en GPUs NVIDIA de consumo: los siete niveles de cuantización permiten ajustar el equilibrio entre fidelidad de codificación y uso de memoria.
+- Generacion de texto y conversacion como modelo de lenguaje (Qwen3-4B subyacente).
+- Extraccion de caracteristicas (feature-extraction), tarea declarada en la pipeline del repositorio.
+- Actuacion como text encoder en el pipeline de generacion de imagenes Z-Image-Turbo.
+- Soporte para los idiomas ingles y espanol segun la model card.
+- Razonamiento y codigo heredados de la arquitectura Qwen3-4B (no se aportan detalles especificos en la informacion).
+- No se documenta explicitamente soporte de tool calling, function calling, modo thinking, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de imágenes con Z-Image-Turbo en GPU de consumo: sustituir el text encoder original por una variante `.xeiron` (por ejemplo A4-L, 2,38 GB) permite ejecutar el pipeline completo en una RTX de 16 GB con 0,04 s por prompt de codificación.
-- Despliegue en entornos con VRAM limitada: la variante A3-S ocupa 1,75 GB con un pico de 2,37 GB de VRAM, adecuada para tarjetas de 8 GB o inferiores si el resto del pipeline lo permite.
-- Evaluación de cuantizaciones para investigación: el repositorio incluye la carpeta `evaluation/` con mapas de diferencia, gráficas e `index.html`, útil para analizar el impacto de cada nivel de bits sobre la salida de un pipeline generativo.
-- Chat local en español: el autor documenta cómo usar el fichero `.xeiron` como modelo conversacional con `chat_qwen3_4b.bat`, aprovechando que el text encoder es en realidad un Qwen3-4B completo.
-- Integración en pipelines de generación de imágenes personalizados: el formato requiere el código de XEIRON, así que encaja en proyectos que ya usan el repositorio del autor o que quieran comparar cuantizadores propietarios frente a GGUF o AWQ.
-- Banco de pruebas de cuantización alternativa: útil para quienes investigan formatos de compresión de pesos en transformers pequeños (4B) y quieren comparar fidelidad PSNR/SSIM/LPIPS con otras técnicas.
-- Prototipado en Windows con GPU NVIDIA: el autor reporta mediciones en Windows sobre RTX 5070 Ti, por lo que encaja en flujos de trabajo de escritorio bajo ese sistema operativo.
+- **Generacion de imagenes con Z-Image-Turbo en GPU de consumo:** el modelo sustituye al text encoder original de Qwen3-4B reduciendo el uso de VRAM hasta 2,37 GB en pico con la variante A3-S, lo que permite ejecutar el pipeline completo en tarjetas como RTX 5070 Ti de 16 GB.
+- **Chat interactivo con Qwen3-4B en local:** segun la model card, usando el script `chat_qwen3_4b.bat` del repositorio XEIRON el modelo puede usarse como asistente conversacional en una sola GPU NVIDIA.
+- **Extraccion de embeddings de texto:** la pipeline declarada es `feature-extraction`, por lo que el modelo puede emplearse para representaciones vectoriales de prompts y textos cortos.
+- **Prototipado de pipelines de difusion con presupuesto de memoria ajustado:** la disponibilidad de siete variantes entre 1,75 y 4,17 GB permite elegir un equilibrio entre fidelidad (PSNR/LPIPS) y consumo de VRAM.
+- **Evaluacion de tecnicas de cuantizacion no estandar:** el repositorio incluye material de evaluacion (mapas de diferencia, graficas, `index.html`) y un informe en Markdown en espanol que sirve como caso de estudio de la cuantizacion XEIRON en produccion.
+- **Despliegue experimental en entornos Windows:** los scripts de chat documentados estan orientados a Windows con GPU NVIDIA y `transformers==5.25.0`.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad de la codificación de prompts medida sobre imágenes generadas por Z-Image-Turbo (10 prompts, 1024×1024). Las referencias (PSNR, SSIM, LPIPS, FID) se calculan frente a la variante A8-S, no frente al modelo sin cuantizar.
+Los datos publicados miden la distancia de las imagenes generadas con cada variante respecto a la variante A8-S (referencia), no respecto al modelo sin cuantizar.
 
-| Variante | Tamaño (GB) | Bits/peso | Pico VRAM (GB) | Codificación (s/prompt) | PSNR (dB) | SSIM | LPIPS | FID |
+| Variante | Tamano (GB) | Bits/peso | VRAM pico (GB) | Encode (s/prompt) | PSNR (dB) | SSIM | LPIPS | FID |
 |---|---|---|---|---|---|---|---|---|
 | A3-S | 1,75 | 3,44 | 2,37 | 0,05 | 18,57 | 0,669 | 0,295 | 98,1 |
 | A3-L | 1,94 | 3,81 | 2,53 | 0,05 | 18,80 | 0,678 | 0,285 | 88,2 |
@@ -62,52 +59,51 @@ El autor publica métricas de fidelidad de la codificación de prompts medida so
 | A6-L | 3,41 | 6,74 | 3,89 | 0,06 | 28,21 | 0,925 | 0,088 | 22,4 |
 | A8-S | 4,17 | 8,25 | 4,46 | 0,08 | referencia | referencia | referencia | referencia |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores miden fidelidad de codificación de prompts, no calidad estética ni capacidad de razonamiento del modelo.
+Medicion realizada con 10 prompts e imagenes de 1024x1024 generadas con Z-Image-Turbo. No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia (text encoder): entre 2,37 GB (A3-S) y 4,46 GB (A8-S) de pico, según la tabla del autor.
-- GPU de referencia: NVIDIA RTX 5070 Ti (16 GB), Windows, usada para las mediciones de chat con la variante A4-L.
-- GPUs recomendadas: cualquier NVIDIA con soporte CUDA y al menos 4 GB de VRAM libre para el text encoder aislado; para el pipeline completo de Z-Image-Turbo se necesita además el transformer, el VAE y el tokenizer, cuyo consumo no se detalla en la información proporcionada.
-- Cabe en GPUs de consumo: sí, todas las variantes, al menos en términos del text encoder aislado. Series RTX 30/40/50 y tarjetas con 8 GB o más son compatibles con las variantes bajas (A3-S, A3-L).
-- Opciones de despliegue: exclusivamente el código de XEIRON en GitHub (`github.com/Aishor/xeiron`), con `transformers==5.25.0`. No hay integración con vLLM, llama.cpp, Ollama ni TGI en la información disponible, porque el formato `.xeiron` es propietario.
-- Latencia de codificación: 0,04 s por prompt en variantes A4, 0,05 s en A3/A6-S, 0,06 s en A6-L y 0,08 s en A8-S, según las mediciones del autor en su hardware.
-- Throughput de chat: no documentado en la información proporcionada; el autor solo indica que `transformers` en versión distinta de 5.25.0 desactiva la fusión de Qwen3 y ralentiza la decodificación.
+- VRAM en pico segun variante: de 2,37 GB (A3-S) a 4,46 GB (A8-S) para el text encoder.
+- GPU recomendadas: no se especifican modelos concretos en la documentacion; se menciona una NVIDIA RTX 5070 Ti de 16 GB como hardware de medicion.
+- Compatibilidad con GPU de consumo: si, segun los datos de VRAM pico (rango 2,37-4,46 GB) cabe en tarjetas de 8 GB o superiores.
+- Requisito de plataforma: GPU NVIDIA y el codigo XEIRON de GitHub; los ficheros `.xeiron` no funcionan solos con `transformers`.
+- Opciones de despliegue: repositorio GitHub de XEIRON con scripts `.bat` para Windows; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Dependencia de version: `transformers==5.25.0` fijada; con otra version se desactiva la fusion de Qwen3 y la decodificacion es mas lenta.
+- Latencia del text encoder: 0,04-0,08 s por prompt segun variante (mediana del forward pass).
+- Throughput de generacion de texto: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | Tamaño | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xeiron/qwen3-4b-z-image-turbo-textencoder-xeiron | 4B | `.xeiron` (3,44–8,25 bits/peso) | 1,75–4,17 GB | Apache 2.0 | Hugging Face + GitHub del autor; requiere GPU NVIDIA |
-| Qwen/Qwen3-4B (original) | 4B | BF16/FP16 | ~8 GB | Apache 2.0 | Hugging Face; compatible con `transformers`, vLLM, llama.cpp, Ollama |
-| Cuantizaciones GGUF de Qwen3-4B (comunidad) | 4B | Q4/Q5/Q8 estándar | ~2–5 GB | Según el repositorio | Amplia disponibilidad en Hugging Face; compatible con llama.cpp y Ollama |
-| AWQ/GPTQ de Qwen3-4B | 4B | 4 bits con calibración | ~2,5 GB aprox. | Según el repositorio | Integradas en vLLM/TGI |
+| Xeiron/qwen3-4b-z-image-turbo-textencoder-xeiron | 4B | no disponible | XEIRON (3,44-8,25 b/p) | Apache 2.0 | Hugging Face (70 descargas) |
+| Qwen/Qwen3-4B | 4B | no disponible | Original (sin cuantizar) | Apache 2.0 | Hugging Face oficial |
+| Xeiron/z-image-turbo-xeiron | no disponible | no disponible | XEIRON | no disponible | Hugging Face (transformer del pipeline) |
 
-No se han publicado comparativas directas entre XEIRON y GGUF/AWQ/GPTQ sobre Qwen3-4B en la información disponible. El punto diferencial de XEIRON es el rango de niveles (hasta 8,25 bits/peso) y su foco en la fidelidad del text encoder para pipelines de imagen, con métricas PSNR/SSIM/LPIPS/FID sobre imágenes generadas.
+La comparativa se limita al modelo base y al transformer del mismo pipeline; no se dispone de datos de modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Primera versión experimental: el propio autor la califica como release inicial y experimental.
-- Formato propietario: los ficheros `.xeiron` no funcionan con `transformers`, llama.cpp ni Ollama; exigen el código de XEIRON y una GPU NVIDIA.
-- Dependencia de versión: se requiere `transformers==5.25.0`; con otra versión, la fusión de Qwen3 se desactiva y la decodificación es más lenta.
-- Workaround en Windows: el autor indica cerrar otros servidores XEIRON que estén usando la GPU antes de arrancar.
-- Las métricas PSNR, SSIM, LPIPS y FID se miden contra la variante A8-S (no contra el modelo sin cuantizar) y no evalúan calidad estética.
-- Sesgos y alucinaciones: no se documentan en la model card; al ser una cuantización de Qwen3-4B, hereda los sesgos del modelo base, no evaluados aquí.
-- Idiomas: la model card declara inglés y español; no se confirma el multilingüismo más amplio de Qwen3 en esta cuantización.
-- Uso comercial: la licencia es Apache 2.0, pero el autor aclara que es un trabajo derivado modificado, no un producto oficial de Qwen ni de Tongyi-MAI, sin respaldo de estos.
-- Repositorio de 19,5 GB: la mayor parte del tamaño corresponde a las carpetas `evaluation/` y `report/`, que no son necesarias para usar el modelo; conviene descargar solo el fichero `.xeiron` deseado.
-- Adopción muy baja (52 descargas, 0 likes en el momento de la consulta): escasa validación por la comunidad.
+- Version experimental y de primer lanzamiento: los ficheros `.xeiron` no son compatibles con `transformers` de forma nativa y requieren el codigo XEIRON y una GPU NVIDIA.
+- Obra derivada modificada: no es un producto oficial de Qwen ni de Tongyi-MAI y no cuenta con su respaldo.
+- Los benchmarks publicados (PSNR, SSIM, LPIPS, FID) miden la distancia respecto a la variante A8-S y no respecto al modelo sin cuantizar, y no evaluan calidad estetica.
+- La evaluacion se realizo con solo 10 prompts, por lo que los datos tienen una base muestral pequena.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad.
+- Los tiempos y el consumo de VRAM dependen del hardware y de la implementacion del cargador.
+- Restriccion tecnica de version: se requiere `transformers==5.25.0` para que la fusion de Qwen3 permanezca activa.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion.
+- El autor indica que no habla ingles; la documentacion en ingles es una traduccion y puede contener imprecisiones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xeiron/qwen3-4b-z-image-turbo-textencoder-xeiron
-- Organización Xeiron en Hugging Face: https://huggingface.co/Xeiron
-- Código XEIRON: https://github.com/Aishor/xeiron
+- Hugging Face: https://huggingface.co/Xeiron/qwen3-4b-z-image-turbo-textencoder-xeiron
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Transformer del pipeline: https://huggingface.co/Xeiron/z-image-turbo-xeiron
+- Modelo original Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Organizacion Xeiron: https://huggingface.co/Xeiron
+- Codigo en GitHub: https://github.com/Aishor/xeiron
 - Web del autor: https://xeiron.dev
-- Evaluación del text encoder: https://llm.xeiron.dev/zimage/
-- Paper (DOI): https://doi.org/10.5281/zenodo.24864290
-- Paper en inglés (PDF): https://zenodo.org/records/24864290/files/xeiron-paper-v1-en.pdf
-- Paper en español (PDF): https://zenodo.org/records/24864290/files/xeiron-paper-v1-es.pdf
-- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Transformer de Z-Image-Turbo cuantizado con XEIRON: https://huggingface.co/Xeiron/z-image-turbo-xeiron
-- Z-Image-Turbo original (Tongyi-MAI): https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Evaluacion del text encoder: https://llm.xeiron.dev/zimage/
+- Articulo (DOI): https://doi.org/10.5281/zenodo.24864289
+- Articulo en ingles (PDF): https://zenodo.org/records/25768310/files/xeiron-paper-v2-en.pdf
+- Articulo en espanol (PDF): https://zenodo.org/records/25768310/files/xeiron-paper-v2-es.pdf

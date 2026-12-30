@@ -2,93 +2,89 @@
 
 ## Resumen
 
-Solstice Grease and Grime Slider es un adaptador LoRA de tipo slider para el modelo de generacion de imagenes pixel art Solstice 62M (release d62-1211), desarrollado por ThalisAI (thalismind). Su funcion es controlar la cantidad de suciedad, oxido, musgo, grasa y pintura desconchada en las superficies de los sprites generados: las fuerzas positivas anaden desgaste y las negativas pulen y abrillantan la superficie. No requiere palabra de activacion; la fuerza del LoRA es el unico control.
+Solstice Grime Slider es un adaptador LoRA de rango 16 para el modelo de generación de imágenes pixel art Solstice 62M (versión d62-1224, 1.0), desarrollado por ThalisAI y publicado bajo licencia Apache 2.0. Su función es actuar como un deslizador (slider) de una sola dirección doble: con fuerzas positivas añade suciedad, grasa, óxido, musgo, pintura desconchada y mugre a las superficies de los sprites, y con fuerzas negativas los pule y abrillanta. En fuerza 0 se reproduce exactamente el modelo base, sin alteraciones.
 
-El adaptador se entren6 con 534 pares de sprites del propio modelo base (objetos fabricados: herramientas, muebles, vehiculos, armaduras y edificios), manteniendo por construccion la silueta y las lineas de contorno originales. Es relevante porque ofrece un control continuo y reversible del acabado superficial sin modificar la forma del sprite, algo util para pipelines de generacion de assets pixel art con variantes de estado (nuevo frente a deteriorado).
+El adaptador no requiere palabra de activación (trigger word): la intensidad se controla exclusivamente mediante el parámetro de fuerza del LoRA, mientras que el tipo de suciedad se selecciona mediante palabras en el prompt (por ejemplo, "rusty", "mossy", "greasy"). El LoRA fue entrenado de modo que la silueta, el contorno y las líneas internas de sección se mantienen intactos en todos los rangos de fuerza, aplicando la suciedad únicamente sobre las superficies interiores.
 
-El LoRA tiene rango 16 y 2,5 millones de parametros en fp32 (con version bf16 de la mitad de tamano), se distribuye en formato safetensors y solo es compatible con los pesos d62-1211 del modelo Regular (teacher).
+Es relevante porque ofrece un control continuo y reproducible sobre el acabado de sprites pixel art para pipelines de generación de activos en videojuegos, sin necesidad de volver a entrenar ni de cambiar el prompt, y está integrado con el ecosistema ComfyUI del autor mediante su nodo de LoRA para Pixel Art Nodes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base Solstice 62M, text-to-image pixel art |
-| Parametros totales | 2,5 millones (rango 16) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusión text-to-image de pixel art (Solstice 62M) |
+| Parametros totales | 2.5M de parametros en el adaptador LoRA; el modelo base tiene 62M |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 y bf16 (ficheros `grime-slider.safetensors` y `grime-slider.bf16.safetensors`) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | fp32 y bf16 (pesos del LoRA en ambos formatos) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`grime-slider.safetensors` en fp32 y `grime-slider.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 acoplado al modelo base Solstice 62M en su version Regular (teacher), release d62-1211. El entrenamiento emplea un unico adaptador para los dos extremos del slider: los sprites sucios se entrenan con el adaptador a fuerza +1 y los pulidos a fuerza -1, con la mitad de cada lote dedicada a cada extremo, de modo que la fuerza 0 reproduce el modelo base pixel a pixel.
+El adaptador es un LoRA de rango 16 con 2.5M de parámetros que se inyecta sobre el modelo base Solstice 62M en su versión d62-1224 (1.0, modelo Regular/teacher). Los pesos se distribuyen en fp32 y bf16, con el mismo formato que los LoRA propios de la release base. El LoRA se aplica entre el cargador de modelo y el sampler en ComfyUI, o mediante la bandera `--lora` y `--lora-strength` en `generate.py`.
 
-Los datos consisten en 534 pares de sprites generados por el propio modelo base sobre 104 objetos fabricados (objetos, herramientas, muebles, vehiculos, armaduras y edificios). Para el extremo sucio se redibujo cada sprite con suciedad mixta y, por separado, con oxido, musgo, grasa, barro y pintura desconchada, anadiendo la palabra correspondiente a la leyenda; el redibujado se compuso sobre el original conservando exactamente la transparencia y todos los pixeles de contorno y lineas de seccion oscuras, tomando el color del redibujado sobre la luminosidad original con un oscurecimiento limitado. Para el extremo pulido se aplico un redibujado pulido con la misma mascara, mas contraste, color y un brillo blanco. Se reservaron 47 sprites para validacion y ninguno de los 16 objetos mostrados en las imagenes de ejemplo pertenece al conjunto de entrenamiento.
+Los datos de entrenamiento proceden del conjunto prior de objetos fabricados de Solstice 62M 1.0 (ítems, herramientas, muebles, vehículos, armaduras, ropa y edificios). Para el extremo sucio, cada sprite se redibujó con distintos tipos de suciedad (mugre mixta, y por separado óxido, musgo, grasa, barro y pintura desconchada, añadiendo las palabras correspondientes a la caption) y se compuso de vuelta sobre el original conservando exactamente la transparencia y todos los píxeles de contorno y líneas de sección oscuros; en el interior se tomó el color del redibujado sobre la luminosidad del original, con un oscurecimiento limitado. Para el extremo pulido se usó un redibujado pulido con la misma máscara más contraste, color extra y un brillo blanco. Ambos extremos de cada par comparten la misma caption. El conjunto de pares está publicado como ThalisAI/solstice-grime-slider-dataset.
 
 ## Capacidades
 
-- Control continuo del acabado superficial de sprites pixel art mediante la fuerza del LoRA, en rango recomendado de -1 (pulido) a +1,5 (sucio), con -1,5 a +2 probados.
-- Seleccion del tipo de suciedad mediante palabras en el prompt: *rusty*, *mossy*, *greasy*, *dirty* o *with chipped paint*; musgo y oxido son los mas marcados, mientras que *greasy* y *dirty* producen manchas oscuras similares.
-- Conservacion de la forma: el contorno, las lineas de seccion internas y la silueta se mantienen; en los objetos de prueba el solapamiento de silueta con el dibujo base es de 0,96 a +1 y 0,94 a -1.
-- Sin palabra de activacion: cualquier fuerza distinta de cero afecta a todos los prompts.
-- Generacion text-to-image heredada del modelo base Solstice 62M; el prefijo `pixel art, 32px, ` lo anade `generate.py` automaticamente.
-- Compatibilidad con ComfyUI mediante el nodo LoRA de Pixel Art Nodes, que admite fuerzas de -8 a 8.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades multilingues documentadas.
+- Generación de sprites pixel art con control continuo del acabado superficial mediante fuerza del LoRA (-1 pulido a +1.5 sucio; +2 mantiene la forma pero añade ruido de motas).
+- Aplicación selectiva de tipos de suciedad mediante palabras en el prompt: "mossy" y "rusty" son los más efectivos; "greasy", "oily", "with chipped paint" y "dirty" son más suaves.
+- Sin palabra de activación: cualquier fuerza distinta de 0 cambia todos los prompts, por lo que conviene cargar el LoRA solo cuando se desee el efecto.
+- Preserva la silueta, el contorno y las líneas internas de sección en todos los rangos de fuerza mostrados.
+- Funciona mejor sobre objetos fabricados (ítems, herramientas, muebles, vehículos, armaduras, ropa, edificios); personas y animales no fueron verificados.
+- Compatible con ComfyUI mediante el nodo LoRA de Pixel Art Nodes, que acepta fuerzas de -8 a 8.
+- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso: es un adaptador de generación de imágenes.
+- Capacidades multilingües: no disponibles (no se documentan idiomas para el modelo base ni para el adaptador).
 
 ## Casos de uso
 
-- Generacion de variantes de estado de assets: un mismo sprite puede producirse en version nueva, ligeramente usada o muy deteriorada manteniendo la misma semilla, lo que permite crear conjuntos coherentes de assets para un videojuego.
-- Produccion de tilesets y sprites para juegos con sistema de desgaste: aplicar fuerza +1 o +1,5 a objetos de escenario (barriles, bancos, vehiculos) para representar entornos abandonados o en ruinas.
-- Creacion de iconos de inventario con niveles de calidad: usar fuerzas negativas (-0,5 a -1) para objetos recien fabricados o mejorados y positivas para objetos danados.
-- Automatizacion de pipelines de arte pixel art: integrar el LoRA en un flujo con `generate.py` o ComfyUI para generar lotes de sprites con parametros de suciedad controlados por configuracion.
-- Prototipado rapido de direccion artistica: comparar el mismo objeto a distintas fuerzas para decidir el grado de desgaste de un estilo visual antes de encargar arte final.
-- Generacion de assets para prototipos y game jams: al ser un LoRA ligero (2,5 M de parametros) sobre un modelo de 62 M, el coste computacional es bajo y permite iterar rapidamente en equipos con recursos limitados.
-- Efectos de envejecimiento selectivo en escenas: aplicar el LoRA a objetos concretos de una escena (por ejemplo, solo a la maquinaria) mientras el resto se mantiene limpio, siempre que se genere por objetos separados.
+- Generación de variantes de activos para videojuegos: con una misma seed y el mismo prompt se obtiene un sprite limpio y su versión envejecida cambiando solo la fuerza del LoRA, lo que permite producir sets coherentes de assets para distintos niveles o ambientaciones sin rediseñar el sprite.
+- Creación de estados de desgaste progresivo: en un juego de gestión o supervivencia, el desgaste de herramientas, muebles o vehículos puede representarse con distintos valores de fuerza (+1, +1.5, +2) manteniendo la forma y la silueta del objeto original.
+- Ilustración de objetos oxidados o con musgo: usando las palabras "rusty" o "mossy" junto con fuerza +1 o superior se obtienen manchas de óxido naranja-marrón o musgo verde en las juntas con control fino de la cantidad.
+- Ajuste de materiales en pipelines de pixel art: el LoRA afecta de forma distinta a acero desnudo (menos), madera, pintura, cuero y latón (más), útil para diferenciar materiales en una hoja de sprites.
+- Integración en ComfyUI para prototipado de assets: el nodo Pixel Art Nodes permite ajustar la fuerza de -1.5 a 2.0 por nodo, encajando entre el cargador de modelo y el sampler dentro de un flujo de generación batch.
+- Reproducción determinista de variantes: fijando la seed y variando únicamente la fuerza en `generate.py` se obtienen diferencias auditables entre el resultado pulido (-1) y el sucio (+1.5) para el mismo objeto.
+- Generación de sprites para roguelikes o RPG con ambientación decadente: el entrenamiento cubre ítems, armaduras y edificios, adecuados para mobiliario y equipo desgastado en escenarios post-apocalípticos o de ruinas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta metricas cualitativas y de conservacion de forma: solapamiento de silueta con el dibujo base de 0,96 a fuerza +1 y 0,94 a fuerza -1 en los objetos de prueba.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el LoRA anade solo 2,5 M de parametros (unos 10 MB en fp32, la mitad en bf16) sobre el modelo base Solstice 62M, por lo que el requisito dominante es el del modelo base, no el del adaptador.
-- GPU recomendadas: no disponible; al tratarse de un modelo base de 62 M de parametros, es previsible que quepa en GPU de consumo, aunque la model card no especifica modelos concretos.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del modelo base, sin datos concretos en la informacion disponible.
-- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M con los flags `--lora` y `--lora-strength`; ComfyUI mediante el nodo LoRA de Pixel Art Nodes; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo text-to-image de este tipo).
-- Latencia y throughput estimados: no disponible.
-- Nota de compatibilidad: el LoRA solo encaja con los pesos d62-1211 del modelo Regular (teacher); los modelos Turbo no han sido probados.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador LoRA ocupa 2.5M de parámetros (fp32 y bf16), y el modelo base tiene 62M de parámetros, por lo que la huella es pequeña en comparación con modelos de difusión de miles de millones de parámetros.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible explícitamente en la información proporcionada.
+- Opciones de despliegue: script `generate.py` del repositorio base Solstice 62M (requiere `model.py`, `config.json`, `configs/` y `pytorch/d62-1224/teacher.safetensors`) y ComfyUI mediante el nodo LoRA de Pixel Art Nodes. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplican a un adaptador de difusión de imágenes).
+- Codificador de texto: por defecto gated; se puede evitar la descarga con gated mediante `--text-encoder prism-60m` (Solstice Prism 60M, T5Gemma2B).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (LoRA slider de desgaste para pixel art). Como referencia del ecosistema del propio modelo base:
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Grease and Grime Slider | LoRA slider sobre Solstice 62M | 2,5 M (rango 16) | no disponible | Apache 2.0 | Hugging Face (ThalisAI/solstice-grime-slider) |
-| Solstice 62M | Modelo base text-to-image pixel art | 62 M | no disponible | no disponible en esta ficha | Hugging Face (ThalisAI/solstice-62m-pixel-art) |
-| Otros LoRA para Solstice 62M | Adaptadores LoRA | no disponible | no disponible | no disponible | Listado en Hugging Face con el filtro `base_model:adapter:ThalisAI/solstice-62m-pixel-art` |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (LoRA de control de acabado superficial para pixel art) con datos de parámetros, contexto, rendimiento o licencia que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; el entrenamiento se limita a 104 objetos fabricados, por lo que el comportamiento en otras categorias (personas, animales) no esta probado.
-- Riesgo de alucinacion: a fuerza +2 (el maximo probado) algunos sprites pierden pequenos detalles, como una mancha extrana en una silla; el guardado de 1.500 pasos se rompe a +2.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0, permite uso comercial con las obligaciones de la licencia; el modelo base tiene su propia licencia, no detallada en esta informacion.
-- El LoRA solo es compatible con los pesos d62-1211 del modelo Regular (teacher); los modelos Turbo no han sido probados.
-- No tiene palabra de activacion: cualquier fuerza distinta de cero modifica todos los prompts, por lo que debe cargarse solo cuando se desee el efecto.
-- El tipo de suciedad se controla con palabras en el prompt, pero *greasy* y *dirty* producen resultados muy parecidos (manchas oscuras); musgo y oxido son los mas marcados.
-- La fuerza recomendada es de -1 a +1,5; fuera de ese rango (-1,5 a +2 probados) el comportamiento se degrada.
-- El repo figura con 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo aparece como 0.0 GB, lo que puede indicar que los pesos no estaban subidos o no eran visibles en ese momento.
+- Sesgos conocidos: no disponibles. El modelo está entrenado sobre objetos fabricados generados por el modelo base; personas y animales no fueron verificados, por lo que su comportamiento sobre esas categorías es desconocido.
+- Riesgo de alucinación: como adaptador de difusión, el riesgo es la generación de artefactos visuales; en fuerza +2 se añade ruido de motas sobre madera y metal (por ejemplo, cofres y cubos). En fuerza +1.5 las formas se mantienen, pero se recomienda no superar +1.5 si se requiere fidelidad de superficie.
+- El acero desnudo cambia menos que otros materiales; si se espera un cambio fuerte en superficies metálicas lisas, el efecto será sutil.
+- No es un slider selectivo por prompt: cualquier fuerza distinta de 0 modifica todos los prompts, por lo que el LoRA debe cargarse solo cuando se desee el cambio.
+- Los archivos de esta versión (d62-1224) solo encajan con los pesos 1.0; los archivos en `d62-1211/` son para la versión beta y no son intercambiables.
+- Los modelos Turbo no fueron verificados con el archivo 1.0.
+- La funcionalidad depende de que el modelo base y el codificador de texto estén disponibles; el codificador por defecto está gated.
+- Restricciones de licencia: Apache 2.0, sin restricciones conocidas de uso comercial más allá de las obligaciones estándar de la licencia (incluir aviso y licencia).
+- La versión del adaptador está etiquetada como versión d62-1224 (2026-12-27) y el repositorio se actualizó el 2026-12-28; conviene fijar la versión de los pesos en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-grime-slider
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Text encoder alternativo Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=grime
-- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor: https://github.com/thalismind
-- Listado de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Dataset de entrenamiento: https://huggingface.co/datasets/ThalisAI/solstice-grime-slider-dataset
+- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=grime
+- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Perfil del autor en GitHub: https://github.com/thalismind
+- Codificador de texto alternativo: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Listado de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

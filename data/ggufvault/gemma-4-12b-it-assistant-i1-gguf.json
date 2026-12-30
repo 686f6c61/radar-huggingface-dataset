@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/gemma-4-12B-it-assistant-i1-GGUF",
   "created_at": "2026-12-15T14:59:34.000Z",
-  "updated_at": "2026-12-28T07:56:41.000Z",
+  "updated_at": "2026-12-29T21:05:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4353,
+  "downloads_30d": 5103,
   "trending_score": 0,
   "parameters": 422857220,
   "parameters_human": "422.9M",

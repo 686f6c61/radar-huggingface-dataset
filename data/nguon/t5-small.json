@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Nguon/t5-small",
+  "slug": "nguon-t5-small",
+  "author": "Nguon",
+  "url": "https://huggingface.co/Nguon/t5-small",
+  "created_at": "2026-12-30T07:45:44.000Z",
+  "updated_at": "2026-12-30T07:47:08.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "t5",
+    "text2text-generation",
+    "self-supervised-learning",
+    "text-denoising",
+    "en",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 870144,
+  "parameters_human": "870144",
+  "storage_bytes": 3485944,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

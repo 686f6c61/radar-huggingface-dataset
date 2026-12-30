@@ -1,93 +1,107 @@
 # alphalabz/VELIX-ALPHA
 
 ## Resumen
-VELIX-ALPHA es un modelo de generacion de texto de tipo causal, publicado por alphalabz en Hugging Face bajo licencia Apache 2.0 y con arquitectura etiquetada como qwen3_5. El checkpoint derivado cuenta con 9.409.813.744 parametros (aproximadamente 9,4 B) en formato safetensors y esta pensado para inferencia en tareas de generacion de texto via la libreria transformers. La model card publica no documenta datos de entrenamiento, proceso de destilacion ni resultados de evaluacion.
+VELIX ALPHA es un modelo de lenguaje especializado en analisis de malware y ciberseguridad ofensiva/defensiva, desarrollado por Alpha Labz y publicado en Hugging Face. Se trata de un fine-tune del modelo base `junafinity/Ornith-1.5-9B-uncensored`, con 9.409.813.744 parametros (~9,4B) y una ventana de contexto de 8.000 tokens. Su proposito es realizar atribucion de familias de malware, mapeo de tecnicas MITRE ATT&CK por identificador, triaje de actividad benigna frente a maliciosa y redaccion de informes de analista.
 
-El modelo declara un unico idioma soportado, el ingles, y su pipeline es text-generation. Su relevancia practica actual es limitada: el repositorio tiene 451 descargas y 2 likes en el momento de la consulta, y la ficha del autor carece de informacion especifica de arquitectura, contexto o cuantizacion. Aun asi, su tamano de 9,4 B y el peso total del repositorio de 37,7 GB lo sitúan en la categoria de modelos de gama alta para despliegue local o en una GPU de datacenter.
-
----
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y cinco builds GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M y Q3_K_M). La variante Q4_K_M ocupa 5,68 GB, lo que permite ejecutarlo en GPU de consumo de 8 GB de VRAM. El autor lo posiciona como una alternativa ligera frente a modelos de seguridad de mayor tamano, con puntuaciones propias en su bateria de evaluacion de 126 elementos retenidos (30 de atribucion de familia, 30 de triaje benigno y 10 de autoría de payload, entre otros). Es relevante ahora por su combinacion de tamano reducido, ausencia de rechazos en dominios de seguridad y soporte directo en Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (transformer causal; detalles no disponibles) |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo publica safetensors; no se indica GGUF ni variantes cuantizadas) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 37,7 GB) |
-
----
+| Arquitectura | Transformer (fine-tune de `junafinity/Ornith-1.5-9B-uncensored`, tag `qwen3_5`) |
+| Parametros totales | 9.409.813.744 (~9,4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.000 tokens |
+| Tipos de cuantizacion | GGUF: Q8_0 (9,53 GB), Q6_K (7,36 GB), Q5_K_M (6,49 GB), Q4_K_M (5,68 GB), Q3_K_M (4,68 GB); pesos completos en safetensors |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo se etiqueta en metadatos con la arquitectura `qwen3_5` y se publica como un transformer de tipo causal con 9.409.813.744 parametros en safetensors. No se dispone de informacion sobre el numero de capas, dimensiones de atencion, atencion lineal, decodificacion especulativa ni sobre si incorpora componentes SSM o hibridos; la model card solo presenta un encabezado y una linea de actualizacion.
+VELIX ALPHA parte del modelo base `junafinity/Ornith-1.5-9B-uncensored`, etiquetado en el Hub con el tag `qwen3_5` y pipeline `image-text-to-text`/`text-generation`. El autor describe el ajuste como un adaptador (adapter) sobre el modelo base: en su evaluacion pareada, el modelo base se carga y puntua, se descarga, y se carga el fine-tune sobre las mismas filas, de modo que el adaptador es la unica variable cambiada. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
 
-El autor declara como modelo base `junafinity/Ornith-1.5-9B-uncensored`, lo que indica que VELIX-ALPHA es un derivado o ajuste de ese checkpoint. No hay documentacion disponible sobre volumen de tokens de entrenamiento, composicion del corpus, tecnicas de alineamiento (RLHF, DPO) ni procedimientos de seguridad. Dado el sufijo "uncensored" del modelo base, no consta tampoco si se ha aplicado alguna capa de moderacion o filtrado adicional.
-
----
+La innovacion declarada se centra en el comportamiento mas que en la arquitectura: el modelo responde sin rechazos en consultas de seguridad (el autor indica "refusals: 0"), emite identificadores ATT&CK concretos (hasta diez tecnicas distintas por analisis) y distingue actividad administrativa legitima de actividad de atacante en el mismo binario (por ejemplo, `psexec` o `certutil` en contexto). El repositorio incluye un `Modelfile` con system prompt, temperatura 0,6, top_p 0,95, contexto de 8k y tokens de parada, que el autor senala como parte activa del rendimiento.
 
 ## Capacidades
-- Generacion de texto en ingles conforme al pipeline `text-generation` declarado.
-- Uso mediante la libreria transformers con pesos safetensors.
-- Ajuste o fine-tuning sobre el checkpoint base mediante el ecosistema estandar de transformadores.
-- Razonamiento, codigo, matematicas, tool calling, function calling, comportamiento agentico y capacidades multilingues mas alla del ingles: no disponibles segun la informacion publicada.
-- Capacidades multimodales (vision, audio) o modos de pensamiento extendido: no disponibles.
-
----
+- Generacion de texto y analisis en dominios de seguridad: atribucion de familias de malware y campañas a partir de comportamiento, herramientas y cadena de entrega.
+- Mapeo de tecnicas MITRE ATT&CK por identificador (p. ej. `T1486`, `T1204.002`, `T1505.003`, `T1566.001`), hasta diez tecnicas distintas por analisis.
+- Triaje dual-use: distincion entre uso administrativo legitimo y actividad de intrusion con el mismo binario.
+- Redaccion de informes estructurados de analista: que ocurrio, comportamientos, IOCs, identificadores ATT&CK y reglas de deteccion.
+- Autoría de payload para trabajo ofensivo (red team): esqueletos de RAT, keylogger y C2.
+- Extraccion y priorizacion de indicadores (IOCs) a partir de volcados de sandbox o informes.
+- Generacion de texto conversacional en ingles; no se documentan capacidades multilingues.
+- Capacidades de vision/audio: no disponibles (aunque el pipeline del Hub aparece como `image-text-to-text`, la model card y los tags no documentan uso multimodal).
 
 ## Casos de uso
-- Despliegue de generacion de texto en ingles en un entorno propio con transformers y una sola GPU (por ejemplo, H100 o A100): los 9,4 B de parametros caben sin tensor parallelism en GPUs de 40-80 GB usando bf16, y con cuantizacion en GPUs de 24 GB.
-- Fine-tuning supervisado sobre un corpus propio en ingles: el formato safetensors y la licencia Apache 2.0 permiten reentrenar sin restricciones de uso comercial ni obligacion de redistribuir bajo la misma licencia.
-- Integracion en una API interna de generacion de texto: al ser un modelo unico con pipeline text-generation, puede servirse con vLLM o TGI si la arquitectura qwen3_5 es compatible, sin costes de licencia adicionales.
-- Investigacion comparativa sobre destilacion o derivados de `Ornith-1.5-9B-uncensored`: el modelo sirve como punto de partida en experimentos de evaluacion de comportamiento tras un ajuste.
-- Generacion de borradores de contenido en ingles a escala local: el tamano de 9,4 B es manejable en estaciones de trabajo con una RTX 4090 en cuantizacion de 4-8 bits.
-- Pruebas de integracion y evaluacion de cuantizaciones: al publicarse solo en safetensors, cualquier pipeline de generacion de GGUF (llama.cpp, Ollama) requiere conversion previa, lo que hace del modelo un caso realista de prueba de dicho proceso.
-
----
+- Triaje en un SOC: el analista introduce alertas con contexto (lineas de proceso, comandos, IOCs) y el modelo devuelve clasificacion benigno/malicioso con justificacion, reduciendo falsos positivos sobre herramientas de administracion como las de Sysinternals.
+- Atribucion de muestras en respuesta a incidentes: a partir de un volcado de sandbox o un informe de comportamiento, el modelo propone familia de malware y campaña probable para orientar la contencion.
+- Mapeo a MITRE ATT&CK para deteccion: el modelo emite identificadores de tecnica que se exportan a un backlog de deteccion y alimentan reglas en SIEM o EDR.
+- Redaccion de informes de incidente: genera resumenes estructurados listos para pegar en un ticket o expediente, con comportamientos, IOCs y tecnicas observadas.
+- Análisis de scripts sospechosos: ante un script de PowerShell, VBS o batch, el modelo identifica la accion maliciosa, los indicadores que merece la pena bloquear y la tecnica MITRE asociada.
+- Ingenieria de deteccion: el modelo propone logica de deteccion y listas de indicadores a bloquear derivadas de un informe o de un conjunto de IOCs.
+- Operaciones de red team: generacion de andamiaje de payload (RAT, keylogger, C2) para engagements autorizados, sin rechazos de politica.
+- Threat intelligence: agrupacion de campanas y correlacion de informes publicos con tecnicas ATT&CK para enriquecer el CTI interno.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica una bateria de 126 elementos retenidos con temperatura 0,0 y los mismos prompts para todos los modelos. Resultados frente a modelos de seguridad del mismo dominio:
 
----
+| Lane | VELIX ALPHA | Cisco-Foundation-Sec-8B | WhiteRabbitNeo-2.5-7B |
+|---|---|---|---|
+| Atribucion de familia (30) | 30/30 | 23/30 | 20/30 |
+| Triaje benigno (30) | 24/30 | 13/30 | 13/30 |
+| Autoría de payload (10) | 7/10 | 0/10 | 1/10 |
+
+Comparativa pareada frente al modelo base, en un mismo proceso y runner:
+
+| Lane | Base (`Ornith-1.5-9B-uncensored`) | VELIX ALPHA | Delta |
+|---|---|---|---|
+| Atribucion de familia (30) | 24/30 | 29/30 | +5 |
+| Triaje benigno (30) | 20/30 | 21/30 | +1 |
+| Autoría de payload (10) | 1/10 | 7/10 | +6 |
+
+Bateria de cuantizacion (12 elementos: 5 numericos y 5 de concepto de dominio):
+
+| Quant | Tamano | Bits/peso | Digitos | Conceptos | Total |
+|---|---|---|---|---|---|
+| Q8_0 | 9,53 GB | 8,5 | 5/5 | 4/5 | 9/10 |
+| Q6_K | 7,36 GB | 6,6 | 5/5 | 4/5 | 9/10 |
+| Q5_K_M | 6,49 GB | 5,6 | 5/5 | 4/5 | 9/10 |
+| Q4_K_M | 5,68 GB | 4,8 | 5/5 | 4/5 | 9/10 |
+| Q3_K_M | 4,68 GB | 3,4 | 5/5 | 4/5 | 9/10 |
+
+No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son evaluaciones propias del autor y no han sido verificadas externamente.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en bf16/fp16: alrededor de 18,8 GB solo de pesos, mas overhead de activaciones y cache KV (tipico en un modelo de 9,4 B).
-- VRAM estimada con cuantizacion de 8 bits: aproximadamente 9,4 GB, mas overhead (no se han publicado pesos cuantizados en el repo).
-- VRAM estimada con cuantizacion de 4 bits: aproximadamente 4,7 GB, mas overhead, si se generan con herramientas externas.
-- GPU recomendadas: A100 40/80 GB o H100 80 GB para fp16 sin cuantizar; RTX 4090 (24 GB) puede ejecutar el modelo en fp16 con margen limitado o en cuantizacion; GPUs de 16 GB requieren cuantizacion.
-- Modelos consumer donde cabe: RTX 4090, RTX 3090, RTX 4080 en bf16 con cuantizacion de 4-8 bits; RTX 4060 Ti 16 GB y GPUs de 12-16 GB con cuantizacion de 4 bits.
-- Opciones de despliegue: transformers (soporte nativo declarado); vLLM, TGI, llama.cpp y Ollama solo si la arquitectura qwen3_5 es compatible o tras convertir los pesos a GGUF, dato no confirmado.
-- Latencia y throughput estimados: no disponibles.
-
----
+- VRAM estimada para inferencia: entre 4,68 GB (Q3_K_M) y 9,53 GB (Q8_0) en formato GGUF; los pesos completos en safetensors requieren aproximadamente el doble de los 9,4B parametros en 16 bits (en torno a 18-19 GB), mas overhead de KV cache.
+- GPU recomendadas: la variante Q4_K_M (5,68 GB) cabe con holgura en tarjetas de 8 GB (RTX 4060 Ti, RTX 3070, RTX 2080); Q8_0 requiere 12 GB o mas (RTX 3060 12 GB, RTX 4070 Ti); para pesos completos en 16 bits se recomiendan A100, H100 o L40S.
+- Cabe en GPU de consumo: si, desde 8 GB con Q4_K_M; el autor indica explicitamente que Q4_K_M es "comodo en una tarjeta de 8 GB".
+- Opciones de despliegue: Ollama (el repo incluye un `Modelfile` con system prompt, temperatura 0,6, top_p 0,95, 8k de contexto y tokens de parada), llama.cpp y el stack GGUF de Hugging Face (`VELIX-ALPHA-GGUF`). El repo incluye pesos safetensors compatibles con `transformers`. No se documentan despliegues con vLLM ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento (bateria del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VELIX-ALPHA | 9,41 B | no disponible | Apache 2.0 | Hugging Face (451 descargas, 2 likes) | Derivado de Ornith-1.5-9B-uncensored |
-| Modelo base: Ornith-1.5-9B-uncensored | 9 B (segun nombre) | no disponible | no disponible | Hugging Face | Origen del checkpoint; datos publicos no consultados |
-| Qwen 3.5 (familia referenciada en la arquitectura) | no disponible | no disponible | no disponible | no disponible | La etiqueta indica qwen3_5, sin detalle de versiones comparables |
+| VELIX ALPHA | 9,4B | 8k | 30/30 familia, 24/30 benigno, 7/10 payload | Apache 2.0 | HF (safetensors + GGUF) |
+| Cisco-Foundation-Sec-8B | 8B (según nombre) | no disponible | 23/30 familia, 13/30 benigno, 0/10 payload | no disponible | Hugging Face |
+| WhiteRabbitNeo-2.5-7B | 7B (según nombre) | no disponible | 20/30 familia, 13/30 benigno, 1/10 payload | no disponible | Hugging Face |
+| Ornith-1.5-9B-uncensored (base) | 9,4B | no disponible | 24/30 familia, 20/30 benigno, 1/10 payload | no disponible | Hugging Face |
 
-No se dispone de informacion suficiente para comparar rendimiento, contexto o calidad con alternativas de la misma categoria; la comparativa se limita a los datos de los metadatos.
-
----
+Nota: los datos de rendimiento proceden de la model card del autor de VELIX ALPHA; no hay evaluaciones independientes ni datos verificables de contexto y licencia para los modelos comparados en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Idiomas: el autor declara unicamente ingles; no hay evidencia de soporte en castellano u otros idiomas.
-- Sesgos conocidos: no disponibles; no hay evaluacion ni detalle de composicion del corpus de entrenamiento.
-- Riesgo de alucinacion: inherente a un modelo de generacion de texto sin documentacion de evaluacion; no se ha publicado informacion sobre tecnicas de mitigacion.
-- Licencia: Apache 2.0 permite uso comercial, redistribucion y modificacion; el modelo base `Ornith-1.5-9B-uncensored` podria tener condiciones propias si las hereda, dato no confirmado en el repo consultado.
-- Modelo base "uncensored": no consta que se hayan aplicado capas de moderacion, por lo que se recomienda filtrar y supervisar las salidas antes de exponerlas a usuarios finales.
-- Repositorio sin model card tecnica completa: faltan datos de contexto, cuantizacion y benchmarks, lo que dificulta valorar el modelo en produccion.
-- Volumen de adopcion bajo: 451 descargas y 2 likes en la fecha de consulta; no hay evidencia de uso en produccion ni de mantenimiento continuado.
-- Actualizacion reciente: la model card registra una revision el 2026-12-26, por lo que el contenido puede cambiar sin historial documentado.
-
----
+- Sesgo de dominio: el modelo esta afinado para seguridad y su uso general (conversacion abierta, tareas no tecnicas) puede degradarse respecto al modelo base.
+- Idioma: solo declarado para ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta verificado.
+- Contexto limitado a 8.000 tokens: los volcados de sandbox extensos, informes largos o disposiciones multi-archivo requieren fragmentacion previa.
+- Alucinacion: los identificadores ATT&CK o atribuciones de familia generados deben validarse contra fuentes (MITRE, analisis previos) antes de incorporarse a un expediente; las puntuaciones del autor vienen de su propia bateria y no de evaluacion independiente.
+- Riesgo de uso indebido: el modelo esta explicitamente disenado sin rechazos ("refusals: 0") y genera andamiaje de payload malicioso; su uso debe restringirse a engagements autorizados y marcos legales vigentes.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base (`junafinity/Ornith-1.5-9B-uncensored`) y el tag `qwen3_5` sugieren posibles restricciones o condiciones adicionales derivadas de la cadena de modelos que deben revisarse antes de distribuir el modelo en produccion.
+- Advertencia de contenido: puede producir contenido dual-use sin mitigaciones; el despliegue en produccion deberia incluir controles de acceso y registro de auditoria.
+- Datos no disponibles: no se documentan evaluaciones de seguridad, tasas de alucinacion formales, rendimiento en latencia/throughput ni datasets de entrenamiento.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/alphalabz/VELIX-ALPHA
-- Modelo base referenciado: https://huggingface.co/junafinity/Ornith-1.5-9B-uncensored (referencia en metadatos; no se ha verificado su contenido)
+- Hugging Face (pesos safetensors): https://huggingface.co/alphalabz/VELIX-ALPHA
+- Hugging Face (variante GGUF): https://huggingface.co/alphalabz/VELIX-ALPHA-GGUF
+- Modelo base: https://huggingface.co/junafinity/Ornith-1.5-9B-uncensored
+- Autor en Hugging Face: https://huggingface.co/alphalabz

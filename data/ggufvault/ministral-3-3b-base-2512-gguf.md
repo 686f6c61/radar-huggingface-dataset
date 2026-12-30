@@ -2,78 +2,98 @@
 
 ## Resumen
 
-Ministral-3-3B-Base-2512-GGUF es la distribucion en formato GGUF del modelo base Ministral-3-3B-Base-2512, publicada por el usuario ggufvault. El modelo original procede de mistralai y se presenta como un modelo de 3B de parametros con capacidad multimodal de entrada imagen-texto, segun el pipeline declarado en el Hub (image-text-to-text). El repositorio cuenta con cuantizaciones en GGUF que totalizan 11,9 GB en disco.
+Ministral-3-3B-Base-2512-GGUF es la version cuantizada en formato GGUF del modelo multimodal Ministral-3-3B-Base-2512, publicado por mistralai, generado por el usuario ggufvault mediante llama.cpp. Se trata de un modelo de la familia Mistral 3 con arquitectura `Mistral3ForConditionalGeneration` (texto e imagen) y 3.429.006.336 pesos totales segun los metadatos del Hub, si bien la model card del cuantizador indica 3,85B. El repositorio ofrece cuatro cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) junto con un proyector multimodal `mmproj` en Q8_0.
 
-El modelo es relevante como alternativa ligera y desplegable en entornos con recursos limitados: al ser un modelo base (no instruct), esta pensado para ser afinado o integrado como motor generativo dentro de pipelines propios. Su licencia Apache 2.0 permite uso comercial sin restricciones de atribucion adicionales mas alla de las habituales.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo de vision-lenguaje de ~3,4B de parametros en equipos de consumo mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI, con un peso minimo de 2,27 GB en Q4_K_M. El modelo base esta liberado bajo licencia Apache 2.0 y cubre ocho idiomas (ingles, frances, espanol, aleman, italiano, portugues, neerlandes y chino). El repositorio tiene 11,9 GB en total y registra 836 descargas en el momento de la consulta. Se trata de un modelo base, no ajustado con instrucciones, por lo que las capacidades de chat y de seguimiento de instrucciones dependen del ajuste posterior que se aplique.
 
-Esta ficha se basa exclusivamente en los metadatos del Hub y en la model card publicada; no hay informacion detallada de arquitectura, datos de entrenamiento ni resultados de benchmarks en las fuentes disponibles.
+La cuantizacion se ha calibrado con un corpus declarado como `bartowski_v6` (GGUFVault v6 Hybrid: chat, herramientas, codigo y cadena de pensamiento), lo que segun el autor busca preservar el rendimiento en conversacion multiturno, llamadas a funciones, matematicas y codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal de entrada imagen-texto segun pipeline del Hub) |
-| Parametros totales | 3.429.006.336 (3,43 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes especificas no detalladas en la informacion disponible) |
+| Arquitectura | Mistral3ForConditionalGeneration (transformer multimodal texto-imagen) |
+| Parametros totales | 3.429.006.336 (metadatos Hub); 3,85B segun la model card del cuantizador |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa `-c 8192`, pero la model card no declara la ventana oficial) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); mmproj en Q8_0 |
 | Idiomas soportados | en, fr, es, de, it, pt, nl, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo de 11,9 GB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); mmproj GGUF para el codificador de vision |
+
+Tamano por cuantizacion:
+
+| Cuantizacion | Fichero | Tamano | RAM/VRAM minima indicada |
+|---|---|---|---|
+| mmproj-Ministral | mmproj-Ministral-3-3B-Base-2512-Q8_0.gguf | 0,46 GB | ~1,1 GB |
+| Q8_0 | Ministral-3-3B-Base-2512-Q8_0.gguf | 3,65 GB | ~4,5 GB |
+| Q6_K | Ministral-3-3B-Base-2512-Q6_K.gguf | 2,94 GB | ~3,5 GB |
+| Q5_K_M | Ministral-3-3B-Base-2512-Q5_K_M.gguf | 2,60 GB | ~3,2 GB |
+| Q4_K_M | Ministral-3-3B-Base-2512-Q4_K_M.gguf | 2,27 GB | ~2,9 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en las fuentes proporcionadas. El pipeline declarado en el Hub es image-text-to-text, lo que indica capacidad de procesar imagenes y texto como entrada, pero no se especifica si se trata de un transformer con encoder visual, un modelo hibrido o una arquitectura MoE ni el numero de capas, cabezas o dimension de embedding.
+El modelo utiliza la clase `Mistral3ForConditionalGeneration`, que combina un columna vertebral de lenguaje transformer de Mistral con un codificador de vision separado (el componente `mmproj` en el ecosistema GGUF). La etiqueta de pipeline `image-text-to-text` y los tags `multimodal` y `vision` confirman que acepta imagenes como entrada y genera texto. Los pesos se exportan con llama.cpp en cuantizacion K-Quant estatica, manteniendo el proyector multimodal en Q8_0.
 
-Tampoco hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO, ni innovaciones tecnicas especificas. El modelo se distribuye como modelo base, sin ajuste instruccional, segun el identificador Ministral-3-3B-Base-2512.
+No se dispone de informacion sobre la composicion del dataset de entrenamiento del modelo base, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO; el modelo es una version base. El cuantizador si documenta el corpus de calibracion: `Bartowski calibration_datav5.txt` combinado con `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, una mezcla estratificada de chat multiturno, llamadas a herramientas, matematicas con cadena de pensamiento y fragmentos de codigo. El repositorio emplea el formato de prompt de Mistral con etiquetas `<s>`, `[SYSTEM_PROMPT]`, `[INST]` y `[/INST]`, y tokens de parada `[/INST]` y `</s>`.
 
 ## Capacidades
 
-- Generacion de texto en ocho idiomas (en, fr, es, de, it, pt, nl, zh).
-- Procesamiento de entradas multimodales imagen-texto (pipeline image-text-to-text).
-- Capacidad de funcionar como modelo base para fine-tuning o como generador en pipelines de inferencia.
-- No hay informacion sobre soporte de tool calling, function calling, modo thinking, generacion de codigo, matematicas, audio ni agentes multi-paso.
+- Generacion de texto autoregresiva en ocho idiomas (en, fr, es, de, it, pt, nl, zh).
+- Comprension de imagenes y generacion de texto a partir de ellas (pipeline `image-text-to-text`), mediante el fichero `mmproj` en Q8_0.
+- Razonamiento y matematicas basicas: el corpus de calibracion incluye GSM8K y cadena de pensamiento, orientado a preservar este tipo de respuestas.
+- Generacion de codigo: el corpus de calibracion incorpora `python_code_instructions_18k_alpaca`.
+- Compatibilidad con llamadas a funciones y herramientas en el formato de prompt de Mistral, segun el diseno del corpus de calibracion (no se garantiza sin ajuste posterior, al ser un modelo base).
+- No es un modelo ajustado con instrucciones: no incluye un modo "thinking" explicito, ni capacidades de audio, ni agentes preconfigurados.
 
 ## Casos de uso
 
-- Despliegue en entornos con recursos limitados: el modelo de 3,4 B parametros en GGUF permite inferencia en GPU consumer o CPU con cuantizacion, adecuado para prototipado local.
-- Fine-tuning para tareas especificas de generacion de texto en varios idiomas europeos (es, fr, de, it, pt, nl) aprovechando el modelo base.
-- Clasificacion o generacion de descripciones a partir de imagenes en pipelines propios, dado el pipeline image-text-to-text declarado.
-- Generacion de contenido multilingue en aplicaciones internas donde la licencia Apache 2.0 no impone restricciones comerciales.
-- Base para investigacion en modelos multimodales pequenos o para ablaciones comparativas.
-- Integracion en herramientas de desarrollo que requieran un modelo ligero con pesos en GGUF para llama.cpp o Ollama.
+- Descripcion y etiquetado de imagenes en local: usando Q4_K_M (2,27 GB) mas el mmproj (0,46 GB) se puede procesar una imagen y generar una descripcion textual en un portatil con GPU de 4-8 GB de VRAM, sin depender de servicios en la nube.
+- Asistente de accesibilidad: conversion de imagenes capturadas por camara en descripciones en espanol o frances, aprovechando el soporte multilingue declarado.
+- Preprocesado de documentos escaneados: extraccion de texto estructurado a partir de capturas o escaneos combinando vision y generacion de texto, con salida en multiples idiomas.
+- Filtrado y clasificacion de imagenes en pipelines de datos: clasificacion masiva de imagenes en categorias mediante ingenieria de prompts, con la ventaja de que el modelo cabe en GPU de consumo y puede ejecutarse en lotes.
+- Prototipado de asistentes conversacionales multilingues: el contexto documentado en los ejemplos (8192 tokens) permite conversaciones medianas, si bien el modelo base requiere ajuste o un prompt bien disenado para seguir instrucciones.
+- Generacion y explicacion de codigo Python en entornos locales: con un ajuste posterior o con prompts de continuacion, el modelo puede usarse para autocompletar y explicar fragmentos, aprovechando la calibracion con codigo Python.
+- Pruebas comparativas de cuantizacion: el repositorio incluye cuatro niveles (Q8_0, Q6_K, Q5_K_M, Q4_K_M), lo que permite medir la degradacion de calidad frente a memoria y velocidad en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del cuantizador no incluye tablas de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos; solo describe el corpus de calibracion y las recomendaciones de uso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en las fuentes. Como referencia general para un modelo de 3,4 B en GGUF, las cuantizaciones tipicas (Q4_K_M, Q5_K_M, Q8_0) permiten inferencia en 4-8 GB de VRAM, pero no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: no confirmado en la informacion disponible.
-- Opciones de despliegue: el formato GGUF es compatible con llama.cpp y Ollama; vLLM y TGI no estan confirmados para este repositorio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada segun la model card: ~2,9 GB para Q4_K_M, ~3,2 GB para Q5_K_M, ~3,5 GB para Q6_K, ~4,5 GB para Q8_0; adicionalmente ~1,1 GB para el fichero `mmproj` Q8_0 si se usa vision.
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM es suficiente para Q4_K_M o Q5_K_M con vision; Q8_0 requiere ~6 GB libres. No se indican benchmarks para A100, H100 ni RTX 4090, pero al tratarse de un modelo de ~3,4B cabe holgadamente en todas ellas.
+- Cabe en GPU consumer: si, en tarjetas de 6 GB o mas (RTX 2060, RTX 3060, RTX 4060, RTX 4070, etc.); Q4_K_M puede ejecutarse incluso en modo CPU con 4 GB de RAM.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama serve`), Ollama (`ollama run hf.co/ggufvault/Ministral-3-3B-Base-2512-GGUF:Q4_K_M`), LM Studio, Jan, Open WebUI; la model card menciona compatibilidad con el ecosistema `mistral-common` y `vllm` en los tags, aunque no detalla la receta.
+- Ejemplo de lanzamiento en llama.cpp: `llama serve -hf ggufvault/Ministral-3-3B-Base-2512-GGUF:Q4_K_M --mmproj-auto -ngl 99 -fa auto`.
+- Latencia y throughput: no disponibles (no se aportan mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ggufvault/Ministral-3-3B-Base-2512-GGUF | 3,43 B | no disponible | apache-2.0 | GGUF en Hub |
-| mistralai/Ministral-3-3B-Base-2512 | no disponible | no disponible | no disponible | modelo base original en Hub |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ministral-3-3B-Base-2512-GGUF (este) | 3,43B (3,85B segun el cuantizador) | no disponible (ejemplo con `-c 8192`) | Si (mmproj) | Apache 2.0 | Hugging Face, GGUF para llama.cpp/Ollama/LM Studio |
+| mistralai/Ministral-3-3B-Base-2512 (original) | 3,43B segun metadatos Hub | no disponible | Si | Apache 2.0 | Hugging Face, pesos en safetensors |
+| ggufvault/Ministral-3-3B-Base-2512-i1-GGUF | mismo modelo base | no disponible | Si | Apache 2.0 | Hugging Face, cuantizaciones iMatrix (IQ4_NL, IQ4_XS, IQ3_M) |
 
-No se dispone de informacion sobre otros modelos comparables en las fuentes proporcionadas.
+No se dispone de datos comparativos frente a otras familias (por ejemplo, Phi o Gemma) en la informacion suministrada.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo base sin ajuste instruccional, no esta optimizado para seguir instrucciones conversacionales ni para dialogos multi-turno.
-- Riesgo de alucinacion no evaluado en las fuentes; un modelo base sin RLHF tiende a producir texto plausible sin garantia de veracidad.
-- No se especifica la longitud de contexto, lo que dificulta planificar aplicaciones con textos largos.
-- Las cuantizaciones GGUF introducen perdida de precision respecto a los pesos originales; el impacto exacto no esta documentado.
-- La model card solo contiene la licencia y una nota de actualizacion; no hay informacion sobre sesgos conocidos, limitaciones idiomaticas ni restricciones de uso adicionales.
-- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero no se ha verificado la compatibilidad con los pesos del modelo base original.
+- Es un modelo base, no ajustado con instrucciones: puede no seguir instrucciones complejas sin un ajuste o un prompt adecuado.
+- Riesgo de alucinacion: al no haber benchmark ni evaluaciones publicadas, no hay evidencia cuantitativa de fiabilidad.
+- No se ha documentado el dataset de entrenamiento ni la presencia de sesgos, por lo que no puede evaluarse su comportamiento seguro en dominios sensibles.
+- La longitud de contexto oficial del modelo base no aparece en la model card; el unico valor mostrado es el parametro `-c 8192` de un ejemplo de llama-server.
+- La discrepancia entre los 3,43B de los metadatos y los 3,85B de la model card debe tenerse en cuenta al dimensionar hardware.
+- Las cuantizaciones Q4_K_M y menores pueden degradar tareas sensibles (matematicas o codigo) respecto a Q8_0; no se aportan mediciones.
+- Aunque la licencia es Apache 2.0, la model card del cuantizador no detalla restricciones adicionales; verificar la licencia del modelo base si se va a redistribuir.
+- Las mencionadas etiquetas `mistral-common` y `vllm` en los tags no implican una receta de despliegue oficial documentada en el repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ggufvault/Ministral-3-3B-Base-2512-GGUF
-- Repositorio del modelo base: mistralai/Ministral-3-3B-Base-2512 (referencia indicada en los metadatos)
+- Repositorio GGUF: https://huggingface.co/ggufvault/Ministral-3-3B-Base-2512-GGUF
+- Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Base-2512
+- Repositorio de cuantizaciones iMatrix: https://huggingface.co/ggufvault/Ministral-3-3B-Base-2512-i1-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp

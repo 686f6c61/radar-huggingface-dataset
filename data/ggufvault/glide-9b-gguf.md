@@ -1,92 +1,85 @@
 # ggufvault/GLiDE-9B-GGUF
 
 ## Resumen
+GLiDE-9B-GGUF es la version cuantizada en formato GGUF del modelo GLiDE-9B de Fastino, una familia de modelos de 9 mil millones de parametros orientados a toma de decisiones y clasificacion, construidos sobre una arquitectura Qwen3_5 (identificador `Qwen3_5ForCausalLM` / `qwen3_5_text`). Esta variante, publicada por ggufvault, ofrece pesos listos para ejecucion local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con el objetivo de facilitar el despliegue en entornos sin infraestructura dedicada de GPU.
 
-GLiDE-9B-GGUF es la version cuantizada en formato GGUF del modelo fastino/GLiDE-9B, publicada por el usuario ggufvault el 27 de diciembre de 2026. Se trata de un modelo de generacion de texto y clasificacion/toma de decisiones orientado a despliegue local, generado con llama.cpp en cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) listas para usarse en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+El modelo base maneja una ventana de contexto maxima declarada de 262.144 tokens y una plantilla conversacional ChatML compatible con modo de razonamiento (funciones de pensamiento controladas por `enable_thinking` y `reasoning_effort`), ademas de soporte para tool calling y mensajes con imagenes y video en la plantilla Jinja incrustada. Los cuantizados estaticos disponibles son Q8_0, Q6_K, Q5_K_M y Q4_K_M, junto a una variante separada de iQuants.
 
-El modelo base emplea la arquitectura Qwen3_5ForCausalLM (variante de texto qwen3_5_text) con aproximadamente 7,94 mil millones de parametros activos segun la model card (los metadatos del Hub indican 8.953.803.264 parametros totales de pesos). Su ventana de contexto maxima es de 262.144 tokens (256K), lo que lo situa en la gama de modelos de 9B con contexto largo.
-
-La relevancia de esta version radica en que ofrece pesos ya cuantizados para ejecucion local en hardware de consumo, con una plantilla de chat ChatML compatible con modo pensamiento (reasoning_effort configurable: xhigh, medium o low) y soporte de tool calling. El repositorio ocupa 31,4 GB, lo que corresponde a la suma de todas las variantes de cuantizacion publicadas. La licencia es "other" y el modelo base es fastino/GLiDE-9B.
+Su relevancia radica en que permite probar y usar GLiDE-9B —pensado para tareas de decision y clasificacion textual— en portatiles, estaciones de trabajo y despliegues de borde mediante cuantizacion K-quant, con la posibilidad de escalar a Q8_0 para mayor fidelidad o a Q4_K_M para minimizar VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForCausalLM (qwen3_5_text), transformer decoder-only |
-| Parametros totales | 7,94B segun model card; 8.953.803.264 en metadatos del Hub |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Qwen3_5ForCausalLM (qwen3_5_text) |
+| Parametros totales | 8.953.803.264 en metadatos del Hub; la model card declara 7.94 B |
+| Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticas, GGUF) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M; iQuants (IQ4_NL, IQ4_XS, IQ3_M...) en repo separado |
 | Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | GGUF (ademas del modelo base en safetensors en fastino/GLiDE-9B) |
+| Formato de pesos | GGUF (estructura de repo transformers con archivos cuantizados) |
 
 ## Arquitectura y entrenamiento
+El modelo esta construido sobre `Qwen3_5ForCausalLM`, un transformer causal con ventana de contexto extendida (262.144 tokens) y una plantilla de chat ChatML de tipo "Thinking-Ready". La plantilla Jinja incrustada define niveles de esfuerzo de razonamiento (`xhigh` por defecto, `medium` y `low`) mediante la variable `reasoning_effort` y permite desactivar el razonamiento con `enable_thinking`. Tambien soporta marcadores estructurales para contenido visual y de video (`<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`), aunque la ficha de este repo no documenta si el modelo procesa modalidades no textuales en inferencia.
 
-GLiDE-9B-GGUF es una cuantizacion del modelo fastino/GLiDE-9B, que utiliza la arquitectura Qwen3_5ForCausalLM (familia Qwen 3.5 de solo texto, etiqueta qwen3_5_text). Es un transformer decoder-only con 7,94B parametros y ventana de contexto de 262.144 tokens. El autor etiqueta el modelo como "decision-model", "classification" y "conversational", lo que sugiere una especializacion hacia tareas de decision y clasificacion ademas de generacion conversacional.
-
-Las cuantizaciones se generaron con llama.cpp mediante conversion K-Quant estatica. El corpus de calibracion fue "bartowski_v6 - GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)", que combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca: una mezcla estratificada de chat multi-turno, function/tool calling, matematicas con cadena de pensamiento y fragmentos de codigo. No se detalla en la informacion disponible el numero de tokens de entrenamiento del modelo base, la composicion completa del dataset ni si se aplico RLHF o DPO. La plantilla Jinja2 embebida incluye soporte para razonamiento configurable (reasoning_effort con valores xhigh, medium y low, por defecto xhigh) y referencias a tokens de vision en la plantilla, aunque el etiquetado del modelo es de texto.
+No se dispone de datos del entrenamiento original (numero de tokens, composicion del dataset, uso de RLHF/DPO). En lo relativo a la cuantizacion, esta se genera con `llama.cpp` mediante K-quants estaticos, usando un corpus de calibracion denominado `bartowski_v6` (GGUFVault v6 Hybrid con chat, herramientas, codigo y CoT), que combina `calibration_datav5.txt` de Bartowski con OpenHermes-2.5, GSM8K y Python Code Instructions 18k Alpaca.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno con plantilla ChatML (Qwen / Thinking-Ready).
-- Modo de razonamiento (thinking) con nivel de esfuerzo configurable: xhigh (por defecto), medium y low.
-- Etiquetado como modelo de decision ("decision-model") y clasificacion, ademas de generacion.
-- Soporte de tool calling / function calling mediante bloques <tool_call> con argumentos JSON.
-- Contexto muy largo de 262.144 tokens, adecuado para documentos extensos y conversaciones prolongadas.
-- Capacidades de codigo y matematicas segun la mezcla de calibracion (OpenHermes, GSM8K, instrucciones de codigo Python).
-- Compatibilidad con --jinja y plantillas conversacionales para runtimes locales.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno con plantilla ChatML y soporte de modo de razonamiento (etiquetas think segun la plantilla Qwen).
+- Clasificacion y toma de decisiones (etiquetado del proyecto como `decision-model` y `classification`).
+- Tool calling / function calling con bloques `<tool_call>` y listado de herramientas en el system prompt.
+- Raisonnement multi-paso y ajuste de esfuerzo (`low`, `medium`, `xhigh`) mediante `reasoning_effort`.
+- Plantilla Jinja compatible con mensajes que incluyen imagenes y video en el esquema (`render_content`), aunque no se documenta la activacion de capacidades multimodales en el repo GGUF.
+- Compatible con flujos de agentes en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Soporte de endpoints compatibles (`endpoints_compatible`) segun los tags del repo.
 
 ## Casos de uso
-
-- Toma de decisiones automatizada y clasificacion: etiquetado de tickets, correos o solicitudes en categorias predefinidas aprovechando su orientacion a modelos de decision y la plantilla de chat.
-- Atencion al cliente multi-turno: gestion de conversaciones extensas gracias a la ventana de 262.144 tokens, manteniendo contexto de historial largo del cliente.
-- Agentes con herramientas en local: el soporte de <tool_call> permite integrar el modelo en agentes que invocan API o funciones defensnias en JSON, ejecutandose en Ollama o llama.cpp sin dependencia de la nube.
-- Asistente de programacion y generacion de codigo: su calibracion incluye instrucciones de Python y OpenHermes, adecuado para generacion asistida y revision de fragmentos de codigo en IDE locales.
-- Analisis de documentos largos: resumen y extraccion de informacion sobre contratos, informes o expedientes que superan la ventana tipica de 8K-32K tokens.
-- Razonamiento matematico asistido: uso del modo pensamiento (reasoning_effort) con ejemplos de cadena de pensamiento y GSM8K presentes en la calibracion.
-- Despliegue en estaciones de trabajo sin GPU dedicada de gran VRAM: las variantes Q4_K_M y Q5_K_M permiten ejecucion en equipos de consumo con LM Studio o Jan.
+- Clasificacion de tickets y correos de soporte: usar el modelo como clasificador con prompts estructurados por categoria, aprovechando la ventana de 256K para incluir historiales extensos y contexto de cliente.
+- Routing de decisiones en pipelines empresariales: aplicar el modelo para elegir la accion siguiente (escalado, aprobacion, rechazo) a partir de reglas declaradas en el system prompt y llamadas a herramientas para consultar sistemas internos.
+- Asistente conversacional en local via Ollama: desplegar el cuantizado Q4_K_M en portatil con GPU consumer para un asistente interno sin conexion a la nube.
+- Razonamiento con effort ajustable en analisis financiero o de compliance: usar el nivel `xhigh` para revisiones detalladas y `low` para cribados rapidos, reduciendo coste de tokens.
+- Generacion y revision de codigo asistida en entornos integrados (LM Studio, Jupyter o VS Code via plugin): aprovechar el cuantizado Q6_K/Q8_0 para fidelidad en tareas de programa corto.
+- Extraccion estructurada de datos: combinar tool calling con salidas JSON validadas para extraer campos de documentos largos dentro de la ventana de contexto.
+- Simulacion de agentes multi-paso: encadenar decisiones con llamadas a herramientas y memoria de conversacion gestionada por Open WebUI o un orquestador compatible con OpenAI API.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada por cuantizacion: Q8_0 alrededor de 10 GB; Q6_K aproximadamente 8 GB; Q5_K_M en torno a 6,5-7 GB; Q4_K_M cerca de 5,5-6 GB (estimaciones para 7,94B parametros; no se han publicado cifras oficiales en la informacion disponible).
-- GPU recomendadas: A100, H100 o RTX 4090 (24 GB) para Q8_0 con contexto largo; GPUs consumer de 8-16 GB para Q4_K_M y Q5_K_M.
-- Cabe en GPUs consumer como RTX 3060 12 GB, RTX 4070 12 GB o RTX 4090; con Q4_K_M tambien en GPUs de 8 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM aproximada por cuantizacion (solo pesos, inferencia): Q8_0 ronda ~9,5 GB; Q6_K ~8,0 GB; Q5_K_M ~7,0 GB; Q4_K_M ~5,5 GB. Sumar 1-2 GB para KV cache segun contexto usado.
+- En GPU consumer: los cuantizados Q4_K_M y Q5_K_M caben en RTX 3060 12 GB, RTX 4070 12 GB y RTX 4090 24 GB con margen. Q8_0 cabe en GPUs de 12 GB o mas con contexto moderado.
+- GPU profesionales: A100 40/80 GB, H100, L40S permiten contexto largo (hasta 256K) con Q8_0 y FP16 de KV cache.
+- Despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (documentados en la model card). Opciones adicionales compatibles con GGUF: vLLM y TGI en versiones con soporte GGUF, aunque no se documentan explicitamente en el repo.
+- Latencia y throughput: no disponible. Como referencia general, un 9B en Q4_K_M suele alcanzar decenas de tokens/s en RTX 4090 y algo menos en GPUs consumer, pero no hay mediciones publicadas en la informacion disponible.
+- Repositorio total: 31,4 GB, sumando todos los ficheros cuantizados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GLiDE-9B-GGUF | 7,94B (8.953.803.264 en metadatos) | 262.144 tokens | other | Hugging Face (ggufvault), GGUF |
-| fastino/GLiDE-9B (base) | 7,94B | 262.144 tokens | other | Hugging Face (safetensors) |
-| ggufvault/GLiDE-9B-i1-GGUF | 7,94B | 262.144 tokens | other | Hugging Face, iQuants (IQ4_NL, IQ4_XS, IQ3_M...) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ggufvault/GLiDE-9B-GGUF | ~7,94 B (base documental) / 8,95 B (metadatos Hub) | 262.144 | other | Hugging Face (GGUF) | Cuantizacion oficial comunitaria con Q8_0, Q6_K, Q5_K_M, Q4_K_M |
+| fastino/GLiDE-9B | igual que base | 262.144 | other | Hugging Face | Modelo base original, pesos sin cuantizar |
+| ggufvault/GLiDE-9B-i1-GGUF | igual que base | 262.144 | other | Hugging Face (GGUF) | Variante con iQuants (IQ4_NL, IQ4_XS, IQ3_M...) |
 
-No se dispone de modelos comparables de otras familias dentro de la informacion proporcionada para evaluar rendimiento diferencial, ni de datos comparativos de benchmarks.
+No se dispone de comparaciones con modelos equivalentes de otros fabricantes en la informacion proporcionada (no disponible).
 
 ## Limitaciones y advertencias
-
-- Alucinacion: no hay benchmarks publicados en la informacion disponible; como modelo de 9B debe validarse su fiabilidad en aplicaciones criticas.
-- Licencia "other": las restricciones concretas de uso comercial no se detallan en la informacion disponible; es imprescindible revisar la licencia del modelo base fastino/GLiDE-9B antes de usar en produccion.
-- Idiomas soportados: no disponibles; no se puede garantizar el rendimiento en castellano sin evaluacion previa.
-- El repositorio GGUF conserva el etiquetado de la model card y una plantilla de chat con referencias a vision; sin embargo, el modelo se presenta como de texto, por lo que se desaconseja asumir capacidades multimodales.
-- Es una cuantizacion K-Quant: puede introducir degradacion respecto a los pesos originales safetensors del modelo base, especialmente en razonamiento complejo y clasificacion fina.
-- Sin datos de sesgo, toxicidad o tasas de error publicados en la informacion disponible.
-- Tamano del repositorio (31,4 GB) puede dificultar la descarga completa; conviene seleccionar solo la variante de cuantizacion necesaria.
+- Licencia `other`: hay que leer los terminos exactos del modelo base (fastino/GLiDE-9B) antes de uso comercial; no se especifican restricciones en la informacion disponible.
+- No se documentan los idiomas soportados; conviene validar el comportamiento en castellano antes de producción.
+- No hay benchmarks publicados en el repo de cuantizacion; la calidad frente al modelo base en tareas concretas no esta verificada.
+- La cuantizacion K-quant introduce degradacion respecto a los pesos originales, especialmente notable en Q4_K_M en tareas de razonamiento o de mucha precision numerica.
+- El modelo esta etiquetado como `decision-model` y `classification`, pero la ficha no especifica el formato optimo de salida; requiere ingeniería de prompt para obtener etiquetas consistentes.
+- La ventana de 256K es maxima teorica; en consumer GPU el contexto efectivo se limita por la memoria de la KV cache, y la calidad decrece en la parte final de contextos muy largos.
+- Aunque la plantilla Jinja incluye marcadores vision y video, no se documenta si el modelo procesa imagenes o video; no asumir multimodalidad sin evaluacion.
+- Riesgo de alucinacion estandar en modelos generativos, agravado si se usa modo razonamiento desactivado o cuantizados de baja precision.
+- El tamano del repo (31,4 GB) hace inviable descargarlo en disco pequeño si no se seleccionan cuantizados individuales.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/ggufvault/GLiDE-9B-GGUF
+- Repo GGUF: https://huggingface.co/ggufvault/GLiDE-9B-GGUF
 - Modelo base: https://huggingface.co/fastino/GLiDE-9B
-- Variante iQuants (IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/GLiDE-9B-i1-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Autores ggufvault: https://huggingface.co/ggufvault
+- Variante iQuants: https://huggingface.co/ggufvault/GLiDE-9B-i1-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Calibracion teknium/OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
-- Calibracion openai/gsm8k: https://huggingface.co/datasets/openai/gsm8k
-- Calibracion iamtarun/python_code_instructions_18k_alpaca: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca
+- Dataset de calibracion usado: OpenHermes-2.5 (https://huggingface.co/datasets/teknium/OpenHermes-2.5), GSM8K (https://huggingface.co/datasets/openai/gsm8k), Python Code Instructions 18k Alpaca (https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca)
+- Assets de marca ggufvault: https://huggingface.co/datasets/ggufvault/brand-assets

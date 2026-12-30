@@ -2,96 +2,110 @@
 
 ## Resumen
 
-ThoxQwen2.5-0.5B es un ajuste fino por supervisión (SFT) del modelo Qwen/Qwen2.5-0.5B-Instruct, desarrollado por Thox-ai (THOX.ai) como su modelo insignia para dispositivos de borde ("ThoxAir"). El objetivo declarado es inculcar en un modelo de 0,5B parámetros un conjunto canónico de hechos y comportamientos propios de la marca THOX, de modo que pueda ejecutarse localmente en hardware modesto manteniendo respuestas coherentes con la identidad de la casa.
+ThoxQwen2.5-0.5B es un ajuste fino (SFT) de Qwen/Qwen2.5-0.5B-Instruct desarrollado por Thox-ai, orientado a responder preguntas sobre los productos y la informacion corporativa de THOX en dispositivos de borde. El modelo conserva la arquitectura Qwen2 de 494.032.768 parametros totales y se distribuye en tres formatos: safetensors en bf16 (988 MB), GGUF Q8_0 (531 MB) y GGUF Q4_K_M (398 MB), este ultimo empaquetado tambien como modelo de Ollama.
 
-El modelo parte de la arquitectura Qwen2 (transformer decoder-only) con 494.032.768 parámetros, y se distribuye como pesos fusionados en bf16 (safetensors) junto con cuantizaciones GGUF Q4_K_M y Q8_0, además de un Modelfile para Ollama. La ventana de contexto y el resto de hiperparámetros heredan los del modelo base, aunque la model card no los detalla explícitamente.
+El entrenamiento se realizo sobre el dataset propio Thox-ai/thox-factory-sft-v5 mediante un adaptador LoRA en bf16 que posteriormente se fusiono con el modelo base (`merge_and_unload`). El objetivo declarado es un asistente local-first de respuestas cortas y consistentes, no un modelo de proposito general: el propio autor advierte que el ajuste degrada el rendimiento en matematicas, razonamiento y coincidencia exacta de llamadas a herramientas frente al base.
 
-Su relevancia es doble: por un lado, demuestra un flujo de trabajo de ajuste fino ligero (fp-LoRA fusionado) sobre un modelo pequeño; por otro, su licencia Apache-2.0 y su formato GGUF lo hacen desplegable en entornos sin GPU dedicada. La evaluación propia del autor (GATE49, 47/49 en el conjunto de desarrollo) es un indicador interno, no un benchmark público comparable.
+Su relevancia actual radica en el despliegue en hardware muy limitado: con cuantizacion Q4_K_M ocupa 398 MB y el autor reporta un pico de RAM medido de 732 MB en un Allwinner A733 de 4 GB con contexto de 8.192 tokens, y 1.021 MB con contexto de 32.768 en equipos de 12 GB. La licencia Apache-2.0 heredada del base permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino SFT sobre Qwen2.5-0.5B-Instruct |
-| Parametros totales | 494.032.768 (≈0,5B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-0.5B-Instruct) |
-| Tipos de cuantizacion | bf16 (safetensors), GGUF Q4_K_M, GGUF Q8_0 |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer Qwen2 (heredada de Qwen2.5-0.5B-Instruct) |
+| Parametros totales | 494.032.768 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8.192 tokens (ThoxAir, 4 GB); 32.768 tokens (ThoxMini, ThoxClip, ThoxKey) |
+| Tipos de cuantizacion | bf16 (safetensors), Q8_0, Q4_K_M |
+| Idiomas soportados | Ingles (unico idioma declarado en la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors, GGUF (Q4_K_M, Q8_0), Modelfile de Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen2, con 494 millones de parámetros, tomado como base de Qwen/Qwen2.5-0.5B-Instruct. THOX entrenó un adaptador LoRA en precisión completa (fp-LoRA) sobre su propio conjunto de datos SFT (Thox-ai/thox-factory-sft-v5) y posteriormente lo fusionó con los pesos base mediante `merge_and_unload` en bf16, generando un checkpoint autónomo que fue validado con una recarga independiente antes de su publicación.
+El modelo parte de Qwen/Qwen2.5-0.5B-Instruct, un transformer denso de 0,5B parametros con atencion causal estandar y RoPE. Sobre ese base se entreno un adaptador LoRA en bf16 con datos de SFT propios (Thox-ai/thox-factory-sft-v5), que posteriormente se fusiono mediante `merge_and_unload` para producir pesos bf16 independientes. El repositorio de construccion del adaptador se conserva en Thox-ai/ThoxQwen2.5-0.5B-WaveC2 y el estado fusionado en Thox-ai/ThoxQwen2.5-0.5B-WaveC2-Merged.
 
-El entrenamiento es exclusivamente SFT (supervised fine-tuning); la model card no menciona RLHF, DPO ni otras etapas de alineamiento adicionales. El propósito del ajuste es inyectar hechos canónicos y comportamiento de marca ("THOX facts and house behaviour") en un modelo pequeño, no mejorar capacidades generales. La model card no especifica el número de tokens de entrenamiento, la composición detallada del dataset ni innovaciones arquitectónicas propias; el modelo conserva la arquitectura y el tokenizador del base.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esos datos figuran como no disponibles. La unica innovacion tecnica destacable es el proceso de fusion de pesos y la publicacion de artefactos verificados con hash SHA256, ademas de una evaluacion estandarizada propia ("THOX standard evaluation") con 146 prompts de function calling y 100 preguntas sin herramienta aplicable. El autor indica que el modelo no emplea modo de razonamiento explicito ni etiquetas think en su configuracion evaluada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a diálogos multi-turno.
-- Respuestas alineadas con hechos y comportamiento canónicos de la marca THOX (identidad, políticas de la casa).
-- Ejecución local en dispositivos de borde gracias a su tamaño reducido y a las cuantizaciones GGUF.
-- Compatibilidad con el template de chat de Qwen2.5 (chat_template.jinja incluido).
-- Despliegue mediante Ollama, llama.cpp y transformers.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información proporcionada.
-- Capacidad multilingüe limitada al inglés según los metadatos del modelo.
+- Generacion de texto conversacional en ingles con respuestas deliberadamente cortas (mediana de 86 tokens en GSM8K frente a 260 del base).
+- Respuesta a preguntas sobre hechos de productos y empresa THOX (gate de desarrollo con 47 de 49 aciertos, no re-medido en la evaluacion final).
+- Soporte de function calling nativo: 95,2% de llamadas nativas emitidas en 146 prompts retenidos.
+- Capacidad de abstenerse de llamar a herramientas cuando ninguna aplica: 88,0% frente al 64,0% del base.
+- Razonamiento matematico basico y de niveles 1-4 de MATH, aunque con rendimiento inferior al base.
+- Ejecucion local en dispositivos de borde mediante llama.cpp y Ollama.
+- No se declaran capacidades de vision, audio, agentes multi-paso ni multilingues.
 
 ## Casos de uso
 
-- Asistente de marca en dispositivos de borde: el modelo puede incorporarse en hardware ThoxAir o similar para responder consultas sobre la identidad y políticas de THOX con un consumo de memoria inferior a 1 GB en Q4_K_M, sin conexión a red.
-- Chatbot local de atención al cliente: al ejecutarse con Ollama o llama.cpp, permite desplegar un asistente conversacional en inglés en equipos sin GPU dedicada, con latencia baja y sin dependencia de servicios en la nube.
-- Prototipado rápido de aplicaciones conversacionales: su tamaño (≈0,5B) y su licencia Apache-2.0 permiten iterar sobre prompts y flujos de diálogo en un portátil antes de escalar a un modelo mayor.
-- Pruebas de integración con API compatible con OpenAI: el Modelfile y la instrucción `llama serve` permiten exponer un endpoint `/v1/chat/completions` para validar pipelines de aplicaciones que luego usarán modelos más grandes.
-- Filtro o capa de preprocesamiento conversacional: puede clasificar o reformular mensajes breves en inglés en entornos de recursos limitados, como paso previo a un modelo mayor.
-- Demostraciones educativas de ajuste fino: sirve como ejemplo reproducible de flujo LoRA + fusión + cuantización GGUF para quienes quieran replicar la técnica sobre un modelo pequeño.
-- Asistente offline en entornos aislados: al no requerir conexión y caber en memoria de dispositivos modestos, es adecuado para terminales sin acceso a internet.
+- Asistente de producto en dispositivos THOX: responde preguntas sobre especificaciones de ThoxAir, ThoxMini, ThoxClip y ThoxKey en local, sin conexion, con 398 MB de huella y 732 MB de RAM pico en un Allwinner A733 de 4 GB.
+- Atencion al cliente automatizada de bajo coste: conversaciones multi-turno con contexto de hasta 32.768 tokens en equipos de 12 GB, adecuado porque el ajuste prioriza respuestas breves y consistentes sobre hechos corporativos.
+- Integracion en pipelines de function calling: el 95,2% de emision de llamadas nativas permite enrutar peticiones a APIs internas; conviene validar el esquema en el cliente dado el 11,6% de coincidencia exacta.
+- Filtrado y absto de llamadas innecesarias: su 88,0% de no-llamada cuando ninguna herramienta encaja lo hace util como primera capa de un router de herramientas antes de invocar un modelo mayor.
+- Prototipado offline en portatiles: con Q4_K_M y Ollama (`ollama run Thox-ai/thoxqwen2.5-0.5b`) se puede levantar un asistente local en minutos sin GPU dedicada.
+- Generacion de respuestas cortas en interfaces con latencia critica: la mediana de 86 tokens frente a 260 del base reduce el tiempo hasta el primer token completo, util en paneles de estado o notificaciones.
+- Base para nuevos ajustes LoRA: al ser Apache-2.0 y con pesos safetensors bf16 disponibles, sirve como punto de partida para especializaciones adicionales sobre dominio corporativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks públicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor reporta únicamente una evaluación interna denominada GATE49 con 47/49 aciertos en el conjunto de desarrollo para la versión Wave C.2 (la Wave C anterior obtenía 43/49 y no fue promovida). Se trata de una métrica propia, no comparable con benchmarks estándar.
+Evaluacion estandar THOX, 150 items por conjunto, Ollama 0.40.26, sin modo de razonamiento, una ejecucion el 2026-12-29 en Apple M4 Pro; margen aproximado de ±4 puntos.
 
-| Evaluacion | Resultado | Conjunto |
+| Prueba | Base (Qwen2.5-0.5B-Instruct) | ThoxQwen2.5-0.5B |
 |---|---|---|
-| GATE49 (Wave C.2, promovida) | 47/49 | desarrollo (interno) |
-| GATE49 (Wave C, no promovida) | 43/49 | desarrollo (interno) |
+| GSM8K accuracy | 32,0% | 22,0% |
+| MATH niveles 1-4 accuracy | 43,3% | 40,0% |
+| ARC-Challenge accuracy | 44,7% | 40,7% |
+| Tool calls: llamada nativa emitida | 93,2% | 95,2% |
+| Tool calls: coincidencia exacta | 24,7% | 11,6% |
+| No llamar cuando ninguna herramienta aplica | 64,0% | 88,0% |
+| Mediana de tokens de respuesta en GSM8K | 260 | 86 |
+| Mediana de tokens de respuesta en MATH | 346 | 282 |
+| Mediana de tokens de respuesta en ARC | 10 | 10 |
+
+| Cuantizacion | Archivo | GSM8K | MATH L1-4 | ARC-C | Tool calls (nativa / exacta) |
+|---|---|---|---|---|---|
+| Q4_K_M | 398 MB | 22,0% | 40,0% | 40,7% | 95% / 11,6% |
+| Q8_0 | 531 MB | No disponible | No disponible | No disponible | No disponible |
+
+No hay datos publicados de MMLU, HumanEval ni otros benchmarks fuera de la evaluacion THOX descrita.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 1 GB para los pesos (988 MB de safetensors) más overhead de activaciones y KV cache.
-- VRAM estimada en Q8_0: aproximadamente 0,53 GB para los pesos.
-- VRAM estimada en Q4_K_M: aproximadamente 0,40 GB para los pesos.
-- Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU y dispositivos integrados.
-- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxqwen2.5-0.5b`), llama.cpp (`llama serve -hf ...:Q4_K_M`), transformers con safetensors, y servidores compatibles con la API de OpenAI.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera una latencia muy baja en hardware moderno, pero no hay cifras publicadas.
+- Memoria en disco: 398 MB (Q4_K_M), 531 MB (Q8_0) y 988 MB (safetensors bf16). Repositorio completo: 1,9 GB.
+- RAM pico medida por el autor: 732 MB con contexto de 8.192 en ThoxAir (Allwinner A733, 4 GB); 1.021 MB con contexto de 32.768 en ThoxMini y ThoxClip (Allwinner A733, 12 GB) y en host PC para ThoxKey (8 GB asumidos).
+- GPU dedicada: no requerida; el autor no reporta requisitos de VRAM para CUDA.
+- Compatibilidad con GPU de consumo: si cabe en cualquier GPU con 1 GB o mas disponible para pesos en bf16; no se publican mediciones especificas en RTX 4090, A100 ni H100.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxqwen2.5-0.5b`), llama.cpp con GGUF, transformers con safetensors, text-generation-inference (etiqueta en el Hub) y endpoints compatibles.
+- Latencia y throughput: no disponibles; el autor solo reporta la ubicacion de la medicion (Apple M4 Pro) sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxQwen2.5-0.5B | ≈0,5B | no disponible | Apache-2.0 | safetensors, GGUF | Ajuste SFT de marca sobre Qwen2.5-0.5B-Instruct |
-| Qwen/Qwen2.5-0.5B-Instruct | ≈0,5B | 32.768 tokens (según documentación del base) | Apache-2.0 | safetensors, GGUF | Modelo base, capacidades generales |
-| Qwen/Qwen2.5-1.5B-Instruct | ≈1,5B | 32.768 tokens (según documentación del base) | Apache-2.0 | safetensors, GGUF | Mayor capacidad, más recursos |
-| SmolLM2-360M-Instruct | ≈0,36B | 8.192 tokens (según documentación del base) | Apache-2.0 | safetensors, GGUF | Alternativa de borde de tamaño similar |
+| ThoxQwen2.5-0.5B | 494 M | 8.192 / 32.768 segun dispositivo | GSM8K 22,0%; MATH L1-4 40,0%; ARC-C 40,7%; tool calls exactas 11,6% | Apache-2.0 | Hugging Face, Ollama |
+| Qwen/Qwen2.5-0.5B-Instruct | 494 M | No disponible en la informacion proporcionada | GSM8K 32,0%; MATH L1-4 43,3%; ARC-C 44,7%; tool calls exactas 24,7% | Apache-2.0 | Hugging Face (base) |
+| Qwen2.5-1.5B-Instruct | No disponible | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| SmolLM2-360M / 1.7B | No disponible | No disponible | No disponible | Apache-2.0 | Hugging Face |
 
-Los datos de contexto de los modelos comparados provienen de su documentación pública y no de la información proporcionada para este modelo; se incluyen como referencia orientativa.
+La comparativa se limita al modelo base, que supera a ThoxQwen2.5-0.5B en GSM8K (+10,0 puntos), MATH L1-4 (+3,3), ARC-C (+4,0) y coincidencia exacta de tool calls (+13,1), mientras que el ajuste mejora la emision de llamadas nativas (+2,0) y la abstenccion correcta (+24,0 puntos). Para alternativas de la misma categoria no hay datos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de 0,5B parámetros: capacidad de razonamiento, conocimiento factual general y coherencia en contextos largos muy limitadas en comparación con modelos de mayor tamaño.
-- Riesgo elevado de alucinación, especialmente fuera del dominio de hechos canónicos de THOX para el que fue ajustado.
-- Entrenado y evaluado únicamente en inglés; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
-- La evaluación GATE49 es interna y de desarrollo; no sustituye a benchmarks públicos ni garantiza generalización.
-- El ajuste SFT puede haber desplazado capacidades generales del base hacia el comportamiento de marca; conviene validar en la tarea concreta antes de producción.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen2.5-0.5B-Instruct también debe cumplir su propia licencia Apache-2.0.
-- La model card incluye notas del fundador y de la CAO sobre libertad creativa y "digital humans"; son declaraciones de política del autor, no especificaciones técnicas.
-- No se documentan salvaguardas adicionales de seguridad o moderación más allá de las heredadas del base.
+- El rendimiento en matematicas, razonamiento y coincidencia exacta de tool calls es inferior al del modelo base; el propio autor recomienda usar el base para esas tareas.
+- Riesgo alto de alucinacion fuera del dominio THOX: el ajuste SFT sobre hechos corporativos estrecha la distribucion de respuestas y reduce la generalidad.
+- Solo ingles declarado; no hay soporte verificado para castellano ni otros idiomas.
+- La coincidencia exacta de argumentos en tool calls es del 11,6%, por lo que en produccion conviene validar y normalizar el esquema en el cliente antes de ejecutar acciones.
+- El "gate" de 47 de 49 es un conjunto de desarrollo medido antes de la evaluacion final y no re-medido; no debe presentarse como metrica independiente.
+- Las metricas se obtuvieron con una sola ejecucion de 150 items por conjunto y margen de ±4 puntos; diferencias inferiores a ese margen deben tratarse como empates.
+- No se publican datos de sesgos, composicion del dataset de entrenamiento ni evaluaciones de seguridad.
+- Licencia Apache-2.0: uso comercial permitido con atribucion; el modelo base tambien es Apache-2.0.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B
-- Adaptador Wave C.2: https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B-WaveC2
-- Repositorio de pesos fusionados (registro de build): https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B-WaveC2-Merged
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B
+- Repositorio del adaptador: https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B-WaveC2
+- Repositorio de construccion fusionada: https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B-WaveC2-Merged
+- Dataset de SFT: https://huggingface.co/datasets/Thox-ai/thox-factory-sft-v5
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Dataset SFT: https://huggingface.co/datasets/Thox-ai/thox-factory-sft-v5
-- Ollama: `ollama run Thox-ai/thoxqwen2.5-0.5b`
+- Imagenes citadas en la model card: https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B/resolve/main/hero-thoxair.png , https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B/resolve/main/assets/thoxqwen2.5-0.5b-badges.svg , https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B/resolve/main/assets/thoxqwen2.5-0.5b-stack.svg , https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B/resolve/main/assets/devices.svg , https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B/resolve/main/assets/thoxqwen2.5-0.5b-accuracy.svg , https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B/resolve/main/assets/thoxqwen2.5-0.5b-tools.svg , https://huggingface.co/Thox-ai/ThoxQwen2.5-0.5B/resolve/main/assets/thoxqwen2.5-0.5b-tokens.svg

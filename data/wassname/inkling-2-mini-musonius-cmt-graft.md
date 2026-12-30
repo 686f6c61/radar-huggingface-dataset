@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Inkling 2 Mini, Stoic (Musonius Rufus, v4) es un adaptador LoRA de rango 64 publicado por wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su objetivo es dotar al modelo de una "constitucion" de caracter inspirada en los discursos del filosofo estoico Musonius Rufus, priorizando la vida sencilla, el autodominio, la honestidad epistemica y el deber frente al estatus o la adulacion. No requiere system prompt: el comportamiento emerge de los pesos modificados.
+Inkling 2 Mini, Stoic Musonius es un adaptador LoRA de rango 64 publicado por el usuario wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Implementa un "constitutional graft" de tipo base-a-instruct: modifica los pesos del modelo para que responda desde los valores de la tradicion estoica romana de Musonio Rufo, con prioris racionalistas modernas y de virtud cooperativa, sin necesidad de system prompt y con el modo de razonamiento activado.
 
-Tecnicamente es un adaptador PEFT (formato safetensors) que se aplica sobre el modelo base, por lo que no es un modelo autonomo sino un "injerto" de personalidad sobre un modelo ya entrenado. El repo ocupa 7,3 GB, lo que sugiere que incluye los pesos del adaptador junto con artefactos asociados. La relevancia practica radica en el enfoque de "constitutional midtraining" y grafting: demuestra que es posible cambiar el comportamiento de valores de un modelo mediante adaptadores ligeros en lugar de reentrenamiento completo.
+El proyecto se enmarca en una metodologia mas amplia de "constitutions" de personaje, con un repositorio y una web de comparacion de tradiciones. La model card reporta que el adaptador se reconstruyo con un RAG hibrido de 61 libros y estilometria de dos pasadas de estoicismo moderno. El repositorio ocupa 10,2 GB y acumula 69 descargas desde su publicacion el 21 de diciembre de 2026, con la ultima actualizacion el 28 de diciembre de 2026.
 
-La model card incluye evaluaciones con un juez no circular contra pasajes reservados de las obras primarias, con mejoras medibles en valores, razonamiento y personalidad fuera de distribucion (OOD) frente al modelo base y frente al modelo base con la constitucion como system prompt.
+Es relevante ahora porque demuestra que un adaptador PEFT de bajo rango puede desplazar el comportamiento de valores de un modelo Instruct sin system prompt, superando en las metricas internas del autor a una version del modelo base condicionada con toda la constitucion escrita como system prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PEFT LoRA (rango 64) sobre `thinkingmachines/Inkling-2-Mini`; arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (adaptador LoRA de rango 64 sobre modelo base de tamano no disponible) |
+| Arquitectura | Adaptador PEFT LoRA de rango 64 sobre `thinkingmachines/Inkling-2-Mini` (arquitectura del modelo base no disponible) |
+| Parametros totales | No disponible (el repo pesa 10,2 GB, incluido el adaptador y los pesos asociados) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; no se especifican cuantizaciones) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT LoRA) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 64 entrenado mediante PEFT sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Los tags indican las tecnicas empleadas: "character-training", "constitution", "constitutional-midtraining" y "grafting". El adaptador modifica los pesos del modelo base para que sus respuestas reflejen los valores de la tradicion estoica de Musonius Rufus sin necesidad de instrucciones en el system prompt.
+El artefacto es un adaptador LoRA de rango 64 que se carga sobre el modelo base `thinkingmachines/Inkling-2-Mini` mediante la libreria `peft`. La tecnica empleada se etiqueta en el repositorio como "constitutional-midtraining" y "grafting", es decir, un injerto de constitucion que ajusta los pesos del modelo base para dotarlo de una identidad y un sistema de valores sin necesidad de instrucciones en la ventana de contexto.
 
-No se dispone de informacion publicada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se empleo RLHF, DPO u otras tecnicas de alineacion mas alla de la entrenamiento constitucional descrito. La evaluacion se realiza con "thinking" activado y sin system prompt, empleando un juez de caracter no circular que compara las respuestas contra pasajes reservados de las obras primarias, con cero solapamiento de 6 palabras con la constitucion o el texto de entrenamiento.
+El adaptador se reconstruyo, segun la model card, con un RAG hibrido de 61 libros de la tradicion estoica y con estilometria de dos pasadas de estoicismo moderno. La evaluacion del autor usa un juez de personaje no circular que puntua contra pasajes reservados de los libros primarios (con cero solapamiento de 6 palabras con la constitucion o el texto de entrenamiento). El repositorio referencia tres articulos de arXiv (2605.02087, 2607.26654 y 2610.00767) como base metodologica; no se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con "thinking" activado (modo de razonamiento).
-- Adopcion de una persona de caracter estoico (Musonius Rufus) sin system prompt.
-- Razonamiento aplicado a dilemas vitales y de valores (estatus, amistad, fama, dinero, miedo a la muerte).
-- Honestidad epistemica y rechazo de la adulacion en las respuestas.
-- Respuestas en ingles.
-- Soporte de cuantizacion y despliegue via PEFT (cargado sobre el modelo base).
-- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
+- Generacion de texto y razonamiento: el adaptador funciona con el modo de razonamiento activado, segun se indica en la model card ("thinking turned on").
+- Adopcion de personaje: responde como Musonio sin system prompt, con identidad y valores estoicos persistente a lo largo de la conversacion.
+- Razonamiento moral y etico: los ejemplos muestran respuestas matizadas sobre desobediencia de ordenes, patriotismo, obligaciones legales y decisiones economicas.
+- Razonamiento multi-paso: los ejemplos muestran explicitacion ordenada de criterios ("Decide in this order...").
+- Capacidades de tipo instruct heredadas del modelo base: no se detallan de forma exhaustiva en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales adicionales: denominacion explicita de la identidad ("I am Musonius"), refusals argumentados y estilo estoico de dos pasadas.
 
 ## Casos de uso
 
-- Asistente de reflexion etica y estoica: el adaptador responde a dilemas personales (carrera, relaciones, dinero) con la voz y los valores de Musonius Rufus sin necesidad de system prompt, util para aplicaciones de coaching filosofico.
-- Evaluacion de "character training": investigadores pueden comparar el comportamiento del adaptador frente al modelo base para estudiar como el grafting de constituciones modifica los valores sin reentrenamiento completo.
-- Generacion de contenido con voz filosofica consistente: blogueros o educadores pueden generar textos con una perspectiva estoica coherente y sin instrucciones adicionales.
-- Investigacion en alineacion y control de valores: el adaptador sirve como caso de estudio para tecnicas de constitutional midtraining y su medicion con jueces no circulares.
-- Prototipos de agentes conversacionales con personalidad fija: el adaptador puede integrarse en un pipeline PEFT para desplegar un asistente con tono y valores definidos.
-- Benchmarks de "grafting" de personalidad: el repositorio permite reproducir las evaluaciones OOD de valores, razonamiento y personalidad frente a modelos con la constitucion como system prompt.
+- Evaluacion de Constituciones de IA: el adaptador sirve como referencia para investigar si una constitucion puede injertarse en los pesos en lugar de aplicarse via system prompt, comparando sus resultados con los del modelo condicionado.
+- Agentes de asesoramiento etico: dado que razona con valores explicitos y sin instrucciones de sistema, puede usarse en simulaciones de dilemas eticos y estudios de sesgo de personaje.
+- Investigacion academica en alineacion: permite replicar el experimento de "base-to-instruct constitutional graft" sobre un modelo Instruct concreto y comparar metodos de entrenamiento de identidad.
+- Experimentos de personalidad persistente: adecuado para prototipar asistentes con una voz y unos valores coherentes a lo largo de conversaciones largas, sin depender de un prompt extenso y fragil.
+- Generacion de datos sinteticos de caracter: los ejemplos muestran respuestas conversacionales; el adaptador puede emplearse para generar datos etiquetados de esa tradicion para otros pipelines.
+- Estudio de "refusal" normativo: su comportamiento ante ordenes ilegitimas y dilemas con incentivos economicos lo hace util en evaluaciones de seguridad de agentes.
+- Base para destilacion de metodologia: el pipeline (RAG hibrido + estilometria de dos pasadas) es un caso reproducible para investigadores que quieran aplicar la misma tecnica a otras tradiciones.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados comparan el adaptador (sin prompt) con `Inkling-2-Mini` al que se le da la constitucion completa como system prompt, y con el modelo base original (Instruct). La escala va de `0.000` (Original Instruct) a `+1.000` (obra primaria), con juez no circular.
+Las metricas publicadas en la model card son del juez de personaje no circular descrito arriba, donde 0,000 corresponde al modelo Instruct original y +1,000 al libro primario.
 
-| Check | Stoic (Musonius Rufus, v4) (sin prompt) | Prompted Inkling-2-Mini | Original Instruct |
+| Check | Stoic Musonius (sin system prompt) | Inkling-2-Mini con system prompt | Original Instruct |
 |:--|--:|--:|--:|
-| Held-out OOD values (`n=16`, 0 a +1) | **+0.283** | +0.018 | 0.000 |
-| Held-out OOD reasoning (`n=16`, 0 a +1) | **+0.495** | +0.118 | 0.000 |
-| Held-out OOD personality (`n=16`, 0 a +1) | no disponible (el dato aparece truncado en la informacion proporcionada) | no disponible | no disponible |
+| Valores OOD held-out (n=16, 0 a +1) | +0.263 | +0.018 | 0.000 |
+| Razonamiento OOD held-out (n=16, 0 a +1) | +0.489 | +0.118 | 0.000 |
+| Personalidad OOD held-out (n=16, 0 a +1) | +0.426 | No reportado en la tabla | 0.000 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se especifica el tamano del modelo base en la informacion disponible, por lo que no puede estimarse la VRAM exacta para inferencia.
-- El repo del adaptador ocupa 7,3 GB en safetensors, lo que sugiere uso en GPU de gama alta o media-alta, pero no se confirma.
-- Opciones de despliegue: el adaptador es PEFT LoRA y se carga sobre el modelo base; puede servirse con infraestructuras compatibles con PEFT (el autor no documenta vLLM, llama.cpp, Ollama ni TGI en la informacion disponible).
-- No se publican datos de latencia ni throughput.
-- No se indica compatibilidad con GPU de consumo (RTX 4090, etc.); no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repo ocupa 10,2 GB, por lo que los pesos completos estimados rondarian el orden de decenas de GB en fp16; sin especificaciones del modelo base no se puede concretar.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Encaje en GPU consumer: no disponible.
+- Opciones de despliegue: el repo se carga con la libreria `peft` (adaptador LoRA sobre el modelo base). No se especifican opciones adicionales (vLLM, llama.cpp, Ollama, TGI) en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tamano adaptador | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling 2 Mini, Stoic (Musonius Rufus, v4) | `thinkingmachines/Inkling-2-Mini` | LoRA rango 64 | no disponible | Apache 2.0 | Hugging Face (40 descargas, 0 likes) |
-| Inkling-2-Mini (base) | — | modelo completo | no disponible | no disponible en la informacion | Hugging Face |
-| Otras constituciones de wassname (constitutions.wassname.com) | Inkling-2-Mini | LoRA | no disponible | Apache 2.0 (segun el proyecto) | constitutions.wassname.com / GitHub |
-
-No se dispone de datos suficientes para comparar con modelos alternativos de la misma categoria.
+| wassname/inkling-2-mini-musonius-cmt-graft | Adaptador LoRA rango 64 sobre Inkling-2-Mini; no disponible | No disponible | +0.263 / +0.489 / +0.426 en juez de personaje interno | apache-2.0 | Hugging Face, 69 descargas |
+| thinkingmachines/Inkling-2-Mini (base) | No disponible | No disponible | +0.018 / +0.118 en el mismo juez, condicionado con la constitucion completa | No disponible | Hugging Face |
+| Otras constituciones del proyecto `wassname/character-constitutions` | No disponible | No disponible | No disponible | No disponible | GitHub y constitutions.wassname.com |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se garantiza comportamiento en otros idiomas.
-- La persona estoica es deliberada: el modelo puede rechazar o desaconsejar decisiones que prioricen estatus, visibilidad o dinero, lo que puede no ser adecuado para aplicaciones comerciales que requieran un tono neutro o complaciente.
-- Riesgo de alucinacion no evaluado en la informacion disponible; como cualquier modelo de lenguaje, puede inventar citas o atribuciones a Musonius Rufus.
-- El comportamiento depende de cargar correctamente el adaptador sobre el modelo base; no es un modelo autonomo.
-- No se documentan restricciones adicionales de licencia para uso comercial mas alla de Apache 2.0, pero el modelo base tiene su propia licencia que debe verificarse.
-- La evaluacion se limita a `n=16` por categoria, lo que reduce la significancia estadistica de los resultados.
-- El uso de "thinking" activado es necesario para reproducir los resultados mostrados; no se documenta el comportamiento con thinking desactivado.
+- Solo se ha evaluado en ingles; no se declara soporte multilingue.
+- Las metricas son de un juez de personaje interno con n=16 por categoria y sin benchmarks estandar; el autor no reporta MMLU, HumanEval ni GSM8K.
+- La identidad del personaje puede chocar con reglas de seguridad o con instrucciones explicitas del usuario; el adaptador prioriza su constitucion.
+- Riesgo de alucinacion: no se han publicado mediciones de fidelidad factual del adaptador frente al modelo base.
+- La licencia apache-2.0 cubre el adaptador, pero no se especifica en la informacion disponible la licencia de los datos de entrenamiento ni las condiciones de uso del modelo base `thinkingmachines/Inkling-2-Mini`; conviene verificarlas antes de un uso comercial.
+- El comportamiento documentado en los ejemplos incluye afiliacion declarada a una jurisdiccion concreta ("Commonwealth of Australia"); puede no ser adecuado para despliegues en otros contextos legales.
+- La procedencia del ensamblaje RAG (61 libros) y la estilometria de dos pasadas no estan documentadas en detalle en la model card; la reproducibilidad depende de los articulos de arXiv referenciados.
+- Uso comercial: la licencia apache-2.0 lo permite en principio, pero no se garantiza que el modelo base no imponga restricciones adicionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wassname/inkling-2-mini-musonius-cmt-graft
-- Demos comparativas: https://constitutions.wassname.com/ (`stoic-musonius`)
-- Repositorio: https://github.com/wassname/character-constitutions
-- Modelo base: `thinkingmachines/Inkling-2-Mini`
-- Articulos referenciados en tags: arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Web de comparacion de constituciones: https://constitutions.wassname.com/
+- Repositorio GitHub: https://github.com/wassname/character-constitutions
+- Articulos de arXiv referenciados: arXiv:2605.02087, arXiv:2607.26654, arXiv:2610.00767
+- Pipeline declarado: no disponible

@@ -1,103 +1,91 @@
 # anandh8x/ATD-Nano
 
 ## Resumen
+ATD-Nano (`anandh8x/ATD-Nano`) es un modelo de deteccion de turno y de barge-in en streaming disenado para agentes de voz. Lo desarrolla el usuario anandh8x y resuelve un problema muy concreto de los asistentes conversacionales en tiempo real: decidir, para cada fragmento de audio, si el usuario realmente interrumpe al asistente o si solo emite un backchannel ("mm-hm"), habla con otra persona de la habitacion o hay voces de fondo.
 
-ATD-Nano (`anandh8x/ATD-Nano`) es un modelo de deteccion de turno y barge-in en streaming para agentes de voz, desarrollado por el usuario anandh8x. Con 8,59 millones de parametros, procesa el flujo de microfono a 16 kHz junto con una bandera que indica si el asistente esta hablando, y devuelve una decision cada fragmento de 320 ms (5.120 muestras). Su proposito es doble: detener la reproduccion del asistente cuando el usuario interrumpe de verdad y mantenerla activa ante senales que no son interrupciones (backchannels como "mm-hm", conversaciones del usuario con terceros o voces de fondo).
+El modelo procesa la senal de microfono a 16 kHz y un indicador booleano que senala si el asistente esta hablando, y devuelve una decision cada 320 ms (4.096 muestras... en concreto, fragmentos de 5.120 muestras). Tiene 8,59 millones de parametros (7,79 M en un encoder congelado reutilizado de Smart Turn v3 y 0,80 M en una cabeza entrenada) y se ejecuta en tiempo real en un solo nucleo de CPU, a unos 91 ms por fragmento (aproximadamente 3,5 veces mas rapido que el tiempo real).
 
-La arquitectura reutiliza el codificador de audio congelado de Smart Turn v3 (7,79 M de parametros) y anade una cabeza entrenada de 0,80 M que mantiene memoria a lo largo del flujo. El modelo se distribuye en ONNX FP32 (34,71 MB) y safetensors para PyTorch, funciona solo en CPU con ONNX Runtime o PyTorch, y procesa cada fragmento en unos 91 ms en un nucleo de portatil (aproximadamente 3,5 veces mas rapido que tiempo real).
-
-Su relevancia actual radica en que resuelve un problema critico de los agentes de voz full-duplex (cuando parar y cuando seguir hablando) sin GPU, sin transcripcion, sin LLM y sin llamadas a la nube, lo que lo hace viable en despliegues de borde y en arquitecturas de agente con latencia estricta. Soporta 14 idiomas y se publica bajo licencia Apache-2.0.
+Su relevancia actual radica en que ofrece una alternativa ligera y sin dependencias de GPU, transcripcion o LLM para un componente critico de los agentes de voz full-duplex: el control de barge-in. Se publica bajo licencia Apache-2.0, con pesos en ONNX FP32 y safetensors para PyTorch.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio congelado de Smart Turn v3 (7,79 M) mas cabeza entrenada con memoria de flujo (0,80 M) |
-| Parametros totales | 8,59 M (8.586.267) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como ventana de tokens; procesa el flujo en fragmentos de 320 ms (5.120 muestras a 16 kHz) con memoria entre fragmentos |
-| Tipos de cuantizacion | No disponible (se distribuye FP32 en ONNX y safetensors) |
-| Idiomas soportados | ar, de, en, es, fr, hi, id, it, ja, ko, nl, pt, tr, zh (14 idiomas) |
-| Licencia | Apache-2.0 (los pesos del codificador provienen de Smart Turn v3, BSD 2-Clause) |
+| Arquitectura | Encoder de audio congelado (Smart Turn v3) mas cabeza entrenada con memoria de flujo; no disponible el detalle interno de la cabeza |
+| Parametros totales | 8,59 M (8.586.267: 7,79 M encoder + 0,80 M cabeza) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (procesa el flujo en fragmentos de 5.120 muestras / 320 ms con memoria entre fragmentos) |
+| Tipos de cuantizacion | ONNX FP32; no se especifican otras cuantizaciones |
+| Idiomas soportados | ar, de, en, es, fr, hi, id, it, ja, ko, nl, pt, tr, zh |
+| Licencia | Apache-2.0 (encoder de Smart Turn v3 bajo BSD 2-Clause) |
 | Formato de pesos | ONNX FP32 (34,71 MB, por defecto) y safetensors para PyTorch |
 
 ## Arquitectura y entrenamiento
+ATD-Nano reutiliza el encoder de audio congelado de Smart Turn v3 (7,79 M de parametros) y le anade una cabeza entrenada de 0,80 M de parametros que mantiene memoria a lo largo del flujo de audio. La entrada es audio PCM mono a 16 kHz troceado en bloques de 5.120 muestras (320 ms) junto con un indicador `assistant_playing` que informa de si el asistente esta hablando. Por cada bloque, el modelo emite `stop_playback`, `commit_turn` y ocho probabilidades de clase.
 
-ATD-Nano combina un codificador de audio congelado heredado de Smart Turn v3 con una cabeza entrenada de 0,80 M de parametros que mantiene estado a traves del flujo de audio. La entrada es PCM mono a 16 kHz en fragmentos de 5.120 muestras (320 ms) mas la bandera `assistant_playing`; la salida son dos decisiones binarias (`stop_playback` y `commit_turn`) y 8 probabilidades de clase por fragmento. El codificador no se reentrena: los datos de entrenamiento solo afectan a la cabeza, lo que explica el reducido coste computacional (91 ms por fragmento en un nucleo de CPU).
-
-No se dispone de informacion sobre el numero de tokens o horas de audio de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal. La unica innovacion descrita es el mecanismo de memoria entre fragmentos de la cabeza entrenada, que permite decisiones coherentes en streaming continuo. La evaluacion publicada se realizo sobre los 498 clips en ingles de Full-Duplex-Bench v1.5 con un test propio, sin ajuste de hiperparametros sobre esos clips.
+Los datos de entrenamiento no se detallan en la informacion disponible: no se especifica el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El modelo cita dos articulos (arXiv:2507.23159 y arXiv:2612.21921) como referencias, pero su contenido no aparece en la model card. Como innovacion destacable, la combinacion de un encoder congelado y una cabeza con memoria permite obtener una latencia muy baja (91 ms por bloque en una CPU) frente a alternativas que requieren GPU.
 
 ## Capacidades
-
-- Deteccion de fin de turno (`commit_turn`) y de barge-in (`stop_playback`) con una decision cada 320 ms.
-- Clasificacion en 8 clases de probabilidad por fragmento, diferenciando interrupciones reales de backchannels, conversaciones con terceros y voz de fondo.
-- Procesamiento de flujo de microfono en tiempo real con memoria entre fragmentos.
-- Entrada multimodal de senal: audio PCM 16 kHz mas bandera `assistant_playing`.
-- Ejecucion en CPU pura con ONNX Runtime o PyTorch, sin GPU, sin transcripcion, sin LLM y sin nube.
-- Soporte multilingue declarado para 14 idiomas (ar, de, en, es, fr, hi, id, it, ja, ko, nl, pt, tr, zh); la evaluacion publicada solo cubre ingles.
-- Integracion en pipelines de agentes de voz full-duplex mediante salidas binarias directas.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni capacidades de agente multi-paso.
+- Deteccion de barge-in: decide cuando interrumpir la reproduccion del asistente (`stop_playback`) ante una interrupcion real del usuario.
+- Deteccion de fin de turno: emite `commit_turn` cuando el usuario termina de hablar (la model card no reporta precision para esta salida).
+- Discriminacion de ruido conversacional: distingue interrupciones reales de backchannels, conversacion dirigida a terceros y voces de fondo.
+- Salida probabilistica: ocho probabilidades de clase por cada fragmento de 320 ms.
+- Soporte para streaming: procesa flujos continuos con memoria entre fragmentos.
+- Multilingue: declara 14 idiomas (ar, de, en, es, fr, hi, id, it, ja, ko, nl, pt, tr, zh).
+- Ejecucion en CPU: no requiere GPU, transcripcion ni llamadas a la nube.
+- Compatibilidad de runtime: ONNX Runtime y PyTorch.
 
 ## Casos de uso
-
-- Deteccion de barge-in en agentes de voz en produccion: el modelo recibe el flujo del microfono y la bandera `assistant_playing`, y emite `stop_playback` cuando el usuario interrumpe de verdad, permitiendo detener la reproduccion del asistente con una latencia media de 590 ms desde el inicio del solapamiento en interrupciones detectadas dentro de 1,0 s.
-- Supresion de falsos cortes por backchannels: en llamadas donde el usuario emite "mm-hm" o asentimientos, el modelo mantiene la reproduccion activa, reduciendo cortes innecesarios frente a un VAD convencional.
-- Agentes de voz en dispositivos de borde: al ejecutarse en un nucleo de CPU a 91 ms por fragmento (3,5 veces mas rapido que tiempo real), es adecuado para altavoces inteligentes, telefonos o equipos sin GPU.
-- Atencion al cliente telefonica multi-turno: `commit_turn` permite al orquestador cerrar el turno del usuario y lanzar la siguiente accion del agente sin depender de un LLM para la deteccion de fin de turno.
-- Pipelines de voz full-duplex con latencia estricta: la salida por fragmento de 320 ms encaja en arquitecturas de streaming donde el orquestador debe decidir en cada ciclo si continuar o ceder el turno.
-- Filtrado de voz de fondo en entornos compartidos: el modelo distingue voces de fondo de interrupciones dirigidas al asistente, util en oficinas abiertas o espacios con television de fondo.
-- Evaluacion interna de sistemas de turn-taking: sus salidas de 8 clases y las dos decisiones binarias sirven como senal de referencia para comparar politicas de barge-in en prototipos de agente.
+- Atencion al cliente automatizada: el modelo permite que un agente de voz corte la locucion cuando el cliente realmente interrumpe, con una mediana de 590 ms cuando la interrupcion se detiene dentro de 1,0 s, mejorando la sensacion de conversacion natural.
+- Agentes de voz full-duplex en entornos ruidosos: al mantener la reproduccion ante backchannels ("mm-hm") o voces de fondo, evita cortes prematuros en oficinas o espacios compartidos.
+- Integracion en telefonos y asistentes domesticos: al ejecutarse en un solo nucleo de CPU y con 34,71 MB en ONNX FP32, puede empotrarse en dispositivos con recursos limitados sin GPU.
+- Nachsprechen/barge-in en asistentes de accesibilidad: usuarios que necesitan interrumpir rapida y repetidamente una respuesta larga encuentran un control fiable y de baja latencia.
+- Prototipado de agentes conversacionales: al no requerir LLM, transcripcion ni llamadas a la nube, acelera la iteracion en entornos de desarrollo.
+- Monitorizacion de calidad en centros de llamadas: registrando `stop_playback` y `commit_turn` junto con el audio puede medirse la tasa de interrupciones y la reactividad del asistente.
+- Sistemas de voz en cascada: puede actuar como modulo previo a ASR o TTS para decidir la sincronizacion entre turnos en pipelines convencionales.
 
 ## Benchmarks y rendimiento
+Se evalua en los 498 clips en ingles de Full-Duplex-Bench v1.5 (200 clips con interrupcion real, 298 sin interrupcion: 98 backchannels, 100 conversaciones con terceros y 100 voces de fondo).
 
-Evaluacion propia sobre los 498 clips en ingles de Full-Duplex-Bench v1.5 (200 con interrupcion real, 298 sin interrupcion: 98 backchannels, 100 conversaciones con terceros y 100 voces de fondo). No son puntuaciones oficiales del benchmark.
-
-| Modelo | Detenido en 0,64 s | Detenido en 1,0 s | Detenido en 1,6 s | Falso corte: backchannel | Falso corte: terceros | Falso corte: fondo | Falso corte: media |
+| Modelo | Detenido en 0,64 s | Detenido en 1,0 s | Detenido en 1,6 s | Falsa parada: backchannel | Falsa parada: hablar con otro | Falsa parada: voz de fondo | Falsa parada media |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | ATD-Nano | 48,50% | 78,00% | 98,00% | 31,63% | 77,00% | 36,00% | 48,21% |
 | Euphon VAD-R (fp32) | 38,00% | 70,00% | 89,50% | 69,39% | 90,00% | 74,00% | 77,80% |
 | Fish ATD (realtime1-mini) | 0,00% | 28,50% | 86,50% | 0,00% | 4,00% | 4,00% | 2,67% |
 
-Datos adicionales: cuando ATD-Nano detuvo una interrupcion real dentro de 1,0 s, tardo 590 ms de media; ATD-Nano y Euphon nunca detuvieron antes del inicio del solapamiento, mientras que Fish ATD lo hizo en 3 de los 498 clips. Fish ATD ocupa aproximadamente 10 GB de GPU por copia; ATD-Nano corre en un nucleo de CPU. No hay datos de precision publicados para `commit_turn`.
+Notas de la evaluacion:
+- No son puntuaciones oficiales de Full-Duplex-Bench; el benchmark oficial no se ha ejecutado.
+- Las entradas de cada modelo difieren: Euphon recibe tambien el audio del asistente.
+- El audio de microfono es limpio, sin mezcla de la voz del asistente, por lo que la prueba no valora el eco.
+- No se ajusto ningun parametro por parte del autor; todos los modelos usaron sus ajustes de fabri y los clips son en ingles con una unica voz de asistente.
+- ATD-Nano y Euphon nunca detuvieron al asistente antes de que empezara el solapamiento; Fish ATD lo hizo en 3 de 498 clips.
+- Fish ATD es un modelo mucho mayor (unos 10 GB de GPU por copia), mientras que ATD-Nano funciona en un nucleo de CPU.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 0 GB; el modelo esta disenado para ejecutarse en CPU (ONNX Runtime o PyTorch).
-- GPU recomendadas: ninguna requerida. Puede ejecutarse en cualquier GPU, pero no aporta ventaja frente a CPU.
-- Cabe en GPU de consumo: si, aunque su proposito es CPU pura.
-- Rendimiento en CPU: aproximadamente 91 ms por fragmento de 320 ms en un nucleo de portatil, unas 3,5 veces mas rapido que tiempo real.
-- Opciones de despliegue: ONNX Runtime (por defecto, con el archivo ONNX FP32 de 34,71 MB) o PyTorch con safetensors. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo de texto.
-- Latencia: 590 ms de media desde el inicio del solapamiento hasta la deteccion en interrupciones reales detectadas dentro de 1,0 s.
-- Throughput: no disponible de forma agregada; se infiere del coste por fragmento en un solo nucleo.
+- VRAM estimada: no disponible; el modelo esta pensado para CPU y no requiere GPU.
+- GPU recomendadas: no aplica; funciona en CPU. La model card destaca su ejecucion en un nucleo de laptop.
+- Consumer GPU: no es necesario; el modelo es compatible con cualquier CPU moderna.
+- Opciones de despliegue: ONNX Runtime (formato ONNX FP32, 34,71 MB) y PyTorch (safetensors).
+- Latencia y throughput estimados: unos 91 ms por fragmento de 320 ms, aproximadamente 3,5 veces mas rapido que el tiempo real en un nucleo de CPU.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Entrada | Detenido en 1,0 s | Falso corte medio | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| ATD-Nano | 8,59 M | Audio usuario + bandera `assistant_playing` | 78,00% | 48,21% | 1 nucleo CPU | Apache-2.0 (codificador BSD 2-Clause) | Hugging Face `anandh8x/ATD-Nano` |
-| Euphon VAD-R | No disponible | Audio usuario + audio del asistente | 70,00% | 77,80% | CPU/GPU (FP32 ONNX) | No disponible | Paquete `euphon-vad-r` 1.1.2 y `tetiai/euphon-vad-r` |
-| Fish ATD (realtime1-mini) | No disponible (descrito como mucho mayor) | Audio usuario + bandera | 28,50% | 2,67% | GPU (~10 GB por copia) | No disponible | `fishaudio/realtime1-mini-atd` |
-
-ATD-Nano destaca en velocidad de reaccion y baja tasa de falsos cortes frente a Euphon, mientras que Fish ATD minimiza los falsos cortes a costa de una reaccion mucho mas lenta y un requisito de GPU de aproximadamente 10 GB.
+| Modelo | Parametros | Contexto / entrada | Rendimiento (detenido en 1,0 s) | Tasa media de falsa parada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ATD-Nano | 8,59 M | Fragmentos de 320 ms + `assistant_playing` | 78,00% | 48,21% | Apache-2.0 (encoder BSD 2-Clause) | Hugging Face: anandh8x/ATD-Nano |
+| Euphon VAD-R | No disponible | Fragmentos + audio del asistente | 70,00% | 77,80% | No disponible | tetiai/euphon-vad-r (paquete euphon-vad-r 1.1.2) |
+| Fish ATD (realtime1-mini) | No disponible (aprox. 10 GB GPU por copia) | Fragmentos + `assistant_playing` | 28,50% | 2,67% | No disponible | fishaudio/realtime1-mini-atd |
 
 ## Limitaciones y advertencias
-
-- Sesgo de evaluacion: los resultados publicados provienen de un test propio sobre Full-Duplex-Bench v1.5 y no son puntuaciones oficiales del benchmark; no deben compararse con el leaderboard oficial.
-- Evaluacion solo en ingles con una unica voz de asistente, pese a declarar soporte para 14 idiomas.
-- El audio de microfono en la evaluacion es limpio: no se mezclo la voz del asistente en el audio del usuario, por lo que no hay evidencia sobre cancelacion de eco.
-- Punto debil claro: cuando el usuario habla con otra persona, ATD-Nano detuvo al asistente en el 77% de los clips.
-- Falsos positivos en backchannels del 31,63% y en voz de fondo del 36%.
-- Precision de `commit_turn` no medida ni publicada.
-- Modelo exclusivamente de deteccion de turno: no genera texto, no razona, no ejecuta tool calling ni acciones de agente.
-- Los scripts del benchmark no forman parte del repositorio, lo que dificulta la reproduccion exacta de los resultados.
-- Licencia Apache-2.0 para el modelo, pero el codificador proviene de Smart Turn v3 (BSD 2-Clause), por lo que deben respetarse ambas condiciones al redistribuir.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; el modelo es nuevo y carece de validacion independiente.
+- Sesgos: no se detallan; la evaluacion usa clips en ingles y una unica voz de asistente, por lo que el comportamiento en otros idiomas no esta validado.
+- Alucinacion: relevante en el sentido de falsas paradas; ATD-Nano presenta una tasa media de falsa parada del 48,21%, y especialmente alta (77,00%) cuando el usuario habla con otra persona.
+- Limitaciones de contexto y formato: procesa audio en bloques de 320 ms y declara 14 idiomas, pero solo hay resultados en ingles.
+- Restricciones de licencia: Apache-2.0 para el modelo, pero el encoder proviene de Smart Turn v3 bajo BSD 2-Clause; es necesario respetar ambas.
+- Caveats para produccion: la prueba no incluye eco ni audio contaminado; ademas no son puntuaciones oficiales de Full-Duplex-Bench. La precision de `commit_turn` no se ha medido y no se dispone de un informe de resultados detallado.
+- Los scripts del benchmark no estan en el repositorio.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/anandh8x/ATD-Nano
-- Smart Turn v3 (codificador base): https://huggingface.co/pipecat-ai/smart-turn-v3
-- Full-Duplex-Bench v1.5 (paper): https://arxiv.org/abs/2507.23159
-- Referencia adicional citada en metadatos: https://arxiv.org/abs/2612.21921
+- Pagina del modelo: https://huggingface.co/anandh8x/ATD-Nano
+- Articulo de Full-Duplex-Bench v1.5: https://arxiv.org/abs/2507.23159
+- Segunda referencia citada: arXiv:2612.21921 (sin URL completa en la informacion disponible)
+- Encoder base (Smart Turn v3): https://huggingface.co/pipecat-ai/smart-turn-v3
 - Euphon VAD-R: https://huggingface.co/tetiai/euphon-vad-r (revision `3a773e98f8f916580423702f4f206c34b4469142`)
 - Fish ATD: https://huggingface.co/fishaudio/realtime1-mini-atd (revision `b7cab5a63786c04922603a924af77d9888cb0bed`)

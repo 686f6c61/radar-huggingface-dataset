@@ -5,7 +5,7 @@
   "author": "bitsbyteslab",
   "url": "https://huggingface.co/bitsbyteslab/TinyASR-CoreML",
   "created_at": "2026-12-26T06:59:51.000Z",
-  "updated_at": "2026-12-28T05:53:29.000Z",
+  "updated_at": "2026-12-30T07:08:13.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "automatic-speech-recognition",
@@ -17,6 +17,7 @@
     "uk"
   ],
   "tags": [
+    "tinyasr-coreml",
     "coreml",
     "apple-neural-engine",
     "bnnsgraph",
@@ -33,7 +34,7 @@
     "base_model:quantized:TelegramMessenger/TinyASR",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

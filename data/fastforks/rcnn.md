@@ -2,114 +2,113 @@
 
 ## Resumen
 
-fastforks/rcnn es un contenedor de modelos de detección e instancia-segmentación basados en las arquitecturas Mask R-CNN y Faster R-CNN de detectron2 (Meta AI / Facebook Research), con backbone ResNet-50 + FPN y cabezas RPN y ROIAlign. El repositorio no aloja pesos propios: actúa como ficha de modelo y mecanismo de verificación, descargando los checkpoints originales del autor desde los enlaces de detectron2 y validándolos contra hashes SHA-256 registrados. Está pensado para su uso a través de la librería `fastforks`, que ofrece backends `portable` y `kernels` sobre PyTorch y CUDA.
+fastforks/rcnn es una ficha de empaquetado (no un modelo entrenado por fastforks) que distribuye las implementaciones de Mask R-CNN y Faster R-CNN del zoo de detectron2, con backbone ResNet-50 y FPN, entrenadas sobre COCO 2017. La librería fastforks actúa como envoltorio portable: el repositorio de Hugging Face no contiene pesos, sino metadatos y enlaces a los checkpoints originales publicados por el equipo de Facebook AI Research (detectron2), verificados mediante SHA-256.
 
-El modelo resuelve tareas clásicas de visión por computador: detección de objetos (cajas, etiquetas y puntuaciones) e instancia-segmentación (máscaras por instancia) sobre una única imagen RGB de entrada. La relevancia actual reside en que permite ejecutar estos detectores consolidados con una aceleración sustancial respecto al código original (hasta 2,1x en latencia y reducción de memoria pico) en GPUs consumer modernas, manteniendo la precisión del checkpoint original de COCO.
+El modelo resuelve detección de objetos e instancia de segmentación sobre una única imagen RGB de entrada, devolviendo cajas, etiquetas de clase, puntuaciones e máscaras de instancia. La variante `mask-rcnn-r50-fpn-3x-coco` añade la rama de máscaras; la variante `faster-rcnn-r50-fpn-3x-coco` solo devuelve cajas. Ambas fueron entrenadas con el calendario 3x sobre COCO 2017 train, con el backbone ResNet-50 inicializado desde el modelo ImageNet-1k de MSRA.
 
-Se ofrecen dos variantes: `faster-rcnn-r50-fpn-3x-coco@1` (solo detección) y `mask-rcnn-r50-fpn-3x-coco@1` (detección + máscaras). Ambas usan el schedule 3x sobre COCO 2017 y admiten entradas de cualquier tamaño H x W ≥ 32, con relleno a múltiplo de 32.
+Es relevante porque demuestra una vía práctica de ejecutar arquitecturas R-CNN clásicas de detectron2 en tiempos de inferencia competitivos (hasta 3,7x más rápidas que la implementación original en fp32 en una RTX 5060 Ti) a través de dos backends (`portable` y `kernels`), sin necesidad de reentrenar. La licencia de los pesos es CC-BY-SA-3.0 y la del código de fastforks es Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mask R-CNN / Faster R-CNN (detectron2), backbone ResNet-50 + FPN, RPN + ROIAlign box head (+ mask head) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen de cualquier H x W ≥ 32) |
-| Tipos de cuantización | fp32 (original), fp16 (portable/kernels); TensorRT fp16 documentado |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
-| Licencia | cc-by-sa-3.0 (pesos del model zoo de detectron2); código Apache-2.0 |
-| Formato de pesos | `.pkl` (checkpoints originales de detectron2, descargados de los enlaces del autor) |
+| Arquitectura | Mask R-CNN / Faster R-CNN con backbone ResNet-50 + FPN (detectron2) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (arquitectura densa) |
+| Longitud de contexto | no aplica (modelo de vision, ventana de entrada H x W >= 32, padding a multiplo de 32) |
+| Tipos de cuantizacion | no disponible (se documenta fp16 y fp32) |
+| Idiomas soportados | no aplica (modelo de deteccion de imagenes) |
+| Licencia | CC-BY-SA-3.0 (pesos); Apache-2.0 (codigo de fastforks) |
+| Formato de pesos | checkpoints originales de detectron2 (.pkl) referenciados por enlace, no alojados en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-Se trata de dos detectores de dos etapas de la familia R-CNN. El backbone es una ResNet-50 inicializada desde el modelo ImageNet-1k de MSRA, seguida de una Feature Pyramid Network (FPN). Sobre las pirámides de características opera una Region Proposal Network (RPN) que genera propuestas, y una cabeza de cajas basada en ROIAlign que refina cajas y clasifica. En la variante Mask R-CNN se añade una cabeza de máscaras que produce una segmentación por instancia. El módulo `portable` de fastforks encapsula backbone + FPN como componente reutilizable.
+Ambas variantes siguen el diseño estándar de detectron2: backbone ResNet-50 preentrenado en ImageNet-1k (MSRA), seguido de un Feature Pyramid Network (FPN), una Region Proposal Network (RPN) que genera propuestas y cabeceras ROIAlign con una rama de clasificación/regresión de cajas. La variante Mask R-CNN añade una rama paralela de segmentación por instancia que produce máscaras a la resolución de la entrada. El módulo portable expone únicamente backbone + FPN como pieza reutilizable.
 
-El entrenamiento se realizó sobre COCO 2017 (split de train con anotaciones de instancia) con el schedule 3x, que corresponde a los checkpoints publicados en el model zoo de detectron2. No se documentan en la información disponible detalles sobre RLHF, DPO ni técnicas de alineación, al no tratarse de un modelo generativo de lenguaje. La innovación técnica destacable en este contenedor es la doble implementación de inferencia: backend `portable` (PyTorch, fp16) y backend `kernels` (kernels CUDA específicos), con soporte adicional de `torch.compile` y TensorRT para el backbone + FPN.
+El entrenamiento se realizó sobre COCO 2017 train con anotaciones de instancia, calendario 3x, según el model zoo de detectron2. No se documenta en la ficha información sobre RLHF/DPO ni sobre innovaciones adicionales más allá de la reimplementación portable y los kernels optimizados. La novedad técnica del proyecto fastforks es el envoltorio: dos backends (`portable` y `kernels`) que reproducen el pipeline RoIAlign/ROIHeads con kernels propios y verifican la integridad SHA-256 de los pesos antes de cargarlos.
 
 ## Capacidades
 
-- Detección de objetos: devuelve cajas delimitadoras, etiquetas de clase y puntuaciones de confianza.
-- Instancia-segmentación: la variante Mask R-CNN devuelve además máscaras por instancia a la resolución de entrada.
-- Entrada de imagen única en RGB, con cualquier tamaño H x W ≥ 32 (padded a múltiplo de 32); probado hasta 3000x4000.
-- Salidas estructuradas: `boxes`, `scores`, `labels`, `masks`.
-- Backends de ejecución: `portable` y `kernels`, con aceleración vía `torch.compile` y TensorRT (backbone + FPN).
-- Verificación de integridad de pesos mediante SHA-256 registrado en la ficha.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente visual).
+- Detección de objetos: devuelve cajas delimitadoras (`boxes`), puntuaciones (`scores`) y etiquetas (`labels`) para clases COCO.
+- Segmentación de instancia: la variante Mask R-CNN devuelve máscaras (`masks`) a resolución de entrada.
+- Una imagen RGB por inferencia; entradas H x W >= 32 con padding a múltiplo de 32.
+- Dos backends de ejecución intercambiables: `portable` (PyTorch portable) y `kernels` (kernels CUDA optimizados de fastforks).
+- Compatible con `torch.compile` y exportación a ONNX/TensorRT (documentado para backbone + FPN).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión-lenguaje ni audio; es un modelo puramente de visión por computador.
 
 ## Casos de uso
 
-- Detección de objetos en tiempo casi real sobre vídeo o streaming: con latencias de ~16-25 ms por frame a resoluciones de 480x640 a 1080x1920 en el backend `kernels`, es adecuado para pipelines de vigilancia, conteo de personas o control de aforo en GPU consumer.
-- Segmentación de instancias en imágenes de alta resolución: la variante Mask R-CNN procesa imágenes de hasta 12 MP (3000x4000) con ~0,6 GiB de memoria pico, útil para inspección industrial, análisis de satélite o imágenes médicas de gran tamaño.
-- Preprocesado para pipelines de visión downstream: las cajas y máscaras generadas pueden alimentar etapas de OCR, reconocimiento de acciones o clasificación fina en sistemas de análisis documental y automatización.
-- Anotación asistida y etiquetado semi-automático: el modelo puede generar propuestas de cajas y máscaras sobre grandes lotes de imágenes para revisión humana, reduciendo el coste de creación de datasets.
-- Robótica y manipulación: la detección de objetos con cajas y puntuaciones permite a un brazo robótico localizar y agarrar objetos; la baja latencia del backend `kernels` facilita el control en bucle cerrado.
-- Despliegue en edge con GPUs de consumo: al requerir ~350-600 MiB de memoria pico en fp16, cabe en tarjetas como la RTX 5060 Ti 16 GB y en GPUs de gama media, permitiendo inferencia local sin infraestructura de datacenter.
-- Análisis de imágenes médicas o de microscopía: la segmentación por instancia a alta resolución es aplicable a conteo de células o detección de lesiones, siempre que se valide el dominio (entrenado en COCO).
+- Detección en pipelines de visión industrial: cajas y puntuaciones por imagen a ~11-24 ms según resolución en una RTX 5060 Ti, suficiente para inspección en línea con cámara continua.
+- Segmentación de instancia en imágenes de satélite o aéreas: la variante Mask R-CNN produce máscaras a 3000x4000 con ~0,6 GiB de pico de memoria asignada, lo que permite trabajar con imágenes grandes sin recortar.
+- Análisis de escenas para conducción asistida o robótica: cajas + máscaras por instancia con latencia baja en GPU consumer (11,1 ms en 800x1344 con backend `kernels`).
+- Conteo y localización en inventario comercial o retail: detección de productos en estanterías con Faster R-CNN (sin rama de máscaras, menor coste).
+- Anonimización o recorte automático de sujetos: usar las máscaras de instancia para recortar o pixelar personas y objetos en pipelines de preprocesado.
+- Prototipado rápido de modelos de visión: usar el módulo `portable` como backbone + FPN reutilizable para tareas aguas abajo (clasificación, fine-tuning) sin partir del zoo original de detectron2.
+- Validación de rendimiento en entornos sin servidor GPU de datacenter: despliegue en RTX 4090 / 5060 Ti o GPUs consumer con 8-16 GB mediante backend `portable` o `kernels`.
 
 ## Benchmarks y rendimiento
 
-Precisión sobre COCO val2017 (cada 10ª imagen, COCOeval top-100):
+Precisión sobre COCO val2017 (cada décima imagen, COCOeval top 100):
 
-| Variante | Métrica | original fp32 | original fp16 | portable | portable fp32 | kernels |
+| Variante | Metrica | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|---|
 | mask-rcnn-r50-fpn-3x-coco | box mAP / mask mAP | 42,13 / 38,67 | 42,13 / 38,66 | 42,12 / 38,65 | 42,13 / 38,66 | 42,10 / 38,64 |
-| faster-rcnn-r50-fpn-3x-coco | box mAP | 41,54 | 41,44 | no disponible | no disponible | no disponible |
+| faster-rcnn-r50-fpn-3x-coco | box mAP | 41,54 | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion |
 
-Latencia y memoria (entrada 800x1344, RTX 5060 Ti 16 GB, sm_120):
+Velocidad y memoria (RTX 5060 Ti 16 GB, sm_120, entrada 800x1344):
 
-| Modelo | original fp32 | original | portable | kernels | Aceleración kernels vs original | Memoria pico (MiB, alloc/reserved) portable |
-|---|---|---|---|---|---|---|
-| faster-rcnn-r50-fpn-3x-coco | 83,6 ms | 41,4 ms | 22,8 ms | 19,5 ms | 2,1x | 390 / 490 |
-| mask-rcnn-r50-fpn-3x-coco | 85,4 ms | 43,5 ms | 24,6 ms | 21,0 ms | 2,1x | 352 / 440 |
+| Modelo | Tiempo original fp32 | Original | Portable | Kernels | Aceleracion kernels vs original | Pico MiB (alloc / reserved) portable | Pico MiB kernels |
+|---|---|---|---|---|---|---|---|
+| faster-rcnn-r50-fpn-3x-coco | 83,6 ms | 41,4 ms | 22,0 ms | 11,1 ms | 3,7x (2,0x vs portable) | 331 / 382 | 281 / 342 |
+| mask-rcnn-r50-fpn-3x-coco | 85,4 ms | 43,5 ms | 23,4 ms | 12,3 ms | 3,5x (1,9x vs portable) | 342 / 402 | 286 / 342 |
 
-Latencia a tamaños fijos (portable / kernels):
+Rendimiento a tamaños fijos (portable / kernels, tiempo ms):
 
-| Modelo | 480x640 | 720x1280 | 1080x1920 | 12 MP (3000x4000) |
+| Modelo | 480x640 | 720x1280 | 1080x1920 | 12 MP 3000x4000 |
 |---|---|---|---|---|
-| faster-rcnn-r50-fpn-3x-coco | 18,5 / 16,1 ms | 21,5 / 18,7 ms | 22,2 / 18,4 ms | 27,2 / 24,6 ms |
-| mask-rcnn-r50-fpn-3x-coco | 18,1 / 15,6 ms | 23,1 / 19,6 ms | 25,1 / 22,3 ms | 27,1 / 24,6 ms |
+| faster-rcnn (portable) | 18,5 | 21,5 | 22,2 | 27,2 |
+| faster-rcnn (kernels) | 16,1 | 18,7 | 18,4 | 24,6 |
+| mask-rcnn (portable) | 18,1 | 23,1 | 25,1 | 27,1 |
+| mask-rcnn (kernels) | 15,6 | 19,6 | 22,3 | 24,6 |
 
-`torch.compile` y TensorRT (800x1344): `faster-rcnn` portable 22,8 ms, compile 18,9 ms, TensorRT 5,35 ms (solo backbone + FPN); `mask-rcnn` portable 24,6 ms, compile 21,5 ms, TensorRT 5,34 ms (solo backbone + FPN).
+`torch.compile` y TensorRT: portable 22,0 ms → compile 18,9 ms → TensorRT (solo backbone + FPN) 5,35 ms → kernels 11,1 ms en Faster R-CNN a 800x1344. La preparación requiere 26 s de compilación en frío y 15,6 s de build ONNX + engine.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~350-600 MiB de memoria pico asignada en fp16 para entradas de 480x640 a 12 MP; reservada hasta ~736 MiB en 12 MP.
-- GPU recomendadas: cualquier GPU CUDA con soporte fp16; los benchmarks se realizaron en RTX 5060 Ti 16 GB (sm_120). A100/H100 no son necesarias por el reducido consumo.
-- Cabe en GPUs consumer: sí, en tarjetas con ≥1 GB de VRAM efectiva (RTX 3060, RTX 4060, RTX 5060 Ti, etc.).
-- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`), `torch.compile` y TensorRT para el backbone + FPN; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector visual).
-- Latencia: 15,6-27,2 ms por imagen según resolución y backend; throughput no documentado explícitamente, pero la latencia por frame permite decenas de FPS en GPUs consumer.
-- Arranque: carga en 0,14-1,50 s según backend; primera llamada entre 0,04 y 0,84 s.
+- VRAM estimada: pico asignado de 281-607 MiB según backend y resolución; con reserva del allocator hasta ~736 MiB en 12 MP. Cabe en cualquier GPU consumer con >= 4 GB.
+- GPU recomendadas: RTX 5060 Ti 16 GB (probado), RTX 4090, A100, H100. Las cifras documentadas se midieron en RTX 5060 Ti sm_120.
+- Cabe en GPU consumer: sí, incluidas RTX 3060/4060/5060 y superiores.
+- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels` (kernel-libs de fastforks), `torch.compile`, exportación ONNX + TensorRT, y el código original de detectron2 como referencia.
+- Latencia y throughput: ~11-12 ms por imagen 800x1344 con backend `kernels`; ~24,6 ms en 12 MP; tiempos de carga 0,28-0,40 s y primera llamada 0,29-0,37 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto/entrada | Precisión COCO | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| fastforks/rcnn (mask/faster R50-FPN 3x) | Mask/Faster R-CNN + ResNet-50 FPN | no disponible | imagen HxW ≥ 32 | box 42,13 / mask 38,67 mAP | cc-by-sa-3.0 | Hugging Face (ficha, pesos vía detectron2) |
-| detectron2 model zoo (original) | Mask/Faster R-CNN + ResNet-50 FPN | no disponible | imagen HxW ≥ 32 | idéntica al checkpoint | cc-by-sa-3.0 | GitHub / fbaipublicfiles |
-| Otros detectores de una etapa (p. ej. YOLO) | CNN de una etapa | no disponible | imagen fija | no disponible en esta ficha | variable | múltiples |
-
-No se dispone en la información proporcionada de datos comparativos con alternativas de una etapa ni de otros tamaños de backbone; los datos de precisión del original y de fastforks son equivalentes al compartir checkpoint.
+| Modelo | Parametros | Contexto / entrada | Rendimiento COCO | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| fastforks/rcnn (Mask/Faster R-CNN R50-FPN) | no disponible | HxW >= 32, padding 32; probado hasta 3000x4000 | box mAP 42,13 / mask 38,67 (mask-rcnn); box 41,54 (faster-rcnn) | CC-BY-SA-3.0 (pesos) + Apache-2.0 (codigo) | Hugging Face (tarjeta), pesos en dl.fbaipublicfiles.com |
+| detectron2 Mask R-CNN R50-FPN 3x original | no disponible | misma configuracion | mismos pesos, misma precisión | CC-BY-SA-3.0 | github.com/facebookresearch/detectron2 |
+| Faster R-CNN R50-FPN 3x (detectron2 original) | no disponible | misma configuracion | box mAP 41,54 | CC-BY-SA-3.0 | github.com/facebookresearch/detectron2 |
+| Otros detectores modernos tipo YOLO/DETR | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo entrenado exclusivamente sobre COCO 2017: las 80 clases de COCO limitan su uso a dominios cubiertos; el rendimiento cae en categorías fuera de distribución.
-- Riesgo de falsos positivos y negativos en objetos pequeños, ocluidos o con apariencia atípica; la precisión reportada (mAP ~42 box) es moderada en términos absolutos.
-- No es un modelo generativo: no produce texto, no razona y no soporta instrucciones en lenguaje natural.
-- Licencia cc-by-sa-3.0 (share-alike) sobre los pesos: el uso comercial está permitido, pero las obras derivadas deben compartirse bajo la misma licencia; las imágenes de COCO tienen sus propias licencias.
-- El repositorio no aloja pesos: requiere descarga desde los enlaces del autor y verificación SHA-256; sin conexión a esos enlaces el modelo no es utilizable.
-- Los benchmarks de latencia se realizaron en una única GPU (RTX 5060 Ti, sm_120); el rendimiento en otras arquitecturas puede variar.
-- TensorRT solo cubre backbone + FPN, no el pipeline completo de detección.
-- No se documentan sesgos específicos ni evaluaciones de robustez más allá de COCO val2017.
+- El repositorio de Hugging Face no contiene los pesos: fastforks los descarga desde los enlaces de Facebook AI y comprueba SHA-256. La disponibilidad depende de que esos enlaces sigan activos.
+- Licencia CC-BY-SA-3.0 con cláusula share-alike: cualquier uso derivado de los pesos debe mantener la misma licencia. Las imágenes COCO tienen además sus propias licencias.
+- La ficha original indica "research-use package; check them before any other use" sobre las cadenas de licencia del código original; conviene revisar antes de uso comercial.
+- Modelo de visión cerrado a las 80 clases COCO; no detecta categorías fuera de ese conjunto sin reentrenamiento.
+- Riesgo de alucinación en el sentido de falsos positivos o cajas con confianza alta sobre objetos dudosos; no se documentan umbrales recomendados.
+- Entrada de una única imagen RGB; no hay procesamiento de vídeo nativo, ni multi-imagen, ni prompts de texto.
+- No hay información de sesgos ni de rendimiento por subgrupos demográficos o dominios; los datos de precisión son agregados sobre COCO val2017.
+- El modo TensorRT documentado solo cubre backbone + FPN (5,35 ms); el pipeline completo no está validado en TensorRT según la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fastforks/rcnn
 - Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels: https://huggingface.co/fastforks/kernels
-- Código original detectron2: https://github.com/facebookresearch/detectron2 (commit `1e3e13b`)
-- Model zoo de detectron2 (licencias): https://github.com/facebookresearch/detectron2/blob/1e3e13bbf607b54f62205c4c33922521822fb298/MODEL_ZOO.md
+- Kernels backend: https://huggingface.co/fastforks/kernel-libs
+- Detectron2 original: https://github.com/facebookresearch/detectron2 (commit 1e3e13b)
 - Pesos Faster R-CNN R50-FPN 3x: https://dl.fbaipublicfiles.com/detectron2/COCO-Detection/faster_rcnn_R_50_FPN_3x/137849458/model_final_280758.pkl
 - Pesos Mask R-CNN R50-FPN 3x: https://dl.fbaipublicfiles.com/detectron2/COCO-InstanceSegmentation/mask_rcnn_R_50_FPN_3x/137849600/model_final_f10217.pkl
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Ficha de variantes (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/detection/models/rcnn/card.toml
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Model zoo de detectron2 (licencia): https://github.com/facebookresearch/detectron2/blob/1e3e13bbf607b54f62205c4c33922521822fb298/MODEL_ZOO.md
+- Card TOML: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/detection/models/rcnn/card.toml

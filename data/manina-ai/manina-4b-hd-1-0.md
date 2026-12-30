@@ -2,110 +2,100 @@
 
 ## Resumen
 
-Manina-4B-HD-1.0 es un modelo de grounding visual (localizacion de elementos de interfaz) de 4.000 millones de parametros desarrollado por manina-ai, construido como un fine-tuning de Qwen/Qwen3.5-4B. Su proposito es localizar elementos de interfaz de usuario (UI) a partir de capturas de pantalla en bruto en una unica pasada hacia delante (single forward pass), en lugar de generar coordenadas token a token como hacen los modelos vision-language convencionales.
+Manina-4B-HD-1.0 es un modelo de grounding visual (localización de elementos de interfaz) de 4.659.865.088 parámetros (≈4,66 B), desarrollado por Manina AI sobre el modelo base Qwen/Qwen3.5-4B. Su tarea es localizar elementos de interfaz a partir de capturas de pantalla en bruto (móvil, escritorio y web) en una única pasada de inferencia: en lugar de generar dígitos de coordenadas token a token, una cabeza de lectura espacial ligera (`manina_locator`, almacenada en `locator.safetensors`) predice sobre la propia representación visual la presencia del objetivo, la caja normalizada `[x1, y1, x2, y2]`, el punto de clic `(x, y)` y la confianza de localización.
 
-La innovacion principal es una cabeza de lectura espacial ligera (`manina_locator`) que predice directamente la presencia del objetivo, la caja delimitadora normalizada `[x1, y1, x2, y2]`, el punto de clic `(x, y)` y una puntuacion de calidad de localizacion sobre un presupuesto visual maximo de 1.280 tokens visuales (32x32 px por token visual fusionado, sin recortes iterativos de zoom). El modelo esta orientado a agentes moviles, computer-use y automatizacion de escritorio y web.
+El modelo destaca por su eficiencia de contexto visual: trabaja con un presupuesto máximo de 1.280 tokens visuales (32x32 px por token visual fusionado) y sin recortes de zoom en varios turnos, lo que reduce el coste de inferencia frente a enfoques que iteran sobre la imagen. Sus cifras publicadas en ScreenSpot-v2 son competitivas frente a modelos de grounding de 8B e incluso por encima de ellos en el subconjunto móvil (96,81 % en 501 elementos).
 
-Es relevante porque alcanza 96,81% (485/501) en ScreenSpot-v2 mobile, superando a modelos GUI de 8B como UI-Venus-1.5-8B (484/501, 96,6%), y mantiene mas del 93% de grounding en una sola pasada tanto en interfaces en ingles como en chino simplificado denso. El repositorio ocupa 9,4 GB y los pesos completos suman 4.659.865.088 parametros segun los metadatos del Hub.
+Es relevante ahora porque el uso de agentes móviles y de escritorio (computer use) exige localizar objetivos en pantallas reales con latencia baja y coste contenido, y este modelo apuesta por un head espacial congelado para reproducibilidad del paper asociado (arXiv:2612.00985), con variantes posteriores (1.1 y GGUF) pensadas para despliegue cuantizado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language basada en transformer (Qwen3.5-4B) con cabeza de lectura espacial externa `manina_locator` |
-| Parametros totales | 4.659.865.088 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Presupuesto visual | Maximo 1.280 tokens visuales (32x32 px por token visual fusionado) |
-| Tipos de cuantizacion | No disponible para esta version (la version 1.1 dispone de GGUF oficial) |
-| Idiomas soportados | No disponibles en metadatos; la model card reporta evaluacion en ingles y chino simplificado |
-| Licencia | `manina-research-1.0` (etiqueta `other` en el Hub) |
-| Formato de pesos | safetensors (incluye `locator.safetensors` como cabeza externa) |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Libreria | transformers |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 9,4 GB |
+| Arquitectura | Vision-language sobre Qwen/Qwen3.5-4B (transformer multimodal) con cabeza de lectura espacial `manina_locator` (`locator.safetensors`) |
+| Parámetros totales | 4.659.865.088 (≈4,66 B) según metadatos del Hub |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible; presupuesto visual máximo de 1.280 tokens visuales (32x32 px por token visual fusionado) |
+| Tipos de cuantización | no disponible en esta variante; el autor recomienda usar Manina-4B-HD-1.1-GGUF (p. ej. Q4_K_M) para cuantización |
+| Idiomas soportados | no disponible (se cita grounding en inglés y chino simplificado denso) |
+| Licencia | manina-research-1.0 (`license: other`) |
+| Formato de pesos | safetensors (repo de 9,4 GB); no compatible directamente con `convert_hf_to_gguf.py` por depender de `locator.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-Manina-4B-HD-1.0 parte del modelo Qwen/Qwen3.5-4B y le anade una cabeza de lectura espacial denominada `manina_locator`, que se mantiene congelada en esta version 1.0 para garantizar la reproducibilidad exacta del articulo arXiv:2612.00985. En lugar de decodificar digitos de coordenadas de forma autoregresiva, la cabeza predice de forma directa cuatro salidas sobre la representacion visual: presencia del objetivo, caja delimitadora normalizada, punto de clic y confianza de localizacion. El modelo procesa la captura de pantalla con un presupuesto visual acotado a 1.280 tokens visuales fusionados a 32x32 px, sin recortes iterativos de zoom-in ni ensamblados en tiempo de inferencia.
+Manina-4B-HD-1.0 parte de Qwen/Qwen3.5-4B (pipeline `image-text-to-text`, librería `transformers`) y le añade una cabeza de decodificación espacial (`manina_locator`) que se aplica en una sola pasada sobre las representaciones visuales. La salida es multimodal en el sentido funcional: probabilidad de presencia del objetivo, caja delimitadora normalizada, punto de clic y puntuación de calidad de localización. La capa visual se fusiona a 32x32 px por token, con un tope de 1.280 tokens visuales por captura, lo que evita el coste de estrategias de zoom iterativo.
 
-La evaluacion publicada se realizo en modo single-model, greedy y de una sola pasada, sin cropping iterativo. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card indica que la version 1.0 no es directamente compatible con `convert_hf_to_gguf.py` porque decodifica coordenadas exclusivamente a traves de `locator.safetensors`; para generacion nativa con `{"bbox_2d": [x1, y1, x2, y2]}` y GGUF se recomienda la version 1.1.
+El material proporcionado no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Sí se indica que la cabeza `locator.safetensors` se mantiene congelada en esta versión 1.0 para reproducir exactamente los resultados de arXiv:2612.00985, y que la versión 1.1 añade generación nativa de `{"bbox_2d": [x1, y1, x2, y2]}` compatible con GGUF y con la etiqueta think (la model card menciona etiquetas think y un uso con `--think=false` en Ollama).
 
 ## Capacidades
 
-- Grounding visual de UI en una sola pasada: localizacion de elementos a partir de capturas de pantalla en bruto.
-- Prediccion de caja delimitadora normalizada `[x1, y1, x2, y2]`, punto de clic `(x, y)` y puntuacion de confianza.
-- Prediccion de presencia del objetivo (deteccion de si el elemento solicitado existe en pantalla).
-- Grounding en interfaces moviles, de escritorio y web (ScreenSpot-v2 Desktop, Web y Mobile).
-- Soporte de interfaces bilingues: evaluacion reportada en ingles y chino simplificado denso.
-- Orientado a agentes moviles y computer-use (tags `mobile-agent`, `computer-use`).
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
-- No se documentan en la informacion disponible capacidades de generacion de texto libre, tool calling generico, razonamiento multi-paso ni vision general fuera del grounding de UI.
+- Grounding de elementos de interfaz a partir de capturas de pantalla en bruto, en una sola pasada de inferencia.
+- Localización en móvil, escritorio y web (subconjuntos de ScreenSpot-v2).
+- Predicción conjunta de caja normalizada `[x1, y1, x2, y2]`, punto de clic `(x, y)` y confianza de localización.
+- Grounding bilingüe inglés / chino simplificado en interfaces reales de móvil.
+- Uso orientado a agentes móviles y computer use (GUI grounding).
+- Integración con `transformers` y con el script `manina_hd.py` (~139 líneas, dependencias: `torch`, `transformers`, `safetensors`, `Pillow`).
+- Soporte de endpoints compatibles (`endpoints_compatible` en los metadatos del Hub).
+- No se declaran capacidades de audio ni de generación de texto libre como objetivo principal.
 
 ## Casos de uso
 
-- Automatizacion de agentes moviles: el modelo recibe una captura de pantalla de un telefono y una instruccion en lenguaje natural y devuelve el punto de clic y la caja del elemento objetivo en una sola pasada, lo que permite construir bucles de control de bajo coste computacional para tareas como activar Wi-Fi o abrir ajustes.
-- RPA de escritorio: localizacion de botones, menus y campos en aplicaciones de escritorio (evaluado en ScreenSpot-v2 Desktop con 317/334) para automatizar flujos repetitivos sin depender de selectores DOM o de accesibilidad.
-- Automatizacion web: grounding de elementos en paginas web (396/437 en ScreenSpot-v2 Web) para agentes de navegador que deben hacer clic en enlaces o formularios a partir de una instruccion textual.
-- Control de interfaces en chino simplificado: la model card reporta mas del 93,9% de grounding en interfaces reales de telefonia en chino simplificado, lo que lo hace adecuado para mercados donde las aplicaciones super-app densas son predominantes.
-- Integracion en pipelines de agentes computer-use: al devolver directamente coordenadas y confianza, el modelo se puede encadenar con un ejecutor de acciones (tap, click) sin post-procesado de texto generado, reduciendo la latencia del bucle percepcion-accion.
-- Verificacion de presencia de elementos: la salida de presencia del objetivo permite distinguir entre "elemento no encontrado" y "elemento localizado con baja confianza", util para sistemas que deben decidir si reintentar o abortar una tarea.
-- Servicio de grounding como API: la model card menciona un API alojado (Manina-4B-Lite) con latencias declaradas de 100 a 300 ms por llamada, lo que permite usar el modelo como componente de localizacion en arquitecturas donde el agente principal es otro LLM.
+- Automatización de agentes móviles: dado un objetivo en lenguaje natural ("icono de Ajustes"), el modelo devuelve un punto de clic sobre la captura en una sola pasada, lo que permite controlar un iPhone o Android real desde un PC con latencia baja.
+- Agentes de computer use en escritorio: localizar botones, campos y menús en capturas de escritorio (subconjunto Desktop de ScreenSpot-v2) para pipelines de RPA donde no hay acceso al árbol de accesibilidad.
+- Automatización web: grounding sobre capturas de páginas (subconjunto Web de ScreenSpot-v2) para tareas de scraping interactivo o pruebas E2E con paso de clic generado por modelo.
+- Asistentes de accesibilidad: convertir una instrucción vocal o textual en coordenadas de toque sobre interfaces con iconos no etiquetados (el autor reporta 93,36 % en iconos móviles sin etiqueta).
+- Superapps densas en chino: el modelo mantiene más del 93 % de grounding en una sola pasada en interfaces reales densas en chino simplificado, útil para automatización de apps de comercio o mensajería.
+- Evaluación e investigación en grounding: la variante 1.0 con la cabeza congelada sirve para reproducir resultados de arXiv:2612.00985 y como línea base al comparar nuevos head espaciales.
+- Prototipado rápido sin GPU local: el autor ofrece una demo en ZeroGPU Space (~300 ms de verificación en navegador) y una API hospedada (Manina-4B-Lite, 640 tokens, 0,30 USD por 1.000 llamadas) para validar casos antes de desplegar en local.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado | Notas |
-|---|---|---|---|
-| ScreenSpot-v2 Mobile (501) | Precision total | 96,81% (485/501) | Single-pass, greedy |
-| ScreenSpot-v2 Mobile Text (290) | Precision | 99,31% (288/290) | Single-pass, greedy |
-| ScreenSpot-v2 Mobile Icon (211) | Precision | 93,36% (197/211) | Single-pass, greedy |
-| ScreenSpot-v2 Overall (1.272) | `support_kl` | 94,18% (1.198/1.272) | Desktop 317/334, Web 396/437, Mobile 485/501 |
-| ScreenSpot-v2 Overall (1.272) | `support_kl_iou` | 94,34% (1.200/1.272) | Single-pass, greedy |
-| Interfaz real en ingles | Grounding single-pass | 92,6%+ | Datos de la model card |
-| Interfaz real en chino simplificado | Grounding single-pass | 93,9%+ | Datos de la model card |
-| iOSWorld (Vision-only) | Posicion en leaderboard | #3 | Segun badge de Papers with Code |
-| Latencia en navegador (ZeroGPU Space) | Tiempo de verificacion | ~300 ms | Demo interactiva |
-
-Comparativa de referencia reportada en la model card: UI-Venus-1.5-8B obtiene 484/501 (96,6%) en ScreenSpot-v2 mobile, por debajo de Manina-4B-HD-1.0. La model card tambien afirma que en ScreenSpot-v2 mobile solo dos modelos de 72B en el leaderboard publico puntuan por encima, y que el modelo reduce en un 36,4% la tasa de error en iconos moviles frente a Qwen/Qwen3.5-4B con el mismo presupuesto visual. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| ScreenSpot-v2 mobile (501) | 96,81 % (485/501) | 93,36 % en iconos móviles sin etiqueta (197/211); 99,31 % en texto móvil (288/290) |
+| ScreenSpot-v2 Overall (1.272), `support_kl` | 94,18 % (1.198/1.272) | Desktop 317/334, Web 396/437, Mobile 485/501 |
+| ScreenSpot-v2 Overall (1.272), `support_kl_iou` | 94,34 % (1.200/1.272) | — |
+| Comparación con UI-Venus-1.5-8B en ScreenSpot-v2 mobile | 485/501 frente a 484/501 | El modelo de 4B supera al de 8B en este subconjunto según el autor |
+| Reducción de error frente a Qwen/Qwen3.5-4B (móvil, mismo presupuesto) | 36,4 % menos error en iconos | Dato declarado en la model card |
+| Ranking público | #3 en iOSWorld (Vision-only) | Según el badge de Papers with Code enlazado en la model card |
+| Grounding bilingüe en teléfonos reales | 93 %+ en una pasada (inglés 92,6 %+, chino simplificado 93,9 %+) | Medido por el autor |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Como referencia de orden de magnitud, un modelo de 4.659.865.088 parametros en precision completa (fp16/bf16) requiere del orden de 9,3 GB solo para los pesos, a lo que hay que sumar el estado del modelo visual y el presupuesto de 1.280 tokens visuales.
-- GPU recomendadas: no especificadas por el autor. Por tamano, encaja en GPU de gama alta de consumo (RTX 4090 con 24 GB) y en GPU de datacenter (A100, H100) para despliegues concurrentes.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 16 GB o mas en fp16/bf16; no se confirma en la informacion disponible.
-- Opciones de despliegue: la model card indica que la version 1.0 no es directamente compatible con `convert_hf_to_gguf.py` por depender de `locator.safetensors`, por lo que llama.cpp, Ollama y LM Studio no son opciones directas para esta version. Se recomienda la version 1.1 y su GGUF oficial para esos entornos. El despliegue de la 1.0 se realiza via transformers con el script `manina_hd.py` (~139 lineas, dependencias: torch, transformers, safetensors, Pillow). Compatible con endpoints de Hugging Face.
-- Latencia y throughput: la model card reporta ~300 ms de verificacion en la demo ZeroGPU y 100-300 ms por llamada para el API alojado Manina-4B-Lite. No se publican cifras de throughput en GPU local.
+- VRAM estimada: no disponible de forma explícita. Como referencia orientativa, un modelo de ≈4,66 B en BF16 requiere del orden de 9-10 GB de pesos; el repo ocupa 9,4 GB, coherente con pesos en BF16 y la cabeza `locator.safetensors`. La cuantización a 4 bits reduce la huella a la mitad aproximadamente, pero no hay cifras oficiales publicadas para esta variante.
+- GPU recomendadas: no disponible; el autor enlaza a una demo en ZeroGPU (Hugging Face) y sugiere ejecución local, sin declarar GPUs objetivo.
+- ¿Cabe en GPU de consumo? No confirmado; con ≈4,66 B de parámetros es razonable en GPUs de 12-24 GB en BF16 o en 8-12 GB cuantizado, pero esta cifra es estimación, no dato publicado.
+- Despliegue: `transformers` con el script `manina_hd.py` para la variante 1.0. La model card advierte de que `convert_hf_to_gguf.py` no es directamente compatible con 1.0 por la dependencia de `locator.safetensors`; para GGUF, llama.cpp, Ollama y LM Studio recomienda `manina-ai/Manina-4B-HD-1.1` o `manina-ai/Manina-4B-HD-1.1-GGUF`.
+- Latencia y throughput: ~300 ms de verificación en vivo en el Space ZeroGPU del autor. No se publican cifras de tokens por segundo ni de latencia en GPU local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | ScreenSpot-v2 Mobile (501) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / presupuesto visual | ScreenSpot-v2 mobile | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Manina-4B-HD-1.0 | 4,66B | Grounding single-pass con cabeza espacial | 96,81% (485/501) | `manina-research-1.0` | Hugging Face, API alojado |
-| UI-Venus-1.5-8B | 8B | Modelo GUI | 96,6% (484/501) | No disponible | No disponible en la informacion |
-| Qwen/Qwen3.5-4B | 4B | Modelo base vision-language | No disponible (la model card indica que Manina reduce su error en iconos moviles un 36,4%) | No disponible | Hugging Face |
-| Manina-4B-HD-1.1 | No disponible | Version con salida `bbox_2d` nativa y GGUF | No disponible | `manina-research-1.0` | Hugging Face (con GGUF oficial) |
+| Manina-4B-HD-1.0 | ≈4,66 B | 1.280 tokens visuales por captura | 96,81 % (485/501) | manina-research-1.0 | Hugging Face, Space, API hospedada |
+| UI-Venus-1.5-8B | 8 B | no disponible | 96,6 % (484/501) | no disponible | citado por el autor como comparativa |
+| Qwen/Qwen3.5-4B (base) | 4 B | no disponible | referencia de error móvil (el head reduce 36,4 % el error) | no disponible | Hugging Face (modelo base) |
+| Manina-4B-HD-1.1 / 1.1-GGUF | ≈4 B | no disponible | no disponible | manina-research-1.0 | Hugging Face (GGUF Q4_K_M, LM Studio, Ollama) |
+
+No se dispone de datos de otros modelos de grounding móvil de referencia en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia `manina-research-1.0`: es una licencia de investigacion, no una licencia permisiva estandar; el uso comercial requiere revisar el archivo LICENSE del repositorio. No se detallan en la informacion disponible las condiciones exactas.
-- La version 1.0 no es compatible con `convert_hf_to_gguf.py` y, por tanto, con llama.cpp, Ollama o LM Studio, por su dependencia de `locator.safetensors`. Para esos entornos hay que usar la version 1.1.
-- El modelo esta especializado en grounding de UI; no se documentan capacidades generales de generacion de texto, razonamiento o tool calling, por lo que no debe usarse como LLM generalista.
-- Riesgo de alucinacion de objetivos: la cabeza predice presencia del objetivo y confianza, pero no se detallan en la informacion disponible tasas de falsos positivos sobre elementos inexistentes.
-- Cobertura idiomatica: los metadatos del Hub no listan idiomas soportados; la evaluacion publicada se limita a ingles y chino simplificado.
-- Presupuesto visual acotado a 1.280 tokens visuales (32x32 px por token): pantallas muy densas o con elementos de muy pequeno tamano pueden quedar por debajo de la resolucion efectiva del grounding.
-- No se dispone de datos de sesgos, robustez frente a capturas degradadas ni comportamiento en dominios distintos de UI (por ejemplo, imagenes naturales).
+- Sesgos conocidos: no se documentan en la información disponible.
+- Riesgo de alucinación: el modelo predice presencia, caja, punto y confianza; conviene filtrar por la puntuación de confianza antes de ejecutar una acción, ya que no se publican tasas de falsos positivos por fuera de los conjuntos de evaluación.
+- Limitaciones de contexto: el presupuesto de 1.280 tokens visuales y la fusión a 32x32 px por token pueden degradar la precisión en elementos muy pequeños o interfaces de altísima densidad; no hay estudio publicado de esa frontera.
+- Idiomas: los idiomas oficialmente soportados aparecen como "no disponibles" en los metadatos; el autor solo reporta inglés y chino simplificado.
+- Licencia: `manina-research-1.0`, etiquetada como `other`. Sus términos comerciales no se detallan en la información disponible; deben revisarse en el archivo LICENSE del repositorio antes de un uso en producción.
+- Compatibilidad: la variante 1.0 no es convertible directamente a GGUF con `convert_hf_to_gguf.py` por su dependencia de `locator.safetensors`; para despliegue cuantizado hay que usar la familia 1.1.
+- La model card incluye promoción comercial de la API de Manina AI con crédito gratuito y precios (0,30 USD por 1.000 llamadas); conviene separar esa información de las cifras técnicas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/manina-ai/Manina-4B-HD-1.0
-- Version 1.1: https://huggingface.co/manina-ai/Manina-4B-HD-1.1
-- Version 1.1 GGUF: https://huggingface.co/manina-ai/Manina-4B-HD-1.1-GGUF
-- Articulo arXiv: https://arxiv.org/abs/2612.00985
-- Demo interactiva en Hugging Face Spaces: https://huggingface.co/spaces/henryht11111/Manina-4B-HD-1.0-Demo
-- Repositorio GitHub del agente movil: https://github.com/onehumanbeing/esp32-iphone-agent
-- API alojado y precios: https://manina.ai/llm
-- CLI: https://manina.ai/cli
-- Documentacion del API: https://manina.ai/llm/docs
-- Pagina de precios: https://manina.ai/pricing
+- Paper: https://arxiv.org/abs/2612.00985
+- Variante 1.1: https://huggingface.co/manina-ai/Manina-4B-HD-1.1
+- Variante 1.1 GGUF: https://huggingface.co/manina-ai/Manina-4B-HD-1.1-GGUF
+- Demo interactiva: https://huggingface.co/spaces/henryht11111/Manina-4B-HD-1.0-Demo
+- Repositorio del agente móvil: https://github.com/onehumanbeing/esp32-iphone-agent
+- Página de Manina AI: https://manina.ai/llm
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

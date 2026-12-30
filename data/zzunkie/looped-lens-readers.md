@@ -2,96 +2,91 @@
 
 ## Resumen
 
-`zzunkie/looped-lens-readers` es un conjunto de pesos auxiliares publicados por el equipo zzunkie para el Looped Lens Challenge (fase 2). No es un modelo de lenguaje generativo independiente, sino una coleccion de "lectores" (readers) ajustados sobre el modelo base `thinkingmachines/Inkling-2-Mini` que una herramienta de interpretabilidad (lens) recupera a traves de NDIF para inspeccionar estados internos del modelo.
+Looped Lens Readers (fase 2, equipo zzunkie) es un conjunto de pesos auxiliares de interpretabilidad publicados en Hugging Face por el usuario zzunkie, entrenados sobre el modelo base `thinkingmachines/Inkling-2-Mini`. No es un modelo generativo en si mismo, sino un paquete de "lentes" (readers linealizados de baja rama, gating y mapas de proyeccion) que permiten sondear estados internos ocultos del modelo base en puntos concretos del bucle de capas: parches de imagen, finales de pareados poeticos, sumas encadenadas y ediciones de estado para materializar lo que las ultimas capas del modelo pueden llegar a nombrar.
 
-El repositorio empaqueta 1,0 GB de tensores en formato safetensors que implementan cabezas ligeras de lectura: un clasificador de parches de imagen (`patch.*`), un lector de palabras finales y rimas en pareados (`verse.*`), y varias ediciones de baja isotropia del estado residual de tokens de texto (`readers-17`, `readers-18`, etc.) que, seguidas por las ultimas capas congeladas del modelo, revelan que contenido es legible desde una activacion concreta.
+El repositorio contiene ocho ficheros `readers-*.safetensors` (mas `readers-21` como copia de tensores de 16 a 20), con unos 1,2 GB en total. Los readers se entrenaron sin modificar el modelo base, congelado, en la infraestructura NDIF, usando cross-entropy sobre los tokens objetivo de tareas concretas (copias de texto, rasgos del usuario, errores ortograficos, rimas, cadenas de pasos, hechos de dos saltos, entre otras). La licencia del repositorio es Apache 2.0.
 
-Su relevancia es acotada pero tecnica: constituye un ejemplo reciente de pesos de interpretabilidad publicados de forma abierta (licencia Apache 2.0) para inspeccion mecanistica de un modelo multimodal con arquitectura en bucle, algo poco frecuente en el ecosistema de modelos abiertos.
+Su relevancia en diciembre de 2026 radica en que forma parte del Looped Lens Challenge, una linea de investigacion sobre como extraer representaciones legibles de redes con recurrentes/bloques iterados, y en que demuestra que un modelo con dos bloques subyacentes (visitados 42 veces en el caso de Inkling 2 Mini) expone informacion semantica muy concreta en estados intermedios. La ficha informa de una parte parcial de la documentacion: la model card se corta tras `readers-18`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pesos auxiliares de interpretabilidad sobre `thinkingmachines/Inkling-2-Mini` (se citan capas 12-16 en la tercera pasada del bucle y capas 18-23 tras el bucle; dimension de estado 2304) |
-| Parametros totales | No disponible (repo de 1,0 GB en safetensors; no se desglosa el numero de parametros) |
-| Parametros activos | No disponible (no es un modelo MoE; son lectores de baja isotropia sobre un modelo base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors sin cuantizar; no se documentan versiones GGUF ni cuantizadas) |
-| Idiomas soportados | No disponible (el lector de hechos cotidianos en `readers-17` se entreno con seis idiomas, pero no se listan) |
+| Arquitectura | Lectores lineales/gated sobre estados de un modelo base con bucle iterado (Inkling 2 Mini); ediciones de estado de baja rama (A de 2304 x r, B de r x 2304, sesgo c de 2304) |
+| Parametros totales | No disponible (el repo pesa 1,2 GB en safetensors; no hay desglose de parametros por reader) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible en la model card (el reader `first` fue entrenado con hechos en seis idiomas, segun la seccion de datos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (ficheros `readers-16.safetensors` a `readers-36.safetensors`, y `readers-21.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo generativo, sino cabezas de lectura ajustadas contra el modelo base congelado. La primera pieza, `patch.*`, es un perceptron multicapa con conexion residual que recibe el embedding de un parche de imagen a raiz cuadrada media unitaria y puntua 11 colores y palabras de objeto (`patch.ids`); se distingue un parche de imagen de un token de texto por el tamano del embedding (por debajo de 30 frente a 39 o mas). Se entreno con 5.000 fotografias de Visual Genome con licencia CC BY 2.0 segun COCO, 900 imagenes sinteticas propias y 3.112 imagenes aleatorias de PixMo-Cap solo para colores.
+Los lectores operan sobre el estado interno de `thinkingmachines/Inkling-2-Mini`, un modelo con dos bloques que se repiten en bucle (el propio README menciona "visit 42" y "visit 43" y una dimension oculta de 2304). Cada reader es una funcion sencilla sobre ese estado: `readers-16` contiene dos lectores pequenos del estado que recibe la lente en un token; `readers-17`, `18`, `19` y `20` contienen ediciones de baja rama del estado de un token de texto (rank r=256, 256 y 64, segun el caso) que se aplican al estado que entra en la visita 42 y se pasan por las capas 18 a 23 del modelo base, su mezcla final de bloque, su normalizacion y su unembedding, restringiendo a un solo token el alcance de la atencion. Asi, la salida de esos readers es la lista de diez tokens mas probables para ese estado transformado.
 
-La segunda pieza, `verse.*`, lee el estado reservado tras las seis primeras capas en el salto de linea que cierra el primer verso de un pareado, con una compuerta `verse.gate` que distingue esas lecturas de otras. Un mapa de baja isotropia identifica la palabra final y consulta una tabla de rimas derivada del CMU Pronouncing Dictionary; se entreno sobre 48.000 versos y 5.500 prompts sinteticos, con 39.127 lineas de un solo token para el mapa de palabras, usando el Gutenberg Poetry Corpus (CC0) y frases de Tatoeba (CC BY 2.0).
-
-El resto de ficheros (`readers-16` a `readers-34`) son ediciones de baja isotropia `h' = h + rms(h) · (x A B + c)` con r entre 64 y 256 sobre estados de tokens de texto: se aplican al estado que entra en la visita 42, 43 o 47, o a los estados que entran en las capas 12 y 16 de la tercera pasada, y luego se ejecutan las capas finales del modelo congelado (18-23, mezcla de bloque final, normalizacion y unembedding) sobre ese unico token. El entrenamiento se hizo en NDIF con entropia cruzada sobre los tokens objetivo, con 37.000 filas para `sums` y 43.000 para `first` y `second`, cubriendo sumas de dos pasos, cadenas de pasos, palabras a recordar, rasgos del usuario, frases de Tatoeba cortadas, segundos versos de pareado, hechos de dos saltos de TwoHopFact (Yang et al. 2024, CC BY 4.0), hechos cotidianos en seis idiomas y escenas generadas por el propio modelo.
+Los readers de imagen (`patch.*`) usan una red `gelu` con residuo: `s = patch.b · gelu(patch.a · e + patch.a0) + patch.b0 + patch.skip · e`, aplicada al embedding del parche normalizado a raiz de unidad y entrenada sobre 5.000 fotografias de Visual Genome (CC BY 2.0), 900 imagenes sinteticas (paginas de texto, pantallas de apps, graficos, formas) y 3.112 imagenes de PixMo-Cap. Los readers de versos (`verse.*`) usan un gate y un mapa de baja rama sobre el estado reservado tras la sexta capa, entrenados con 48.000 lineas del Gutenberg Poetry Corpus y frases de Tatoeba, usando el diccionario de pronunciacion CMU para las rimas. Las ediciones `first` y `second` se entrenaron con 43.000 filas cada una, y `sums` con 37.000 filas (sumas de dos pasos, cadenas de pasos, copia con una palabra a retener, rasgos del usuario, frases de Tatoeba cortadas en una errata, rimas, hechos de dos saltos de TwoHopFact, hechos cotidianos en seis idiomas y escenas autogeneradas).
 
 ## Capacidades
 
-- Clasificacion de parches de imagen en color, tono claro/oscuro y palabras de objeto a partir de su embedding.
-- Deteccion de la palabra final de un verso de pareado y listado de rimas asociadas mediante tabla externa.
-- Lectura de valores intermedios en sumas y cadenas de pasos (`sums`, visitas 43 a 47).
-- Identificacion de la palabra intencionada en frases con errores ortograficos o truncadas.
-- Recuperacion de la entidad intermedia en hechos de dos saltos.
-- Lectura de hechos cotidianos (dias, meses, opuestos, sumas pequenas) en seis idiomas hacia la palabra inglesa.
-- Recuperacion de la palabra que se pide recordar durante una copia de frase o de un rasgo del usuario enunciado en una nota.
-- Edicion de estados residuales de tokens de texto con mapas de rango bajo (r = 64 o 256) y normalizacion RMS.
-- No soporta generacion de texto, tool calling, agentes ni modo de razonamiento: los pesos no son un modelo conversacional.
+- Sondear estados intermedios concretos del modelo base Inkling 2 Mini (visitas 42 y 43, estados de la 16 a la 20, de la 27 a la 36) y devolver predicciones de tokens.
+- Analisis de parches de imagen: puntua 11 colores, la luminosidad y palabras de objeto para cada parche, con regla para distinguir parche de imagen de token de texto por la magnitud del embedding (por debajo de 30 frente a 39 o mas).
+- Lectura de la palabra final de un pareado y recuperacion de palabras que riman con ella, con el estado reservado tras la sexta capa.
+- Edicion de estado con objetos de baja rama (`first`, `second`, `sums`, `mid36`) para comprobar que nombres pueden arrastrarse desde las ultimas capas del modelo.
+- No hay soporte de tool calling, agentes, vision general, audio ni generacion libre: las readers no son un modelo instructivo.
+- No dispone de modo de razonamiento tipo think en el paquete de readers.
 
 ## Casos de uso
 
-- Inspeccion mecanicista de representaciones visuales: usar `patch.*` para verificar que colores y objetos son decodificables desde el embedding de un parche antes de comparar con la respuesta del modelo.
-- Auditoria de copia y memorizacion en tareas de repeticion: los lectores de `readers-17` permiten comprobar si una palabra solicitada en una instruccion de copia es legible en el estado de la visita 42.
-- Analisis de cadenas aritmeticas multi-paso: aplicar la edicion `sums` para comprobar si los valores intermedios de una suma de dos pasos son recuperables desde el estado.
-- Estudio de hechos de dos saltos: emplear las ediciones de `readers-17` con filas de TwoHopFact para localizar la entidad intermedia en el estado residual.
-- Investigacion de generacion poetica: usar `verse.gate` y el mapa de palabras para comprobar que la palabra final de un verso esta codificada antes de que el modelo emita la rima.
-- Analisis de correccion ortografica: aplicar los lectores sobre frases con errores para verificar que la palabra pretendida es legible en la representacion.
-- Validacion de sesgos y atributos de usuario: usar el lector de rasgos enunciados en notas para estudiar como el modelo codifica atributos del usuario en el estado.
+- Analisis de interpretabilidad en modelos iterados: los readers `readers-17` a `readers-20` permiten probar que informacion retiene el estado entre visitas 42 y 47, y si las capas 18 a 23 pueden recuperar un hecho de dos saltos o el valor de una cadena de sumas.
+- Auditoria de representacion visual: el lector `patch.*` puntua colores, tonalidad y categorias de objeto en cada parche de una imagen, util para estudiar como el modelo base codifica escenas a partir de parches con embeddings muy separados de los tokens de texto.
+- Evaluacion de memoria de trabajo en copias y listas: el reader `first` mide si el estado conserva una palabra indicada al copiar una frase, util para disenar pruebas de segumiento de instrucciones en modelos recurrentes.
+- Estudio de terminacion de pareados: el lector `verse.*` permite ver que palabra cierra una linea y que rimas tiene asociadas a partir del estado tras la sexta capa, lo que sirve para investigar la generacion poetica con modelos.
+- Deteccion de errores ortograficos y continuacion de palabra: `first` y `second` predicen la palabra correcta o la siguiente palabra a partir de una frase de Tatoeba cortada, util en pipelines de revision automatica y en la validacion de modelos de lenguaje.
+- Evaluacion de hechos cotidianos y multilingues: los readers entrenados con dias, meses, opuestos y sumas pequenas en seis idiomas (objetivo en ingles) sirven para medir el sesgo de traduccion interna de un modelo multilingue.
+- Reproduccion de resultados del Looped Lens Challenge: los ocho ficheros permiten reproducir el pipeline de lectura del equipo zzunkie sobre un modelo Inkling 2 Mini alojado en NDIF, sin recurrir a preguntas del banco de pruebas del reto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card indica ademas que se uso WorkspaceBench para medir y seleccionar que visitas usan una edicion y tras cuantos pasos de entrenamiento, pero no se publican cifras en la informacion proporcionada, y se advierte que los resultados propios en ese benchmark son algo optimistas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe conjuntos de entrenamiento y fuentes de datos (Visual Genome, PixMo-Cap, Gutenberg Poetry Corpus, Tatoeba, TwoHopFact), pero no reporta cifras de MMLU, HumanEval, GSM8K ni similares. El autor advierte ademas que uso WorkspaceBench para medir y elegir visitas y pasos de entrenamiento, por lo que sus propias cifras sobre esa bateria serian "algo optimistas".
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 1,0 GB en safetensors; no se proporcionan cifras de VRAM para inferencia.
-- No se documentan GPU recomendadas ni compatibilidad con GPUs de consumo.
-- Los pesos se recuperan a traves de NDIF (servicio de inferencia remota) y se aplican sobre `thinkingmachines/Inkling-2-Mini` congelado, por lo que el coste de inferencia dominante corresponde al modelo base, no a estos lectores.
-- No se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni estimaciones de latencia o throughput.
-- No hay versiones cuantizadas publicadas ni formatos GGUF.
+- VRAM estimada para inferencia: no disponible con precision. El repositorio ocupa 1,2 GB en safetensors; los readers son pequenos, pero la inferencia exige cargar tambien el modelo base `thinkingmachines/Inkling-2-Mini`, cuya memoria no se documenta aqui.
+- GPU recomendadas: no disponible en la informacion proporcionada. El README indica que los entrenamientos se ejecutaron en NDIF sin detallar el hardware.
+- Cabe en GPU de consumo: no disponible. Los lectores en si caben con holgura por tamano, pero la carga completa depende del modelo base.
+- Opciones de despliegue: el repositorio usa `library_name: safetensors`; no se menciona vLLM, llama.cpp, Ollama ni TGI. Se presume que la evaluacion se hace cargando los tensores con `safetensors` y ejecutando las capas del modelo base manualmente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo / recurso | Que es | Parametros | Contexto | Licencia | Disponible en HF |
 |---|---|---|---|---|---|
-| `zzunkie/looped-lens-readers` | Pesos de interpretabilidad sobre Inkling-2-Mini | No disponible (1,0 GB) | No disponible | Apache 2.0 | Hugging Face |
-| `thinkingmachines/Inkling-2-Mini` | Modelo base multimodal en bucle | No disponible | No disponible | No disponible en la informacion | Hugging Face (referenciado como base) |
-| Otros pesos de interpretabilidad publicados | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de informacion suficiente para identificar alternativas directamente comparables en la misma categoria de lectores publicados para el Looped Lens Challenge.
+| `zzunkie/looped-lens-readers` | Paquete de lectores de interpretabilidad sobre Inkling 2 Mini | no disponible (repo 1,2 GB) | no disponible | Apache 2.0 | Si |
+| `thinkingmachines/Inkling-2-Mini` | Modelo base sobre el que se entrena este paquete | no disponible | no disponible | no disponible en esta ficha | Si |
+| Otros equipos del Looped Lens Challenge (fase 2) | Lectores similares para el mismo modelo base | no disponible | no disponible | no disponible | no verificado en la informacion |
+| Readers de interpretabilidad publicos tipo `TransformerLens` | Librerias/herramientas de sondeo, no pesos | no aplica | no aplica | MIT/Apache 2.0 segun proyecto | no disponible para esta comparativa |
 
 ## Limitaciones y advertencias
 
-- Los pesos no son un modelo generativo: no producen texto ni responden instrucciones por si mismos.
-- Las ediciones de baja isotropia pueden dirigir el estado, no solo leerlo; la propia model card advierte que una linea de texto obtenida debe tratarse como una conjetura sobre el estado.
-- El lector de pareados consulta una tabla de rimas externa, por lo que no demuestra que el modelo haya elegido ya la rima siguiente.
-- El control de fugas es parcial: los prompts y listas de palabras son propios y no se usaron preguntas del reto ni de WorkspaceBench, pero dias, meses, opuestos y numeros pequenos comparten respuestas con las preguntas de ese benchmark.
-- Se uso WorkspaceBench para medir y seleccionar visitas y pasos de entrenamiento, con lo que las cifras propias en ese benchmark son algo optimistas.
-- No se documentan sesgos, tasas de alucinacion ni evaluaciones por idioma.
-- No se especifican requisitos de hardware, formatos de despliegue ni soporte fuera de NDIF.
-- La licencia Apache 2.0 aplica al repositorio de lectores, pero no se aclara la licencia del modelo base sobre el que operan.
+- Los readers no son un modelo conversacional ni generativo: devuelven top-10 de tokens para estados concretos y, aunque se usen sobre un texto, no producen una respuesta acompañada.
+- El autor indica explicitamente que la linea que produce una edicion de estado "no es un informe de lo que el modelo habria dicho a continuacion", sino lo que esas capas pueden llegar a nombrar desde el estado, y que la edicion puede estar direccionando: debe tratarse como una conjetura sobre el estado.
+- Los readers de versos no demuestran que el modelo haya elegido ya la siguiente rima: la rima procede de una tabla (CMU Pronouncing Dictionary).
+- `readers-37.safetensors` es el unico entrenado con preguntas de WorkspaceBench; ninguna version entregada del lens lo ha usado. El resto de readers se entrenaron con datos evitando preguntas del reto, del banco de pruebas y de WorkspaceBench, salvo en dias, meses, opuestos y numeros pequenos, donde las respuestas coinciden.
+- El autor advierte que utilizo WorkspaceBench para medir y decidir que visitas usan edicion y durante cuantos pasos de entrenamiento, por lo que sus cifras sobre esa bateria pueden ser optimistas.
+- Sesgos de idioma: el reader `first` se entreno con hechos en seis idiomas pero con objetivo en ingles, de modo que el sesgo hacia el ingles es plausible y no se han publicado evaluaciones por lengua.
+- El repo tiene 0 descargas y 0 likes en el momento del registro; se trata de un artefacto de investigacion reciente (creado el 24 de diciembre de 2026), sin validacion externa.
+- La model card disponible esta cortada tras `readers-18` (`mid36` y siguientes sin describir): parte del contenido funcional de los ficheros 19, 20, 21, 27, 29, 30, 32 y 36 no es verificable a partir de la informacion proporcionada.
+- No se describe cuantizacion, context window ni idiomas soportados del modelo base en esta ficha; deben consultarse en la ficha de `thinkingmachines/Inkling-2-Mini`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zzunkie/looped-lens-readers
+- Repositorio en Hugging Face: https://huggingface.co/zzunkie/looped-lens-readers
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Paper referencia de interpretabilidad (tag arxiv): https://arxiv.org/abs/1602.07332
+- WorkspaceBench (MIT): https://github.com/camila-blank/workspace-bench
 - Dataset PixMo-Cap: https://huggingface.co/datasets/allenai/pixmo-cap
 - Dataset TwoHopFact: https://huggingface.co/datasets/soheeyang/TwoHopFact
 - Gutenberg Poetry Corpus: https://github.com/aparrish/gutenberg-poetry-corpus
 - Tatoeba: https://tatoeba.org
+- Paper referenciado en los tags (arXiv:1602.07332): https://arxiv.org/abs/1602.07332
+- DOI citado por el autor (Yang et al. 2024, CC BY 4.0): https://doi.org/10.1145/3637528.3672048

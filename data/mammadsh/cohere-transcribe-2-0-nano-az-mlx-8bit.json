@@ -5,7 +5,7 @@
   "author": "mammadsh",
   "url": "https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az-mlx-8bit",
   "created_at": "2026-12-19T10:28:43.000Z",
-  "updated_at": "2026-12-21T19:54:56.000Z",
+  "updated_at": "2026-12-30T08:03:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -31,9 +31,16 @@
     "fastconformer",
     "dataset:LocalDoc/azerbaijani_asr",
     "dataset:disco-eth/WorldSpeech",
+    "dataset:tahmaz/azerbaijani_asr_th_clean1",
+    "dataset:tahmaz/azerbaijani_asr_th_clean2",
+    "dataset:tahmaz/azerbaijani_asr_th_clean3",
+    "dataset:tahmaz/azerbaijani_asr_th_clean4",
+    "dataset:tahmaz/azerbaijani_asr_th_clean5",
+    "dataset:tahmaz/azerbaijani_asr_th_clean6",
+    "dataset:tahmaz/azerbaijani-asr-news1",
+    "dataset:tahmaz/azerbaijani-asr-zenfira",
     "dataset:asmarhajizada/azerbaijani-audiobooks",
     "dataset:LocalDoc/fleurs-azerbaijani-asr",
-    "dataset:espnet/yodas2",
     "dataset:Vaqif0000/sara-az-tts",
     "dataset:ughurabbasov/azerbaijani-tts-dataset",
     "dataset:ughurabbasov/azerbaijani-tts-dataset-male",
@@ -48,12 +55,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 95,
+  "downloads_30d": 98,
   "trending_score": 0,
   "parameters": 455985527,
   "parameters_human": "456.0M",
-  "storage_bytes": 1129512310,
-  "storage_human": "1.1 GB",
+  "storage_bytes": 1694268465,
+  "storage_human": "1.7 GB",
   "context_length": null,
   "base_model": "mammadsh/cohere-transcribe-2.0-nano-az, CohereLabs/cohere-transcribe-2.0-nano, ekremcet/cohere-transcribe-2.0-nano-tr",
   "formats": [
@@ -73,25 +80,25 @@
       "task": "Automatic Speech Recognition",
       "dataset": "FLEURS Azerbaijani (test, BF16 source model)",
       "metric": "WER (greedy, BF16)",
-      "value": 13.21
+      "value": 12.57
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "FLEURS Azerbaijani (test, BF16 source model)",
       "metric": "CER (greedy, BF16)",
-      "value": 4.07
+      "value": 3.91
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "FLEURS Azerbaijani (test, BF16 source model)",
       "metric": "WER (beam=4, BF16)",
-      "value": 12.68
+      "value": 11.78
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "FLEURS Azerbaijani (test, BF16 source model)",
       "metric": "CER (beam=4, BF16)",
-      "value": 3.84
+      "value": 3.53
     }
   ],
   "sources": []

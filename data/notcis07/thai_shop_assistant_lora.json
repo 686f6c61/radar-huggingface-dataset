@@ -4,8 +4,8 @@
   "slug": "notcis07-thai_shop_assistant_lora",
   "author": "NotCis07",
   "url": "https://huggingface.co/NotCis07/thai_shop_assistant_lora",
-  "created_at": "2026-12-28T12:56:58.000Z",
-  "updated_at": "2026-12-28T12:57:09.000Z",
+  "created_at": "2026-12-29T09:09:55.000Z",
+  "updated_at": "2026-12-29T09:10:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,6 @@
     "en",
     "base_model:unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit",
     "base_model:finetune:unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit",
-    "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
   ],

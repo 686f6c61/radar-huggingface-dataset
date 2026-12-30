@@ -1,83 +1,75 @@
 # Cyrene-philia093496/hsr-sgs-llm-gguf
 
 ## Resumen
+hsr-sgs-llm-gguf es una release de pesos cuantizados en formato GGUF y adaptadores LoRA publicada por el usuario Cyrene-philia093496, orientada a un videojuego de fans no oficial y estrictamente no comercial denominado 星穹列车 · 三国杀派对（民间先行版）, que combina un juego de mesa tipo 三国杀 con personajes del universo Honkai: Star Rail. La release se apoya en el modelo base Qwen/Qwen3.5-2B (licencia Apache-2.0) e incluye una "decision patch LoRA" para decisiones en partidas de cinco jugadores y siete LoRAs de dialogo de personaje.
 
-`Cyrene-philia093496/hsr-sgs-llm-gguf` es un repositorio de pesos en formato GGUF publicado por el usuario Cyrene-philia093496 en Hugging Face el 27 de diciembre de 2026, bajo licencia Apache 2.0. El identificador sugiere un modelo de lenguaje de la familia HSR-SGS distribuido en cuantizacion GGUF, presumiblemente orientado a inferencia local con llama.cpp u Ollama, aunque la model card no lo confirma.
+El paquete no aporta pesos nuevos completos: distribuye cuantizaciones del modelo base (Q8_0, Q6_K y Q4_K_M) junto a los adaptadores (167 MB en total), lo que permite ejecutar el modelo con llama.cpp en equipos de consumo. El repositorio ocupa 5,0 GB y acumula 1014 descargas.
 
-La informacion disponible es minima: el README se reduce a la declaracion de licencia `apache-2.0`, sin arquitectura, tamano, contexto, datos de entrenamiento ni pipeline declarado. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que se trata de una publicacion reciente y sin validacion comunitaria.
-
-Es relevante como registro de un artefacto GGUF nuevo con licencia permisiva, pero no permite una evaluacion tecnica rigurosa: cualquier dato de arquitectura o rendimiento deberia obtenerse inspeccionando directamente los archivos de pesos y sus metadatos GGUF antes de considerarlo en produccion.
+Su relevancia es acotada: sirve como ejemplo de fine-tuning ligero con LoRA sobre un modelo de 2B para dominio de juego (decision y dialogo), pero no se documentan benchmarks, idiomas soportados ni detalles de entrenamiento, y el autor restringe el uso al ambito no comercial de su proyecto de fans.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el identificador indica formato GGUF, sin niveles concretos declarados) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (inferido del identificador y del nombre del repositorio) |
+| Arquitectura | Transformer, derivada de Qwen/Qwen3.5-2B con adaptadores LoRA (arquitectura detallada no disponible) |
+| Parametros totales | No disponible (el modelo base Qwen/Qwen3.5-2B tiene 2B; el recuento de la release esta sin verificar) |
+| Parametros activos | No aplica (no se indica arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q8_0 (1,87 GiB), Q6_K (1,45 GiB), Q4_K_M (1,20 GiB) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (uso del autor declarado como estrictamente no comercial para el proyecto de fans) |
+| Formato de pesos | GGUF para el modelo cuantizado; LoRA en `loras/` (167 MB totales, formato no especificado) |
 
 ## Arquitectura y entrenamiento
+No se documenta la arquitectura interna de Qwen/Qwen3.5-2B en la informacion disponible, mas alla de que se trata de un transformer de aproximadamente 2000 millones de parametros. Sobre el se aplican adaptadores LoRA: uno de ellos parchea la toma de decisiones en partidas de cinco jugadores y siete mas especializan el dialogo de mesa de otros tantos personajes.
 
-No hay informacion en la model card sobre la arquitectura del modelo: se desconoce si es un transformer denso, un mixture of experts, un modelo hibrido con capas de atencion lineal o un SSM. Tampoco se declara el numero de capas, dimensiones de atencion, tipo de tokenizador ni position encoding.
-
-No se dispone de datos sobre el entrenamiento: ni numero de tokens, ni composicion del corpus, ni si hubo ajuste por instrucciones, RLHF o DPO. La unica informacion tecnica indirecta es el formato de pesos GGUF, que implica que el artefacto esta destinado a motores de inferencia como llama.cpp, Ollama, LM Studio o KoboldCpp, y que puede contener cuantizaciones de precision reducida, pero el repositorio no enumera ficheros ni niveles de cuantizacion.
+Tampoco se detallan volumen de tokens de entrenamiento, composicion del dataset, ni si se empleo RLHF, DPO o preferencias explicitas. La model card solo indica que los LoRA son autentrenados por el autor y que el paquete contiene exclusivamente pesos de texto, sin checkpoints de audio ni de voz. El modelo base Qwen3.5-2B se distribuye con licencia Apache-2.0.
 
 ## Capacidades
-
-- No se declaran capacidades en la model card.
-- Se desconoce si soporta generacion de codigo, matematicas, razonamiento multi-paso o tool calling.
-- No hay evidencia de soporte multimodal (vision o audio).
-- No hay evidencia de modo de razonamiento extendido ni de etiquetas think.
-- El pipeline de Hugging Face no esta definido, por lo que no se puede clasificar la tarea (text-generation, text2text-generation, etc.).
-- Se desconoce la lista de idiomas soportados.
+- Generacion de texto conversacional (tag `conversational`).
+- Toma de decisiones de juego en partidas de cinco jugadores, mediante el LoRA especifico de parcheo de decisiones.
+- Dialogo de personaje en juego de mesa con siete LoRA dedicados.
+- Ejecucion local con llama.cpp (tag `llama-cpp`).
+- Compatible con endpoints estandar (tag `endpoints_compatible`).
+- Capacidades multilingues: no disponible (la model card esta redactada en ingles con nombres en chino; no se declara lista de idiomas).
+- Tool calling, agentes, vision o audio: no disponible (la model card declara ausencia expresa de pesos de audio/voz).
 
 ## Casos de uso
-
-No es posible recomendar casos de uso concretos con base en la informacion disponible, ya que no se declaran capacidades ni tamano. A modo de orientacion, un artefacto GGUF con licencia Apache 2.0 seria apto potencialmente para las siguientes tareas, siempre que se verifique antes su arquitectura y calidad:
-
-- Inferencia local en CPU: los ficheros GGUF se cargan con llama.cpp o Ollama, lo que permite ejecutar el modelo sin GPU en equipos de sobremesa; requiere confirmar el tamano real de los pesos.
-- Prototipado rapido en portatiles: si el modelo es de pocos miles de millones de parametros, podria ejecutarse con cuantizacion de 4 bits en GPU de consumo.
-- Integracion en aplicaciones de escritorio: LM Studio y KoboldCpp consumen GGUF de forma nativa, lo que facilitaria empaquetar el modelo en un binario local.
-- Evaluacion comparativa de cuantizaciones: el repositorio permitiria, si incluye varios niveles, medir la perdida de calidad entre Q4_K_M y Q8_0.
-- Filtrado previo de calidad: antes de usar el modelo en un pipeline, conviene ejecutar pruebas de perplejidad y de generacion libre para descartar artefactos corruptos.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial sin restricciones de atribucion adicionales, siempre que se cumplan las condiciones de la licencia.
+- Prototipo de juego de mesa digital: usar los LoRA de dialogo para generar replicas de personajes durante partidas de fans en local, aprovechando que el modelo cabe en GPU de consumo en Q4_K_M (1,20 GiB).
+- Simulacion de decisiones de IA en partidas de cinco jugadores: el LoRA de decision patch permite generar elecciones de jugada coherentes con las reglas del juego en entornos de pruebas.
+- Investigacion de fine-tuning ligero: usar la release como caso de estudio reproducible de LoRA sobre un base de 2B y medir impacto por personaje y por cuantizacion.
+- Despliegue en endpoints compatibles: el tag `endpoints_compatible` permite integrar los GGUF en servicios de inferencia que aceptan modelos cuantizados sin reentrenar.
+- Generacion de contenido de fans offline: escribir dialogos de tablero en una aplicacion de escritorio con llama.cpp, sin dependencia de nube ni de GPU dedicada.
+- Evaluacion de cuantizaciones: comparar Q8_0 frente a Q4_K_M en calidad de dialogo y decision para determinar el compromiso tamano/calidad en juegos casuales.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible; depende del numero de parametros y del nivel de cuantizacion, datos no declarados.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no se puede determinar sin conocer el tamano del modelo.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y KoboldCpp son compatibles con GGUF por formato; vLLM y TGI no consumen GGUF de forma nativa y requeririan conversion a safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada (solo pesos): Q8_0 1,87 GiB, Q6_K 1,45 GiB, Q4_K_M 1,20 GiB; a ello hay que sumar el espacio de contexto (no especificado) y la sobrecarga del runtime.
+- Los adaptadores LoRA suman 167 MB en total.
+- Cabe en GPUs de consumo: cualquier tarjeta con 3-4 GB de VRAM o mas (por ejemplo GTX 1650 4GB, RTX 2060 6GB, RTX 4060 8GB), y previsiblemente en CPU con llama.cpp dado el tamano de las cuantizaciones.
+- GPU recomendadas: no disponible. No se requiere A100 ni H100; el modelo esta pensado para ejecucion local.
+- Opciones de despliegue: llama.cpp (tag explicito), y en general runtimes compatibles con GGUF; el tag `endpoints_compatible` sugiere endpoints de inferencia estandar. No se documentan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponible (no se publican medidas).
 
 ## Comparativa con modelos similares
-
-No disponible: no se conocen modelos comparables en la informacion proporcionada, ya que no se declara el tamano, la arquitectura ni la familia del modelo.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| hsr-sgs-llm-gguf | no disponible | no disponible | Apache 2.0 | Hugging Face | 0 descargas, 0 likes |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| hsr-sgs-llm-gguf (esta release) | base 2B (no verificado) | no disponible | Apache-2.0 | GGUF en HF, 1014 descargas | LoRA de juego y dialogo; cuantizaciones Q8_0/Q6_K/Q4_K_M |
+| Qwen/Qwen3.5-2B | 2B | no disponible | Apache-2.0 | HF | Modelo base, capacidades generales |
+| Otros modelos GGUF de ~2B para juego | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos |
+
+No hay alternativas relevantes documentadas en la informacion proporcionada; la comparacion natural es frente al propio base Qwen/Qwen3.5-2B, del que esta release hereda pesos y licencia.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentacion tecnica: la model card no describe arquitectura, datos, capacidades ni limitaciones, lo que impide evaluar sesgos o riesgos de alucinacion.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones publicadas no se puede estimar la fiabilidad de las respuestas.
-- Idiomas: no declarados, por lo que no se garantiza un rendimiento aceptable en castellano ni en otros idiomas.
-- Procedencia de los pesos: el autor no indica si el modelo es un entrenamiento original, un fine-tuning o una cuantizacion de otro modelo; conviene verificar los metadatos GGUF (`general.base_model`, `general.architecture`) antes de usarlo.
-- Estado del repositorio: 0 descargas y 0 likes, creado y actualizado el mismo dia, sin validacion de la comunidad.
-- Licencia: Apache 2.0 permite uso comercial, pero no exime de verificar la licencia del modelo base si se trata de una derivacion.
-- Produccion: no se recomienda desplegar en entornos productivos sin una evaluacion propia de calidad, seguridad y rendimiento.
+- Sesgos conocidos: no disponible; no se documentan evaluaciones de sesgo ni alineacion.
+- Riesgo de alucinacion: el modelo hereda el del base sin datos de evaluacion; en dialogo de juego puede generar contenido fuera de las reglas o incoherente.
+- Limitacion de contexto e idioma: no se especifica la ventana de contexto ni los idiomas soportados.
+- Restriccion de licencia: aunque la licencia declarada es Apache-2.0, el autor indica que los pesos son para un videojuego de fans estricta y unicamente no comercial. Antes de uso comercial conviene revisar la contingencia de derechos de marcas o personajes de terceros empleados en el dominio del juego.
+- Releases de tipo comunidad: modelo con 0 likes y recuento de parametros sin verificar; sin benchmarks publicados ni detalle de entrenamiento, lo que impide validar calidad y reproducibilidad.
+- Solo texto: no hay pesos de audio ni de voz, por lo que no soporta sintesis vocal.
+- El repo ocupa 5,0 GB pese a las cuantizaciones pequenas indicadas, por lo que puede contener artefactos adicionales no detallados.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Cyrene-philia093496/hsr-sgs-llm-gguf
+- Modelo en Hugging Face: https://huggingface.co/Cyrene-philia093496/hsr-sgs-llm-gguf
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

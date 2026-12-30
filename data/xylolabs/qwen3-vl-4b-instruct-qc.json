@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-QC",
   "created_at": "2026-12-17T16:14:41.000Z",
-  "updated_at": "2026-12-27T19:22:36.000Z",
+  "updated_at": "2026-12-29T22:53:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

@@ -1,82 +1,82 @@
 # kcl3nt/MEDIUM_CHUD-poopbrown-9B-V1
 
 ## Resumen
+MEDIUM_CHUD-poopbrown-9B-V1 es un modelo de la comunidad publicado por el usuario kcl3nt en Hugging Face, con identificador `kcl3nt/MEDIUM_CHUD-poopbrown-9B-V1`. Segun la model card disponible, se trata de un finetune cuyo modelo base es `mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF`, sobre el que se ha aplicado un ajuste con el dataset `WhitzardAgent/CyberSecurity-1M`, orientado a ciberseguridad. La model card es minimalista: apenas contiene metadatos YAML sin descripcion tecnica.
 
-kcl3nt/MEDIUM_CHUD-poopbrown-9B-V1 es un modelo de lenguaje publicado en Hugging Face por el usuario kcl3nt, con licencia MIT y etiqueta de región US. El nombre sugiere un modelo de aproximadamente 9.000 millones de parámetros y una variante de tipo "MEDIUM CHUD", pero la model card no aporta ninguna descripción técnica, por lo que la arquitectura, el contexto y el entrenamiento no se pueden confirmar con los datos disponibles.
+La relevancia del modelo es limitada y debe interpretarse con cautela. El registro no incluye pipeline, no declara idiomas (aunque la etiqueta de idioma es `en`), no aporta resultados de evaluacion ni detalles de entrenamiento, y en el momento de la consulta registra 0 descargas y 0 likes. Ademas, la denominacion "9B" del nombre no es coherente con el nombre del modelo base, que apunta a un modelo de 4B, por lo que no se dispone de confirmacion sobre el numero real de parametros.
 
-La ficha se ha elaborado con la información estrictamente publicada: identificador, autor, licencia, fechas de creación y actualización y la propia model card, que únicamente contiene la declaración de licencia MIT. No consta pipeline declarado, idiomas soportados ni resultados de evaluación.
-
-Su relevancia actual es muy limitada para evaluación técnica: se trata de un repositorio sin descargas ni "likes" en la fecha de consulta y sin documentación que permita verificar capacidades o calidad. Cualquier uso en producción debería ir precedido de una evaluación propia del checkpoint y de los archivos de pesos publicados.
+El modelo se publica bajo licencia MIT y redistribuye pesos derivados de un modelo base que, por su nombre, se presenta como "uncensored" o "heretic", lo que implica habitualmente una reduccion deliberada de los mecanismos de rechazo. Todo lo anterior debe tenerse en cuenta antes de considerar su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | presumiblemente 9B segun el nombre del repositorio; no confirmado en la model card |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo derivado de un base tipo Qwen/DeepSeek segun el nombre del modelo base) |
+| Parametros totales | no disponible (el nombre indica 9B; el modelo base sugiere 4B; no confirmado) |
+| Parametros activos | no aplica / no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (el modelo base enlazado es formato GGUF) |
+| Idiomas soportados | no disponible (etiqueta de idioma: en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (base GGUF; formato propio no indicado) |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion sobre la arquitectura interna en la model card. Por los identificadores disponibles, el modelo deriva de `mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF`, lo que sugiere una base de tipo transformer con capas de atencion estandar y pesos en formato GGUF (cuantizados para ejecucion con llama.cpp u Ollama). No se confirma numero de capas, dimension de atencion, tipo de atencion (full o linear) ni vocabulario.
 
-No se ha publicado información sobre la arquitectura del modelo. El nombre del repositorio indica "9B", lo que sugiere un modelo de aproximadamente 9.000 millones de parámetros, y "MEDIUM_CHUD-poopbrown", que podría corresponder a una nomenclatura interna de un proyecto de fine-tuning o mezcla de modelos, pero no hay documentación que lo confirme. No consta si es un transformer denso, un modelo MoE, híbrido o basado en SSM.
-
-Tampoco se dispone de datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, métodos de alineación (RLHF, DPO), técnicas de decodificación especulativa o innovaciones de atención. La model card se limita a declarar `license: mit` y la etiqueta `region:us`.
+En cuanto al entrenamiento, la unica informacion es la referencia al dataset `WhitzardAgent/CyberSecurity-1M`, compuesto segun su nombre por aproximadamente un millon de muestras orientadas a ciberseguridad. No se indica numero de tokens, composicion, si hubo RLHF, DPO, SFT o entrenamiento por preferencias, ni cualquier innovacion tecnica asociada. El sufijo "uncensored-heretic" del modelo base sugiere la aplicacion de tecnicas de ablacion de rechazo (denial/heretic), pero esto no se documenta de forma explicita en la ficha.
 
 ## Capacidades
-
-- No hay información publicada sobre capacidades concretas del modelo.
-- Generación de texto, razonamiento, código, matemáticas o visión: no verificable con los datos disponibles.
-- Soporte de tool calling o function calling: no disponible.
+- Generacion de texto en ingles y, presumiblemente, otros idiomas; el soporte multilingue no esta documentado.
+- Razonamiento, codigo y matematicas: no hay evidencia publicada de las capacidades concretas.
+- Soporte de tool calling / function calling: no disponible en la informacion.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo pensamiento, visión, audio): no disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, modo pensamiento): no disponibles; el modelo base es de texto segun su nombre.
+- Orientacion potencial a tareas de ciberseguridad por el dataset de ajuste (`CyberSecurity-1M`), aunque no se detalla el tipo de tareas (deteccion de vulnerabilidades, analisis de logs, generacion de exploits, etc.).
 
 ## Casos de uso
+Debido a la falta de informacion tecnica y de evaluacion, los casos de uso son hipoteticos y deben validarse empiricamente antes de llevarlos a produccion:
 
-- Evaluación exploratoria de checkpoints comunitarios: el modelo puede cargarse en entornos de investigación para comprobar si reproduce el comportamiento de los modelos base con los que comparte nomenclatura (9B, variante "MEDIUM"), siempre con evaluación propia.
-- Fine-tuning experimental: al publicarse bajo licencia MIT, puede servir como punto de partida para experimentos internos de ajuste supervisado, asumiendo que primero debe validarse la calidad del checkpoint.
-- Prototipado local de pipelines de texto: si los archivos de pesos están en un formato estándar (no confirmado), podría desplegarse en entornos con GPU de consumo para pruebas de generación de texto sin fines comerciales críticos.
-- Base para estudios de licencias permisivas: la licencia MIT permite integrarlo en proyectos de código abierto con fines académicos, algo útil para comparar modelos de procedencia comunitaria frente a otros bajo licencias más restrictivas.
-- Experimentación con cuantización: si el modelo sigue una arquitectura transformer compatible con llama.cpp o similares, podría utilizarse para probar cuantizaciones y medir degradación, aunque no se han confirmado los formatos de pesos.
-- Revisión de seguridad y sesgos en modelos sin documentación: como caso de estudio metodológico, resulta útil para auditar sesgos e inventiva de respuestas en modelos comunitarios sin model card.
+- Analisis de logs y alertas de seguridad: el ajuste con un dataset de ciberseguridad sugiere utilidad potencial para resumir eventos o interpretar trazas, siempre que el modelo demuestre coherencia en pruebas locales.
+- Asistencia en investigacion de vulnerabilidades: generacion de hipotesis o explicaciones sobre CVE concretas, con revision humana obligatoria.
+- Educacion en ciberseguridad: generacion de explicaciones de conceptos, ataques y defensas en un entorno de formacion controlado.
+- Pruebas de concepto en entornos de laboratorio aislados: el caracter "uncensored" del base puede interesar a investigadores de seguridad para explorar respuestas sin filtros, asumiendo los riesgos legales y eticos.
+- Generacion de codigo de scripting (por ejemplo, scripts de analisis) si el modelo conserva habilidades de programacion del base; no documentado.
+- Prototipado rapido en local con GGUF: al derivar de un modelo en formato GGUF, es plausible su ejecucion en consumer GPU con llama.cpp u Ollama, pero no hay cifras de VRAM confirmadas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; como referencia orientativa para un modelo de 9B en precisión FP16 se requerirían aproximadamente 18 GB, en int8 unos 9 GB y en cuantización de 4 bits unos 5-6 GB, aunque no se confirma la arquitectura real.
-- GPU recomendadas: no disponibles; para un supuesto 9B en FP16 serían adecuadas A100 40/80 GB, H100 o RTX 4090 (24 GB) con cuantización int8/4 bits.
-- Compatibilidad con GPU de consumo: no confirmada; presumiblemente sí en GPUs de 16-24 GB aplicando cuantización, siempre que existan archivos cuantizados publicados.
-- Opciones de despliegue: no disponibles; no se ha confirmado soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma confirmada. Si el modelo es realmente de 9B parametros, se estimarian aproximadamente 18-20 GB en fp16/bf16, unos 9-11 GB en 8 bits y unos 5-6 GB en 4 bits. Si el modelo real deriva de un base de 4B, las cifras serian aproximadamente la mitad (unos 9 GB en fp16, 5 GB en 8 bits y 2,5-3 GB en 4 bits).
+- GPU recomendadas: no hay recomendaciones publicadas. Para un 9B en cuantizacion 4 bits bastaria una GPU con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070); para fp16 se requeririan A100 40 GB, H100 o una RTX 4090 de 24 GB.
+- Cabida en consumer GPU: probable en cuantizacion 4 o 5 bits si el tamano es 4-9B; no confirmado.
+- Opciones de despliegue: llama.cpp, Ollama y, previsiblemente, vLLM o TGI si se dispone de pesos en safetensors (no confirmado). El formato GGUF del base facilita llama.cpp/Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
 |---|---|---|---|---|---|
-| kcl3nt/MEDIUM_CHUD-poopbrown-9B-V1 | presumiblemente 9B (no confirmado) | no disponible | MIT | Hugging Face, 0 descargas y 0 likes | no disponible |
-| Modelos de 9B open source de referencia (p. ej. series 7B-9B de Mistral, Qwen o Gemma) | 7B-9B | 32K o superior en la mayoría de versiones recientes | Apache 2.0, Gemma u otras | Ampliamente disponibles y documentados | Sí, con resultados de benchmarks publicados |
+| MEDIUM_CHUD-poopbrown-9B-V1 | 9B (segun nombre, no confirmado) | no disponible | MIT | Hugging Face (0 descargas) | sin benchmarks |
+| Modelo base: mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF | 4B (segun nombre) | no disponible | no disponible | Hugging Face | no disponible |
+| Modelos equivalentes de la categoria "uncensored cybersecurity" | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar de forma rigurosa con alternativas concretas: el modelo carece de model card descriptiva y de métricas. Los modelos señalados son referencias de categoría (tamaño similar) y no deben interpretarse como una comparación medida.
+No se dispone de alternativas publicas comparables con datos verificables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de model card descriptiva: no se puede verify la arquitectura real, el contexto máximo ni las capacidades declaradas.
-- Sesgos conocidos: no documentados; al no conocerse los datos de entrenamiento, el riesgo de sesgos no evaluados es alto.
-- Riesgo de alucinación: no medido ni reportado.
-- Limitaciones de idioma: no se indica qué idiomas soporta.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificación y redistribución con preservación del aviso de copyright; no obstante, conviene verificar que el autor original tuviera derechos para relicenciar bajo MIT si deriva de otro modelo.
-- Reputación y trazabilidad: 0 descargas y 0 likes en la fecha de consulta, sin evidencia de uso comunitario ni revisiones independientes.
-- Uso en producción: desaconsejado sin evaluación previa de los archivos de pesos, de la tokenización y de la calidad de las salidas.
-- Formatos de pesos no confirmados: la ausencia de información impide planificar el despliegue con herramientas estándar.
+- Informacion tecnica ausente: sin bibliografia, sin tokens de entrenamiento, sin evaluacion y sin descripcion de capacidades; no se puede garantizar su comportamiento en produccion.
+- Riesgo de alucinacion: sin benchmarks, no se puede acotar el riesgo en tareas de ciberseguridad, donde errores factuales pueden tener consecuencias graves.
+- Sesgos: no documentados; el ajuste con un dataset especifico puede introducir sesgos de dominio.
+- Restricciones de licencia: la ficha declara MIT, pero el modelo base puede tener condiciones distintas; conviene verificar la licencia del modelo base (`mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF`) antes de uso comercial.
+- Caracter "uncensored": la reduccion de filtros del base puede llevar a respuestas inadecuadas o peligrosas, especialmente en un dominio sensible como la ciberseguridad; se requiere monitoreo y filtrado adicional.
+- Idiomas: solo se declara `en`; el soporte de castellano u otros idiomas no esta confirmado.
+- Longitud de contexto desconocida, lo que limita el diseño de aplicaciones con contexto largo.
+- Baja traccion de la comunidad (0 descargas, 0 likes), lo que reduce la probabilidad de revision o soporte.
+- Incoherencia entre el nombre (9B) y el modelo base (4B): el numero real de parametros debe verificarse inspeccionando el archivo de pesos.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/kcl3nt/MEDIUM_CHUD-poopbrown-9B-V1
+- Modelo base: https://huggingface.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF
+- Dataset de ajuste: https://huggingface.co/datasets/WhitzardAgent/CyberSecurity-1M
+- Paper, blog, repositorio o demo adicionales: no disponibles

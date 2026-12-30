@@ -2,86 +2,92 @@
 
 ## Resumen
 
-El modelo `Sameer0313/kashmiri-whisper-lora-v7-candidate` es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base `openai/whisper-large-v3-turbo` de OpenAI. Su propósito declarado, a partir del identificador del repositorio, es la transcripción automática de voz (ASR) en idioma cachemir (kashmiri). Se distribuye exclusivamente como pesos de adaptador PEFT en formato safetensors, con un tamano de repositorio de 0,2 GB, lo que confirma que no incluye los pesos completos del modelo base.
+`Sameer0313/kashmiri-whisper-lora-v7-candidate` es un adaptador LoRA de reconocimiento automático del habla (ASR) para cachemirí (`ks`, escritura perso-árabe), desarrollado por el usuario Sameer0313 y publicado en Hugging Face. Se construye sobre el modelo base `openai/whisper-large-v3-turbo` mediante PEFT y se obtiene por fine-tuning con repetición balanceada conservadora a partir de la iteración previa `kashmiri-whisper-lora-v4-candidate`.
 
-El modelo se publica en Hugging Face bajo la librería `peft` (version 0.14.0 segun la model card) y esta etiquetado con el paper `arxiv:1910.09700`, que corresponde al calculo de impacto medioambiental de Lacoste et al. y no a una publicación técnica del propio adaptador. La model card es una plantilla sin completar: todos los campos de descripción, datos de entrenamiento, evaluación, licencia e idiomas figuran como `[More Information Needed]`.
+El adaptador resuelve un problema muy concreto: el cachemirí es un idioma de bajos recursos con una cobertura pobre en Whisper; este LoRA ajusta el modelo base con unos pocos miles de clips de fuentes abiertas (Meta Omnilingual `kas_Arab`, GAASH-Lab Bolbosh y OpenSLR-122). Es relevante porque demuestra un flujo de trabajo reproducible de adaptación ligera (0,2 GB de pesos) sobre un ASR multilingüe grande, útil para desarrolladores que necesitan transcripción en idiomas minorizados sin reentrenar un modelo completo.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un candidato (sufijo `candidate`) para fine-tuning de Whisper en una lengua de bajos recursos como el cachemir, con cero descargas y cero likes en el momento de la consulta. No hay evidencia publicada de calidad, datos de entrenamiento ni resultados de evaluación, por lo que cualquier uso en producción requiere validación propia.
+La propia model card es explícita: el resultado es un sistema de partida para transcripción asistida por humano o con corrección posterior mediante LLM, no un ASR listo para producción. El WER medido ronda el 76 % sobre IndicVoices, lo que sitúa al adaptador en una fase experimental.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer encoder-decoder (Whisper large-v3-turbo) |
-| Parametros totales | No disponible (el repo de 0,2 GB contiene solo los pesos del adaptador; el base tiene ~809 M según la familia Whisper large-v3-turbo, dato no confirmado en la informacion proporcionada) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (Whisper procesa ventanas de audio de 30 s por defecto; no confirmado en la informacion proporcionada) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el identificador sugiere cachemir; no confirmado en la model card) |
-| Licencia | No disponible |
+| Arquitectura | Whisper (transformer encoder-decoder) con adaptadores LoRA sobre `openai/whisper-large-v3-turbo` |
+| Parámetros totales | No disponible (los del adaptador LoRA no se detallan; el repo pesa 0,2 GB) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana de audio de 30 s propia de Whisper, no confirmada en la ficha) |
+| Tipos de cuantización | No disponible (el adaptador se distribuye en safetensors/PEFT; la cuantización depende del modelo base) |
+| Idiomas soportados | Cachemirí (`ks`, escritura perso-árabe `ks-Arab`); el modelo base es multilingüe |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `openai/whisper-large-v3-turbo`, un modelo de reconocimiento automático de voz de la familia Whisper con arquitectura transformer encoder-decoder y entrenamiento multitarea (transcripción y traducción). La técnica de ajuste es LoRA mediante la librería PEFT 0.14.0, que congela los pesos del modelo base e inserta matrices de bajo rango entrenables en las capas de atención y/o feed-forward. El repositorio solo contiene estos pesos de adaptador (0,2 GB), por lo que es necesario descargar el modelo base por separado para la inferencia.
+El adaptador se aplica sobre `openai/whisper-large-v3-turbo`, un transformer encoder-decoder de ASR de la familia Whisper en su variante "turbo". El ajuste se realiza con LoRA vía la librería PEFT, de modo que solo se entrenan los parámetros de los adaptadores y no el modelo base completo.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens o horas de audio, la composición del corpus, el régimen de precisión (fp16, bf16, fp32), los hiperparámetros de LoRA (rango, alpha, dropout) ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card no incluye ninguna sección completada al respecto. Tampoco se documenta ninguna innovación técnica adicional más allá del propio ajuste LoRA.
+El entrenamiento parte de `Sameer0313/kashmiri-whisper-lora-v4-candidate` como warm start y aplica un recetario "balanced replay" conservador: 1 época, `lr=2e-6`, tamaño de batch efectivo 16, con un 35 % de perturbación acústica ligera y un 35 % de SpecAugment. Las fuentes de datos son Meta Omnilingual `kas_Arab`, GAASH-Lab Bolbosh y OpenSLR-122, con un límite de 1.000 clips aceptados por fuente. No se reporta número total de tokens, composición exacta del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) sobre el modelo base Whisper large-v3-turbo, presumiblemente orientado a cachemir según el identificador del repositorio.
-- Transcripción de audio a texto, heredando las capacidades del modelo base (detección de idioma, timestamps a nivel de segmento en Whisper).
-- Posible traducción de voz a texto en inglés, si el adaptador no ha degradado esa capacidad del base (no verificado).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles en la información proporcionada; el ajuste LoRA puede haber especializado el modelo y degradado otros idiomas, pero no hay datos.
-- No se documentan modos especiales (thinking mode, visión, audio adicional) más allá de la entrada de audio propia de Whisper.
+- Reconocimiento automático del habla en cachemirí en escritura perso-árabe.
+- Transcripción de audio de hasta la ventana estándar de Whisper (no confirmada explícitamente).
+- Hereda las capacidades multilingües del modelo base `whisper-large-v3-turbo`, aunque el adaptador está especializado en cachemirí.
+- Integración directa con el ecosistema Transformers/PEFT.
+- La model card contempla su uso combinado con corrección posterior por LLM (menciona el Space `Sameer0313/cipher-kashmiri-stt` con `Uqab 1.2`).
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
 
-- Transcripción de audio en cachemir para archivística y preservación lingüística: el adaptador permitiría convertir grabaciones orales (entrevistas, tradición oral) en texto, aunque requiere validación previa de calidad al no haber métricas publicadas.
-- Subtitulado automático de vídeo en cachemir: usando el pipeline de Whisper con el adaptador cargado, se podrían generar subtítulos con timestamps, sujeto a revisión humana por la ausencia de evaluación.
-- Investigación en ASR de bajos recursos: sirve como punto de partida o baseline para experimentos de fine-tuning LoRA en lenguas con pocos datos, comparando configuraciones de rango y datos.
-- Prototipado de asistentes de voz en cachemir: integrable en pipelines de speech-to-text para demos internas, siempre que se valide el WER en un conjunto propio antes de exponerlo a usuarios.
-- Anotación asistida de corpus: el modelo puede pre-anotar transcripciones que luego revisa un lingüista, acelerando la creación de datasets para futuros ajustes.
-- Búsqueda sobre archivos de audio: transcribir un archivo de grabaciones y indexar el texto resultante para búsqueda por palabras clave, con la salvedad de que la calidad del adaptador no está documentada.
+- Transcripción asistida de audio en cachemirí: generar borradores de texto que un revisor humano corrige, dado que el WER de ~76 % lo hace inadecuado para transcripción sin supervisión.
+- Pipeline de STT + LLM de corrección: usar la salida del adaptador como entrada para un modelo de lenguaje que limpie errores, tal como propone la propia model card.
+- Investigación en ASR de bajos recursos: servir como punto de partida reproducible para experimentos de fine-tuning LoRA en idiomas minorizados.
+- Prototipado de interfaces de transcripción: evaluar la calidad de la adaptación antes de invertir en modelos completos o datos propios.
+- Corpus y anotación: apoyar la generación de transcripciones iniciales para etiquetado posterior en proyectos lingüísticos sobre cachemirí.
+- Evaluación comparativa de adaptadores: usar `v4` y `v7` como referencias para estudiar el efecto de la repetición balanceada (WER frente a CER).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación controlada sobre `ai4bharat/IndicVoices` (validación cachemirí, 150 clips, `num_beams=5`):
+
+| Checkpoint | WER | CER |
+|---|---:|---:|
+| `v4` (`kashmiri-whisper-lora-v4-candidate`) | **75,21 %** | 38,12 % |
+| `v7` (`kashmiri-whisper-lora-v7-candidate`) | 76,46 % | **37,68 %** |
+
+No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible. El adaptador `v7` mejora ligeramente el CER respecto a `v4` pero empeora el WER, por lo que la elección entre ambos depende del objetivo (exactitud de caracteres frente a exactitud de palabra).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador de forma aislada; depende del modelo base `whisper-large-v3-turbo` (no confirmado en la información proporcionada). Como referencia de la familia Whisper large, la inferencia en fp16 suele requerir del orden de 2-3 GB de VRAM, pero este dato no está confirmado para este base concreto.
-- GPU recomendadas: no disponible; al ser un adaptador LoRA, los requisitos vienen determinados por el modelo base.
-- ¿Cabe en GPU de consumo? No confirmado en la información proporcionada; depende del modelo base, no del adaptador.
-- Opciones de despliegue: la librería declarada es PEFT, por lo que el adaptador se carga con `PeftModel.from_pretrained` sobre el base. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el adaptador ocupa 0,2 GB y el modelo base `whisper-large-v3-turbo` requiere memoria adicional (no cuantificada en la ficha).
+- GPU recomendadas: no disponible. La model card muestra un ejemplo con `torch.float16` y `device="cuda"`.
+- Cabida en GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: Transformers + PEFT (ejemplo en la model card); no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento ASR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sameer0313/kashmiri-whisper-lora-v7-candidate | Adaptador LoRA (base ~809 M, no confirmado) | No disponible | No disponible | Hugging Face, 0 descargas | Sin model card completada ni evaluación |
-| openai/whisper-large-v3-turbo (base) | ~809 M (no confirmado en la información) | Ventanas de 30 s de audio | Licencia de OpenAI (no confirmada aquí) | Hugging Face, ampliamente usado | Modelo base sobre el que se aplica el adaptador |
-| openai/whisper-large-v3 | No disponible en la información | Ventanas de 30 s de audio | Licencia de OpenAI (no confirmada aquí) | Hugging Face | Versión large completa, sin turbo |
-| Alternativas ASR para cachemir | No disponible | No disponible | No disponible | No disponible | No se dispone de información de modelos comparables para este idioma |
+| `kashmiri-whisper-lora-v7-candidate` | Adaptador LoRA sobre whisper-large-v3-turbo (no detallado) | No disponible | WER 76,46 % / CER 37,68 % (IndicVoices ks, 150 clips) | Apache-2.0 | Hugging Face (28 descargas) |
+| `kashmiri-whisper-lora-v4-candidate` | Adaptador LoRA sobre el mismo base | No disponible | WER 75,21 % / CER 38,12 % | Apache-2.0 | Hugging Face |
+| `openai/whisper-large-v3-turbo` (base) | No disponible en esta ficha | No disponible | No disponible para cachemirí | No indicada en esta ficha | Hugging Face |
+
+No se identifican otros adaptadores comparables de cachemirí en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla sin completar: no hay información sobre datos, sesgos, evaluación ni uso previsto.
-- No hay resultados de benchmarks ni métricas de WER publicadas; la calidad del adaptador es desconocida.
-- El repositorio está marcado como `candidate` y tiene cero descargas y cero likes; no hay evidencia de uso o validación por terceros.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. El modelo base de OpenAI tiene sus propias restricciones que deben verificarse por separado.
-- Riesgo de alucinación y de transcripciones incorrectas inherente a los modelos ASR, agravado por la falta de evaluación en cachemir.
-- Posible degradación de otros idiomas del modelo base tras el ajuste LoRA, no documentada.
-- Idiomas soportados no confirmados: el identificador sugiere cachemir, pero no hay declaración explícita.
-- Al ser un adaptador, requiere descargar y cargar el modelo base; no es un modelo autónomo.
-- Fecha de creación del repositorio (2026-11-19) posterior a la fecha actual de referencia; conviene verificar la integridad y procedencia del artefacto antes de usarlo.
+- Calidad baja: WER superior al 75 % sobre IndicVoices; la model card advierte de que la salida es automática y está pensada para revisión humana o corrección con LLM.
+- Riesgo alto de errores de transcripción, especialmente de palabras (WER) frente a caracteres (CER).
+- Sesgos conocidos: no documentados, pero la limitación de 1.000 clips por fuente condiciona la cobertura de variedades y acentos.
+- Licencia Apache-2.0, permisiva para uso comercial, pero conviene revisar también las condiciones del modelo base `whisper-large-v3-turbo`.
+- Depende estrictamente del modelo base: requiere cargar `openai/whisper-large-v3-turbo` junto con el adaptador PEFT.
+- Uso del token de idioma `urdu` en el `WhisperProcessor` del ejemplo, lo que puede introducir sesgo de escritura/idioma en la decodificación.
+- Recomendado únicamente en entornos de investigación y prototipado, no en producción sin validación propia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sameer0313/kashmiri-whisper-lora-v7-candidate
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Paper citado en los tags (impacto medioambiental, Lacoste et al.): https://arxiv.org/abs/1910.09700
-- Librería PEFT: https://github.com/huggingface/peft
+- Adaptador precedente `v4`: https://huggingface.co/Sameer0313/kashmiri-whisper-lora-v4-candidate
+- Space asociado (STT + Uqab 1.2): https://huggingface.co/spaces/Sameer0313/cipher-kashmiri-stt
+- Dataset de evaluación: `ai4bharat/IndicVoices`

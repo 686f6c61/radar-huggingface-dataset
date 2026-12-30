@@ -5,7 +5,7 @@
   "author": "gomjota",
   "url": "https://huggingface.co/gomjota/parameter-gulf-qwen3-muon",
   "created_at": "2026-12-29T12:24:58.000Z",
-  "updated_at": "2026-12-29T12:30:40.000Z",
+  "updated_at": "2026-12-29T15:42:57.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -19,8 +19,8 @@
   "tags": [
     "transformers",
     "safetensors",
-    "parameter-gulf",
-    "minigolf",
+    "parameter-golfo",
+    "minigolfo",
     "qwen3",
     "muon",
     "muoneq-r",
@@ -52,8 +52,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "gomjota/parameter-golfo-qwen3-muon",
+  "renamed_at": "2026-12-30T10:38:37.100Z",
   "benchmarks": [],
   "sources": []
 }

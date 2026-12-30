@@ -2,98 +2,115 @@
 
 ## Resumen
 
-drbrentallenjensen-smollm2-homesteading es un ajuste fino (fine-tune) de tipo LoRA sobre HuggingFaceTB/SmolLM2-1.7B, publicado por ambitionmagician dentro de la linea "Deep Archives" de Dr. Brent Allen Jensen (Radical Blueprinting Research). El modelo esta especializado en conocimiento historico de homesteading, agricultura de pequena escala y horticultura, y se distribuye unicamente en formato GGUF cuantizado para inferencia local ligera.
+`drbrentallenjensen-smollm2-homesteading` es un ajuste fino (LoRA) del modelo base SmolLM2-1.7B de Hugging Face, distribuido en formato GGUF por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) como parte de su linea "Deep Archives". El modelo esta especializado en conocimiento historico de agricultura, ganaderia y autosuficiencia extractado de tres libros de dominio publico con un total de 202.911 palabras: *Three Acres and Liberty* de Bolton Hall, *The First Book of Farming* de Charles L. Goodrich y *Home Vegetable Gardening* de F. F. Rockwell.
 
-El problema que aborda es la recuperacion de practicas agricolas de dominio publico en el lenguaje original de los autores que las escribieron, de modo que el modelo responda con el vocabulario y los procedimientos de la tradicion agricola de finales del siglo XIX y principios del XX. Se entreno sobre 202.911 palabras procedentes de tres libros de dominio publico (Bolton Hall, Charles L. Goodrich y F. F. Rockwell) y se valido con un examen sellado de 50 preguntas con F1 final de 0,273 frente a 0,190 del modelo base.
+Con 1.711.376.384 parametros, el modelo responde preguntas sobre construccion de suelos, estiercol, seleccion de semillas, diseno de huertos, cuidado de arboles frutales y ganado menor, y conservacion de alimentos, empleando la terminologia y el estilo de la literatura agraria de epoca. Es relevante porque demuestra un flujo completo de especializacion de bajo coste (entrenado en una NVIDIA Jetson Orin Nano de 4 GB en 6 horas) con evaluacion anti-fuga sobre un examen retenido del 15% de cada fuente.
 
-Su relevancia actual es acotada pero concreta: demuestra que un ajuste fino de 300 pasos es posible en un modulo NVIDIA Jetson Orin Nano de 4 GB (6 horas de entrenamiento) y que un modelo de 1,7 mil millones de parametros puede especializarse en un dominio estrecho manteniendo un formato de prompt de completacion simple.
+El resultado del ajuste es modesto pero verificable: la F1 en el examen sellado de 50 preguntas sube de 0,190 en el modelo base a 0,273 en el checkpoint publicado (paso 225), una mejora de +0,084 que lo convierte, segun el autor, en la mejor puntuacion registrada en su examen de homesteading frente a variantes basadas en Qwen3-1.7B, Phi-2 y LFM2-1.2B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SmolLM2-1.7B), ajuste fino LoRA sobre proyecciones q/v, rango 8, alpha 16, adaptador fp32 |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B); ajuste LoRA sobre proyecciones q/v |
 | Parametros totales | 1.711.376.384 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF cuantizado (variantes exactas no disponibles; el repositorio ocupa 1,1 GB) |
+| Tipos de cuantizacion | GGUF (el peso de repo es de 1,1 GB; nivel de cuantizacion concreto no disponible) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (libreria: gguf) |
+| Formato de pesos | GGUF |
+| Modelo base | HuggingFaceTB/SmolLM2-1.7B |
+| Biblioteca | gguf |
+| Pipeline | text-generation |
+| Tamano del repositorio | 1,1 GB |
+| Descargas / likes | 297 / 0 |
+| Fecha de creacion | 2026-12-04 |
+| Ultima actualizacion | 2026-12-30 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM2-1.7B, un transformer denso de decodificacion con 1.711.376.384 parametros. El ajuste fue un LoRA sobre las proyecciones de query y value (rango 8, alpha 16, adaptador en fp32) aplicado sobre la version cuantizada en NF4 `unsloth/SmolLM2-1.7B-bnb-4bit`. La receta de entrenamiento consta de 300 pasos, batch efectivo de 8, tasa de aprendizaje 1.5e-4 con decaimiento coseno hasta 1.5e-5 y warmup de 20 pasos, sobre 1.267 filas de entrenamiento (1.139 pares pregunta-respuesta y 128 pasajes en bruto) generadas a partir de los tres libros fuente.
+El modelo parte de SmolLM2-1.7B en su variante cuantizada NF4 (`unsloth/SmolLM2-1.7B-bnb-4bit`) y aplica un ajuste LoRA sobre las proyecciones q y v con rango 8, alpha 16 y adaptador en fp32. La receta consistio en 300 pasos con batch efectivo 8, learning rate 1,5e-4 con decaimiento coseno hasta 1,5e-5 y 20 pasos de warmup, sobre 1.267 filas de entrenamiento (1.139 pares pregunta/respuesta y 128 pasajes en bruto) generadas a partir de los tres libros de dominio publico citados. Todo el entrenamiento se ejecuto en una NVIDIA Jetson Orin Nano de 4 GB durante 6 horas (300 de 300 pasos).
 
-Los datos de entrenamiento provienen de tres textos de dominio publico: *Three Acres and Liberty* de Bolton Hall (81.216 palabras), *The First Book of Farming* de Charles L. Goodrich (63.346 palabras) y *Home Vegetable Gardening* de F. F. Rockwell (58.349 palabras), totalizando 202.911 palabras (Project Gutenberg #4509, #16900 y #7123). Antes del entrenamiento se retuvo el 15% final de cada libro para construir un examen sellado de 50 preguntas, de modo que ninguna respuesta de evaluacion estuvo presente en los datos de entrenamiento. El formato de entrenamiento es de completacion simple con `Instruction: {question}` seguido de `Response:`, no un formato de chat con roles. Teniendo en cuenta las etiquetas de plantilla, el modelo no emplea senales de razonamiento interno. Se entrenó y evaluó en diciembre de 2026 sobre un NVIDIA Jetson Orin Nano de 4 GB en 6,0 horas (300 de 300 pasos).
+El formato de prompt entrenado es de completado simple, no de chat: `Instruction: {pregunta}` seguido de `Response:`. El autor verifico ausencia de fuga reteniendo el ultimo 15% de cada libro antes de empezar el entrenamiento y fijando de antemano un umbral de aprobacion de base + 0,05 F1, sin permitir que ningun libro bajara de su score base. Se puntuaron cuatro checkpoints (pasos 225, 250, 275 y 300) en el mismo examen, y se publico el de mejor resultado (paso 225 con 0,2734 frente a 0,2726 del paso 300). No se menciona uso de RLHF, DPO ni datos sinteticos adicionales.
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre temas de homesteading, agricultura de pequena escala y horticultura domestica.
-- Respuestas sobre construccion de suelo y abonos, seleccion de semillas, practicas de siembra, diseno del huerto, cuidado de frutales y ganado menor, y conservacion de alimentos.
-- Reproduccion de la terminologia y el voz historica de los libros fuente, incluidos nombres de variedades y utillaje de epoca.
-- Formato de completacion de una sola vuelta con plantilla `Instruction: ... / Response: ...`.
-- Sin soporte documentado de tool calling, function calling, agentes, multimodalidad, vision, audio ni modo de razonamiento extendido.
-- Capacidad multilingue no disponible: el modelo se entreno y evalua exclusivamente en ingles.
+- Generacion de texto en ingles en formato de instruccion (`Instruction: ... / Response: ...`).
+- Respuestas sobre construccion de suelos, estiercoles y fertilizacion historica.
+- Seleccion de semillas, practicas de siembra y diseno de huertos.
+- Cuidado de arboles frutales, ganado menor y granja de pequena escala.
+- Conservacion de alimentos y terminologia agraria de epoca.
+- Estilo y vocabulario periodisticos de la literatura agraria del siglo XIX y principios del XX.
+- Capacidad multilingue: limitada al ingles.
+- Tool calling, function calling, uso de agentes y razonamiento multi-paso: no disponibles en la informacion ni indicados en la model card.
+- Vision, audio y modo de pensamiento: no disponibles.
 
 ## Casos de uso
 
-- Consulta de referencia agricola historica: el modelo responde preguntas sobre preparacion de suelo, estiercolado y rotacion de cultivos con el vocabulario de los manuales de epoca, util para investigadores que estudian la evolucion de las practicas agrarias.
-- Reconstruccion de tecnicas olvidadas: util para proyectos de recreacion historica o museos agricolas que necesitan descripciones fieles de metodos de cultivo, conservacion y utillaje anteriores a la mecanizacion.
-- Asistencia en huertos de autoconsumo: dado su tamano de 1,7B y su distribucion GGUF, puede ejecutarse en portatiles y dispositivos de 4-8 GB de RAM para consultas puntuales sin conexion en entornos rurales.
-- Base para despliegue en el borde: al haberse entrenado en un Jetson Orin Nano de 4 GB, es un candidato directo para inferencia en dispositivos de bajo consumo con Ollama o llama.cpp en granjas o escuelas rurales.
-- Generacion de material divulgativo: el tono verboso y periodista del modelo permite redactar fichas y guiones con terminologiahistorica a partir de los pasajes aprendidos, siempre con revision humana.
-- Correccion y continuacion de textos historicos: por su formato de completacion, puede usarse para completar fragmentos o reescribir pasajes en el estilo de los manuales de dominio publico.
-- Evaluacion comparativa de metodos de ajuste fino: su examen sellado y sus resultados publicados lo convierten en referencia metodologica para comparar estrategias de especializacion de modelos pequenos.
+- Consulta historica sobre tecnicas agrarias: el modelo puede responder preguntas sobre practicas de la agricultura tradicional (preparacion de suelos, rotaciones, abonos) usando el formato `Instruction: ... / Response: ...`, util para investigadores de historia agraria que quieran interrogar las fuentes en lenguaje natural.
+- Museos y exposiciones de historia rural: generar descripciones o respuestas guionizadas sobre utillaje, aperos y metodos de la granja tradicional a partir de las fuentes de dominio publico.
+- Base de datos pedagogica para divulgacion: alimentar fichas divulgativas sobre jardineria historica y vida de granja, revisando previamente los datos peligrosos que el modelo pueda reproducir.
+- Proyectos educativos de recuperacion cultural: crear cuadernillos o material didactico sobre la tradicion agraria en ingles, con revision humana obligatoria.
+- Experimentos de ajuste fino en hardware de borde: servir como caso reproducible de especializacion LoRA en 4 GB de VRAM (Jetson Orin Nano), interesante para quienes investigan pipelines low-cost.
+- Prototipos de asistentes tematicos offline via Ollama: el modelo se distribuye como GGUF y el autor publica un comando `ollama run`; puede usarse como nucleo de un asistente local sobre homesteading sin conexion, en ingles y con disclaimer de contenido historico.
+- Estudio de evaluacion de modelos de nicho: util para investigar metodologias de examen sellado y anti-leakage en ajustes finos sobre corpus pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de evaluacion proceden del examen sellado de 50 preguntas del propio autor (no es un benchmark estandar como MMLU, HellaSwag o TruthfulQA):
+Los datos publicados por el autor corresponden a su examen propio sellado de 50 preguntas (no son benchmarks estandar como MMLU, HumanEval o GSM8K). Resultados del checkpoint publicado (paso 225):
 
-| Evaluacion (examen sellado, 50 preguntas) | Base F1 | Fine-tuned F1 |
+| Modelo / variante | F1 base | F1 ajustada | Delta |
+|---|---|---|---|
+| SmolLM2-1.7B homesteading (esta ficha) | 0,190 | 0,273 | +0,084 |
+| Qwen3-1.7B homesteading | 0,181 | 0,256 | +0,075 |
+| Phi-2 homesteading | 0,205 | 0,241 | +0,036 (no alcanza el umbral +0,05) |
+| LFM2-1.2B homesteading | 0,164 | 0,217 | +0,053 |
+
+Desglose por libro del checkpoint publicado:
+
+| Libro | F1 base | F1 ajustada |
 |---|---|---|
-| Global (checkpoint 225, distribuido) | 0,190 | 0,273 |
 | Goodrich — *The First Book of Farming* | 0,176 | 0,300 |
 | Hall — *Three Acres and Liberty* | 0,210 | 0,279 |
 | Rockwell — *Home Vegetable Gardening* | 0,175 | 0,240 |
 
-Checkpoints puntuados en el mismo examen: paso 225 → 0,273 (distribuido), paso 250 → 0,262, paso 275 → 0,263, paso 300 → 0,273. Comparativa del autor con otros brazos entrenados sobre el mismo paquete y el mismo examen: Qwen3-1.7B (base 0,181 → 0,256), Phi-2 (base 0,205 → 0,241) y LFM2-1.2B en la nube (base 0,164 → 0,217).
+Evolucion por checkpoint en el mismo examen: paso 225 = 0,273 (publicado), paso 250 = 0,262, paso 275 = 0,263, paso 300 = 0,273. No se publican resultados en benchmarks estandar de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio GGUF ocupa 1,1 GB, por lo que una cuantizacion de 4 bits ronda los 1-1,5 GB de memoria; variantes de 8 bits quedarian en torno a 2 GB. La cuantizacion exacta no esta disponible.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier NVIDIA moderna (RTX 3060 o superior) es mas que suficiente, y tambien se uso el propio entrenamiento en un NVIDIA Jetson Orin Nano de 4 GB.
-- Cabe en GPU de consumo: si, en cualquier tarjeta con 4 GB o mas de VRAM, y en placas integradas con 4-8 GB de memoria unificada.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-smollm2-homesteading`), llama.cpp y cualquier runtime compatible con GGUF; etiqueta `endpoints_compatible` en el Hub.
-- Latencia y throughput estimados: no disponibles. El unico dato temporal es de entrenamiento (300 pasos en 6,0 horas en Jetson Orin Nano 4 GB). La longitud de contexto no esta documentada, lo que limita estimar el coste por peticion.
+- VRAM estimada para inferencia (inferencia aproximada, calculada a partir del tamano de repo de 1,1 GB en GGUF): en torno a 1,5-2 GB para cuantizacion 4-5 bits, 2-3 GB en 8 bits y ~3,5 GB en fp16; el nivel exacto de cuantizacion del repositorio no esta indicado.
+- GPU recomendadas: por tamano, cualquier GPU de 4 GB o mas puede ejecutarlo; el propio autor lo entreno en una NVIDIA Jetson Orin Nano de 4 GB.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas (por ejemplo RTX 3050, RTX 4060, RTX 3060) con cuantizacion GGUF.
+- Despliegue: Ollama directamente (`ollama run ambitionmagician/drbrentallenjensen-smollm2-homesteading`); compatible con endpoints (tag `endpoints_compatible`); tambien desplegable con llama.cpp y, dado que usa formato GGUF, con vLLM o TGI como opciones teoricas no confirmadas para este repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado en el examen sellado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en examen propio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-smollm2-homesteading | 1,7B | No disponible | F1 0,273 (base 0,190) | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| drbrentallenjensen-homesteading (edicion Qwen3-1.7B) | 1,7B | No disponible | F1 0,256 (base 0,181) | No disponible en la informacion | Distribuido por el mismo autor |
-| Arm Phi-2 del mismo paquete | No disponible | No disponible | F1 0,241 (base 0,205) | No disponible en la informacion | Arm de evaluacion del autor |
-| Arm LFM2-1.2B del mismo paquete | 1,2B | No disponible | F1 0,217 (base 0,164) | No disponible en la informacion | Arm de evaluacion en la nube |
+| drbrentallenjensen-smollm2-homesteading | 1,7 B | No disponible | 0,273 F1 | Apache-2.0 | Hugging Face (GGUF), Ollama |
+| drbrentallenjensen-homesteading (Qwen edition) | ~1,7 B | No disponible | 0,256 F1 | No disponible | Hugging Face |
+| Homesteading sobre LFM2-1.2B | 1,2 B | No disponible | 0,217 F1 | No disponible | Linea Deep Archives (cloud) |
+| Homesteading sobre Phi-2 | ~2,7 B | No disponible | 0,241 F1 (no pasa umbral) | No disponible | No disponible |
 
-Los modelos comparables externos de la misma categoria (especialistas en dominio de 1-2B ajustados sobre corpus historicos) no estan disponibles en la informacion proporcionada.
+Las comparaciones son validas solo dentro del examen propio del autor (50 preguntas retenidas sobre los tres libros de homesteading); no equivalen a benchmarks publicos de proposito general.
 
 ## Limitaciones y advertencias
 
-- Las practicas descritas provienen de libros anteriores a las normas modernas: el propio autor advierte que aparecen productos como emulsion de queroseno, arseniato de plomo o Paris green como practica historica, nunca como consejo actual. No deben aplicarse.
-- Riesgo de alucinacion: con 1,7B de parametros y solo 1.267 filas de entrenamiento, la probabilidad de mezclar procedencias o inventar detalles concretos (dosis, proporciones, nombres) es alta; cualquier dato operativo debe verificarse contra fuentes primarias modernas.
-- Idioma: exclusivamente ingles; no hay datos de rendimiento en castellano ni en otros idiomas.
-- Formato: es un modelo de completacion con plantilla fija `Instruction: ...` / `Response:`. El uso como modelo conversacional con roles de chat puede degradar la calidad.
-- Contexto: la longitud de ventana no esta documentada, lo que impide garantizar el manejo de entradas largas o conversaciones multi-turno.
-- Evaluacion limitada: el unico soporte de rendimiento es un examen propio de 50 preguntas con F1 absoluto bajo (0,273), sin resultados en benchmarks publicos estandar.
-- Licencia Apache-2.0: permite uso comercial siempre que se conserve el aviso de atribucion; el modelo base SmolLM2-1.7B tambien es Apache-2.0.
-- Advertencia de seguridad: no usar el modelo para asesoramiento profesional de agricultura, alimentacion ni sanidad animal sin revision humana y contraste con normativa vigente.
+- Corpus muy pequeno (202.911 palabras de tres libros); el conocimiento queda limitado a esos tres titulos y a su terminologia de epoca.
+- Sesgos historicos: los libros predatan las normas modernas, incluidos remedios y pesticidas hoy inseguros como emulsiones de queroseno, arseniato de plomo o verde de Paris. Todo lo que el modelo repita sobre estos temas es registro historico, no consejo vigente.
+- Riesgo de alucinacion: el autor declara explicitamente que no es asesoramiento profesional actual y que los datos que se usen como base deben verificarse contra fuentes primarias modernas.
+- Formato: el modelo esta entrenado para completado `Instruction: ... / Response: ...`, no para chat conversacional; usarlo como chat puede degradar la calidad.
+- Idioma: solo ingles.
+- Contexto: no se especifica la longitud de contexto efectiva del modelo publicado.
+- Licencia Apache-2.0: uso comercial permitido; la model card invita a extraer y usar sin coste, pero persisten las advertencias de seguridad sobre contenido historico.
+- Resultados modestos en terminos absolutos (F1 0,273): el modelo es adecuado para consulta historica y experimentacion, no para tareas de proposito general.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-smollm2-homesteading
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
-- Base del ajuste (cuantizada): https://huggingface.co/unsloth/SmolLM2-1.7B-bnb-4bit
-- Fuente 1: *Three Acres and Liberty*, Bolton Hall — Project Gutenberg #4509 (https://www.gutenberg.org/ebooks/4509)
-- Fuente 2: *The First Book of Farming*, Charles L. Goodrich — Project Gutenberg #16900 (https://www.gutenberg.org/ebooks/16900)
-- Fuente 3: *Home Vegetable Gardening*, F. F. Rockwell — Project Gutenberg #7123 (https://www.gutenberg.org/ebooks/7123)
+- Tienda del autor (kits Pro): https://drbrentallenjensen.gumroad.com
+- Fuentes de dominio publico (Proyecto Gutenberg): #4509 (*Three Acres and Liberty*), #16900 (*The First Book of Farming*), #7123 (*Home Vegetable Gardening*)
+- Otros modelos de la linea Deep Archives citados: drbrentallenjensen-homesteading, drbrentallenjensen-chocolate, drbrentallenjensen-candy, drbrentallenjensen-old-recipes, drbrentallenjensen-chocolate-granite, drbrentallenjensen-woodwork, drbrentallenjensen-metalwork, drbrentallenjensen-sewing (todos en Hugging Face)

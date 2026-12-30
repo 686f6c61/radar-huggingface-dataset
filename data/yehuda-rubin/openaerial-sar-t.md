@@ -2,92 +2,98 @@
 
 ## Resumen
 
-OpenAerial-SAR-T es un codificador de imágenes pequeno (4,83 millones de parámetros) especializado en imágenes de radar de apertura sintética (SAR) del satélite Sentinel-1. Lo desarrolla el usuario Yehuda-Rubin y se publica en Hugging Face bajo licencia CC BY 4.0. Su función es convertir un parche de retrodispersión VV/VH en un vector de características de 576 dimensiones utilizable por un clasificador lineal o una búsqueda por vecinos más cercanos.
+OpenAerial-SAR-T es un codificador de imágenes pequeno (4,83 millones de parametros) disenado para convertir parches de radar de apertura sintetica (SAR) de Sentinel-1 en vectores de 576 dimensiones que alimentan clasificadores lineales o busquedas por vecino mas cercano. Lo desarrolla Yehuda-Rubin y se distribuye bajo licencia CC BY 4.0 con arquitectura `convnext_femto` de timm, una version ultraligera de ConvNeXt con atencion y convoluciones separables.
 
-El modelo parte de una arquitectura `convnext_femto` de la librería timm y se ha entrenado mediante destilación desde el profesor SoftCon ViT-B/14 (orientado también a Sentinel-1) sobre aproximadamente 24.600 localizaciones no etiquetadas de SSL4EO-S12 v1.1, con unas 4 millones de recortes aumentados. No se empleó ninguna imagen ni etiqueta de EuroSAT durante el entrenamiento.
-
-Su relevancia radica en que ofrece un codificador compacto y destilado con resultados competitivos frente a `thor_tiny` en el protocolo de evaluación de torchgeo (`geo-eval-harness`), pensado para tareas de teledetección y observación de la Tierra en entornos con recursos limitados.
+El modelo resuelve un problema concreto de teledeteccion: obtener un encoder de caracteristicas para radar lo bastante pequeno como para ejecutarse en GPU de consumo, manteniendo una precision competitiva en la tarea de clasificacion de cobertura terrestre sobre imagenes SAR. Se obtiene por destilacion de conocimiento desde el ViT-B/14 Sentinel-1 de SoftCon (un encoder de aproximadamente 86 millones de parametros) sobre unos 24.600 emplazamientos no etiquetados del dataset SSL4EO-S12 v1.1, sin utilizar imagenes ni etiquetas de EuroSAT-SAR durante el entrenamiento. Esa eleccion implica una ganancia de eficiencia de alrededor de 18 veces en parametros. Con 165 descargas y solo dos likes en el Hub, es un modelo reciente (creado el 27 de diciembre de 2026) y muy de nicho, orientado a investigacion en Earth Observation.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt femto (`convnext_femto`, timm), pooling de características de las dos últimas etapas |
-| Parametros totales | 4.832.404 (4,83 M) |
+| Arquitectura | ConvNeXt femto (`convnext_femto`, timm), pooling de las dos ultimas etapas |
+| Parametros totales | 4.832.404 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, entrada 224x224 px) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen) |
+| Longitud de contexto | no disponible (encoder de imagenes, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, FP32/FP16/BF16 segun la carga) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`model.safetensors`), con `model.py` y `config.json` en el repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un backbone ConvNeXt en su variante femto, con salida de características globales (pooled) extraídas de las dos últimas etapas y proyectadas a un embedding de 576 dimensiones. La entrada es un tensor de `(1, 2, 224, 224)` donde el canal 0 corresponde a la polarización VV y el canal 1 a VH, ambos en retrodispersión calibrada en decibelios (dB) y con píxeles de 10 m. Las estadísticas de los canales están almacenadas en los propios pesos, por lo que no debe normalizarse la entrada manualmente.
+El modelo es un ConvNeXt femto de timm que procesa parches de 224x224 con dos canales (VV y VH) y produce una representacion global de 576 dimensiones concatenando las caracteristicas pooled de las dos ultimas etapas. El coste computacional es de 1,55 GFLOPs a 224x224 (contando una multiplicacion-suma como dos operaciones), lo que refleja una arquitectura orientada a latencia y despliegue en hardware modesto.
 
-El entrenamiento partió de inicialización aleatoria y se realizó por destilación desde el profesor SoftCon ViT-B/14 para Sentinel-1 sobre unas 24.600 localizaciones sin etiquetar de SSL4EO-S12 v1.1 (aproximadamente 4 millones de recortes aumentados). No se usaron imágenes ni etiquetas de EuroSAT. El checkpoint se seleccionó entre tres instantáneas de entrenamiento usando imágenes de validación que no pertenecen a ninguno de los conjuntos de test. El coste computacional es de 1,55 GFLOPs a 224x224 (contando cada multiplicación-suma como 2).
+El entrenamiento parte de inicializacion aleatoria y aplica destilacion desde el profesor SoftCon ViT-B/14 Sentinel-1 sobre aproximadamente 24.600 ubicaciones no etiquetadas de SSL4EO-S12 v1.1, generando unas 4 millones de recortes aumentados. No se emplearon imagenes ni etiquetas de EuroSAT-SAR en el entrenamiento, algo relevante para evaluar la generalizacion. El checkpoint final se selecciono entre tres instantaneas de entrenamiento usando imagenes de validacion que no pertenecen a ninguno de los conjuntos de test evaluados. No se indica el uso de RLHF ni de objetivas de refuerzo: es un entrenamiento de auto-supervision por destilacion, con estadisticas de normalizacion almacenadas dentro de los pesos.
 
 ## Capacidades
 
-- Extracción de características de imágenes SAR de Sentinel-1 (polarizaciones VV y VH, retrodispersión en dB).
-- Generación de embeddings globales de 576 dimensiones compatibles con clasificadores lineales y búsqueda por vecinos más cercanos.
-- Evaluado en clasificación de 10 clases con EuroSAT-SAR mediante linear probe con el encoder congelado.
-- Evaluado en clasificación multietiqueta de especies de árboles en TreeSatAI (micro mAP).
-- Uso en el protocolo de evaluación de torchgeo (`geo-eval-harness`).
-- No soporta tool calling ni function calling (es un encoder de imagen, no un modelo generativo).
-- No tiene capacidades de generación de texto, razonamiento, código, matemáticas, visión general ni audio.
+- Extraccion de caracteristicas globales (embedding de 576 dimensiones) a partir de parches SAR Sentinel-1 en doble polarizacion VV/VH expresados en dB.
+- Clasificacion de uso y cobertura del suelo mediante una sonda lineal sobre el encoder congelado (10 clases en EuroSAT-SAR).
+- Clasificacion multietiqueta de especies arboreas (TreeSatAI, Sentinel-1 VV/VH) mediante sonda lineal.
+- Busqueda por similitud y recuperacion de parches mediante vecinos mas cercanos sobre el embedding de 576 dimensiones.
+- Aprendizaje auto-supervisado sobre datos sin etiquetar: funciona como backbone preentrenado para transferencia a otras tareas de teledeteccion.
+- No soporta tool calling, agentes, razonamiento multi-paso, generacion de texto, vision en color, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Clasificación de cobertura del suelo en Sentinel-1: con el encoder congelado se entrena un clasificador lineal sobre los embeddings de 576 dimensiones, lo que permite obtener etiquetas de cobertura (10 clases EuroSAT-SAR) sin reentrenar el backbone.
-- Búsqueda de similitud entre parches SAR: encodear un catálogo de imágenes de Sentinel-1 y recuperar las más parecidas por distancia en el espacio de embeddings para tareas de recuperación y agrupamiento.
-- Clasificación multietiqueta de vegetación en TreeSatAI: las etiquetas múltiples de especies arbóreas se predicen con una cabeza lineal sobre los embeddings, con un rendimiento de 38,8 micro mAP.
-- Monitoreo costero o de cambios en entornos con pocos recursos: al ser un modelo de 4,83 M de parámetros y 1,55 GFLOPs, puede ejecutarse en CPU para precomputar embeddings de grandes colecciones de escenas.
-- Detección de patrones de retrodispersión anómala como paso de preprocesado: codificar parches VV/VH y usar sus embeddings como entrada de un detector supervisado posterior.
-- Extracción de características para benchmarking de teledetección: integrarse en el protocolo `geo-eval-harness` de torchgeo para comparar codificadores SAR en las particiones estándar.
-- Clasificación de escenas SAR a gran escala en pipelines offline: el bajo coste en FLOPs permite procesar mosaicos completos de Sentinel-1 en lotes sin requerir GPU de alta gama.
+- **Clasificacion de cobertura terrestre en pipelines de teledeteccion**: con una sonda lineal sobre las caracteristicas congeladas se obtienen 85,56 % de acierto en EuroSAT-SAR (split estandar) y 80,93 % en el split espacial, suficiente para etiquetado automatico de tiles a escala regional en entornos de bajo presupuesto de computo.
+- **Recuperacion por similitud de parcelas agricolas**: el embedding de 576 dimensiones soporta busquedas de vecinos mas cercanos para encontrar parcelas con firmas de retrodispersion similares, util para auditoria de subsidios o seguimiento de cambios estacionales.
+- **Monitorizacion de bosques con carga ligera**: sobre TreeSatAI (especies arboreas, multietiqueta) alcanza 38,76 micro mAP, comparable al profesor y por encima de `thor_tiny`; apto para cribados preliminares en planes de gestion forestal.
+- **Preetrenamiento y fine-tuning de bajo coste**: al tener 4,83 M de parametros y 1,55 GFLOPs, se puede entrenar y ajustar en una unica GPU de consumo, sirviendo de backbone para experimentos academicos de destilacion en radar.
+- **Procesamiento en el borde o en estaciones remotas**: su tamano permite descargarlo y ejecutarlo en hardware embarcado o portatiles sin GPU dedicada, algo util en campanas de campo o instituciones con recursos limitados.
+- **Seleccion de muestras para etiquetado activo**: generar embeddings de grandes mosaicos para agrupar parches por similitud y priorizar que zonas etiquetar manualmente, reduciendo el coste de anotacion.
+- **Deteccion de cambios aproximada**: comparando embeddings de la misma zona en dos fechas, los cambios en la distribucion del vector pueden usarse como senal de cribado para vigilancia de inundaciones o cambios de uso del suelo.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo con encoder congelado y sonda lineal, usando el protocolo y el código de `torchgeo geo-eval-harness` (ejecución en CPU):
+Resultados declarados por el autor (sonda lineal sobre caracteristicas congeladas, protocolo y codigo de `torchgeo geo-eval-harness`, commit `8eba26a`). Los resultados son ejecuciones propias no verificadas y no pertenecen al leaderboard oficial.
 
-| Dataset | OpenAerial-SAR-T | thor_tiny (7,61 M params) | Profesor SoftCon ViT-B/14 |
-|---|---|---|---|
-| EuroSAT-SAR (test accuracy) | 85,56 (IC 95 %: 84,59-86,41) | 82,26 | 91,11 |
-| EuroSAT-SAR, partición espacial | 80,93 (IC 95 %: 79,83-81,95) | 76,87 | 87,09 |
-| TreeSatAI (micro mAP) | 38,8 | 38,3 | 39,5 |
+| Dataset | Metrica | OpenAerial-SAR-T | `thor_tiny` (7,61 M) | Profesor SoftCon ViT-B/14 |
+|---|---|---|---|---|
+| EuroSAT-SAR (test) | Accuracy (%) | 85,56 (IC95 % 84,59-86,41) | 82,26 | 91,11 |
+| EuroSAT-SAR, split espacial | Accuracy (%) | 80,93 (IC95 % 79,83-81,95) | 76,87 | 87,09 |
+| TreeSatAI, Sentinel-1 VV/VH | Micro mAP (%) | 38,76 | 38,3 | 39,5 |
 
-Notas de la model card: los valores de `thor_tiny` provienen del repositorio del harness en el commit `8eba26a`; estas filas son ejecuciones propias y no forman parte de la tabla clasificatoria oficial. `report.json` recoge una evaluación anterior con el mismo protocolo que dio 80,78 en la partición espacial. La ventaja frente a `thor_tiny` se reclama únicamente para estas dos particiones de un benchmark de 10 clases.
+El autor senala ademas que, frente a los 49 modelos con fila de sonda lineal en EuroSAT-SAR del harness, este modelo tiene la mayor precision en ambos splits entre los encoders de hasta 20 M de parametros, y ocupa el puesto 19 en el split estandar y el 15 en el espacial del ranking global. A partir de 21,6 M de parametros hay modelos mas precisos. Nota del propio autor: `report.json` registra una evaluacion anterior con el mismo protocolo que dio 80,78 en el split espacial.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card; por el tamaño de 4,83 M de parámetros y 1,55 GFLOPs a 224x224 cabe holgadamente en cualquier GPU de consumo (por debajo de 1 GB de VRAM para inferencia en fp32).
-- GPU recomendadas: cualquier GPU moderna (RTX 3090, RTX 4090, A100, H100) y también ejecución en CPU; el harness se corrió en CPU según la model card.
-- Cabe en GPU de consumo: sí, en práctica totalidad de GPUs consumer e incluso en CPU.
-- Opciones de despliegue: carga manual con safetensors + `model.py` del repositorio; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI (es un encoder de visión, no un modelo de lenguaje).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para un lote de 1 parche de 224x224x2, dado que solo hay 4,83 M de parametros y las activaciones son pequenas; en FP16/BF16 cabe comodamente en 256-512 MB.
+- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM es suficiente; NVIDIA A100, H100 o RTX 4090 no aportan apenas ventaja porque el cuello de botella sera el ancho de banda y la latencia del preprocesado.
+- Cabe en GPU de consumo: si, incluidos modelos basicos como GTX 1650, RTX 3050, RTX 4060 o incluso iGPU modernas.
+- Opciones de despliegue: carga directa con `safetensors` y PyTorch (`model.py` del repo), exportacion a ONNX o TorchScript, integracion en `timm` mediante `convnext_femto` y soporte de ejecucion en CPU, ya que el autor publica ejecuciones de evaluacion realizadas en CPU.
+- Latencia y throughput: no disponible en la informacion proporcionada; el coste de 1,55 GFLOPs por parche situa la inferencia en el rango de milisegundos en GPU y decenas de milisegundos por lote en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Tipo | EuroSAT-SAR (test) | EuroSAT-SAR (espacial) | TreeSatAI (micro mAP) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| OpenAerial-SAR-T | 4,83 M | ConvNeXt femto | 85,56 | 80,93 | 38,8 | CC BY 4.0 | Hugging Face |
-| thor_tiny | 7,61 M | no disponible | 82,26 | 76,87 | 38,3 | no disponible | no disponible |
-| SoftCon ViT-B/14 (profesor) | no disponible | ViT-B/14 | 91,11 | 87,09 | 39,5 | CC BY 4.0 | no disponible |
+| Modelo | Parametros | Tarea | EuroSAT-SAR acc. | Split espacial | TreeSatAI mAP | Licencia |
+|---|---|---|---|---|---|---|
+| OpenAerial-SAR-T | 4,83 M | Embedding SAR | 85,56 | 80,93 | 38,76 | CC BY 4.0 |
+| THOR tiny (`thor_tiny`) | 7,61 M | Embedding SAR | 82,26 | 76,87 | 38,3 | no disponible en la informacion |
+| OlmoEarth v1.2 nano | 1,70 M | Embedding EO | no disponible | no disponible | no disponible | no disponible en la informacion |
+| OlmoEarth v1.2 tiny | 12,46 M | Embedding EO | no disponible | no disponible | no disponible | no disponible en la informacion |
+| SoftCon ViT-B/14 (profesor) | ~86 M | Embedding SAR | 91,11 | 87,09 | 39,5 | CC BY 4.0 |
+
+OpenAerial-SAR-T supera a `thor_tiny` en EuroSAT-SAR (ambos splits) con menos parametros, empata en TreeSatAI y queda por debajo del profesor ViT-B/14, lo que es esperable por la brecha de capacidad de casi 18 veces. En la franja de menos de 20 M de parametros es, segun el autor, el mejor encoder SAR en EuroSAT-SAR.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con Sentinel-1 GRD a 10 m; otros sensores SAR, resoluciones o niveles de procesado no han sido probados.
-- El embedding es global; no se ha evaluado predicción densa (segmentación, detección).
-- La ventaja frente a `thor_tiny` se reclama únicamente en dos particiones de un benchmark de 10 clases (EuroSAT-SAR) y en TreeSatAI el rendimiento es aproximadamente equivalente.
-- Las estadísticas de canal están en los pesos: no normalizar la entrada por cuenta propia ni introducir potencia lineal en lugar de dB.
-- Licencia CC BY 4.0: permite uso comercial con atribución; hay que revisar `ATTRIBUTION.md` para créditos de SSL4EO-S12 v1.1, SoftCon y timm ConvNeXt.
-- Al ser un encoder de imagen no tiene capacidades de razonamiento ni generación; los sesgos y riesgo de alucinación en el sentido habitual de los modelos de lenguaje no aplican, pero sí puede heredar sesgos de los datos geográficos de SSL4EO-S12.
+- Entrenado exclusivamente con Sentinel-1 GRD a 10 m; otros sensores SAR, resoluciones o niveles de procesado no estan probados.
+- El embedding es global: no se ha evaluado prediccion densa (segmentacion o deteccion de objetos), por lo que usarlo en esas tareas requeriria validacion adicional.
+- La entrada debe ser retrodispersion calibrada en dB (canales VV y VH), no potencia lineal; las estadisticas de normalizacion estan en los pesos y no deben reaplicarse, un error frecuente al integrar el modelo.
+- Los parches pequenos deben redimensionarse a 224x224, lo que puede degradar la informacion de textura fina.
+- Riesgo de alucinacion no aplica (no genera texto), pero las predicciones de clasificacion pueden fallar en clases raras o poco representadas en SSL4EO-S12.
+- Los resultados de benchmark son ejecuciones propias del autor en CPU con el harness de torchgeo (commit `8eba26a`), no verificadas ni revisadas por terceros, y no forman parte del leaderboard oficial.
+- La ventaja frente a `thor_tiny` solo se afirma para dos splits de un benchmark de 10 clases; en TreeSatAI las diferencias son de ruido (38,76 frente a 38,3).
+- Distribuido bajo CC BY 4.0: permite uso comercial con atribucion; el archivo `ATTRIBUTION.md` del repo recoge las obligaciones respecto a Copernicus Sentinel-1, SoftCon y timm ConvNeXt.
+- Modelo muy reciente y poco validado por la comunidad (165 descargas, 2 likes); antes de usarlo en produccion conviene reproducir las evaluaciones en el propio pipeline.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Yehuda-Rubin/OpenAerial-SAR-T
-- Repositorio torchgeo geo-eval-harness: https://github.com/torchgeo/geo-eval-harness
-- Dataset SSL4EO-S12 v1.1 (paper): https://arxiv.org/abs/2503.00168
-- Referencia a SoftCon (Wang, Albrecht, Zhu, IEEE TGRS 2024): no disponible
-- Referencia a EuroSAT (Helber et al., IEEE JSTARS 2019): no disponible
+- Hugging Face: https://huggingface.co/Yehuda-Rubin/OpenAerial-SAR-T
+- Harness de evaluacion utilizado: https://github.com/torchgeo/geo-eval-harness
+- Dataset de preentrenamiento (SSL4EO-S12 v1.1): https://huggingface.co/datasets/embed2scale/SSL4EO-S12-v1.1
+- Benchmark EuroSAT-SAR: https://huggingface.co/datasets/wangyi111/EuroSAT-SAR
+- Benchmark TreeSatAI: https://huggingface.co/datasets/aialliance/treesatai
+- Modelo base (SoftCon): https://huggingface.co/wangyi111/softcon
+- Paper SSL4EO-S12 v1.1: https://arxiv.org/abs/2503.00168

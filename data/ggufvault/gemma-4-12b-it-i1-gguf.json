@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/gemma-4-12B-it-i1-GGUF",
   "created_at": "2026-12-21T14:44:02.000Z",
-  "updated_at": "2026-12-28T07:36:06.000Z",
+  "updated_at": "2026-12-29T20:59:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 7043,
+  "downloads_30d": 7647,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

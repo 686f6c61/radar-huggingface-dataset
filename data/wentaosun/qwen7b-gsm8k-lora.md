@@ -2,90 +2,89 @@
 
 ## Resumen
 
-`wentaoSun/qwen7b-gsm8k-lora` es un adaptador LoRA publicado por el usuario wentaoSun sobre el modelo base `unsloth/Qwen2.5-Math-7B-Instruct-bnb-4bit`, una version cuantizada en 4 bits del Qwen2.5-Math-7B-Instruct de Alibaba. El adaptador se ha entrenado mediante ajuste supervisado (SFT) con las librerias PEFT, TRL y Unsloth, y el nombre del repositorio sugiere que el conjunto de datos empleado es GSM8K, el benchmark de problemas aritmeticos de varios pasos.
+qwen7b-gsm8k-lora es un adaptador LoRA de aproximadamente 155 MB que se monta sobre el modelo base Qwen2.5-Math-7B-Instruct en su variante cuantizada a 4 bits de Unsloth. Lo publica el usuario wentaoSun en Hugging Face el 27 de diciembre de 2026 y su objetivo declarado es convertir el modelo base en un asistente de resolución de problemas aritméticos de primaria (estilo GSM8K) con respuestas paso a paso y capacidad de mantener preguntas de seguimiento sobre el mismo enunciado.
 
-El problema que aborda es el ajuste eficiente en parametros de un modelo matematico de 7.000 millones de parametros con recursos reducidos: el adaptador ocupa 0,2 GB en el repositorio, lo que permite cargar el modelo base en una GPU de consumo con cuantizacion de 4 bits y superponer un delta entrenable pequeno. Es relevante para desarrolladores que quieran reproducir experimentos de fine-tuning sobre Qwen2.5-Math sin infraestructura de gran escala.
+El adaptador se ha entrenado con LLaMA-Factory sobre el conjunto de datos GSM8K, que contiene problemas matemáticos de primaria con cadenas de razonamiento intermedias. Al tratarse de un ajuste ligero sobre un modelo matemático ya especializado, el resultado no añade capacidades nuevas sino que orienta el formato de salida hacia explicaciones didácticas en varios pasos, algo relevante para casos de uso educativos donde el objetivo es mostrar el procedimiento y no solo el resultado final.
 
-La ficha se ha elaborado con informacion muy limitada: la model card del autor conserva la plantilla vacia de Hugging Face y no documenta datos de entrenamiento, hiperparametros, evaluacion ni licencia. Todo dato no confirmado se marca como no disponible.
+Su interés práctico reside en el coste de despliegue: al ser un adaptador PEFT sobre un base de 7B cuantizado a 4 bits, se puede servir en hardware de gama media y combinarse con otros adaptadores del mismo base. La licencia Apache 2.0 y el reducido tamaño del repositorio (0,2 GB) facilitan su evaluación rápida, aunque el autor advierte de que el alcance se limita a problemas de primaria y de que no hay evaluación sistemática en chino ni alineación de seguridad para usuarios menores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Math-7B-Instruct) con adaptador LoRA PEFT |
-| Parametros totales | 7B en el modelo base; parametros del adaptador no disponibles |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-Math-7B-Instruct declara 4096 tokens nativos; no confirmado en esta ficha) |
-| Tipos de cuantizacion | Modelo base en 4 bits (bnb-4bit); rangos del adaptador LoRA no disponibles |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador PEFT) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-Math-7B-Instruct |
+| Parametros totales | Modelo base de 7B; adaptador de 155 MB (numero exacto de parametros del adaptador no disponible) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la model card (depende de la configuracion del base Qwen2.5-Math-7B-Instruct) |
+| Tipos de cuantizacion | Base publicado en 4 bits (bnb-4bit, Unsloth); el adaptador se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | Ingles y chino (tags de la model card); el entrenamiento es principalmente en ingles |
+| Licencia | apache-2.0 |
+| Formato de pesos | Safetensors (adapter_model.safetensors) + adapter_config.json de PEFT |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (PEFT 0.21.2) disenado para acoplarse a `unsloth/Qwen2.5-Math-7B-Instruct-bnb-4bit`, un Qwen2.5-Math-7B-Instruct cargado en cuantizacion de 4 bits mediante bitsandbytes. No se especifican el rango, el alpha, los modulos objetivo ni el numero de parametros entrenables del adaptador.
+El adaptador se aplica sobre Qwen2.5-Math-7B-Instruct, un transformer decoder-only de 7B parametros especializado en matematicas. El repositorio solo contiene los pesos LoRA (adapter_model.safetensors), la configuracion del adaptador, el tokenizador y la plantilla de chat (chat_template.jinja); los pesos del modelo base no se redistribuyen y deben descargarse por separado desde unsloth/Qwen2.5-Math-7B-Instruct-bnb-4bit, lo que obliga a tener instalado bitsandbytes y a respetar la configuracion de cuantizacion en carga.
 
-El entrenamiento se realizo con ajuste supervisado (SFT) usando las librerias transformers, trl, peft y unsloth. Por el nombre del repositorio, el dataset mas probable es GSM8K, pero la model card no lo confirma ni documenta el numero de pasos, el regimen de precision, la tasa de aprendizaje, el tamano de lote ni la duracion. No hay informacion sobre RLHF, DPO ni tecnicas adicionales. La model card cita el articulo arXiv:1910.09700 (Lacoste et al., calculadora de impacto de ML) unicamente como referencia generica de emisiones, no como paper del modelo.
+El entrenamiento se realizo con LLaMA-Factory sobre GSM8K, un dataset de problemas aritméticos escolares con razonamiento paso a paso, y el repositorio publica el checkpoint final (checkpoint-1870). La model card no indica el numero de tokens de entrenamiento, la tasa de aprendizaje, el rango del LoRA ni si hubo etapas de RLHF o DPO, por lo que esos datos deben considerarse no disponibles. Tampoco se documenta ninguna innovacion tecnica adicional como decodificacion especulativa o atencion lineal; la contribucion es exclusivamente el ajuste del formato de respuesta hacia explicaciones didacticas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en el pipeline text-generation.
-- Razonamiento aritmetico de varios pasos orientado a problemas tipo GSM8K, segun el nombre del adaptador y el modelo base matematico.
-- Resolucion de problemas matematicos en lenguaje natural heredada de Qwen2.5-Math-7B-Instruct.
-- Soporte de conversacion multi-turno: la propia model card esta marcada como conversational.
-- Tool calling, function calling y uso de agentes: no disponibles en la informacion proporcionada para el adaptador (el modelo base Qwen2.5 si los soporta, pero no esta confirmado aqui).
-- Capacidades multilingues: no disponibles.
-- Modo de razonamiento explicito o etiquetas think: no disponible en la informacion proporcionada.
-- Vision y audio: no disponibles.
+- Resolucion de problemas aritméticos escolares (estilo GSM8K) con salida en pasos de razonamiento y respuesta final.
+- Interaccion de pregunta y respuesta: permite preguntas de seguimiento sobre un mismo enunciado (por que se realiza una operacion, que ocurre si cambian los numeros).
+- Salida orientada a la ensenanza: el modelo tiende a enumerar pasos antes de dar la solucion, gracias al formato de cadenas de razonamiento del dataset.
+- Generacion de cadenas de razonamiento para lotes de enunciados, util para construir explicaciones en bloque.
+- Multilingue limitado: tags de ingles y chino, pero el entrenamiento es mayoritariamente en ingles y el chino no ha sido evaluado sistematicamente.
+- No hay informacion sobre tool calling, function calling, uso de agentes, vision, audio ni modo de razonamiento extendido con etiquetas think.
 
 ## Casos de uso
 
-- Resolucion de problemas aritmeticos de tipo GSM8K en entornos educativos: el adaptador esta especializado en ese formato, por lo que puede usarse para generar soluciones paso a paso a problemas de primaria y secundaria en un tutor automatico.
-- Evaluacion comparativa de fine-tuning: util como referencia para reproducir experimentos de SFT sobre Qwen2.5-Math con LoRA y Unsloth, midiendo la ganancia respecto al modelo base.
-- Prototipado en GPU de consumo: dado el modelo base en 4 bits y un adaptador de 0,2 GB, permite cargar un asistente matematico en una unica GPU de gama media sin infraestructura dedicada.
-- Generacion de datos sinteticos de cadenas de pensamiento matematicas: se puede usar para producir borradores de soluciones que luego se filtran y se incorporan a un dataset mayor.
-- Experimentos academicos de investigacion: como artefacto reproducible para estudiar el efecto de LoRA en modelos matematicos de 7B y comparar configuraciones de rango y datos.
-- Integracion en pipelines de evaluacion automatica: como checkpoint intermedio para analizar errores de razonamiento aritmetico frente a variantes del modelo base antes de pasar a produccion.
+- Atencion al cliente educativa automatizada: un asistente que recibe el enunciado de un problema de primaria y devuelve la solucion paso a paso, con la ventaja de que el adaptador ocupa 155 MB y puede servirse junto a otros adaptadores del mismo base.
+- Correccion de deberes: procesamiento por lotes de enunciados para generar una propuesta de solucion que el profesor revisa, aprovechando que la salida incluye la cadena de razonamiento y no solo el resultado.
+- Autoayuda del estudiante: el modelo responde preguntas de seguimiento sobre un mismo problema (por que se divide, que pasa si el numero cambia), lo que encaja con la interaccion de pregunta y respuesta descrita por el autor.
+- Generacion de bancos de explicaciones: a partir de un listado de ejercicios se producen explicaciones estandarizadas que luego se someten a revision pedagogica.
+- Apoyo a familias: dado un problema que el nino ha fallado, se obtiene una solucion de referencia que el adulto puede usar para explicar el procedimiento.
+- Evaluacion comparativa de adaptadores PEFT: por su tamano reducido y su base conocida, sirve como caso de prueba para pipelines de multiples adaptadores con vLLM o TGI y para medir el impacto de un ajuste LoRA sobre el modelo padre.
+- Prototipado de producto educativo: permite validar el flujo prompt-respuesta y el formato de la plantilla de chat antes de invertir en un modelo propio o en una GPU de mayor capacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de GSM8K, MMLU, HumanEval ni de ninguna otra evaluacion, ni comparaciones con otros checkpoints.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de GSM8K ni de otros conjuntos, y tampoco se aporta comparacion con el modelo base sin adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el adaptador: despreciable (0,2 GB en disco); en inferencia se suma al modelo base.
-- Modelo base en 4 bits (bnb-4bit): en torno a 4-6 GB de VRAM para los pesos, mas overhead de activaciones y cache KV; el valor exacto no esta documentado en la informacion proporcionada.
-- GPU recomendadas: tarjetas consumer con 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4090) para inferencia en 4 bits; A100 o H100 solo si se necesita alto throughput o el modelo base en precision completa.
-- Cabe en GPU consumer: si, con el modelo base cuantizado en 4 bits y contexto modesto.
-- Opciones de despliegue: transformers con peft y bitsandbytes para cargar base + adaptador; vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion proporcionada y requieren conversion o soporte adicional del adaptador.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: alrededor de 6-8 GB con el base en 4 bits y margen para la ventana de contexto y los tokens generados; con el base en fp16 o bf16 serian necesarios unos 15-16 GB. No hay mediciones oficiales del autor.
+- GPU recomendadas: para el base en 4 bits, RTX 4090, RTX 3090, L4, A10G o A100; para el base en bf16, A100 40 GB o H100 80 GB con margen amplio.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3070/4060 Ti/4070/4080/4090) siempre que se cargue el base en 4 bits con bitsandbytes.
+- Opciones de despliegue: transformers con peft y bitsandbytes (el metodo documentado por el autor); vLLM y TGI pueden servir adaptadores LoRA sobre un base cargado una sola vez; llama.cpp u Ollama requieren fusionar el adaptador en los pesos y convertir el resultado a GGUF, proceso no documentado en el repositorio.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La cuantizacion a 4 bits reduce el ancho de banda de memoria y suele aumentar la velocidad de generacion frente a bf16, pero no hay cifras oficiales.
+- Nota de despliegue: es obligatorio cargar el base exacto (unsloth/Qwen2.5-Math-7B-Instruct-bnb-4bit) para que la cuantizacion sea coherente con la que vio el adaptador durante el entrenamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wentaoSun/qwen7b-gsm8k-lora | 7B base + LoRA | No disponible | No disponible | No disponible | Hugging Face |
-| Qwen2.5-Math-7B-Instruct (base) | 7B | 4096 (segun documentacion oficial de Qwen; no confirmado en esta ficha) | No disponible en esta ficha | Licencia del modelo base (ver Qwen); no confirmada aqui | Hugging Face |
-| Modelos matematicos de ~7B comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| wentaoSun/qwen7b-gsm8k-lora | 7B base + 155 MB de adaptador | No disponible | Adaptador LoRA para problemas de primaria | Apache 2.0 | Hugging Face (23 descargas, 0 likes) |
+| Qwen2.5-Math-7B-Instruct | 7B | No disponible en la informacion | Modelo matematico generalista | Apache 2.0 (modelo base) | Hugging Face (repositorio oficial Qwen) |
+| unsloth/Qwen2.5-Math-7B-Instruct-bnb-4bit | 7B | No disponible en la informacion | Base cuantizado en 4 bits | Apache 2.0 | Hugging Face (repositorio Unsloth) |
 
-No se dispone de datos de rendimiento ni de licencia para este adaptador, por lo que la comparativa cuantitativa con alternativas equivalentes no esta disponible.
+No se han aportado datos de rendimiento que permitan comparar numericamente este adaptador con alternativas del mismo tipo, y no constan en la informacion datos de longitud de contexto de los repositorios base citados.
 
 ## Limitaciones y advertencias
 
-- La model card del autor no esta cumplimentada: faltan datos de entrenamiento, hiperparametros, evaluacion, sesgos y contactos.
-- Licencia no disponible: no se puede confirmar si el adaptador permite uso comercial; ademas, la licencia del modelo base Qwen2.5-Math-7B-Instruct impone sus propios terminos, que deben revisarse antes de cualquier despliegue.
-- Idiomas no disponibles: no se puede garantizar un buen rendimiento fuera del ingles, que es el idioma principal de GSM8K.
-- Especializacion estrecha: al estar entrenado previsiblemente sobre GSM8K, el modelo puede degradar su rendimiento en matematicas mas avanzadas o en tareas generales.
-- Riesgo de sobreajuste al formato de GSM8K y a respuestas cortas; no hay evaluacion que lo descarte.
-- Riesgo de alucinacion en calculos intermedios: inherente a los modelos de 7B en tareas aritmeticas, mas aun con ajuste sobre un unico dataset.
-- El modelo base esta cuantizado en 4 bits: la cuantizacion introduce perdida de precision numerica que puede afectar a la exactitud aritmetica.
-- Dependencia de la version de PEFT (0.21.2) registrada en la model card: hay que verificar compatibilidad con versiones de transformers, trl y bitsandbytes.
-- Repositorio sin descargas ni likes en el momento de la consulta: no existe validacion por parte de la comunidad.
-- Herramientas como vLLM o llama.cpp no estan confirmadas: el despliegue en produccion con esas pilas requeriria pruebas adicionales.
+- Cobertura limitada a problemas de primaria del estilo GSM8K; matematicas de secundaria o superior quedan fuera de la distribucion de entrenamiento y su comportamiento no esta verificado.
+- El idioma principal de entrenamiento es el ingles; no hay evaluacion sistematica en chino pese a figurar en los tags, por lo que se recomienda muestrear respuestas antes de publicar.
+- Riesgo de alucinacion: el autor advierte de que el modelo puede producir cadenas de razonamiento aparentemente correctas con errores de calculo, por lo que cualquier uso en correccion exige revision humana.
+- No es un sustituto de un docente: la salida son respuestas y razonamiento de referencia, no contenido con valor pedagogico validado.
+- Sin evaluacion de alineacion ni de seguridad; para uso con menores hay que añadir filtros y revision propia antes de exponerlo a usuarios finales.
+- Dependencia estricta del base cuantizado: es necesario instalar bitsandbytes y usar el mismo checkpoint 4 bits de Unsloth; cargar el adaptador sobre otro base puede degradar el rendimiento.
+- No hay informes de sesgos, de toxicidad ni de tasa de error medida, y el repositorio tiene muy pocas descargas y ninguna valoracion publica, lo que reduce la evidencia empirica disponible.
+- La licencia es Apache 2.0, sin restricciones explicitas de uso comercial, pero la licencia y las condiciones del modelo base deben verificarse por separado antes de produccion.
+- No hay informacion sobre el contexto maximo efectivo tras el ajuste ni sobre el impacto de la cuantizacion 4 bits en la precision de los resultados.
 
 ## Enlaces
 
-- [Hugging Face: wentaoSun/qwen7b-gsm8k-lora](https://huggingface.co/wentaoSun/qwen7b-gsm8k-lora)
-- [Modelo base: unsloth/Qwen2.5-Math-7B-Instruct-bnb-4bit](https://huggingface.co/unsloth/Qwen2.5-Math-7B-Instruct-bnb-4bit)
-- [Paper citado en la model card (Lacoste et al., 2019)](https://arxiv.org/abs/1910.09700)
-- [Calculadora de impacto de ML](https://mlco2.github.io/impact#compute)
+- Hugging Face: https://huggingface.co/wentaoSun/qwen7b-gsm8k-lora
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-Math-7B-Instruct-bnb-4bit
+- Modelo base alternativo (no cuantizado): https://huggingface.co/Qwen/Qwen2.5-Math-7B-Instruct
+- Conjunto de datos GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Frameworks citados por el autor: LLaMA-Factory, PEFT, bitsandbytes y Unsloth (enlaces directos no proporcionados en la informacion disponible)

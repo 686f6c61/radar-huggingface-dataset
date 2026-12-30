@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 74,
+  "downloads_30d": 77,
   "trending_score": 0,
   "parameters": 2213817152,
   "parameters_human": "2.21B",
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ordinary-yuyuko/Sors-2B",
+  "renamed_at": "2026-12-30T06:18:22.620Z",
   "benchmarks": [],
   "sources": []
 }

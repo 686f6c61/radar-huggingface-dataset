@@ -2,47 +2,51 @@
 
 ## Resumen
 
-Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform-LoRA es un adaptador LoRA (PEFT) publicado por el usuario Yuyyxin sobre el modelo base Magpie-Align/Llama-3-8B-Magpie-Align-v0.1, un ajuste fino de Meta Llama 3 8B orientado a alineamiento. El adaptador se entrenó con GRPO (Group Relative Policy Optimization) en modo "uniforme" sobre 32.500 ejemplos del conjunto ThinkSafe, utilizando Qwen3Guard-Gen-8B como modelo de recompensa para puntuar la seguridad de las respuestas generadas.
+Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform-LoRA es un adaptador LoRA de PEFT publicado por el usuario Yuyyxin sobre el modelo base Magpie-Align/Llama-3-8B-Magpie-Align-v0.1, una variante afinada de Llama 3 8B. No es un modelo completo, sino pesos delta que deben cargarse junto a los pesos originales del checkpoint base (revision f5f3f0151b3841898b82ebd2138b5bf2f86e8ac3).
 
-El propósito declarado es la investigación sobre cómo cambia el comportamiento del modelo durante el entrenamiento en seguridad: los checkpoints publicados (en este repositorio solo el paso 2032 de 21 posibles) sirven para estudiar la evolución de la conducta a lo largo del proceso. No es un modelo listo para producción: el propio autor advierte de que el texto generado puede ser inseguro o inexacto.
+El adaptador se entrena con GRPO (Group Relative Policy Optimization) uniforme sobre 32.500 ejemplos del dataset ThinkSafe, usando Qwen3Guard-Gen-8B como modelo de recompensa para puntuar la seguridad de las generaciones. El objetivo declarado es estudiar cómo evoluciona el comportamiento del modelo a lo largo del entrenamiento de seguridad, por lo que se publican checkpoints intermedios (pasos 100, 1000 y 2032) para investigación.
 
-Su relevancia radica en el enfoque metodológico: aplicar RL con recompensa automática de seguridad sobre un modelo alineado de 8B parámetros mediante adaptadores de bajo rango (rank 128, alpha 256), lo que permite reproducir y analizar el entrenamiento sin redistribuir los pesos completos. El repositorio ocupa 1,3 GB y las descargas y valoraciones son cero en el momento de la consulta.
+Es relevante porque documenta una receta reproducible de alineamiento de seguridad con RL sobre un modelo de 8B y ofrece checkpoints intermedios para analizar dinámicas de entrenamiento. El repositorio ocupa 4,0 GB e incluye el adaptador final en la raíz y cada checkpoint como subcarpeta PEFT independiente. No está pensado para producción: la propia model card advierte de que el texto generado puede ser inseguro o inexacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3 8B) con adaptador LoRA PEFT |
-| Parametros totales | 8B en el modelo base; el adaptador LoRA no declara recuento propio |
+| Arquitectura | Transformer decoder-only (Llama 3 8B) con adaptadores LoRA (PEFT) |
+| Parametros totales | 8B en el modelo base; parametros del adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del base Llama 3, no especificada en la ficha) |
-| Tipos de cuantizacion | No disponible (los adaptadores se cargan en bfloat16 segun el ejemplo de la model card) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Llama 3 8B) |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; cuantizacion del base no especificada) |
 | Idiomas soportados | No disponible |
-| Licencia | Llama 3 Community License (con politica de uso aceptable) |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA), libreria peft |
+| Licencia | llama3 (Meta Llama 3 Community License) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Rango LoRA | 128 |
+| Alpha LoRA | 256 |
+| Checkpoints publicados | 100, 1000 y 2032 (3 de 21) |
+| Libreria | peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Magpie-Align/Llama-3-8B-Magpie-Align-v0.1 (revision f5f3f0151b3841898b82ebd2138b5bf2f86e8ac3), un Llama 3 8B ajustado con datos Magpie-Align. El entrenamiento utiliza GRPO con configuración "uniforme" sobre 32.500 ejemplos ThinkSafe, con ocho generaciones por prompt y Qwen3Guard-Gen-8B como modelo de recompensa para evaluar la seguridad de cada respuesta. El adaptador LoRA tiene rank 128 y alpha 256.
+El adaptador se aplica sobre Magpie-Align/Llama-3-8B-Magpie-Align-v0.1, un Llama 3 8B afinado con datos Magpie. El entrenamiento usa GRPO uniforme con 32.500 ejemplos de ThinkSafe, ocho generaciones por prompt y Qwen3Guard-Gen-8B como modelo de recompensa para evaluar la seguridad de cada respuesta. La configuración LoRA emplea rango 128 y alpha 256, con los modulos objetivo listados en orden alfabetico en la configuracion del adaptador.
 
-El repositorio publica únicamente el checkpoint final del paso de optimizador 2032, disponible tanto en la raíz como en la subcarpeta `checkpoint-2032`. Los pesos son los guardados originales del entrenamiento; la configuración del adaptador apunta al modelo base público y lista los módulos objetivo en orden alfabético. No se incluyen pesos base, ejemplos de entrenamiento, estados del optimizador ni pruebas de humo. El autor indica que los checkpoints están pensados para investigar cómo evoluciona el comportamiento durante el entrenamiento en seguridad.
+El adaptador final corresponde al paso de optimizador 2032. Se publican tres checkpoints (100, 1000 y 2032) de los 21 existentes, cada uno como subcarpeta PEFT independiente, con el proposito explicito de investigar la evolucion del comportamiento durante el entrenamiento de seguridad. Los pesos son los guardados originales del entrenamiento; se excluyen los pesos base, los ejemplos de entrenamiento, los estados del optimizador y las pruebas de humo. El repositorio incluye un archivo SHA256SUMS para verificar la integridad de los ficheros.
 
 ## Capacidades
 
-- Generación de texto en inglés y otros idiomas heredados del base Llama 3 (lista de idiomas no declarada).
-- Ajuste de comportamiento orientado a seguridad mediante RL con recompensa automática (Qwen3Guard-Gen-8B).
-- Checkpoints intermedios para analizar la evolución de la conducta durante el entrenamiento en seguridad.
-- Uso como adaptador PEFT cargable sobre el base sin necesidad de redistribuir pesos completos.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto en ingles y otros idiomas segun el modelo base Llama 3 8B (idiomas exactos no disponibles).
+- Comportamiento orientado a seguridad: el adaptador se entrena para reducir respuestas inseguras segun la recompensa de Qwen3Guard-Gen-8B.
+- Razonamiento y generacion de codigo heredados del base Magpie-Align/Llama-3-8B-Magpie-Align-v0.1.
+- Soporte de chat mediante la plantilla de chat del modelo base, con parada en token de fin de turno o fin de texto.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre dinámicas de seguridad en RL: cargar distintos checkpoints (si se dispusiera de más pasos) para medir cómo cambia la tasa de respuestas seguras a lo largo del entrenamiento con GRPO.
-- Estudio de recompensas automáticas: analizar cómo Qwen3Guard-Gen-8B como modelo de recompensa influye en la política aprendida por un Llama 3 8B ajustado.
-- Experimentos de alineamiento con LoRA de bajo rango: reproducir el pipeline GRPO sobre 32.500 ejemplos ThinkSafe sin modificar los pesos base, útil para laboratorios con recursos limitados.
-- Evaluación comparativa de checkpoints: comparar el paso 2032 con el modelo base Magpie-Align para cuantificar el efecto del entrenamiento RL en seguridad.
-- Docencia y formación en RLHF/RLVR: usar la configuración (rank 128, alpha 256, 8 generaciones por prompt) como ejemplo reproducible de entrenamiento con GRPO.
-- Análisis de robustez y alucinación: someter el adaptador a baterías de prompts maliciosos para estudiar si el entrenamiento en seguridad introduce regresiones en utilidad o precisión.
+- Investigacion sobre dinamicas de entrenamiento de seguridad: comparar los checkpoints 100, 1000 y 2032 permite analizar como cambia la tasa de respuestas seguras o inseguras a lo largo del RL con GRPO.
+- Evaluacion de modelos de recompensa: usar el adaptador como caso de estudio para medir la eficacia de Qwen3Guard-Gen-8B como reward model en tareas de seguridad.
+- Analisis de alineamiento con LoRA: estudiar el efecto de rango 128 y alpha 256 en la deriva de comportamiento respecto al base Magpie-Align.
+- Experimentos academicos de RLHF/GRPO: reproducir o comparar la receta GRPO uniforme con ocho generaciones por prompt sobre ThinkSafe.
+- Base para ablaciones de seguridad: cargar distintos checkpoints y medir diferencias en benchmarks de toxicidad o rechazo de peticiones daninas.
+- Prototipado de filtros de contenido: usar las salidas del adaptador como senal auxiliar en pipelines de moderacion, siempre con evaluacion previa por checkpoint.
 
 ## Benchmarks y rendimiento
 
@@ -50,39 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 16 GB en bfloat16 para el base 8B más el adaptador LoRA (el adaptador en sí ocupa ~1,3 GB en disco); en cuantización 4 bits del base se reduce considerablemente, aunque la ficha no documenta cuantizaciones del adaptador.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16; GPUs consumer de 16 GB pueden ser suficientes con cuantización del base.
-- Cabe en consumer GPU: sí, en RTX 4090/3090 (24 GB) y potencialmente en GPUs de 16 GB con cuantización del base.
-- Opciones de despliegue: transformers + peft (según el ejemplo de la model card); vLLM, TGI y llama.cpp no están documentados para este adaptador aunque podrían soportar LoRA sobre Llama 3; Ollama no está confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base es de 8B parametros; en bfloat16 requiere aproximadamente 16 GB de VRAM solo para pesos, mas overhead de activaciones y cache KV. El adaptador LoRA anade una cantidad marginal de memoria.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16 con contexto moderado.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en bfloat16 con contexto limitado; en GPUs de 16 GB seria necesario cuantizar el base o reducir contexto.
+- Opciones de despliegue: carga mediante transformers + peft (segun el ejemplo de la model card); el adaptador puede fusionarse con el base para servirlo con vLLM, TGI o llama.cpp tras conversion a GGUF, aunque no se documenta un flujo oficial.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Yuyyxin/Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform-LoRA | 8B (base) + LoRA rank 128 | No disponible | Sin benchmarks | Llama 3 Community | Hugging Face, 0 descargas |
-| Magpie-Align/Llama-3-8B-Magpie-Align-v0.1 (base) | 8B | No disponible | Sin datos en esta ficha | Llama 3 Community | Hugging Face |
-| Meta Llama 3 8B Instruct | 8B | 8.192 tokens (estandar Llama 3) | Datos publicos en model card de Meta | Llama 3 Community | Hugging Face |
-| Meta Llama Guard 3 8B | 8B | No disponible en esta ficha | Datos publicos en model card de Meta | Llama 3 Community | Hugging Face |
+| Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform-LoRA (este) | 8B base + LoRA | No disponible | Seguridad con GRPO sobre ThinkSafe | llama3 | Hugging Face, 20 descargas |
+| Magpie-Align/Llama-3-8B-Magpie-Align-v0.1 | 8B | No disponible | Alineamiento general con datos Magpie | llama3 | Hugging Face (modelo base) |
+| Meta Llama 3 8B Instruct | 8B | 8.192 tokens (segun documentacion de Llama 3) | Instrucciones generales | llama3 | Hugging Face, ampliamente usado |
 
-La comparativa se limita a familias derivadas de Llama 3 8B; no se dispone de datos de benchmarks del adaptador para comparar numéricamente con alternativas de seguridad como Llama Guard 3.
+La comparativa se limita a modelos de la misma familia y tamano; no se dispone de datos de rendimiento para comparar cuantitativamente.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente de que el texto generado puede ser inseguro o inexacto; el adaptador no está validado para producción.
-- Riesgo importante de alucinación y de respuestas potencialmente dañinas, especialmente porque el objetivo es estudiar la evolución del comportamiento durante el entrenamiento, no garantizar seguridad.
-- Solo se publica el checkpoint 2032 de 21 posibles; no hay evidencia de que sea la mejor versión en términos de utilidad o seguridad.
-- La licencia Llama 3 Community impone restricciones de uso (politica de uso aceptable de Meta), incluyendo obligaciones de atribución y limitaciones para uso comercial según el caso.
-- Los idiomas soportados no están declarados; se heredan del base Llama 3 y no hay evaluación específica.
-- La longitud de contexto no está documentada en la ficha; debe asumirse la del Llama 3 8B subyacente.
-- El adaptador debe cargarse sobre el base exacto con la revisión indicada; usar otro checkpoint o una versión fusionada puede producir comportamientos inesperados.
-- No se han publicado evaluaciones cuantitativas de seguridad ni de utilidad, por lo que cualquier uso requiere evaluación propia.
+- La model card advierte explicitamente de que el texto generado puede ser inseguro o inexacto; no es apta para produccion sin evaluacion por checkpoint.
+- Los checkpoints estan pensados para investigacion sobre la evolucion del comportamiento durante el entrenamiento de seguridad, no como modelo final alineado.
+- Riesgo de alucinacion heredado del base Llama 3 8B; no se documentan mitigaciones adicionales.
+- Sesgos conocidos del modelo base Llama 3 8B; no se documentan analisis de sesgo especificos del adaptador.
+- Restricciones de licencia: se aplica la Meta Llama 3 Community License y su politica de uso aceptable; el uso comercial esta sujeto a dichos terminos.
+- El adaptador requiere cargar el modelo base con la revision exacta f5f3f0151b3841898b82ebd2138b5bf2f86e8ac3; usar pesos fusionados o revisiones distintas puede alterar el comportamiento.
+- Solo se publican 3 de los 21 checkpoints del entrenamiento; no se dispone de estados del optimizador ni de los ejemplos de entrenamiento.
+- Idiomas soportados no documentados; el comportamiento multilingue no esta verificado.
+- No se documentan capacidades de tool calling, agentes ni contexto extendido.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Yuyyxin/Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform-LoRA
-- Modelo base: https://huggingface.co/Magpie-Align/Llama-3-8B-Magpie-Align-v0.1
-- Revisión del base: https://huggingface.co/Magpie-Align/Llama-3-8B-Magpie-Align-v0.1/tree/f5f3f0151b3841898b82ebd2138b5bf2f86e8ac3
-- Modelo de recompensa mencionado: Qwen3Guard-Gen-8B (sin enlace directo en la ficha)
-- Fichero de integridad: SHA256SUMS dentro del repositorio
-- Otros enlaces (papers, blogs, demos): no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/Yuyyxin/Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform-LoRA
+- Modelo base: https://huggingface.co/Magpie-Align/Llama-3-8B-Magpie-Align-v0.1/tree/f5f3f0151b3841898b82ebd2138b5bf2f86e8ac3
+- Integridad de ficheros: SHA256SUMS en el repositorio del adaptador
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

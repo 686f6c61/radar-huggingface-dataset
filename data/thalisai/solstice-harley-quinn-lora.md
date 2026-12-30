@@ -1,71 +1,92 @@
 # ThalisAI/solstice-harley-quinn-lora
 
 ## Resumen
-`ThalisAI/solstice-harley-quinn-lora` es un adaptador LoRA de tipo text-to-image desarrollado por ThalisAI que incorpora el personaje Harley Quinn al modelo base `ThalisAI/solstice-62m-pixel-art`, un generador de pixel art de 62 millones de parámetros. El adaptador se distribuye en formato safetensors y está pensado para generar sprites y retratos de 32x32 píxeles con seis atuendos distintos del personaje, tanto en proporciones de videojuego como de película.
 
-El LoRA permite controlar el atuendo mediante descripciones textuales y posición del personaje mediante indicaciones de vista (frontal, tres cuartos, lateral), además de la proporción (game proportions o film proportions). Funciona tanto con el modo Regular como con el modo Turbo del modelo base, con una fuerza recomendada de 1.0 y el nombre del personaje al inicio del prompt.
+Solstice Harley Quinn LoRA es un adaptador LoRA de bajo rango para generacion de imagenes de pixel art, disenado para el modelo base ThalisAI/solstice-62m-pixel-art (62 millones de parametros). Lo desarrolla ThalisAI y su proposito es anadir la representacion del personaje Harley Quinn en seis atuendos distintos, con resolucion de sprites de 32×32 y soporte tanto para vistas de juego (cuerpo completo) como para retratos y bustos. La relevancia actual radica en que demuestra un flujo de personalizacion ligero sobre un modelo de difusion pequeno, entrenado con datos sinteticos y con meticas de deriva (drift) medidas de forma rigurosa.
 
-Es relevante para desarrolladores de videojuegos indie, artistas de pixel art y quienes construyen pipelines de generación de sprites coherentes, ya que evita reentrenar el modelo base para obtener un personaje consistente en múltiples vistas y variantes de vestuario.
+El adaptador se distribuye en formato safetensors (fp32 y bf16) y funciona tanto con el modo Regular como con el modo Turbo del modelo base. Su entrenamiento emplea preservacion previa del 50% para minimizar el olvido catastrofico en prompts no relacionados. El repositorio ocupa aproximadamente 0.1 GB y se publica bajo licencia Apache 2.0, aunque el autor advierte explicitamente que la licencia del adaptador no concede derechos sobre el personaje, el nombre ni la imagen de Harley Quinn.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image (Solstice 62M) |
-| Parametros totales | No disponible (el adaptador se distribuye con archivos fp32 y bf16; el modelo base tiene 62M) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image de pixel art (Solstice 62M) |
+| Parametros totales | No disponible (el adaptador tiene rango 6 tras reduccion desde rango 16; el modelo base tiene 62 millones de parametros) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de difusion, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (se ofrecen variantes fp32 y bf16 del adaptador) |
-| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos de la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fp32 y bf16) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se ofrecen pesos fp32 y bf16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (solo cubre los pesos del adaptador) |
+| Formato de pesos | safetensors (`harley-quinn.safetensors` en fp32 y `harley-quinn.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
-El adaptador es un LoRA de rango y alpha 16 aplicado a las capas de atención y MLP del modelo base Solstice 62M, un generador de pixel art de difusión de 62 millones de parámetros. El entrenamiento usó 288 sprites sintéticos generados con Krea 2, de los cuales 252 se destinaron a entrenamiento (incluidos 83 retratos) y 36 quedaron como conjunto de validación, con un 50% de preservación previa (prior preservation) para reducir la deriva sobre el modelo base.
 
-El entrenamiento se detuvo en el paso 1.750 de 2.000. La pérdida de validación descendió de 0.1756 a 0.1102. Como medida de deriva, sobre 256 sprites genéricos sin el nombre del personaje en el prompt, la pérdida aumentó un 3.99% respecto al modelo base; el autor aclara que esta métrica mide deriva y no fidelidad al personaje.
+El adaptador es un LoRA de rango 6, aunque se entreno a rango 16 con alpha 16 sobre las capas de atencion y MLP del modelo base Solstice 62M, y posteriormente se redujo mediante el comando `reduce` del entrenador de la version de publicacion. El entrenamiento uso sprites sinteticos generados con Krea 2, con aproximadamente un octavo reservado para validacion. Se aplico preservacion previa del 50% (es decir, la mitad de cada lote estaba formada por sprites ordinarios generados por el modelo base 1.0 sin el nombre del personaje), AdamW con tasa de aprendizaje 2e-4 (100 pasos de warmup, despues constante), tamano de lote 16 y aumento de datos por espejo.
+
+Se publica el paso 5.000 de una ejecucion de 5.000 pasos, seleccionado visualmente sobre hojas de semilla fija. La perdida de validacion bajo de 0.1673 (modelo base) a 0.0972 con el adaptador. En sprites ordinarios no relacionados generados por el modelo base sin el trigger, la perdida cambio solo un +0.3% respecto al base (metrica de deriva, no de parecido). Existe tambien una version beta (d62-1211) en el subdirectorio correspondiente, entrenada hasta el paso 1.750 de 2.000.
 
 ## Capacidades
-- Generación de sprites y retratos de pixel art de 32x32 píxeles del personaje Harley Quinn.
-- Seis atuendos predefinidos: traje de arlequín rojo y negro con capucha de dos puntas, chaqueta roja y azul con camiseta blanca y coletas rubias, sudadera roja con coletas, corsé rojo y negro con coletas, top tipo bikini rojo y negro con pantalón corto y medias de rejilla, y top halter rojo con pantalón corto negro y medias de rejilla.
-- Control de proporciones mediante indicaciones del prompt: `game proportions` (cabeza más grande y cuerpo más corto), `film proportions` (figura más alta) o ninguna para retratos.
-- Control de vista: frontal, tres cuartos o lateral, y encuadre de cuerpo completo o de cabeza y hombros.
-- Compatibilidad con los modos Regular y Turbo del modelo base.
-- Integración mediante un nodo LoRA en Pixel Art Nodes (repositorio de ComfyUI del autor) o mediante el script `generate.py` del modelo base.
-- Capacidad multilingüe: no disponible (los ejemplos de prompt están en inglés).
+
+- Generacion de imagenes de pixel art a 32×32 en seis atuendos distintos de Harley Quinn (traje de bufona rojo y negro, chaqueta roja y azul, sudadera roja, corse rojo y negro, bikini rojo y negro, top halter rojo).
+- Control de encuadre mediante palabras clave: `portrait` (solo rostro), `bust` (cabeza y hombros), `waist-up` y `full body`.
+- Control de proporciones: `game proportions` produce una cabeza mas grande y un cuerpo mas corto; `film proportions` alarga la figura.
+- Generacion de multiples vistas: frontal (game front), trasera (game rear), de pelicula (film front y film rear) y bustos.
+- Compatible con los modos Regular (normal) y Turbo del modelo base.
+- Uso del trigger `Harley Quinn` al inicio del prompt, con fuerza recomendada de inicio de 1.0.
+- Integracion mediante el nodo LoRA de Pixel Art Nodes (extensible a ComfyUI) o mediante la CLI `generate.py` del modelo base.
+- Capacidad multilingue: no disponible.
 
 ## Casos de uso
-- Generación de sprites para videojuegos 2D: generar hojas de personaje en múltiples vistas y atuendos con un único LoRA, reduciendo el trabajo manual de pixel art para prototipos.
-- Diseño de retratos de personaje para diálogos: usar los prompts de retrato de cabeza y hombros para producir avatares coherentes en distintas expresiones de vestuario.
-- Creación de variantes de vestuario para skins: cambiar la descripción del atuendo en el prompt para obtener variantes estilísticas sin reentrenar el adaptador.
-- Integración en pipelines de ComfyUI: usar el nodo LoRA de Pixel Art Nodes dentro de flujos existentes de generación de arte pixelado con control de seed y fuerza del adaptador.
-- Generación por lotes mediante script: automatizar la producción de sprites con `generate.py` y distintos seeds para elegir la silueta más limpia.
-- Trabajo de investigación sobre adaptadores LoRA en modelos de difusión pequeños: el modelo sirve como caso de estudio de bajo coste (62M de parámetros base) con métricas de deriva publicadas.
-- Prototipado de conceptos para arte de fans o proyectos independientes, respetando las restricciones de derechos sobre el personaje que se detallan más abajo.
+
+- Creacion de sprites para videojuegos retro: el modelo genera vistas frontales y traseras a 32×32 con proporciones de juego (`game proportions`), adecuadas para hojas de sprites de personajes en juegos 2D.
+- Generacion de hojas de personaje (character sheets): combinando los seis atuendos y las cinco vistas por atuendo se producen hojas comparativas consistentes con semillas fijas (0 y 1), utiles como material de referencia o concept art.
+- Retratos y avatares: con las palabras de encuadre `portrait` o `bust` se obtienen bustos y retratos del personaje para foros, sellos o iconos de perfil.
+- Prototipado rapido de personalizacion de LoRA: el repo incluye `train-config.json` y metricas de deriva, por lo que sirve como ejemplo reproducible de como entrenar un adaptador pequeno sobre un modelo de difusion de 62M con preservacion previa.
+- Evaluacion de deriva (drift) en adaptadores LoRA: el autor documenta la perdida sobre sprites no relacionados (+0.3% frente al base), lo que permite usar este repositorio como caso de estudio para medir cuanto altera un adaptador el comportamiento en prompts ajenos al trigger.
+- Integracion en pipelines de generacion por lotes: la CLI `generate.py` acepta `--lora`, `--prompt`, `--seed` y `--output`, lo que permite automatizar la generacion de conjuntos de sprites con semillas controladas.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta métricas de entrenamiento: pérdida de validación de 0.1756 a 0.1102 y un incremento del 3.99% en la pérdida sobre 256 sprites sin el nombre del personaje respecto al modelo base.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que se trata de un adaptador text-to-image. El autor si publica metricas de entrenamiento:
+
+| Metrica | Valor |
+|---|---|
+| Checkpoint publicado | Paso 5.000 de 5.000 |
+| Tamano del LoRA | Rango 6 (entrenado a rango 16, alpha 16, luego reducido) |
+| Tasa de aprendizaje y lote | 2e-4, lote 16 |
+| Imagenes previas (prior) | 0.5 de cada lote (sprites ordinarios del mismo modelo base) |
+| Perdida de validacion | 0.1673 en el modelo base, 0.0972 con el guardado publicado, sobre sprites retenidos de este conjunto |
+| Deriva sin trigger | +0.3% (excelente): perdida en 156 sprites ordinarios generados por el base 1.0 sin el trigger, semilla 1234 |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un LoRA sobre un modelo base de 62M de parámetros, la huella es reducida y el adaptador se ofrece en fp32 y bf16 (bf16 ocupa la mitad).
-- GPU recomendadas: no disponibles (no se especifican requisitos en la model card).
-- Compatibilidad con GPU de consumo: previsiblemente sí dado el tamaño del modelo base, aunque no se confirma en la información disponible.
-- Opciones de despliegue: script `generate.py` del modelo base y nodo LoRA de Pixel Art Nodes para ComfyUI.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo base de 62M de parametros y un adaptador de rango 6, los pesos en fp32 y bf16 son muy ligeros (el repositorio completo ocupa 0.1 GB).
+- GPU recomendadas: no disponible. El modelo base de 62M es lo suficientemente pequeno como para ejecutarse en GPU de consumo, aunque el autor no publica requisitos concretos.
+- Cabe en GPU de consumo: si, segun el tamano del modelo base (62M); no se especifica modelo de GPU concreto.
+- Opciones de despliegue: el repositorio indica el nodo LoRA de Pixel Art Nodes para ComfyUI y la CLI `generate.py` del modelo base. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (LoRA de personaje sobre modelos de difusión pequeños de pixel art).
+
+No se han facilitado modelos comparables en la informacion disponible. Como referencia interna, el adaptador se compara con su propio modelo base:
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Harley Quinn LoRA (este) | Adaptador rango 6 sobre base 62M | No disponible | Perdida val. 0.0972; deriva +0.3% | Apache 2.0 (solo pesos) | Hugging Face |
+| Solstice 62M pixel art (base) | 62M | No disponible | Perdida val. 0.1673 | No disponible en esta ficha | Hugging Face |
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: propio de los modelos de difusión; el autor advierte de que algunas vistas laterales o de tres cuartos pueden girar hacia el espectador y recomienda probar otro seed antes de aumentar la fuerza del LoRA.
-- Limitaciones de contexto o idioma: los ejemplos de prompt están en inglés y no se declaran idiomas soportados.
-- Restricciones de licencia: la licencia Apache 2.0 cubre los pesos del adaptador, pero no otorga derechos sobre el personaje, el nombre ni la imagen de Harley Quinn. El proyecto es independiente y no está respaldado por los titulares de derechos, por lo que el uso comercial del personaje puede requerir autorización adicional.
-- Caveats para producción: el entrenamiento se detuvo en el paso 1.750 de 2.000; la métrica de deriva (+3.99%) no evalúa la fidelidad al personaje; el repositorio figura con 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+
+- Sesgos conocidos: no se documentan sesgos especificos, pero al tratarse de un personaje concreto pueden reproducirse sesgos de representacion del personaje.
+- Riesgo de alucinacion: no aplica en el sentido de texto; en imagenes existe riesgo de artefactos. El autor advierte que algunos prompts laterales o en tres cuartos giran hacia el espectador y que conviene probar otra semilla antes de subir la fuerza.
+- Limitaciones de contexto o idioma: no se especifican; el prompt de ejemplo esta en ingles y el trigger es `Harley Quinn`.
+- Restricciones de licencia: Apache 2.0 cubre solo los pesos del adaptador. El autor indica explicitamente que la licencia no concede derechos sobre el personaje, el nombre ni la imagen, y que el proyecto independiente no esta respaldado por los titulares de los derechos, lo que limita su uso comercial sin permisos adicionales.
+- El adaptador puede afectar prompts no relacionados: segun el autor, el traje de bufona rojo y negro adquiere la cara blanca y la capucha bicolor incluso sin el nombre, el caballero gana una armadura mas completa, mientras que el musico y la manzana apenas cambian. Hay que revisar los resultados en prompts genericos.
+- En produccion conviene fijar semillas y comprobar hojas de contacto antes de desplegar, dado que el autor selecciono el checkpoint final de forma visual y no por un criterio automatico.
+- La version beta (d62-1211) solo alcanzo el paso 1.750 de 2.000 y no se recomienda como version de produccion.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/ThalisAI/solstice-harley-quinn-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Repositorio Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
-- Configuración de entrenamiento: `train-config.json` en el repositorio del modelo
-- Prompts de ejemplo: `prompts.txt` en el repositorio del modelo
-- Licencia: `LICENSE` (Apache 2.0) en el repositorio del modelo
+- Nodo LoRA de Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes

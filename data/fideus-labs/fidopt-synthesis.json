@@ -5,7 +5,7 @@
   "author": "fideus-labs",
   "url": "https://huggingface.co/fideus-labs/fidopt-synthesis",
   "created_at": "2026-10-21T10:59:49.000Z",
-  "updated_at": "2026-12-28T17:49:16.000Z",
+  "updated_at": "2026-12-30T09:21:31.000Z",
   "license": "per-app",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 7851,
+  "downloads_30d": 13466,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

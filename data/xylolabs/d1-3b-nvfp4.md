@@ -2,109 +2,109 @@
 
 ## Resumen
 
-d1-3B-NVFP4 es la version cuantizada en NVFP4 (4 bits) de d1-3B, un modelo de decision multimodal de 3.120 millones de parametros desarrollado por LiquidAI sobre la base del modelo vision-lenguaje LFM2.5-VL-3B. La cuantizacion, firmada por Xylolabs, reduce el peso del modelo a 3,28 GB manteniendo una divergencia KL media de 0,04786 y un 88,78 % de acuerdo top-1 respecto a BF16.
+Xylolabs/d1-3B-NVFP4 es una cuantizacion NVFP4 (W4A16, pesos en 4 bits y activaciones en 16) de LiquidAI/d1-3B, un modelo multimodal de decision de 3,12B parametros desarrollado por Liquid AI sobre LFM2.5-VL-3B. No es un modelo de chat: recibe un estado (texto, JSON, imagenes o una mezcla) junto a un conjunto de preguntas y devuelve respuestas tipadas y calibradas en una sola pasada, sin generar tokens de salida. La cuantizacion la firma Xylolabs, con el formateo y la validacion necesarios para servirlo en vLLM con el backend ModelOpt FP4.
 
-A diferencia de un modelo conversacional, d1-3B no genera texto: recibe un estado (texto, JSON, imagenes o una combinacion de ellos) junto con un conjunto de preguntas y devuelve respuestas tipadas y calibradas en una unica pasada hacia delante, con cero tokens de salida. Esa peculiaridad lo situa en el terreno de los modelos de decision (*system one*), pensados para enrutamiento, moderacion, clasificacion y puntuacion de baja latencia.
+Esta variante cuantizada ocupa 3,28 GB y reduce los requisitos de memoria frente al BF16 original, manteniendo una divergencia KL media de 0,04786 y un 88,78% de acuerdo top-1 respecto al modelo BF16 sobre ventanas de 512 tokens. Su relevancia actual radica en que permite ejecutar modelos de decision en GPU de consumo y en plataformas como NVIDIA DGX Spark o Apple M5 Pro, con latencias de milisegundos por decision.
 
-La relevancia del artefacto reside en la combinacion de tamano reducido, contexto de 32.768 tokens, capacidad multimodal con un codificador de vision SigLIP2 NaFlex de 400 millones de parametros y un peso de 3,28 GB que permite servirlo en GPU consumer o en dispositivos de memoria unificada como el NVIDIA DGX Spark. Segun LiquidAI, el modelo alcanza 48,57 en el Decision Index 0.2.1, el mejor resultado bajo 10B.
+La cuantizacion es relevante especialmente en pipelines de agentes y moderacion, donde el cuello de botella son las decisiones frecuentesmas y de baja latencia (routing, triage, guardrails), no la generacion de texto largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con codificador de vision SigLIP2 NaFlex (shape-optimized, 400M) y codigo de modelo propio (`lfm2_vl`), cargable con `transformers` y `trust_remote_code=True` |
-| Parametros totales | 3,12B (3.120 millones, segun la model card del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Modelo multimodal de decision (image-text-to-text), tipo `lfm2_vl` con codificador visual SigLIP2 NaFlex shape-optimized de 400M |
+| Parametros totales | 3,12B (codificador visual incluido) |
+| Parametros activos | no disponible (no es un MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | NVFP4 W4A16 (pesos en 4 bits): 3,28 GB. El autor menciona otras cuantizaciones en `BENCHMARKS.md` y `accuracy-by-size.csv` |
-| Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (`license: other`, `license_name: lfm1.0`), identica a la del modelo base |
-| Formato de pesos | safetensors (libreria `transformers`, 3,3 GB de tamano de repositorio) |
+| Tipos de cuantizacion | NVFP4 (W4A16, pesos en 4 bits, activaciones en 16 bits), esquema ModelOpt FP4 |
+| Idiomas soportados | no disponible (la model card no detalla la lista de idiomas) |
+| Licencia | LFM Open License v1.0 (`license: other`, `license_name: lfm1.0`) |
+| Formato de pesos | safetensors |
+
+Otros datos: tamano del repositorio 3,3 GB; vocabulario de 128.000 tokens; requiere `transformers>=5.14` y `trust_remote_code=True`; pipeline `image-text-to-text`.
 
 ## Arquitectura y entrenamiento
 
-d1-3B esta construido sobre LFM2.5-VL-3B, un modelo vision-lenguaje de 3,1B parametros. d1-3B anade un post-entrenamiento especifico para producir decisiones calibradas en una sola pasada, sin emision de tokens de texto. La arquitectura combina un codificador de vision SigLIP2 NaFlex (400M de parametros, con soporte de resolucion variable) con un tronco de lenguaje de vocabulario 128.000; el modelo se distribuye con codigo propio (`custom_code`), por lo que requiere `transformers>=5.14` y `trust_remote_code=True`.
+d1-3B se construye a partir de LFM2.5-VL-3B, un modelo vision-language de proposito general de 3,1B parametros, mediante un post-entrenamiento orientado a decisiones calibradas en una sola pasada. Incluye un codificador visual SigLIP2 NaFlex con optimizacion de forma de 400M parametros, admite imagenes y texto en el mismo estado de entrada y trabaja con una ventana de 32.768 tokens y un vocabulario de 128.000 entradas.
 
-En la variante d1-3B-NVFP4, Xylolabs aplica cuantizacion NVFP4 (pesos a 4 bits, W4A16) gestionada mediante NVIDIA ModelOpt; las capas que vLLM fusiona comparten una unica escala de cuantizacion. No se publican en la informacion disponible detalles concretos sobre datos de entrenamiento, numero de tokens, composicion del dataset ni metodos de alineacion (RLHF/DPO), mas alla del post-entrenamiento para decisiones citado en la model card del base. El repositorio se actualizo el 23 de diciembre de 2026 para reemplazar pesos y corregir la configuracion.
+El modelo original no genera texto: procesa el estado y las preguntas y devuelve respuestas tipadas (si/no, seleccion entre opciones nombradas o una valoracion) con calibracion, usando tecnicas de rafaga unica cero tokens de salida. La version NVFP4 aplica cuantizacion de pesos en 4 bits con escalas compartidas en capas que vLLM fusiona; segun la model card, los pesos se actualizaron el 2026-12-23 y se corrigio la configuracion. No se publican detalles sobre el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de respuestas tipadas y calibradas (si/no, seleccion entre opciones nombradas, puntuaciones) en una unica pasada con cero tokens de salida.
-- Procesamiento multimodal: entrada de texto, JSON, imagenes o combinaciones de ellos en un mismo estado.
-- Razonamiento de decision (*system one*) con calibracion orientada a umbrales.
-- Soporte de multiples preguntas formuladas sobre el mismo estado en una sola llamada.
-- Vision para inspeccion visual y puntuacion de imagenes (74,1 de media en 11 benchmarks publicos de imagen, frente a 73,9 del base LFM2.5-VL-3B).
-- No es un modelo conversacional: no redacta texto libre ni gestiona dialogo multi-turno.
-- Soporte de tool calling / function calling: no disponible especificamente; su uso previsto es como componente de clasificacion o puntuacion dentro de pipelines y guardrails de agentes.
-- Capacidades multilingues: no disponibles.
-- Compatible con puntos de conexion de vLLM con cuantizacion `modelopt_fp4`.
+- Decisiones tipadas en una sola pasada: respuestas si/no, seleccion entre opciones nombradas, clasificacion de intencion o tema, extraccion con verosimilitud y valoraciones tipo LLM-as-a-judge.
+- Entrada multimodal: imagenes y texto combinados en el mismo estado, con codificador SigLIP2 NaFlex.
+- Entrada estructurada: acepta textos, JSON e imagenes como estado, lo que facilita integrarlo en pipelines de agentes.
+- Calibracion de confianza: las respuestas buscan ser calibradas, util para guardrails y filtros en automatico.
+- Latencia baja: 8 ms por decision en NVIDIA RTX 4090, 9 ms en AMD MI325X y 30 ms en Apple M5 Pro (datos del original BF16).
+- Razonamiento multi-paso: no disponible; el modelo esta pensado para decisiones de un solo paso y no como chat.
+- Tool calling / function calling: no disponible de forma especifica.
+- Generacion de texto: no disponible; segun la model card, no escribe texto ni es un modelo conversacional.
 
 ## Casos de uso
 
-- Enrutamiento y triaje de peticiones: dada una entrada de usuario (texto y eventualmente imagen) y un conjunto de categorias, el modelo devuelve la categoria elegida en una sola pasada, lo que permite enrutar trafico hacia modelos especializados con latencia de milisegundos.
-- Moderacion de contenido: clasificacion de texto o imagenes como aptas o no aptas mediante respuestas si/no calibradas, con umbrales configurables para ajustar la tasa de falsos positivos.
-- Clasificacion de intencion y tema: extraccion de etiquetas de intento o de tema en un flujo de atencion al cliente a partir de estado JSON y contexto de hasta 32.768 tokens.
-- Comprobacion de extracciones (extraction checks): validar si un campo extraido de un documento o de una imagen es correcto, como paso de verificacion en pipelines de automatizacion documental.
-- Reranking: puntuacion de candidatos generados por un recuperador o por otro modelo, empleando el contexto largo para evaluar relevancia respecto a una consulta.
-- Puntuacion tipo LLM-as-a-judge: asignacion de notas calibradas a respuestas o salidas de modelos en procesos de evaluacion automatizada.
-- Guardrails de agentes: verificacion en cada paso de un agente de si la siguiente accion propuesta es segura o coherente, antes de ejecutarla.
-- Inspeccion visual industrial: deteccion de defectos o verificacion de estado en imagenes con entrada multimodal y respuesta si/no de baja latencia.
+- Routing y triage de peticiones: el modelo evalua un estado (por ejemplo un ticket de soporte en JSON) y decide a que cola, departamento o politica enviarlo en una sola pasada, con 32K de contexto para incluir el historial completo.
+- Moderacion de contenido: clasifica texto e imagenes con respuestas si/no o categorias nombradas, a 8 ms por decision en RTX 4090, lo que permite filtrar en tiempo real.
+- Guardrails para agentes: intercepta la salida de un agente y emite un veredicto tipado (permitir, bloquear, escalar) antes de ejecutar acciones, con la calibracion como control de confianza.
+- Inspeccion visual automatizada: con el codificador SigLIP2 puede revisar imagenes (defectos, etiquetas, contenido) y responder preguntas concretas sobre ellas sin consumir tokens de salida.
+- Reranking y evaluacion LLM-as-a-judge: puntua opciones o respuestas candidatas en una pasada, util en pipelines de recuperacion o en validacion de salidas de otros modelos.
+- Clasificacion de intencion y tema en produccion: procesa lotes de conversaciones o feedback de cliente en JSON y devuelve etiquetas tipadas, con un despliegue compacto (3,3 GB de pesos) en GPU de 8 GB.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a la fidelidad de la cuantizacion frente a BF16 (divergencia KL y acuerdo top-1 sobre 80 ventanas de WikiText-2, 39 de chat y 40 reservadas de 512 tokens, usando las escalas de peso que aplica vLLM):
+La model card de la cuantizacion publica metricas de fidelidad frente al modelo BF16, medidas sobre 80 ventanas de WikiText-2, 39 de chat y 40 ventanas de held-out de 512 tokens:
 
-| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Reservado KL | KL media | Top-1 | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 3,28 GB | 0,05311 | 0,03333 | 0,05714 | 0,04786 | 88,78 % | 7/7 (BF16 7/7) |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 3,28 GB | 0,05311 | 0,03333 | 0,05714 | 0,04786 | 88,78% |
 
-| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad reservado |
+| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
 |---|---|---:|---:|
 | Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 56,4 | 34,1 |
 | BF16, NVIDIA DGX Spark | - | 53,8 | 32,5 |
 
-Con activaciones tambien en 4 bits, la perplejidad en el DGX Spark fue de 57,9 y 35,6 en lugar de 56,4 y 34,1.
+Con activaciones de 4 bits ademas de pesos, la perplejidad en DGX Spark fue de 57,9 y 35,6 en lugar de 56,4 y 34,1.
 
-Metricas del modelo de decision base (d1-3B), segun LiquidAI: 48,57 en el Decision Index 0.2.1 (por delante de Decider 35B-A3B con 47,11) y 74,1 de media en 11 benchmarks publicos de imagen. No se han publicado resultados de MMLU, HumanEval o GSM8K aplicables, dado que el modelo no es de generacion de texto.
+La model card del modelo base indica adicionalmente que d1-3B obtiene 48,57 en el Decision Index 0.2.1 (mejor modelo de decision por debajo de 10B, por delante de Decider 35B-A3B con 47,11) y 74,1 en 11 benchmarks publicos de imagen (LFM2.5-VL-3B: 73,9). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el peso cuantizado ocupa 3,28 GB; en vLLM con `--max-model-len 32768` hay que anadir el sobrecoste de cache KV y activaciones. El autor recomienda `--gpu-memory-utilization 0.8` en el DGX Spark (memoria compartida entre CPU y GPU).
-- GPU recomendadas: NVIDIA DGX Spark (plataforma validada por el autor con vLLM 0.35.0rc1.dev499); el modelo base reporta 8 ms por decision en NVIDIA RTX 4090, 9 ms en AMD MI325X y 30 ms en Apple M5 Pro.
-- GPU consumer: si, gracias a los 3,28 GB de pesos cabe en GPUs consumer con soporte de NVFP4 o en las que vLLM permita emular/compatibilizar el formato; la latencia reportada en RTX 4090 (8 ms por decision) corresponde al modelo base.
-- Opciones de despliegue: vLLM (`vllm serve Xylolabs/d1-3B-NVFP4 --quantization modelopt_fp4 --max-model-len 32768 --gpu-memory-utilization 0.8`) y `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)`. No se documentan en la informacion disponible configuraciones para llama.cpp, Ollama ni TGI.
-- Latencia estimada: 8 ms por decision en RTX 4090, 9 ms en MI325X y 30 ms en Apple M5 Pro para el modelo base; no se publica latencia concreta para la version NVFP4. El throughput no esta disponible.
+- VRAM estimada: 3,3 GB de pesos mas 0,5 GB de cache para una ventana de 32K; la model card recomienda planificar una GPU de 8 GB contando los buffers de vLLM.
+- GPU recomendadas: NVIDIA DGX Spark validada como plataforma de referencia (vLLM 0.35.0rc1.dev499); AMD MI325X y NVIDIA RTX 4090 aparecen con latencias medidas en la model card del modelo original.
+- GPU de consumo: cabe en GPU de consumo; 8 GB de VRAM es el objetivo, y el modelo original se midio a 8 ms por decision en RTX 4090.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (comando de inicio publicado en la model card); el modelo usa `lfm2_vl`, por lo que el soporte de llama.cpp, Ollama o TGI no esta documentado en la informacion disponible.
+- Latencia y throughput: latencias de la model card original para el d1-3B BF16: 8 ms por decision en NVIDIA RTX 4090, 9 ms en AMD MI325X y 30 ms en Apple M5 Pro; no se publican cifras de throughput para la version NVFP4.
+- Almacenamiento: 3,3 GB de repositorio en safetensors.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/d1-3B-NVFP4 | 3,12B (cuantizado 4 bits, 3,28 GB) | 32.768 | KL media 0,04786; top-1 88,78 %; perplejidad WikiText-2 56,4 (DGX Spark) | LFM Open License v1.0 | Hugging Face |
-| LiquidAI/d1-3B (BF16) | 3,12B | 32.768 | KL 0 (referencia); top-1 100 %; perplejidad WikiText-2 53,8 (DGX Spark); Decision Index 48,57 | LFM Open License v1.0 | Hugging Face |
-| LiquidAI/LFM2.5-VL-3B | 3,1B | no disponible | 73,9 de media en 11 benchmarks de imagen | LFM Open License v1.0 | Hugging Face |
-| Decider 35B-A3B | 35B totales (MoE) | no disponible | Decision Index 47,11 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---|---|---|---|
+| Xylolabs/d1-3B-NVFP4 | 3,12B | 32.768 | LFM Open License v1.0 | HF, vLLM (ModelOpt FP4) | Cuantizacion NVFP4 de d1-3B; 0,04786 de KL medio frente a BF16 |
+| LiquidAI/d1-3B | 3,12B | 32.768 | LFM Open License v1.0 | HF, espacios de demo | Base BF16; mejor modelo de decision bajo 10B en Decision Index 0.2.1 (48,57) |
+| LiquidAI/LFM2.5-VL-3B | 3,1B | no disponible | no disponible | HF | General-purpose vision-language, base sin post-entrenamiento de decisiones |
+| Decider 35B-A3B | no disponible | no disponible | no disponible | no disponible | Modelo de decision comparado en la model card: 47,11 frente a 48,57 de d1-3B |
 
 ## Limitaciones y advertencias
 
-- No es un modelo conversacional ni escribe texto: cualquier expectativa de generacion libre o de chat multi-turno no se cumple.
-- Riesgo de alucinacion inherente a respuestas si/no o de seleccion: las salidas estan calibradas, pero no exentas de error; conviene aplicar umbrales y verificacion adicional en dominios sensibles.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados no disponibles; la cobertura linguistica del modelo base no esta documentada en esta ficha.
-- Licencia LFM Open License v1.0: es preciso revisar el archivo `LICENSE` para conocer las restricciones de uso comercial, dado que no es una licencia permisiva estandar.
-- Requiere `transformers>=5.14` y `trust_remote_code=True` por el codigo personalizado del modelo, lo que implica revisar el codigo remoto antes de ejecutarlo en produccion.
-- Los pesos y la configuracion se actualizaron el 23 de diciembre de 2026; las descargas anteriores a esa fecha deben repetirse.
-- El rendimiento con activaciones en 4 bits degrada frente a W4A16 (perplejidad 57,9 y 35,6 frente a 56,4 y 34,1).
-- La cuantizacion NVFP4 exige soporte especifico en vLLM (`modelopt_fp4`); no se garantiza compatibilidad con otros motores de inferencia.
+- No es un modelo de chat: no genera texto libre; solo sirve para respuestas tipadas en una pasada.
+- Sesgos: no se describen en la model card; al no publicarse la composicion del dataset, no hay informacion sobre sesgos de entrenamiento.
+- Alucinacion: las respuestas calibradas reducen el riesgo pero no lo eliminan; en decisiones criticas conviene combinar con umbrales de confianza y revision humana.
+- Idiomas: la lista de idiomas soportados no esta disponible; no asumir cobertura multilingue amplia sin validar.
+- Licencia: LFM Open License v1.0, no open source estricta; revisar las condiciones de uso comercial antes de produccion.
+- Cuantizacion: los pesos se actualizaron el 2026-12-23 y la configuracion se corrigio; las descargas anteriores pueden ser incorrectas.
+- Requiere codigo propio: `trust_remote_code=True` y `transformers>=5.14`; no hay soporte documentado en llama.cpp, Ollama o TGI.
+- La cuantizacion NVFP4 se valida en vLLM a traves del backend ModelOpt FP4; otras herramientas pueden no soportar el formato.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/d1-3B-NVFP4
+- Hugging Face: https://huggingface.co/Xylolabs/d1-3B-NVFP4
 - Modelo base: https://huggingface.co/LiquidAI/d1-3B
-- Modelo base de vision-lenguaje: https://huggingface.co/LiquidAI/LFM2.5-VL-3B
-- Blog de LiquidAI sobre d1: https://www.liquid.ai/blog/open-d1
-- Demos de d1-3B (Open d1 Arcade): https://huggingface.co/spaces/LiquidAI/system-one-arcade
-- Playground de LFM: https://playground.liquid.ai/
-- Documentacion de LFM: https://docs.liquid.ai/lfm/getting-started/welcome
-- Discord de LiquidAI: https://discord.com/invite/liquid-ai
-- Repositorio del metodo de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Referencia arXiv asociada en los tags: arxiv:2511.23404
+- Modelo LFM2.5-VL-3B: https://huggingface.co/LiquidAI/LFM2.5-VL-3B
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/d1-3b-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Blog de Liquid AI sobre open d1: https://www.liquid.ai/blog/open-d1
+- Demos (Open d1 Arcade): https://huggingface.co/spaces/LiquidAI/system-one-arcade
+- Documentacion y playground de Liquid AI: https://docs.liquid.ai/lfm/getting-started/welcome y https://playground.liquid.ai/
+- Discord de Liquid AI: https://discord.com/invite/liquid-ai
+- Ficheros de la cuantizacion: https://huggingface.co/Xylolabs/d1-3B-NVFP4/blob/main/BENCHMARKS.md y https://huggingface.co/Xylolabs/d1-3B-NVFP4/blob/main/accuracy-by-size.csv
+- Paper referenciado en los tags: https://arxiv.org/abs/2511.23404

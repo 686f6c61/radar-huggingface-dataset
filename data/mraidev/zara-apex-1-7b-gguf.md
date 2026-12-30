@@ -2,82 +2,92 @@
 
 ## Resumen
 
-Zara Apex 1.7B GGUF es una distribucion cuantizada en formato GGUF de un modelo de 1.720.574.976 parametros (aproximadamente 1,7 mil millones) publicado en Hugging Face por el usuario MRAIDEV bajo el identificador `MRAIDEV/zara-apex-1.7b-GGUF`. El repositorio esta etiquetado con la tarea `question-answering`, los idiomas ingles (`en`) y tamil (`ta`), la licencia Apache 2.0 y la marca `endpoints_compatible`, lo que indica compatibilidad con los endpoints de inferencia del Hub.
+Zara Apex 1.7B es un modelo de lenguaje experimental de proposito general desarrollado por Ilayabarathi en Aculyze Studio, distribuido en formato GGUF con cuantizacion Q4_K_M (aproximadamente 1,11 GB). Se presenta como la base para el ecosistema Zara Agent, con el objetivo de cubrir conversacion, asistencia en codigo, razonamiento logico, matematicas y flujos de investigacion mediante una capa de orquestacion externa.
 
-La model card publicada es practicamente un frontmatter minimo (licencia, idiomas y pipeline tag), sin descripcion tecnica, sin ficha de arquitectura ni datos de entrenamiento. El tamano del repositorio es de 1,1 GB y los pesos totales declarados por los metadatos del Hub son 1.720.574.976 parametros, coherente con un modelo de ~1,7B en cuantizacion de 4 o 5 bits.
+El repositorio de Hugging Face (MRAIDEV/zara-apex-1.7b-GGUF) se etiqueta like un derivado cuantizado de si mismo (base_model: MRAIDEV/zara-apex-1.7b-GGUF), lo que indica que no hay una referencia publica y verificable al modelo original de pesos completos. El autor declara que la arquitectura subyacente procede de "zaramini 1.7B", sin especificar detalles mas alla del nombre.
 
-Su relevancia es limitada pero concreta: se trata de una publicacion reciente (creada y actualizada el 27 de diciembre de 2026) con cero descargas y cero likes en el momento de la consulta, orientada a entornos con recursos reducidos y con soporte declarado de tamil, un idioma con relativamente pocas opciones open source de menos de 2.000 millones de parametros.
+Es relevante para desarrolladores que buscan un modelo compacto de 1.7B parametros en GGUF ejecutable en local con llama.cpp o LM Studio, pero su estado experimental, la ausencia de benchmarks publicados y la ambiguedad de los metadatos obligan a una evaluacion independiente antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card no la especifica) |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (los niveles concretos no se detallan; repo de 1,1 GB) |
-| Idiomas soportados | Ingles (`en`), tamil (`ta`) |
+| Arquitectura | "zara mini", derivada de "zaramini 1.7B" (tipo transformer no especificado) |
+| Parametros totales | 1.720.574.976 segun metadatos del Hub (1,7B) |
+| Parametros activos | no disponible (no se declara que sea MoE) |
+| Longitud de contexto | no disponible (la model card indica "depends on runtime") |
+| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada en el repositorio) |
+| Idiomas soportados | ingles (en) y tamil (ta) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
+Otros datos del repositorio: tamano total del repo 1,1 GB; pipeline declarado question-answering; etiquetas: gguf, conversational, endpoints_compatible; creado el 27 de diciembre de 2026; 139 descargas; 0 likes.
+
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura del modelo, el numero de capas, las dimensiones de atencion, el tipo de normalizacion ni el mecanismo de atencion empleado. No se publica informacion sobre datos de entrenamiento, numero de tokens procesados, composicion del dataset, tecnicas de alineamiento (RLHF, DPO, SFT) ni innovaciones tecnicas destacables.
+La model card describe la arquitectura como "zara mini", construida sobre la fundacion "zaramini 1.7B" con adaptaciones propias de la familia Zara. No se detalla si se trata de un transformer decoder-only denso, MoE o hibrido, ni se publica configuracion (capas, dimensiones, cabeceras, tipo de atencion).
 
-Lo unico inferible de forma objetiva es que existe una version base de ~1,72B de parametros distribuida en GGUF, con etiqueta de pipeline `question-answering` y soporte declarado de ingles y tamil. No hay evidencia en la informacion proporcionada de modo de razonamiento extendido, decodificacion especulativa configurada ni capacidades multimodales.
+Tampoco hay informacion sobre el procedimiento de entrenamiento: no se indica el volumen de tokens, la composicion del dataset, el uso de instruccion tuning, RLHF, DPO u otras tecnicas de alineacion. El autor advierte explicitamente que se trata de un modelo experimental cuyas capacidades, precision, razonamiento y calidad de codigo deben evaluarse de forma independiente. Las capacidades de agente descritas (navegacion web, analisis de PDF, generacion de Word/PowerPoint/Excel, ejecucion de Python, integracion de APIs) se atribuyen a una capa de orquestacion externa con integraciones MCP y no estan incorporadas en el GGUF aislado.
 
 ## Capacidades
 
-- Responder preguntas en formato de question answering conforme al pipeline tag declarado.
-- Generacion de texto conversacional, segun el tag `conversational`.
-- Soporte de ingles y tamil como idiomas declarados.
-- Compatibilidad con los endpoints de inferencia de Hugging Face (`endpoints_compatible`).
-- Ejecucion local mediante el formato GGUF, con las herramientas habituales de ese ecosistema.
-
-No hay informacion publicada sobre tool calling, function calling, capacidades de agente, razonamiento multi-paso, vision, audio, generacion de codigo ni matematicas avanzadas.
+- Generacion de texto conversacional y tareas de conocimiento general.
+- Asistencia en codigo: explicacion, depuracion y ayuda a la programacion.
+- Razonamiento logico y resolucion estructurada de problemas.
+- Explicaciones y calculos matematicos.
+- Analisis y resumen de informacion para flujos de investigacion.
+- Interaccion multilingue experimental en ingles y tamil.
+- Diseno para integracion con herramientas externas mediante un orquestador de agentes (no incluido en el GGUF).
+- No se declara soporte nativo de tool calling, function calling ni capacidades de vision o audio.
+- No se declara modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Atencion al cliente en tamil e ingles: el modelo puede gestionar respuestas conversacionales basicas en ambos idiomas, lo que resulta util para productos con usuarios tamil-hablantes donde otros modelos pequenos no cubren ese idioma.
-- Question answering sobre documentos breves: dado su tamano reducido, encaja en pipelines de extraccion de respuestas sobre fragmentos cortos de un corpus ya recuperado por un sistema de RAG.
-- Clasificacion y enrutamiento de consultas: puede usarse como primer salto de un sistema mayor para categorizar peticiones antes de delegar en un modelo mayor.
-- Inferencia en dispositivos de borde y CPU: al estar en GGUF y rondar 1,7B de parametros, cabe en portatiles consumer y en entornos sin GPU dedicada.
-- Prototipado rapido de asistentes conversacionales en local, con coste de licencia nulo gracias a Apache 2.0.
-- Generacion de FAQ y pares pregunta-respuesta en tamil, aprovechando el soporte de ese idioma para sitios que necesiten contenido estructurado.
-- Uso educativo y de investigacion sobre modelos multilingues pequenos, dado que el peso del repositorio es de solo 1,1 GB.
+- Asistencia conversacional en local: el modelo puede ejecutarse con llama.cpp o LM Studio como chatbot offline de proposito general; su tamano de 1,7B y su cuantizacion Q4_K_M permiten bajos requisitos de memoria, aunque la calidad debe validarse empiricamente.
+- Ayuda a la programacion en entornos de escritorio: explicacion de fragmentos de codigo y depuracion basica dentro de IDEs o plugins locales que invoquen el GGUF por HTTP o linea de comandos.
+- Soporte en tareas de question-answering en ingles y tamil: el pipeline declarado es question-answering, por lo que encaja en sistemas de respuesta sobre contexto corto en esos dos idiomas, siempre que se verifique la fiabilidad de las respuestas.
+- Componente base de un orquestador de agentes: el autor lo plantea como nucleo del ecosistema Zara Agent, de modo que puede conectarse a herramientas externas (navegacion, ejecucion de Python, generacion de documentos) a traves de una capa MCP.
+- Prototipado e investigacion academica sobre modelos compactos: la licencia Apache 2.0 y el formato GGUF facilitan experimentos de fine-tuning o comparativas de cuantizacion en entornos de laboratorio.
+- Educacion y demostraciones de IA en edge: despliegues en maquinas con CPU o GPU modestas para exhibir inferencia local sin dependencia de la nube, aprovechando el bajo peso del archivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar, y el autor insiste en que el rendimiento debe medirse de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con ~1,72B de parametros, una cuantizacion de 4 bits ronda 1,0-1,1 GB de pesos; 8 bits ronda 1,7-1,9 GB; en FP16 aproxima 3,5 GB. La model card no especifica los niveles de cuantizacion ofrecidos.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060); en entorno profesional, A100, H100 o L4 sobran ampliamente y se estarian desaprovechando.
-- Cabe en GPU consumer: si, incluido en equipos con 4 GB de VRAM en cuantizacion 4 bits.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, servidores compatibles con GGUF y los endpoints de Hugging Face por la marca `endpoints_compatible`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en Q4_K_M el archivo ocupa unos 1,11 GB; se estiman aproximadamente 1,5 a 2,5 GB de memoria total considerando pesos, contexto KV y overhead del runtime (estimacion orientativa, no publicada por el autor).
+- GPU recomendadas: ninguna especificada; cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090) deberia poder cargarlo sin problemas por tamano.
+- Cabe en GPU consumer: si, practicamente en toda GPU consumer moderna con al menos 4 GB de VRAM; tambien viable en CPU.
+- Opciones de despliegue: LM Studio y llama.cpp (recomendados por el autor); vLLM, TGI u Ollama no estan mencionados, aunque el formato GGUF es compatible con Ollama previa conversion/importacion.
+- Latencia y throughput: no disponibles; no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Observaciones |
 |---|---|---|---|---|---|
-| Zara Apex 1.7B GGUF | 1.720.574.976 | No disponible | en, ta | Apache 2.0 | GGUF en Hugging Face |
-| Alternativas de ~1,5-2B | No disponible (no se aportan modelos comparables en la informacion) | No disponible | No disponible | No disponible | No disponible |
+| Zara Apex 1.7B (este) | 1,7B | no disponible | Apache 2.0 | GGUF (Q4_K_M) | Modelo experimental sin benchmarks publicados; idiomas en y ta |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32K (segun documentacion del fabricante) | Apache 2.0 | safetensors, GGUF | Amplio soporte multilingue y benchmarks publicados |
+| Llama 3.2 1B Instruct | 1,2B | 128K (segun documentacion del fabricante) | Llama 3.2 Community License | safetensors, GGUF | Ecosistema amplio y evaluaciones publicadas |
+| Gemma 3 1B | 1B | 32K (segun documentacion del fabricante) | Gemma Terms of Use | safetensors, GGUF | Buen rendimiento declarado en tareas ligeras |
 
-No se dispone de informacion suficiente para construir una comparativa con cifras verificables frente a otros modelos de la misma categoria.
+Nota: los datos de contexto y parametros de los modelos comparables provienen de conocimiento general y deben contrastarse con sus model cards actuales; no se dispone de comparativas publicadas que incluyan a Zara Apex 1.7B. Licencia y disponibilidad de este modelo: Apache 2.0, repositorio publico en Hugging Face con 139 descargas y 0 likes.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, datos de entrenamiento ni evaluaciones, por lo que el comportamiento real del modelo no es verificable a priori.
-- Riesgo de alucinacion no cuantificado: al tratarse de un modelo de ~1,7B y sin benchmarks publicados, se recomienda validacion manual antes de uso en produccion.
-- Cobertura linguistica declarada limitada a ingles y tamil; no se garantiza calidad en castellano u otros idiomas.
-- Contexto maximo desconocido: no se conoce la longitud de secuencia soportada, lo que dificulta el diseno de prompts largos.
-- El repositorio presenta 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de comunidad y de retroalimentacion practica.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, con obligaciones de aviso de licencia y de atribucion.
-- Al ser una distribucion GGUF de un modelo del que no se publica la version original, no se puede comprobar si las cuantizaciones introducen degradacion adicional.
+- Modelo marcado explicitamente como experimental por el autor: puede producir salidas incorrectas o incompletas; requiere evaluacion independiente.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad en codigo, matematicas o razonamiento.
+- Metadatos inconsistentes: base_model apunta al propio repositorio, el pipeline se declara question-answering frente a un uso conversacional general, y la arquitectura "zara mini"/"zaramini 1.7B" no tiene referencia publica verificable.
+- Contexto no especificado en la model card ("depends on runtime"): no puede planificarse su uso en tareas de ventana larga sin medirlo con el runtime concreto.
+- Cobertura idiomatica limitada: solo ingles y tamil; sin soporte declarado para castellano ni otros idiomas.
+- Capacidades de agente no integradas: navegacion, analisis de documentos y ejecucion de codigo dependen de un orquestador externo no incluido.
+- Licencia Apache 2.0 permite uso comercial, pero el autor remite a la licencia del modelo fundacional "zaramini 1.7B" para atribucion upstream; conviene verificar los terminos de ese componente antes de produccion.
+- Riesgo de alucinacion no cuantificado; en un modelo de 1,7B de proposito general es esperable en tareas factuales y matematicas.
+- Repositorio con 0 likes y 139 descargas: muy baja validacion comunitaria; no hay issues ni discusion documentada en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MRAIDEV/zara-apex-1.7b-GGUF
+- Hugging Face: https://huggingface.co/MRAIDEV/zara-apex-1.7b-GGUF
+- Autor: Ilayabarathi / Aculyze Studio (sin URL de organizacion en la informacion disponible)
+- Modelo fundacional citado: "zaramini 1.7B" (sin enlace verificado en la informacion disponible)
+- No se han encontrado papers, repositorios de codigo, demostraciones ni blogs adicionales en la informacion proporcionada.

@@ -2,95 +2,104 @@
 
 ## Resumen
 
-`by-tr-tokenizer-128k` es un tokenizador byte-level BPE en turco con un vocabulario de 128.000 entradas, publicado por Beyza Baysal en diciembre de 2026 dentro del marco del "Magibu toplulugu Görev 02". Se distribuye como repositorio de Hugging Face con licencia Apache 2.0 y no contiene pesos de modelo: es un componente de preprocesado pensado para entrenar o servir modelos de lenguaje en turco con una segmentacion mas eficiente que los tokenizadores multilingues genericos.
+BY Türkçe tokenizer · 128k es un tokenizador byte-level BPE entrenado específicamente para turco por Beyza Baysal en el contexto de la comunidad Magibu (tarea 02, diciembre de 2026). No es un modelo de lenguaje, sino el componente de tokenización que se acopla a un LLM para procesar texto en turco con mayor eficiencia de compresión que los tokenizadores multilingües genéricos.
 
-Su relevancia radica en el sesgo de compresion: los tokenizadores multilingues suelen reservar una fraccion pequena de su vocabulario al turco, lo que infla el numero de tokens por palabra y encarece tanto el entrenamiento como la inferencia. Este tokenizador reporta **194,9 tokens por cada 1.000 caracteres** en la particion de test de sus siete dominios, sin producir el token `<unk>`, lo que lo hace directamente comparable con alternativas como los tokenizadores de Llama o Qwen aplicados al turco.
+El vocabulario alcanza 128k tokens, con reglas de normalización NFC, una regla de segmentación de apóstrofos (`Türkiye'de` se divide en `Türkiye` + `'de`) y tokens especiales `<pad>`, `<unk>`, `<s>` y `</s>`. Se entrenó sobre 39,8 millones de caracteres procedentes de 7 dominios (web, foro, noticias, jurídico, académico, cuentos y subtítulos), lo que permite cubrir registros formales e informales del turco.
 
-El proyecto incluye una regla explicita de segmentacion de apostrofes (`Türkiye'de` → `Türkiye` + `'de`) y normalizacion NFC, detalles que afectan a la coherencia entre entrenamiento e inferencia en corpus turcos con sufijos posesivos y de caso.
+Su relevancia práctica radica en la tasa de compresión: 194,9 tokens por cada 1.000 caracteres en el conjunto de test y 200,1 tokens por 1.000 caracteres en texto no visto (590 documentos publicados tras el entrenamiento). Además, la reconstrucción texto → tokens → texto es sin pérdida y no genera tokens `<unk>`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Tokenizador byte-level BPE (libreria `tokenizers` de Hugging Face) |
-| Parametros totales | No aplica (no es un modelo neuronal; vocabulario de 128.000 entradas) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica (el tokenizador no define ventana de contexto) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Turco (`tr`) |
+| Arquitectura | Tokenizador byte-level BPE (librería `tokenizers` de Hugging Face) |
+| Parámetros totales | No aplica (tokenizador, vocabulario de 128k tokens no entrenables) |
+| Parámetros activos | No aplica |
+| Longitud de contexto | No aplica (la ventana la define el modelo que use el tokenizador) |
+| Tipos de cuantización | No aplica |
+| Idiomas soportados | Turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica; artefactos `tokenizer.json` y `tokenizer_config.json` de Hugging Face |
+| Formato de pesos | Ficheros de tokenizer de Hugging Face (`tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`) |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador emplea byte-level BPE sobre texto normalizado en NFC, con `min_frequency=2` como umbral de fusion y cuatro tokens especiales: `<pad>`, `<unk>`, `<s>` y `</s>`. La regla de apostrofo separa el sufijo enclitico del lexema, lo que reduce la fragmentacion de palabras turcas con sufijos y facilita que el modelo aguas abajo aprenda representaciones mas estables de las raices.
+El tokenizador emplea BPE a nivel de byte (byte-level BPE), lo que garantiza cobertura completa de cualquier secuencia UTF-8 sin necesidad de tokens desconocidos. La cadena de procesamiento incluye normalización NFC, una regla específica de corte en apóstrofo para sufijos turcos (`Türkiye'de` → `Türkiye` + `'de`) y un umbral de frecuencia mínima de 2 (`min_frequency=2`). El vocabulario final contiene 128.000 tokens, con los tokens especiales `<pad>`, `<unk>`, `<s>` y `</s>`.
 
-El corpus de entrenamiento abarca siete dominios y un total de **39,8 millones de caracteres**, con una division del 90% para entrenamiento y 10% para test en cada dominio: web (BellaTurca / OzenliDerlem), foro (ForumSohbetleri), noticias (TR-News), jurisprudencia (decisiones del Yargitay), academico (DergiPark), cuentos (masallar) y subtitulos (OpenSubtitles 2024 en turco). No se menciona el uso de algoritmos de destilacion de vocabulario ni de inicializacion a partir de un tokenizador existente.
+El corpus de entrenamiento suma 39,8 millones de caracteres repartidos en 7 dominios: web (BellaTurca OzenliDerlem), foro (ForumSohbetleri), noticias (TR-News), jurídico (sentencias del Yargıtay), académico (DergiPark), cuentos populares (masallar) y subtítulos (OpenSubtitles 2024 en turco). Para cada dominio se reservó un 90 % para entrenamiento y un 10 % para test.
 
 ## Capacidades
 
-- Segmentacion de texto turco en unidades subpalabra con vocabulario de 128.000 entradas.
-- Normalizacion Unicode NFC y tokenizacion byte-level, que evita la aparicion de `<unk>` ante caracteres fuera del vocabulario.
-- Separacion determinista de apostrofes y sufijos (`Türkiye'de` → `Türkiye` + `'de`).
-- Integracion directa con `transformers.AutoTokenizer` y con la libreria `tokenizers`.
-- Cobertura de registros diversos: web, conversacional, periodistico, juridico, academico, narrativo y subtitulado.
-- No soporta generacion de texto, razonamiento, tool calling, vision ni audio: es exclusivamente un componente de preprocesado.
+- Tokenización y detokenización sin pérdida de texto turco: los 590 documentos de texto no visto se reconstruyen carácter a carácter.
+- Compresión eficiente: 194,9 tokens/1.000 caracteres en el conjunto de test y 200,1 tokens/1.000 caracteres en texto no visto.
+- Sin emisión de tokens `<unk>` en texto turco.
+- Manejo correcto de sufijos turcos unidos por apóstrofo (genitivo, locativo, etc.) mediante la regla de corte dedicada.
+- Cobertura de múltiples registros: prensa, texto jurídico, académico, foros, narrativa y subtítulos.
+- Integración directa con `transformers.AutoTokenizer` y, por tanto, con cualquier pipeline que cargue el tokenizador desde Hugging Face.
+- No dispone de capacidades de generación, razonamiento, visión, tool calling ni agentes: es exclusivamente un tokenizador.
 
 ## Casos de uso
 
-- **Entrenamiento de modelos de lenguaje en turco desde cero**: usar el tokenizador como base para un modelo encoder o decoder propio; sus 194,9 tokens por 1.000 caracteres reducen la longitud de las secuencias frente a tokenizadores multilingues genericos y, con ello, el coste de atencion cuadratica y de memoria de activaciones.
-- **Adaptacion de vocabulario en modelos existentes**: sustituir o ampliar el tokenizador de un modelo multilingue para un corpus turco especializado, manteniendo la regla de apostrofo para corpus con sufijos frecuentes (juridico, administrativo, noticias).
-- **Preprocesado de corpus juridicos turcos**: las decisiones del Yargitay contienen terminologia de caso y sufijos aglutinados; un vocabulario de 128.000 entradas con `min_frequency=2` mantiene como unidades unicas terminos recurrentes que otros tokenizadores parten en tres o cuatro subtokens.
-- **Pipeline de analisis de sentimiento o clasificacion de foros**: tokenizar conversacion informal (ForumSohbetleri) con cobertura de errores tipograficos y coloquialismos gracias a la base byte-level, que evita `<unk>`.
-- **Indexado y recuperacion (RAG) sobre documentacion academica y prensa**: un tokenizador con menor ratio de tokens por caracter permite indexar mas documentos dentro de un presupuesto fijo de tokens y mejora la densidad de informacion en los embeddings.
-- **Evaluacion comparativa de tokenizadores**: utilizarlo como linea base turca en estudios de fertibilidad y compresion frente a tokenizadores de Llama, Qwen o Gemma, reproduciendo la metrica de tokens por 1.000 caracteres sobre las particiones de test.
-- **Sistemas de subtitulado y transcripcion**: el dominio OpenSubtitles 2024 incluido en el entrenamiento cubre el registro de dialogo hablado, util para pipelines de ASR con salida en turco.
+- Preentrenamiento y ajuste fino de LLMs en turco: usar este tokenizador reduce el número de tokens necesarios para representar el mismo corpus turco frente a tokenizadores multilingües de 100k–256k, lo que baja el coste de cómputo y permite ventanas de contexto efectivas mayores con el mismo límite de tokens.
+- Reducción de longitud de prompts en producción: en aplicaciones de chat o RAG en turco, 200 tokens por cada 1.000 caracteres implica un menor consumo de cuota de contexto y de coste por llamada que tokenizadores con tasas de 1,8–2,0 tokens por palabra.
+- Procesamiento de documentos jurídicos turcos: el entrenamiento incluye sentencias del Yargıtay y el tokenizador comprime texto jurídico con un ratio de 192,2 tokens por 1.000 caracteres en documentos no vistos, lo que facilita indexar y resumir expedientes largos.
+- Indexación y búsqueda semántica en prensa turca: los textos periodísticos no vistos se tokenizan a 186,5 tokens por 1.000 caracteres, lo que resulta adecuado para sistemas de embedding y motores de búsqueda sobre hemerotecas.
+- Normalización y ampliación de vocabulario de modelos ya existentes: su condición de byte-level BPE permite añadirlo como vocabulario adicional o emplearlo en experimentos de sustitución de tokenizador (tokenizer swapping) en modelos entrenados con vocabularios multilingües.
+- Construcción de conjuntos de datos y pipelines de evaluación para turco: la reconstrucción sin pérdida permite validar que el pipeline de tokenización no introduce errores antes de entrenar o evaluar modelos.
+- Análisis de corpus académicos turcos (DergiPark): se puede contar y segmentar abstracts con precisión, dado que el dominio académico forma parte del entrenamiento.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Tokens por 1.000 caracteres | 194,9 | Particion de test de los 7 dominios del corpus |
-| Aparicion de `<unk>` | 0 | Sobre la particion de test reportada |
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos cuantitativos son las métricas de compresión del propio tokenizador:
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni metricas de modelos de lenguaje, al tratarse de un tokenizador). El unico dato de rendimiento es la tasa de compresion anterior, medida sobre texto procedente de las mismas fuentes que el entrenamiento; el propio autor advierte de que los resultados sobre texto no visto estan pendientes.
+| Métrica | Valor |
+|---|---:|
+| Tokens por 1.000 caracteres (test, 7 dominios) | 194,9 |
+| Tokens por 1.000 caracteres (texto no visto) | 200,1 |
+| Tokens por palabra (test) | 1,42 |
+| Tokens por palabra (texto no visto) | 1,51 |
+| Noticias (no visto) | 186,5 tokens / 1.000 caracteres |
+| Boletín Oficial turco (no visto) | 192,2 tokens / 1.000 caracteres |
+| Nuevos artículos de Wikipedia en turco (no visto) | 227,4 tokens / 1.000 caracteres |
+| Documentos no vistos reconstruidos sin pérdida | 590 de 590 |
+| Tokens `<unk>` emitidos | 0 |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica; el tokenizador es CPU-only y su huella en memoria es de decenas de megabytes (vocabulario de 128.000 entradas mas la tabla de fusiones BPE).
-- GPU recomendadas: ninguna; no requiere aceleracion.
-- Cabe en cualquier maquina, incluidos entornos sin GPU y contenedores de baja memoria.
-- Opciones de despliegue: carga mediante `transformers.AutoTokenizer` y la libreria `tokenizers` de Hugging Face; puede incorporarse a servidores de inferencia (vLLM, TGI, llama.cpp) solo como componente de tokenizacion de un modelo que lo adopte, no de forma autonoma.
-- Latencia y throughput: no disponibles en la informacion proporcionada; en la practica la tokenizacion BPE en CPU de un vocabulario de 128.000 entradas es del orden de megabytes por segundo, sin cifra oficial publicada.
+- El tokenizador en sí es ligero: los ficheros de un vocabulario de 128k tokens ocupan típicamente unos pocos MB y pueden cargarse en CPU sin requisitos relevantes de memoria.
+- No necesita GPU para funcionar; la tokenización se ejecuta en CPU con muy baja latencia (microsegundos a milisegundos por documento).
+- Los requisitos de VRAM dependen exclusivamente del LLM al que se acople, no del tokenizador.
+- Despliegue: compatible con `transformers` en Python; puede exportarse a formatos de llama.cpp/Ollama/tiktoken según el motor del modelo que lo use. No hay servidores específicos que soporten un tokenizador aislado salvo su uso dentro de pipelines de inferencia.
+- Latencia y throughput estimados: no disponibles de forma explícita, si bien el coste de tokenizar es despreciable frente a la inferencia del modelo.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | Enfoque | Licencia | Disponibilidad |
+| Tokenizador | Vocabulario | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| `Beyzabaysall/by-tr-tokenizer-128k` | 128.000 | Byte-level BPE especifico para turco, 7 dominios, regla de apostrofo | Apache 2.0 | Hugging Face |
-| Tokenizador de Llama 3 | 128.256 | BPE multilingue generico | Licencia Llama 3 | Hugging Face / Meta |
-| Tokenizador de Qwen2.5 | ~151.000 | BPE multilingue generico | Apache 2.0 (segun variante) | Hugging Face / Alibaba |
-| Tokenizadores turcos de la suite `turkish-nlp-suite` | no disponible | BPE/DL especificos para turco | no disponible | Hugging Face |
+| BY Türkçe tokenizer · 128k | 128k | Turco | Apache 2.0 | Hugging Face (`Beyzabaysall/by-tr-tokenizer-128k`) |
+| Tokenizadores multilingües tipo SentencePiece/mBPE de modelos grandes (p. ej. Llama, Mistral) | 32k–256k | 100+ idiomas | Variables (Llama Community, Apache 2.0, etc.) | Hugging Face |
+| Tokenizadores dedicados a turco de la turkish-nlp-suite (p. ej. derivados de BERTurk) | 32k–64k | Turco | Apache 2.0 | Hugging Face |
 
-No se han publicado comparativas oficiales de este tokenizador frente a los anteriores en la informacion disponible; la unica metrica propia es la de 194,9 tokens por 1.000 caracteres sobre su propio test.
+Nota: no se dispone de una comparativa cuantitativa oficial contra estos alternativos en la información proporcionada; el único dato objetivo es la tasa de compresión en texto turco no visto (200,1 tokens / 1.000 caracteres).
 
 ## Limitaciones y advertencias
 
-- El resultado de compresion (194,9 tokens por 1.000 caracteres) se ha medido sobre texto de test procedente de las mismas fuentes que el entrenamiento, por lo que puede ser optimista frente a texto fuera de dominio; los resultados en texto no visto estan pendientes segun el propio autor.
-- Solo cubre turco (`tr`); no esta validado para otros idiomas ni para codigo o notacion tecnica.
-- El umbral `min_frequency=2` sobre un corpus de 39,8 millones de caracteres puede dejar terminos raros, nombres propios o jerga fuera del vocabulario y forzar su segmentacion en bytes.
-- La regla de apostrofo es una decision de diseno que no comparten otros tokenizadores; mezclarla con modelos preentrenados con otro esquema de segmentacion degrada la coherencia de los embeddings y requiere reentrenamiento o ajuste de la capa de embeddings.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta y creado en la misma fecha que la ficha: no hay evidencia de uso en produccion ni de validacion por terceros.
-- Riesgo de alucinacion: no aplica directamente al tokenizador, pero si al modelo que lo utilice; el tokenizador no filtra ni evalua el contenido generado.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion y manteniendo el aviso de licencia; no incluye garantias.
+- Es un tokenizador monolingüe: no está diseñado para inglés ni para otros idiomas, aunque es byte-level BPE y por tanto no falla con caracteres fuera de dominio.
+- El rendimiento en dominios no representados (por ejemplo, código de programación, turco muy dialectal o conversaciones con mucho código) no está evaluado.
+- El corpus de entrenamiento es relativamente pequeño en términos globales (39,8M caracteres) y procede de fuentes públicas; pueden existir sesgos de dominio (prensa estatal, foros, subtítulos) que afecten a la segmentación de registros especializados.
+- Aunque no emite `<unk>`, su partición de tokens puede no ser óptima para tokens técnicos, siglas o emojis.
+- No incluye ningún mecanismo de normalización de errores tipográficos ni transcripción fonética; la normalización se limita a NFC y la regla de apóstrofo.
+- Licencia Apache 2.0: uso comercial permitido bajo los términos de dicha licencia, con la obligación de incluir la atribución y el aviso de licencia.
+- Al ser un recurso muy reciente (creado el 27 de diciembre de 2026) con 0 descargas, no existe todavía validación independiente ni casos de producción documentados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Beyzabaysall/by-tr-tokenizer-128k
-- Dataset BellaTurca / OzenliDerlem: https://huggingface.co/datasets/turkish-nlp-suite/BellaTurca
-- Dataset ForumSohbetleri: https://huggingface.co/datasets/turkish-nlp-suite/ForumSohbetleri
-- Dataset TR-News: https://huggingface.co/datasets/batubayk/TR-News
-- Dataset Yargitay kararlari: https://huggingface.co/datasets/altaidevorg/yargitay-karar-data-raw
-- Dataset DergiPark: https://huggingface.co/datasets/musapeker/dergipark-tr-en-abstracts
-- Dataset masallar: https://huggingface.co/datasets/umutphp/masallar
-- Dataset OpenSubtitles v2024 (TR): https://huggingface.co/datasets/alamios/OpenSubtitles-v2024
+- Datasets citados en el entrenamiento:
+  - BellaTurca OzenliDerlem: https://huggingface.co/datasets/turkish-nlp-suite/BellaTurca
+  - ForumSohbetleri: https://huggingface.co/datasets/turkish-nlp-suite/ForumSohbetleri
+  - TR-News: https://huggingface.co/datasets/batubayk/TR-News
+  - Sentencias del Yargıtay: https://huggingface.co/datasets/altaidevorg/yargitay-karar-data-raw
+  - DergiPark abstracts: https://huggingface.co/datasets/musapeker/dergipark-tr-en-abstracts
+  - Masallar: https://huggingface.co/datasets/umutphp/masallar
+  - OpenSubtitles v2024: https://huggingface.co/datasets/alamios/OpenSubtitles-v2024
+- Paper, blog o repositorio adicionales: no disponibles.

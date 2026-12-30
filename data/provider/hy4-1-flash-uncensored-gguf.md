@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Hy4.1-flash-Uncensored-GGUF es una cuantización GGUF del modelo tencent/Hy4.1-flash, un transformer MoE multimodal de 220.000 millones de parámetros totales y unos 12.000 millones activos por token, publicado por el usuario Provider en Hugging Face. El modelo base incorpora atención MLA, Hyper-Connections de 4 flujos, una tabla Engram de 64.000 millones de parámetros, ventana de contexto de 1 millón de tokens y visión nativa. Esta variante aplica una abliteración ortogonal biproyectada que preserva la norma sobre 72 proyecciones residuales densas en BF16 antes de cuantizar, con el objetivo de reducir los rechazos falsos positivos sin degradar capacidades.
+Hy4.1-flash-Uncensored-GGUF es una cuantización GGUF del modelo `tencent/Hy4.1-flash` (aproximadamente 220.000 millones de parámetros totales) realizada por el usuario Provider, que combina una abliteración quirúrgica con preservación de norma y una cuantización MXFP4_MOE. El modelo pertenece a la familia Hunyuan de Tencent y emplea una arquitectura MoE (mixture of experts) con aproximadamente 12.000 millones de parámetros activos, atención MLA (multi-head latent attention), conexiones Hyper-Connections de 4 flujos, una tabla Engram de 64B y una ventana de contexto nativa de 1 millón de tokens, además de visión nativa.
 
-La cuantización emplea el formato MXFP4_MOE de llama.cpp: los 512 expertos enrutados por capa se almacenan en MXFP4, las proyecciones densas, la atención MLA y los expertos compartidos en Q8_0, y las normas, puertas y routers en F32. El resultado son cinco ficheros GGUF de 143,32 GiB en total (5,62 bits por peso) más un proyector de visión en BF16 de 0,97 GiB. Es relevante porque permite ejecutar localmente un MoE multimodal de 220B con contexto de 1M usando llama.cpp y un único fichero de pesos por rango.
+La relevancia de esta variante radica en dos factores: por un lado, la abliteración se aplica únicamente sobre 72 proyecciones densas de escritura residual (capas 16–39), dejando intactos los 512 expertos MoE enrutados por capa y la tabla Engram; por otro, el formato MXFP4_MOE reduce el peso total a 143,32 GiB (5,62 BPW), lo que permite ejecutarlo en llama.cpp con una sola GPU de gama profesional. La abliteración busca reducir rechazos falsos positivos en escritura creativa, narración oscura, sátira y discusiones de seguridad defensiva, manteniendo ciertas barreras de cumplimiento regulatorio y histórico de la región del modelo base.
 
-El repositorio se publicó el 25 de diciembre de 2026, tiene 0 descargas y 1 like en el momento de la consulta, y se distribuye bajo la licencia tencent-hy-license. El autor indica que las salvaguardas de cumplimiento regulatorio e histórico específicas de región del modelo base pueden permanecer intactas.
+El repositorio está pensado para despliegues locales en llama.cpp a partir de la build b13689, con 1070 descargas y 2 likes a fecha de 29 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal con MLA, 4-stream Hyper-Connections y tabla Engram de 64B |
-| Parametros totales | 218.938.353.741 (~220B) |
-| Parametros activos | ~12B (dato indicado por el autor; no desglosado en la ficha) |
-| Longitud de contexto | 1.048.576 tokens (1M); el ejemplo de uso configura 65.536 |
-| Tipos de cuantizacion | MXFP4 para expertos enrutados; Q8_0 para proyecciones densas, MLA, expertos compartidos e indexer; F32 para normas, gates y routers; BF16 para el proyector de visión |
-| Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (etiqueta Hub: license:other) |
-| Formato de pesos | GGUF en 5 shards (143,32 GiB, 5,62 BPW) + mmproj BF16 (0,97 GiB) |
+| Arquitectura | Transformer MoE con MLA, Hyper-Connections de 4 flujos y tabla Engram de 64B; visión nativa con mmproj |
+| Parámetros totales | 218.938.353.741 (~220B) |
+| Parámetros activos | ~12B (MoE) |
+| Longitud de contexto | 1M tokens (contexto nativo del modelo base; ejemplo de uso con 65.536) |
+| Tipos de cuantizacion | MXFP4 para expertos MoE enrutados (512 expertos/capa), Q8_0 para proyecciones densas, MLA, expertos compartidos e indexador, F32 para normas, gates y routers; mmproj en BF16; ~5,62 BPW |
+| Idiomas soportados | No disponible (la metadata del Hub indica "no disponibles") |
+| Licencia | tencent-hy-license (licencia "other" del Hub) |
+| Formato de pesos | GGUF (5 shards MXFP4_MOE + mmproj BF16); requiere llama.cpp >= b13689 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 220B parámetros totales y aproximadamente 12B activos por token. La atención utiliza MLA (Multi-head Latent Attention) y el bloque de capas incorpora Hyper-Connections de 4 flujos, que mantienen varias corrientes residuales paralelas entre capas. Dispone además de una tabla Engram de 64B parámetros y visión nativa gestionada mediante un proyector multimodal. Cada capa contiene 512 expertos enrutados y expertos compartidos, con ventana de contexto de 1 millón de tokens.
+El modelo base `tencent/Hy4.1-flash` es un transformer MoE con 218.938.353.741 parámetros totales y aproximadamente 12B activos, atención MLA (multi-head latent attention), Hyper-Connections de 4 flujos, una tabla Engram de 64B y 512 expertos MoE enrutados por capa. Incluye visión nativa mediante un proyector multimodal (mmproj). El contexto nativo declarado es de 1M tokens.
 
-La variante Uncensored aplica una abliteración quirúrgica de ortogonalización biproyectada que preserva la norma en BF16 *antes* de la cuantización, limitada a 72 proyecciones densas que escriben en el residual (`attn_output`, `ffn_down_shexp`, `ffn_routed_up`, capas 16–39), con una diferencia Frobenius relativa máxima del 2,47 %. Los 512 expertos enrutados por capa y la tabla Engram de 64B quedan intactos bit a bit. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF, DPO u otras etapas de alineamiento; el autor solo indica que la abliteración reduce rechazos falsos positivos en escritura creativa, narración oscura de RPG, sátira y discusiones de seguridad defensiva, y que verificó 3/3 en matemáticas combinatorias, código con caché LRU DLL O(1) y llamadas paralelas a múltiples herramientas.
+Esta variante GGUF aplica una cuantización MXFP4_MOE que coloca los expertos enrutados en MXFP4 y las proyecciones densas, atención MLA, expertos compartidos e indexador en Q8_0, con normas, gates y routers en F32. Sobre el modelo base se aplica una abliteración por ortogonalización biproyectada con preservación de norma, realizada en BF16 antes de la cuantización y limitada a 72 proyecciones densas de escritura residual (`attn_output`, `ffn_down_shexp`, `ffn_routed_up`) en las capas 16–39, con una diferencia de Frobenius relativa máxima del 2,47%. Los 512 expertos MoE enrutados por capa y la tabla Engram de 64B quedan intactos bit a bit. No se documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con contexto de hasta 1M tokens.
-- Razonamiento matemático y combinatorio (el autor reporta 3/3 en pruebas de combinatoria).
-- Generación de código, incluida lógica de estructuras de datos con complejidad O(1) verificada por ejecución.
-- Llamada a herramientas en paralelo (multi-tool calling) según las pruebas del autor.
-- Visión nativa mediante el proyector `mmproj-Hy4.1-flash-BF16.gguf`.
-- Modo conversacional, compatible con endpoints (tag `endpoints_compatible`).
-- Comportamiento "uncensored/abliterated": menor tasa de rechazos por contenido creativo o sensible.
-- Capacidades multilingües: no disponible (no se especifican idiomas).
+- Generación de texto conversacional con contexto largo (hasta 1M tokens nativos).
+- Razonamiento matemático y combinatorio; la model card verifica el resultado en "3/3" en problemas combinatorios.
+- Generación y ejecución de código; la model card documenta un ejemplo de DLL con contenedor LRU de complejidad O(1).
+- Multimodal con visión nativa mediante el proyector `mmproj-Hy4.1-flash-BF16.gguf`.
+- Soporte de tool calling en paralelo (la model card verifica "parallel multi-tool calling").
+- Modo "uncensored" mediante abliteración, orientado a reducir rechazos falsos positivos en ficción creativa, narración de RPG oscuro, sátira y discusión sobre seguridad defensiva.
+- MoE con 512 expertos enrutados por capa y 64B deEngram para memorización estructurada.
+- No se detallan capacidades específicas de otros idiomas; la metadata no indica idiomas soportados.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de 220B con llama.cpp y `llama-server`: el formato MXFP4_MOE reduce el peso a 143,32 GiB y permite servir el modelo con un único comando y contexto de 65.536 tokens o más, útil en equipos con mucha memoria.
-- Análisis de documentos e imágenes largos: la ventana de 1M tokens y la visión nativa permiten procesar informes extensos, capturas de pantalla o escaneos en una sola pasada sin trocear.
-- Generación de código asistida en pipelines de desarrollo: el soporte de tool calling y su uso con `--jinja` permiten integrarlo como backend de agentes de código que ejecutan comandos y validan resultados.
-- Narración de rol y escritura creativa sin fricción: la abliteración elimina rechazos en contenido oscuro, sátira y ficción, lo que encaja en juegos de RPG y generadores de narrativa.
-- Discusiones de seguridad defensiva: el autor reporta reducción de refusals en análisis de seguridad; encaja en herramientas de revisión de vulnerabilidades donde otros modelos rechazan preguntas legítimas.
-- Prototipado multimodal conversacional: combinando el GGUF y el proyector BF16 en `llama-server`, se pueden construir demos de chat con imágenes y contexto largo sin depender de APIs externas.
+- Asistente conversacional de contexto largo: desplegar con llama-server usando `-c 65536` o superior para conversaciones de múltiples turnos con documentación extensa, aprovechando la ventana nativa de 1M tokens del modelo base.
+- Generación de código y ejecución en local: el soporte de tool calling en paralelo permite integrarlo en pipelines de CI/CD o agentes de refactorización mediante function calling.
+- Escritura creativa y narrativa sin fricción: la abliteración reduce rechazos en ficción oscura, RPG y sátira, por lo que es util para productos editoriales que requieren contenido narrativo sin falsos positivos del filtro.
+- Investigación en seguridad defensiva: digests técnicos y discusiones sobre análisis de vulnerabilidades y fraude se benefician de la reducción de rechazos del modelo abliterated.
+- Análisis multimodal con visión: cargar `mmproj-Hy4.1-flash-BF16.gguf` para describir y analizar imágenes en un entorno local gestionado por llama.cpp.
+- Interacción por voz o visión con latencias controladas: el hardware de 143,32 GiB de pesos puede ejecutarse con cuantización MXFP4 en una sola GPU profesional o repartirse en varias consumer GPU, útil en despliegues on-premise.
+- Agentes autónomos multi-paso: 512 expertos por capa y 64B Engram permiten mantener conocimiento factual estructurado en tareas agénticas con múltiples llamadas a herramientas.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
-El único dato de rendimiento proporcionado es la cifra de su hermano en NVFP4 (Basalt): 75–89 tok/s en una RTX PRO 6000 Blackwell; no se reporta throughput para esta versión GGUF MXFP4_MOE.
-
 ## Requisitos de hardware
 
-- Peso del GGUF: 143,32 GiB (5,62 BPW) más 0,97 GiB del mmproj BF16; el repositorio completo ocupa 154,9 GB.
-- VRAM mínima en inferencia: ~145 GiB si se cargan todos los pesos en GPU; el modelo no cabe en una GPU de consumo individual.
-- Opciones de ejecución: CPU + GPU con `-ngl` parcial o descarga total a CPU, con el consecuente impacto en latencia.
-- GPU recomendadas: configuraciones de varias GPUs de 80 GB (H100/A100) o GPUs Blackwell con NVFP4 (variante Basalt del mismo autor).
-- Compatibilidad con GPUs de consumo: RTX 4090 (24 GB) o similares no pueden cargar el modelo completo; solo son viables con offloading agresivo o contexto muy reducido.
-- Herramientas de despliegue: `llama.cpp >= b13689` con `llama-server`, soporte `--jinja` para plantillas de chat, `-ngl 99` y `--flash-attn on` (como recomienda el autor con `-fa on`).
-- Throughput conocido: 75–89 tok/s únicamente para la variante NVFP4 Basalt en RTX PRO 6000 Blackwell; no hay datos para GGUF.
+- VRAM estimada para inferencia: el repo ocupa 154,9 GB totales, de los cuales 143,32 GiB son los 5 shards MXFP4_MOE; el mmproj suma 0,97 GiB. Estimar ~145–150 GiB de VRAM en BF16 de KV cache reducido, o 120–140 GiB con cuantización de caché y offload.
+- GPU recomendadas: 1× RTX PRO 6000 Blackwell con NVFP4 (el sibling Basalt NVFP4 reporta 75–89 tok/s); en MXFP4 se requiere repartir entre varias GPU profesionales (H100 80 GB, A100 80 GB, RTX 6000 Ada) o configurar offload a CPU/RAM.
+- GPU consumer: no cabe en GPUs consumer estándar (24–48 GB); con offload severo a RAM y llama.cpp podría ejecutarse, a costa de throughput drásticamente inferior.
+- Despliegue: llama.cpp >= b13689 mediante `llama-server` con `-c 65536 -ngl 99 -fa on --jinja`, además del mmproj para visión.
+- Latencia y throughput: la model card reporta 75–89 tok/s para el sibling NVFP4 en 1× RTX PRO 6000 Blackwell; no se reportan cifras específicas para esta variante MXFP4_MOE GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato / Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4.1-flash-Uncensored-GGUF (este) | 220B (12B activos) | 1M | GGUF MXFP4_MOE | tencent-hy-license | Abliterado, multimodal |
-| Provider/Hy4.1-flash-GGUF | 220B (12B activos) | 1M | GGUF | tencent-hy-license | Base sin abliterar, mismo autor |
-| Provider/Hy4.1-flash-Uncensored-Basalt | 220B (12B activos) | 1M | NVFP4 | tencent-hy-license | Variante Blackwell, 75–89 tok/s |
-| tencent/Hy4.1-flash | 220B (12B activos) | 1M | pesos originales | tencent-hy-license | Modelo base oficial |
+| Hy4.1-flash-Uncensored-GGUF (este repo) | ~220B totales, ~12B activos | 1M (nativo) | MXFP4_MOE + Q8_0 + F32, mmproj BF16 | tencent-hy-license | GGUF en llama.cpp |
+| Provider/Hy4.1-flash-Uncensored-Basalt | ~220B totales, ~12B activos | 1M (nativo) | Basalt NVFP4, 75–89 tok/s en RTX PRO 6000 | tencent-hy-license | GGUF/NVFP4 |
+| Provider/Hy4.1-flash-GGUF (base, sin abliterar) | ~220B totales, ~12B activos | 1M (nativo) | MXFP4_MOE GGUF | tencent-hy-license | GGUF en llama.cpp |
+| tencent/Hy4.1-flash (modelo base) | 218.938.353.741 totales, ~12B activos | 1M | Pesos originales BF16 | tencent-hy-license | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La abliteración modifica 72 proyecciones; aunque el autor reporta preservación de capacidades, existe riesgo de degradar alineamiento en dominios sensibles.
-- El autor advierte que ciertas barreras de cumplimiento regulatorio e histórico dependientes de región del modelo base pueden permanecer activas.
-- Riesgo de alucinación no cuantificado: no hay benchmarks ni evaluaciones publicadas.
-- Licencia `tencent-hy-license` distinta de Apache/MIT; debe revisarse antes de uso comercial.
-- Requiere `llama.cpp >= b13689`; versiones anteriores no soportan el formato MXFP4_MOE completo.
-- El modelo es de 143,32 GiB: no es viable en una sola GPU de consumo y exige infraestructura con mucha memoria.
-- Los idiomas soportados no están declarados explícitamente; no se garantiza calidad multilingüe.
-- Repositorio recién publicado (0 descargas): poca validación independiente de la comunidad.
+- La abliteración, aunque siendo quirúrgicamente mínima, puede degradar ligeramente la adherencia a instrucciones de seguridad y elevar el riesgo de contenido sensible; no es apta para entornos donde los filtros de contenido sean obligatorios por cumplimiento.
+- La model card reconoce que ciertas barreras de cumplimiento histórico y regulatorio específicas del modelo base pueden permanecer activas; la abliteración no las elimina.
+- Riesgo de alucinación propio de modelos MoE de gran tamaño; no se han publicado benchmarks que lo acoten.
+- Contexto de 1M nativo, pero el ejemplo de despliegue usa 65.536 tokens, lo que indica que el uso a 1M requiere memoria y configuración muy superiores.
+- Licencia `tencent-hy-license` (etiqueta "other" del Hub): no es una licencia permisiva; es imprescindible revisar el archivo LICENSE para cualquier uso comercial.
+- Idiomas soportados no documentados en el Hub; no asumir cobertura multilingüe más allá de la que anuncie Tencent para el modelo base.
+- El modelo se ejecuta únicamente en llama.cpp >= b13689 (por el formato MXFP4_MOE); versiones anteriores no cargarán los shards.
+- Repositorio con solo 1070 descargas y 2 likes a fecha de la ficha: no es un despliegue con amplia validación comunitaria.
+- El origen de la abliteración es un usuario externo, no el autor del modelo base; conviene validar calidad y seguridad por cuenta propia antes de producción.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/Provider/Hy4.1-flash-Uncensored-GGUF
+- Repositorio principal: https://huggingface.co/Provider/Hy4.1-flash-Uncensored-GGUF
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Variante NVFP4 Uncensored (Basalt): https://huggingface.co/Provider/Hy4.1-flash-Uncensored-Basalt
-- Variante GGUF base: https://huggingface.co/Provider/Hy4.1-flash-GGUF
-- Variante NVFP4 base: https://huggingface.co/Provider/Hy4.1-flash-Basalt
+- Hermano NVFP4 abliterado: https://huggingface.co/Provider/Hy4.1-flash-Uncensored-Basalt
+- GGUF base (sin abliterar): https://huggingface.co/Provider/Hy4.1-flash-GGUF
+- NVFP4 base: https://huggingface.co/Provider/Hy4.1-flash-Basalt
+- Documentación técnica de abliteración: https://huggingface.co/Provider/Hy4.1-flash-Uncensored-GGUF/blob/main/ABLITERATION.md
+- Scripts de extracción de direcciones de rechazo: https://huggingface.co/Provider/Hy4.1-flash-Uncensored-GGUF/blob/main/scripts/extract_hy41_refusal_dirs.py
+- Script de abliteración: https://huggingface.co/Provider/Hy4.1-flash-Uncensored-GGUF/blob/main/scripts/abliterate_hy41_bf16.py
+- Direcciones de rechazo precomputadas: https://huggingface.co/Provider/Hy4.1-flash-Uncensored-GGUF/blob/main/hy41_refusal_dirs.npz

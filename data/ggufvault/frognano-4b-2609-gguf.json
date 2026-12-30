@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/FrogNano-4B-2609-GGUF",
   "created_at": "2026-12-28T10:16:55.000Z",
-  "updated_at": "2026-12-28T19:40:08.000Z",
+  "updated_at": "2026-12-29T21:16:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1116,
   "trending_score": 0,
   "parameters": 4326350848,
   "parameters_human": "4.33B",

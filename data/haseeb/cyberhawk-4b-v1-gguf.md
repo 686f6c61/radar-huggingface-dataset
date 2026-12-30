@@ -2,84 +2,93 @@
 
 ## Resumen
 
-CyberHawk-4B-v1-GGUF es la conversion a formato GGUF del modelo CyberHawk-4B-v1, un modelo conversacional de 4.022.468.096 parametros (aproximadamente 4B) publicado por el usuario haseeb en Hugging Face. La conversion se ha realizado con Unsloth y esta orientada al ecosistema llama.cpp, lo que permite ejecutar el modelo en local con herramientas compatibles con GGUF.
+CyberHawk-4B-v1-GGUF es la version cuantizada en formato GGUF de CyberHawk-4B-v1, un modelo de lenguaje de 4.022.468.096 parametros especializado en ciberseguridad y seguridad defensiva, desarrollado por el autor de Hugging Face "haseeb" mediante fine-tuning QLoRA sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. Su proposito es ofrecer asistencia de dominio en analisis de vulnerabilidades, comprension de amenazas, revision de codigo seguro y elaboracion de informes de seguridad, ejecutandose de forma local y offline.
 
-El repositorio contiene dos ficheros de pesos: una version en BF16 (`Qwen3-4B-Instruct-2507.BF16.gguf`) y una version cuantizada a 4 bits K_M (`Qwen3-4B-Instruct-2507.Q4_K_M.gguf`). Los nombres de fichero sugieren que la base es Qwen3-4B-Instruct-2507, aunque la model card no documenta explicitamente el modelo origen, la arquitectura ni los datos de entrenamiento.
+El modelo se publica bajo licencia Apache 2.0, con pesos disponibles en BF16 (aproximadamente 8,05 GB) y Q4_K_M (aproximadamente 2,5 GB), lo que permite su ejecucion en equipos de consumo mediante llama.cpp, Ollama, llama-server o LM Studio. El repositorio ocupa 10,5 GB y usa la arquitectura Qwen3 del modelo base, para el que los metadatos de la model card indican conversacion en ingles.
 
-La relevancia de esta publicacion es limitada: el repositorio se ha creado en diciembre de 2026, acumula 0 descargas y 0 likes, y carece de licencia, idiomas declarados y resultados de benchmarks. Es util principalmente como artefacto GGUF para pruebas rapidas en llama.cpp, pero no hay informacion publicada que permita evaluar su calidad frente a alternativas.
+Su relevancia actual radica en que es una alternativa ligera y de codigo abierto para investigacion defensiva y formacion en seguridad sin depender de APIs externas, si bien la propia model card advierte que es un modelo experimental sin resultados formales de benchmarks publicados todavia, con una hoja de ruta que incluye evaluacion de rendimiento, ampliacion del dataset y reduccion de alucinaciones en futuras versiones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los ficheros indican base Qwen3-4B-Instruct-2507, sin confirmar por el autor) |
+| Arquitectura | Qwen3 (transformer, heredada de Qwen/Qwen3-4B-Instruct-2507) |
 | Parametros totales | 4.022.468.096 (segun metadatos del Hub) |
-| Parametros activos | no disponible |
+| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 y Q4_K_M (GGUF) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Tipos de cuantizacion | Q4_K_M y BF16 |
+| Idiomas soportados | Ingles (segun la model card; el metadato de idiomas del Hub figura como no disponible) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (biblioteca llama.cpp); el repositorio incluye Q4_K_M y BF16 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. Los nombres de los ficheros (`Qwen3-4B-Instruct-2507.BF16.gguf` y `Qwen3-4B-Instruct-2507.Q4_K_M.gguf`) apuntan a que el modelo base es Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4B parametros, pero este extremo no esta confirmado explicitamente por el autor del repositorio.
+CyberHawk-4B-v1 se construye sobre Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4.000 millones de parametros. El autor no detalla en la informacion disponible la configuracion interna de la arquitectura Qwen3 (capas, cabezas de atencion, ventana de contexto), por lo que esos datos no estan disponibles. El ajuste se realizo mediante fine-tuning QLoRA con el framework Unsloth, y el modelo se exporto a formato GGUF para inferencia local.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre posibles innovaciones tecnicas. La unica informacion sobre el proceso es que la conversion a GGUF se realizo con Unsloth.
+El entrenamiento se centro en el dataset AlicanKiraz0/Cybersecurity-Dataset-Fenrir-v2.1, orientado a seguridad en aplicaciones web, escenarios de ciberataque, identificacion y analisis de vulnerabilidades, configuraciones erróneas de seguridad, desarrollo seguro, revision de codigo de seguridad, conceptos de inteligencia de amenazas, analisis de incidentes, remediacion y seguridad defensiva. La model card no indica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO, por lo que estos extremos figuran como no disponibles. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional (etiqueta `conversational` en el Hub).
-- Ejecucion local mediante llama.cpp (`llama-cli -hf haseeb/CyberHawk-4B-v1-GGUF --jinja`).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se documenta soporte de tool calling, razonamiento multi-paso, capacidades de agente, vision, audio ni modo de razonamiento.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto en ingles con fines conversacionales (pipeline text-generation, etiqueta conversational).
+- Conocimiento especializado en ciberseguridad: seguridad en aplicaciones web, patrones de ciberataque, configuraciones incorrectas de seguridad y conceptos de inteligencia de amenazas.
+- Analisis e identificacion de vulnerabilidades a partir de descripciones o fragmentos de codigo.
+- Revision de codigo fuente seguro y recomendaciones de remediacion.
+- Asistencia en desarrollo seguro, por ejemplo explicar como implementar autenticacion de forma segura en una aplicacion web.
+- Elaboracion de informes de vulnerabilidad profesionales con riesgo, impacto y recomendaciones de remediacion.
+- Analisis de escenarios de incidentes de seguridad y explicacion de riesgos y medidas defensivas.
+- Ejecucion local y offline mediante llama.cpp, Ollama, llama-server o LM Studio, compatible con argumento --jinja para plantillas de chat.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision, audio o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Pruebas de inferencia local con llama.cpp: el modelo se puede lanzar con `llama-cli` usando la bandera `--jinja` para aplicar la plantilla de chat, adecuado para validar el flujo de conversion GGUF.
-- Prototipado de chatbots conversacionales en estaciones de trabajo: la cuantizacion Q4_K_M reduce el espacio en disco y memoria, permitiendo ejecutar el modelo en equipos con GPU de consumo.
-- Evaluacion interna de modelos cuantizados: comparar la salida del fichero BF16 con la del Q4_K_M para medir la perdida de calidad introducida por la cuantizacion.
-- Despliegue detras de servidores compatibles con llama.cpp: con la etiqueta `endpoints_compatible`, el modelo puede servirse con `llama-server` o herramientas derivadas para exponer una API HTTP.
-- Integracion en pipelines de pruebas de regresion de prompts: al ser un artefacto de 4B, el coste de ejecutar baterias de prompts es bajo en comparacion con modelos mayores.
-- Base para fine-tuning posterior: el fichero BF16 puede servir como punto de partida para ajustes con Unsloth u otras herramientas compatibles con GGUF.
+- Evaluacion de vulnerabilidades en aplicaciones web: el modelo analiza fragmentos de codigo o descripciones de configuracion y explica patrones de vulnerabilidad como SQL injection, XSS o CSRF, indicando practicas de codificacion segura. Es adecuado porque es el eje de su ajuste QLoRA.
+- Revision de codigo seguro en pipelines de desarrollo: un desarrollador envia un diff o funcion a llama-server y obtiene recomendaciones de remediacion antes de abrir un pull request; al ejecutarse en local con Q4_K_M (unos 2,5 GB) no hay exposicion de codigo propietario a terceros.
+- Formacion y docencia en ciberseguridad: estudiantes plantean preguntas sobre conceptos como diferencias entre SQLi, XSS y CSRF o implementacion segura de autenticacion, y el modelo responde en un entorno offline con licencia Apache 2.0.
+- Preparacion de informes de seguridad: el modelo genera borradores de reportes de vulnerabilidad con secciones de riesgo, impacto y remediacion, que el profesional revisa y completa antes de entregar.
+- Analisis de escenarios de incidentes: un analista describe un incidente (por ejemplo, acceso no autorizado a un panel web) y solicita al modelo un analisis de riesgos potenciales y contramedidas defensivas como punto de partida para el equipo SOC.
+- Asistencia en investigacion defensiva: investigadores que necesitan un modelo de bajo coste para prototipar experimentos sobre analisis de amenazas lo despliegan en portatiles modestos con Q4_K_M o en GPU de gama media con BF16.
+- Pruebas de seguridad autorizadas: durante evaluaciones con permiso explicito se utiliza para explicar hallazgos y sugerir mitigaciones, siempre verificando los resultados de forma independiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que se trata de un modelo experimental y que los resultados formales de benchmarks estan planificados para una publicacion futura; los ejes de evaluacion previstos son conocimiento de ciberseguridad, comprension de vulnerabilidades, razonamiento de seguridad, recomendaciones de codificacion segura, precision de seguimiento de instrucciones y evaluacion de alucinaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8-9 GB para el fichero BF16 (4.022 millones de parametros a 16 bits, mas overhead de contexto) y aproximadamente 2.5-3 GB para el fichero Q4_K_M.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M (RTX 3060, RTX 4060, RTX 4090) y al menos 10 GB para BF16 (RTX 3080, RTX 4080, A10, A100, H100).
-- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas para la version Q4_K_M.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (si se importa el GGUF), y cualquier runtime compatible con GGUF. No se documenta soporte especifico para vLLM o TGI, que normalmente requieren safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB para el archivo Q4_K_M y aproximadamente 8,05 GB para BF16, segun los tamanos publicados en la model card; hay que sumar la memoria de la cache KV segun la longitud de contexto (no documentada).
+- Cabe en GPU de consumo: el Q4_K_M, de unos 2,5 GB, es adecuado para "muchos portatiles de consumo" segun el autor, lo que en la practica implica GPU integradas con asignacion de memoria compartida o tarjetas de 4 GB o mas; BF16, con 8 GB, requiere tarjetas de 8 GB o mas (por ejemplo RTX 3060 Ti, RTX 4060 Ti de 16 GB, RTX 4070).
+- GPU de centro de datos compatibles: A100, H100 y similares pueden ejecutar el modelo, aunque su tamano no aprovecha dichas GPU, que estarian sobredimensionadas para 4B parametros.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (ollama run hf.co/haseeb/CyberHawk-4B-v1-GGUF:Q4_K_M) y LM Studio; tambien es compatible con endpoints (etiqueta endpoints_compatible del Hub).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Benchmarks publicados | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CyberHawk-4B-v1-GGUF | 4.022M | no disponible | no disponible | GGUF | Base probable Qwen3-4B-Instruct-2507, sin confirmar |
-| Qwen3-4B-Instruct-2507 | no disponible | no disponible | no disponible | safetensors/GGUF | Modelo origen probable segun nombres de fichero |
-| Alternativas de 4B en GGUF | no disponible | no disponible | no disponible | GGUF | No se dispone de datos en la informacion proporcionada |
+| CyberHawk-4B-v1-GGUF | 4,02B | no disponible | no disponibles | Apache 2.0 | Hugging Face (GGUF Q4_K_M y BF16) |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B | no disponible en esta ficha | disponible en la model card del base (no detallado aqui) | Apache 2.0 (segun la model card de CyberHawk) | Hugging Face |
+| Otras variantes de Qwen3-4B ajustadas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos similares.
+La comparativa mas directa es con el modelo base Qwen/Qwen3-4B-Instruct-2507: comparten arquitectura y numero de parametros, pero CyberHawk se ha ajustado con el dataset Fenrir v2.1 para ciberseguridad. No se dispone en la informacion proporcionada de modelos comparables de 4B especializados en seguridad con los que establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido.
-- Idiomas no declarados: no hay garantia de cobertura multilingue.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia de calidad frente a alternativas.
-- Sin documentacion de la arquitectura ni del modelo base: el origen Qwen3-4B-Instruct-2507 es una inferencia a partir de los nombres de fichero.
-- Riesgo de alucinacion desconocido: al no haber evaluaciones, no se puede estimar la fiabilidad.
-- Repositorio sin traccion (0 descargas, 0 likes) y con fecha de creacion reciente: no hay senales de mantenimiento ni de comunidad.
-- La cuantizacion Q4_K_M puede degradar tareas sensibles a precision (codigo, matematicas) respecto a BF16.
-- No se documentan limitaciones de contexto ni sesgos conocidos.
+- Riesgo de alucinacion: la model card advierte que el modelo puede generar informacion inexacta, incompleta o enganosa; los hallazgos y recomendaciones de seguridad deben verificarse siempre de forma independiente. La propia hoja de ruta reconoce la mejora de la precision factual y la reduccion de alucinaciones como tareas pendientes.
+- No sustituye a una evaluacion de seguridad profesional.
+- Sesgos conocidos: no disponible en la informacion proporcionada; los sesgos inherentes al dataset Fenrir v2.1 y al modelo base Qwen3 no han sido documentados por el autor.
+- Limitaciones de idioma: la model card indica ingles como unico idioma; no hay informacion sobre rendimiento en castellano u otros idiomas.
+- Limitacion de contexto: la longitud de contexto no esta documentada en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card impone una firma de uso responsable: el modelo se destina a educacion en ciberseguridad, pruebas de seguridad autorizadas, investigacion defensiva y desarrollo seguro; los usuarios deben obtener permiso explicito antes de evaluar cualquier sistema y no deben utilizarlo para acceso no autorizado ni actividades maliciosas.
+- Advertencia para produccion: es un modelo experimental de 4B sin benchmarks formales publicados; para tareas de seguridad criticas en produccion conviene combinarlo con herramientas deterministas y revision humana.
+- El modelo fue publicado recientemente (27 de diciembre de 2026) con solo 1 like y 1347 descargas en el momento de redactar esta ficha, lo que reduce la evidencia de la comunidad sobre su calidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/haseeb/CyberHawk-4B-v1-GGUF
-- Unsloth (herramienta de conversion): https://github.com/unslothai/unsloth
-- llama.cpp: no se incluye enlace en la informacion proporcionada
-- No se han encontrado papers, blogs, demos ni repos adicionales en la informacion disponible.
+- Hugging Face (modelo): https://huggingface.co/haseeb/CyberHawk-4B-v1-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Dataset de entrenamiento: https://huggingface.co/datasets/AlicanKiraz0/Cybersecurity-Dataset-Fenrir-v2.1
+- Herramienta de fine-tuning y conversion: https://github.com/unslothai/unsloth
+- Libreria de inferencia: https://github.com/ggml-org/llama.cpp
+- Papers, blogs y demos adicionales: no disponibles en la informacion proporcionada.

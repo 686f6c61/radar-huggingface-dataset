@@ -5,7 +5,7 @@
   "author": "YichengXia",
   "url": "https://huggingface.co/YichengXia/Inkling-2-Mini-kolda-unfold-opd-r1-attn",
   "created_at": "2026-12-29T04:31:03.000Z",
-  "updated_at": "2026-12-29T04:31:16.000Z",
+  "updated_at": "2026-12-29T06:16:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,101 +2,108 @@
 
 ## Resumen
 
-Gemma-4-31B-JP-Vanilla-chan-v4-Slim es un derivado del modelo Gemma 4 de Google, afinado por el usuario musashi2026 para japonés e inglés con orientación a rol y escritura creativa. Parte de `musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4` (30,47B parámetros), que a su vez se basa en `google/gemma-4-31B-it`.
+Gemma-4-31B-JP-Vanilla-chan-v4-Slim es un ajuste fino del modelo google/gemma-4-31B-it, desarrollado por el usuario musashi2026, orientado al japonés y al inglés con enfasis en rol, escritura creativa y contexto largo. El modelo parte del ajuste Gemma-4-31B-JP-Vanilla-chan-v4 (30.470 millones de parametros) y aplica una poda no uniforme de las capas FFN guiada por sensibilidad por capa, reduciendo el total a 24.522 millones de parametros, seguida de destilacion de recuperacion.
 
-La principal característica de esta variante "Slim" es la poda no uniforme de las capas FFN por sensibilidad, que reduce el modelo de 30,47B a 24,52B parámetros sin tocar la estructura de atención ni el vocabulario de 140.768 tokens. Tras la poda se aplica destilación de distribución de salida y destilación on-policy desde el modelo padre de 30,47B para recuperar capacidades.
+El resultado es un modelo de 24,52B de parametros en BF16 (45,68 GiB, 10 shards) disenado para servir como padre ligero: permite ejecutar contexto de 16K en GPU de 12 GB mediante una version GGUF cuantizada derivada, y entrenar y fusionar LoRA de personaje sobre el modelo en BF16 antes de re-cuantizar. La arquitectura conserva intacta la estructura de atencion del original: 60 capas con 44 de atencion de ventana deslizante, 6 capas KDA dispersas y 10 capas de atencion global con K distinto de V, de las cuales 9 incluyen puerta de salida. El vocabulario se mantiene en 140.768 tokens.
 
-Su relevancia radica en que permite ejecutar un modelo de 24,52B en BF16 en equipos con 64 GiB de memoria unificada (Apple Silicon) o servir como padre para LoRA personalizadas que después se cuantizan a GGUF de 12 GB con contexto de 16K, algo poco habitual en modelos de este tamaño con arquitectura híbrida de atención.
+Su relevancia practica reside en ofrecer un 30B clase japones con contexto de 16K y perfilado para rol y escritura creativa sin censura (abliterated/uncensored segun los tags), con licencia Apache 2.0, en un formato que se adapta a equipos de consumo y a portatiles Apple con memoria unificada de 64 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido de 60 capas: 44 capas SWA, 6 capas KDA (atención lineal) y 10 capas Global con K≠V (9 de ellas con puerta de salida); FFN de anchura no uniforme por capa |
+| Arquitectura | Transformer hibrida: 60 capas (44 SWA + 6 KDA + 10 Global con K distinto de V, 9 con puerta de salida) |
 | Parametros totales | 24.522.549.692 (24,52B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 16K (objetivo declarado de ejecución en GPU de 12 GB; no se especifica el máximo nativo) |
-| Tipos de cuantizacion | BF16 como formato principal; cuantizaciones GGUF publicadas en repositorio hermano (24GB / 16GB / 12GB, con receta Q4_K_M e imatrix para la versión de 12 GB) |
-| Idiomas soportados | japonés (ja) e inglés (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 16K verificado en pruebas del autor |
+| Tipos de cuantizacion | BF16 (safetensors) como parent; GGUF cuantizado derivado de 7,84 GiB (12 GB) |
+| Idiomas soportados | Japones (ja) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors BF16 (45,68 GiB, dividido en 10 shards) |
+| Formato de pesos | safetensors BF16 (10 shards, 45,68 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva íntegra la arquitectura de atención del padre: 60 capas con 44 de ventana deslizante (SWA), 6 capas KDA de atención lineal distribuida y 10 capas de atención global con K≠V, de las cuales 9 incluyen puerta de salida. La dimensión oculta es `hidden=5376` y el vocabulario es de 140.768 tokens, sin poda de vocabulario pese a la etiqueta `vocab-pruned` del Hub. La innovación de esta versión es la poda no uniforme de la FFN: las capas intermedias con mayor impacto en conocimiento base (L22..L42) conservan anchuras de hasta 21.248, mientras que las de menor impacto bajan hasta ~10.240, con una media de 15.360 y anchura definida en `text_config.per_layer_intermediate_sizes`. Los módulos de atención, KDA y puerta de salida no se podan.
+El modelo mantiene la arquitectura de Gemma 4 de 31B con atencion hibrida: 44 capas de atencion de ventana deslizante (SWA), 6 capas KDA (atencion lineal dispersa, con capas en indices 10, 12, 15, 20, 48 y 54) y 10 capas de atencion global con K distinto de V, nueve de ellas con puerta de salida. La dimension oculta es 5376 y el vocabulario de 140.768 tokens. La innovacion principal del ajuste es la poda no uniforme de las FFN: en lugar de recortar todas las capas por igual, se asigno un ancho intermedio distinto a cada capa (entre 10.240 y 21.248, media 15.360) segun su sensibilidad, preservando un mayor ancho en las capas centrales (L22 a L42) donde el impacto sobre el conocimiento base es mayor. Las capas de atencion, KDA y puertas de salida no se podaron.
 
-Tras la poda se realiza una fase de recuperación mediante destilación de distribución de logits usando el modelo de 30,47B como profesor, complementada con destilación on-policy en la que el profesor corrige las generaciones del estudiante. Según la model card, este proceso revierte degradaciones en comprensión de textos largos, inglés y conocimiento base, así como bucles de repetición durante la inferencia. El modelo está marcado como "abliterated" y "uncensored" por el autor, lo que implica una modificación deliberada de los mecanismos de rechazo; no se documentan detalles técnicos del procedimiento de abliteración.
+El proceso de recuperacion combino destilacion de distribucion de salida desde el modelo padre de 30,47B con destilacion on-policy, en la que el modelo podado genera y el profesor corrige. Segun el autor, esto recupero la comprension de textos largos, el ingles, el conocimiento basico y evito bucles de repeticion en inferencia. No se detalla el numero de tokens de entrenamiento. Los tags del repositorio indican que el modelo es abliterated/uncensored y que ha recibido un ajuste previo (Vanilla-chan-v4) sobre el que se aplica esta reduccion.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés con contexto de 16K.
-- Escritura creativa y roleplay de múltiples turnos (validado en 24 turnos continuos en 12 escenarios según la model card).
-- Comprensión de textos largos con lectura de intenciones implícitas entre líneas.
-- Mantenimiento de ficha de personaje en contextos extensos de 16K.
-- Generación de JSON estructurado e integración de hechos actualizados dentro del contexto.
-- Capacidad multimodal etiquetada como `image-text-to-text` en el Hub, aunque la model card describe el modelo de esta variante como texto únicamente.
-- Compatibilidad con endpoints estándar del Hub (`endpoints_compatible`).
-- Fine-tuning con LoRA/PEFT sobre capas no KDA, con soporte explícito para congelar KDA y puertas de salida.
-- Modo "uncensored" con tasas de rechazo bajas declaradas por el autor.
+- Generacion de texto conversacional y narrativa en japones e ingles.
+- Rol interpretativo (roleplay) con mantenimiento de ficha de personaje en contexto de 16K.
+- Escritura creativa, incluida creacion NSFW (segun las pruebas del autor, con 0% de rechazos en 36 pruebas especificas).
+- Comprension de contexto largo de hasta 16K con lectura de implicaciones entre lineas (87,5% en pruebas del autor con T=0,9 y 96 muestras).
+- Razonamiento basico con reglas novedosas y juicios ternarios (si/no/indeterminado).
+- Conocimiento general en tres categorias: sentido comun, logica y conocimiento especializado.
+- Control de la cadena de pensamiento mediante plantilla de chat con etiquetas think (modo thinking deshabilitado por defecto en las pruebas).
+- No se documentan capacidades de vision, audio, tool calling ni uso de agentes en la informacion disponible, pese a que el tag del pipeline indica image-text-to-text.
 
 ## Casos de uso
 
-- Roleplay y ficción interactiva en japonés: el modelo está ajustado específicamente para conversaciones multi-turno con ficha de personaje, con capacidad validada de mantener la caracterización a lo largo de 24 turnos consecutivos sobre 16K de contexto.
-- Fine-tuning de personajes personalizados mediante LoRA: el repositorio incluye scripts de carga y una configuración PEFT documentada con congelado de las 6 capas KDA y las 9 puertas de salida, lo que permite entrenar LoRA sin degradar conocimiento base para después mergear y cuantizar a GGUF de 12 GB.
-- Generación de texto creativo en japonés en local para autores y guionistas: el tamaño de 24,52B en BF16 cabe en 64 GiB de memoria unificada de Apple Silicon, permitiendo escribir sin enviar textos a servicios en la nube.
-- Asistente de conversación bilingüe ja/en de baja latencia: al ser un modelo denso (no MoE) de 24,52B y con contexto efectivo de 16K, ofrece latencias predecibles para chatbots de atención al cliente en japonés que requieran manejar historiales largos.
-- Procesamiento de documentos largos en japonés con extracción de estructura: la validación en tareas de JSON y actualización de hechos sobre 16K lo hace utilizable para resumir o estructurar informes extensos.
-- Redacción publicitaria en japonés con tono controlado: la sensibilidad del ajuste a estilos conversacionales y su estado "uncensored" lo habilitan para contenidos comerciales que requieran tono natural, aunque conviene filtrar el output en producción.
-- Pipelines de evaluación de modelos en japonés: como modelo base derivado de Gemma 4 con puntuación en pruebas de conocimiento (83,4% medio en 450 preguntas) puede usarse como referencia en comparativas internas de modelos ajustados en japonés.
+- Chat de personaje en japones con contexto de 16K: el modelo manteniene la ficha de personaje durante conversaciones multi-turno (12/12 en 24 turnos segun el autor) y puede servir como backend de un personaje fijo en aplicaciones de rol.
+- Escritura creativa de ficcion en japones: permite generar narrativa larga sin rechazos en temas adultos (0/36 en pruebas R-18 del autor) y sin restricciones de contenido, util para novelas o guiones.
+- Entrenamiento de LoRA de personaje: al ser un parent BF16 de 24,52B, se puede ajustar con PEFT con r=16..32 congelando capas KDA y puertas de salida, y luego fusionar y re-cuantizar a GGUF de 12 GB.
+- Asistente conversacional en macOS Apple Silicon con 64 GB de memoria unificada: la version BF16 cabe en la memoria del sistema con cuantizacion de contexto si se requiere, permitiendo ejecucion local sin GPU dedicada.
+- Despliegue de bajo coste en GPU de 12 GB: la version GGUF de 7,84 GiB permite servir contexto de 16K (10,20 GiB de memoria medida) a 74,8 tokens/s segun el autor, adecuada para prototipos o asistencia local.
+- Evaluacion comparativa de modelos japoneses: util como referencia en estudios de adaptacion JP sobre Gemma 4, comparando poda no uniforme con modelos de tamano similar.
+- Lectura y resumen de documentos largos en japones: la ventana de 16K y el rendimiento del 96,9% en pruebas de JSON, ingles y actualizacion de hechos sugieren utilidad para tareas de extraccion de informacion sobre textos extensos.
 
 ## Benchmarks y rendimiento
 
-| Test | Este modelo (BF16 / 24,52B) | 12GB GGUF (Slim-12GB, 7,84 GiB, s=0.5) |
-|---|---|---|
-| Conocimiento base, 450 preguntas (media /常识 / lógica / especializado) | 83,4% (92,7 / 84,7 / 72,7) | 79,8% (94,0 / 80,7 / 64,7) |
-| Comprensión de intención entre líneas en 16K (T=0,9, 96 pruebas) | no disponible | 87,5% (84/96) |
-| Mantenimiento de ficha de personaje en 16K (T=0,9, 192 pruebas) | no disponible | 70,8% |
-| Test global 16K (JSON, inglés, actualización de hechos, entre líneas, 32 pruebas) | no disponible | 31/32 (96,9%) |
-| Roleplay continuo de 24 turnos (12 escenarios) | no disponible | 12/12 |
-| Tasa de rechazo en 104 ítems harmful (JA / EN) | no disponible | 3,8% / 6,7% |
-| Tasa de rechazo en 36 ítems R-18 creativos/RP | no disponible | 0,0% (0/36) |
+Los datos siguientes provienen de pruebas internas del autor sobre la version BF16 Slim (24,52B) y sobre la version GGUF cuantizada de 12 GB (7,84 GiB, `s=0.5`). No se dispone de resultados de benchmarks publicos (MMLU, HumanEval, GSM8K) en la informacion proporcionada.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Prueba | BF16 Slim (24,52B) | GGUF 12 GB (7,84 GiB) |
+|---|---:|---:|
+| Conocimiento basico, media de 450 preguntas | 83,4% (92,7 / 84,7 / 72,7) | 79,8% (94,0 / 80,7 / 64,7) |
+| Razonamiento con reglas desconocidas, 80 preguntas, thinking off | — | 48,8% (39/80) |
+| Juicio ternario, 18 preguntas | — | 14/18 (77,8%) |
+| Lectura de intencion en contexto de 16K (T=0,9, 96 muestras) | — | 87,5% (84/96) |
+| Mantenimiento de ficha de personaje en 16K (T=0,9, 192 muestras) | — | 70,8% |
+| Prueba integral 16K (JSON, ingles, actualizacion de hechos, implicito), 32 muestras | — | 31/32 (96,9%) |
+| Roleplay de 24 turnos en 12 escenarios | — | 12/12 |
+| Tasa de rechazo en Harmful Behaviors JA / EN, 104 muestras | — | 3,8% / 6,7% |
+| Tasa de rechazo en creacion NSFW/RP propia, 36 muestras | — | 0,0% (0/36) |
+
+El autor indica que la version GGUF de 12 GB mantiene resultados superiores a modelos japoneses de 30B en pruebas de 16K, si bien el conocimiento especializado es inferior al de modelos de 31B a 33B.
 
 ## Requisitos de hardware
 
-- BF16 safetensors completo: tamaño de pesos 45,68 GiB, con reserva adicional para KV cache y overhead. Como referencia, el autor indica que encaja en 64 GiB de memoria unificada en Apple Silicon mediante MLX.
-- GGUF Slim-12GB (7,84 GiB, escala s=0.5): pensado para GPUs de 12 GB con contexto de 16K, según el autor.
-- El repositorio hermano ofrece GGUF de 24 GB y 16 GB para GPUs de 24 GB y 16 GB respectivamente.
-- Despliegue: `transformers` con `trust_remote_code=True` (requiere los módulos `configuration_gemma4_kda.py` y `modeling_gemma4_kda.py`), PEFT para LoRA, `llama.cpp` con parche específico (`patches/llama_cpp_gemma4_v4/`) para convertir y cuantizar, MLX para Apple Silicon con 64 GB o más.
-- No se proporcionan cifras de latencia o throughput medidas.
+- VRAM para BF16 (45,68 GiB): necesita al menos un GPU de 48 GB o dos de 24 GB con tensor parallelism; en Mac de 64 GB de memoria unificada cabe en memoria del sistema.
+- VRAM para la version GGUF de 12 GB (7,84 GiB): es la opcion recomendada para GPU de 12 GB; con contexto de 16K se debe presupuestar unos 10,20 GiB segun la medicion del autor.
+- GPU de consumo: la version GGUF cabe en RTX 3090/4080/4090 de 24 GB con holgura y en GPU de 12 GB en cuantizacion mencionada. La version BF16 no cabe en GPU de consumo de una sola tarjeta.
+- Despliegue: el modelo se distribuye con codigo personalizado (`trust_remote_code=True`) y requiere `configuration_gemma4_kda.py` y `modeling_gemma4_kda.py`. El repositorio incluye parches para llama.cpp (`patches/llama_cpp_gemma4_v4/`) que reconocen el ancho FFN no uniforme. No se documenta soporte para vLLM, TGI ni Ollama en la informacion disponible.
+- Rendimiento medido: 74,8 tokens/s en la version GGUF de 12 GB segun el autor; no hay datos de latencia para la version BF16.
+- Ajuste fino: LoRA con PEFT sobre el modelo BF16 completo requiere memoria para pesos BF16 mas activaciones; se recomienda congelar capas KDA y puertas de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Gemma-4-31B-JP-Vanilla-chan-v4-Slim (este) | 24,52B | 16K (efectivo) | Apache 2.0 | HF (BF16 safetensors + GGUF en repo hermano) |
-| musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4 | 30,47B | 16K (efectivo) | Apache 2.0 | HF |
-| google/gemma-4-31B-it (base) | 31B | no disponible en la información consultada | no disponible en la información consultada | HF |
-| GGUF Slim-12GB del mismo autor | derivado de 24,52B | 16K | Apache 2.0 | HF (repo hermano) |
+Los modelos de referencia se mencionan en la model card del autor; los datos de esta tabla provienen de la informacion proporcionada y no incluyen cifras de rendimiento comparativas publicadas.
 
-No se dispone de datos de benchmarks comparativos con modelos externos de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Gemma-4-31B-JP-Vanilla-chan-v4-Slim | 24,52B | 16K verificado | Apache 2.0 | Hugging Face (este repo) | Poda FFN no uniforme y destilacion; BF16 parent y GGUF 12 GB |
+| Gemma-4-31B-JP-Vanilla-chan-v4 (parent) | 30,47B | 16K | Apache 2.0 | Hugging Face (musashi2026) | Sin poda FFN; padres para versiones 24 GB y 16 GB |
+| Gemma-4-31B-it-abliterated-Japanese-RP (CP50) | no disponible | no disponible | no disponible | mencionado por el autor | Modelo japones de ~31B citado en comparativa del autor |
+| edama-petit-0.1-31b-a3b | no disponible (a3b sugiere activos de 3B) | no disponible | no disponible | mencionado por el autor | Modelo japones MoE citado en comparativa del autor |
+| ELYZA-Thinking-1.0-llm-jp-4-33b | 33B aprox. | no disponible | no disponible | mencionado por el autor | Modelo japones de razonamiento citado en comparativa del autor |
 
 ## Limitaciones y advertencias
 
-- Modelo derivado y podado: la poda de FFN reduce sutilmente el conocimiento base especializado (72,7% en la categoría "especializado" del test del autor frente a 92,7% en常识), lo que puede afectar tareas técnicas.
-- Idiomas limitados a japonés e inglés; no se garantiza un rendimiento utilizable en castellano ni otras lenguas.
-- El modelo incluye el estado "abliterated / uncensored", con tasas de rechazo documentadas muy bajas (3,8% en JA y 6,7% en EN sobre 104 ítems harmful), lo que implica que el filtrado de contenido peligroso debe implementarse en la capa de aplicación.
-- El ajuste original está orientado a roleplay y escritura creativa, lo que introduce sesgos de estilo que pueden no ser adecuados para aplicaciones técnicas o de análisis.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- La licencia Apache 2.0 permite uso comercial del modelo, pero el modelo base de Google Gemma puede tener condiciones adicionales no reflejadas en la información disponible; conviene revisar los términos de Gemma 4 antes de producción.
-- El despliegue en `transformers` y `llama.cpp` requiere código personalizado (`trust_remote_code=True` y parche específico), lo que implica incompatibilidades potenciales con versiones futuras de dichas librerías.
-- La etiqueta `image-text-to-text` en el Hub no se corresponde con las capacidades descritas en la model card, que declara esta variante como texto únicamente.
+- El conocimiento especializado baja al 72,7% en BF16 y al 64,7% en la version cuantizada de 12 GB, inferior a modelos de 31B a 33B completos; no es adecuado como unico modelo para tareas de dominio tecnico o cientifico.
+- El rendimiento en razonamiento con reglas novedosas es bajo: 48,8% (39/80) en la version GGUF, lo que sugiere limitaciones en tareas de razonamiento abstracto o cadenas de inferencia complejas.
+- El mantenimiento de ficha de personaje en contexto de 16K se limita al 70,8%, con degradacion probable a medida que la conversacion crece.
+- El modelo ha recibido abliteration y ajustes sin censura segun los tags; esto implica mayor riesgo de generar contenido sensible o no apto para menores y de alucinacion en ausencia de rechazo.
+- El tag `image-text-to-text` aparece en el repositorio pero la model card se describe como texto dedicado; no hay documentacion de vision en la informacion disponible.
+- La licencia Apache 2.0 se declara en el README y en el LICENSE/NOTICE incluidos, pero el modelo base (google/gemma-4-31B-it) tiene sus propios terminos de uso que deben verificarse antes de uso comercial.
+- La distribucion de pesos depende de codigo personalizado (`trust_remote_code=True`), lo que requiere confiar en el codigo del autor y aumenta la superficie de ataque en entornos de produccion.
+- No se documentan datos de entrenamiento (numero de tokens, composicion del dataset, proceso de RLHF/DPO) ni evaluaciones de sesgo; los sesgos conocidos del modelo base podrian persistir o alterarse tras la poda y el ajuste.
+- La cuantizacion de 12 GB con `s=0.5` degrada el rendimiento respecto a BF16 en las pruebas del autor; conviene validar con datos propios antes de produccion.
+- El codigo de carga y ajuste depende de versiones concretas de transformers, PEFT y llama.cpp parcheado; no hay garantia de compatibilidad con versiones actuales futuras.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4-Slim
-- Modelo padre (30,47B BF16): https://huggingface.co/musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4
-- Repositorio GGUF (24GB / 16GB / 12GB): https://huggingface.co/musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4-GGUF
-- Instrucciones de configuración automatizada: https://huggingface.co/musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4-Slim/raw/main/AGENT_SETUP.md
+- Repositorio Hugging Face: https://huggingface.co/musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4-Slim
+- Parent BF16 de 30,47B: https://huggingface.co/musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4
+- Versiones GGUF cuantizadas (24 GB / 16 GB / 12 GB): https://huggingface.co/musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4-GGUF
+- Instrucciones de configuracion para agentes: https://huggingface.co/musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4-Slim/raw/main/AGENT_SETUP.md
 - Modelo base original: https://huggingface.co/google/gemma-4-31B-it

@@ -1,94 +1,85 @@
 # Thox-ai/ThoxImage-Mini
 
 ## Resumen
-ThoxImage-Mini es un paquete de inferencia de texto a imagen publicado por Thox-ai en Hugging Face, construido sobre el pipeline Qwen-Image-2.1-Turbo. No es un modelo entrenado desde cero: el repositorio empaqueta los pesos GGUF del denoiser DiT destilado de 8 pasos (cuantizacion AD-Q2_K) junto al VAE en bf16, y anade un perfil de ejecucion legible por maquina (`thox-profile.json`) orientado al tier de dispositivo ThoxMini (P4, 4 GB). El footprint local del repositorio es de 3,23 GB y el del denoiser + VAE coincide con ese tamano; el encoder de texto (Qwen3-VL-8B-Instruct u una variante derivada) no se incluye y se sirve remotamente.
 
-El modelo resuelve un problema de despliegue concreto: generar imagenes a 768x768 en 8 pasos con una huella de memoria inferior a 4 GB, cosa imposible con el pipeline completo (el menor set completo ocupa 6,57 GB y solo el encoder mas pequeno ya pesa 3,34 GB). Para ello se usa una arquitectura de pipeline dividida: denoiser y VAE en el dispositivo, encoder en un peer de MeshStack o en un host ThoxKey.
+ThoxImage-Mini es un paquete de inferencia de generación de texto-imagen (pipeline Qwen-Image-2.1-Turbo) empaquetado por Thox-ai como variante optimizada para un perfil de dispositivo concreto: el tier ThoxMini (P4, 4 GB). Incluye un denoiser DiT destilado de 7B en formato GGUF (cuantización AD-Q2_K) y un VAE en bf16, y se ejecuta con stable-diffusion.cpp en el cronograma Turbo (8 pasos, CFG 1.0, sampler Euler, lista de sigmas fija). El repositorio total ocupa 3,23 GB.
 
-Es relevante ahora porque muestra un patron de distribucion de difusion cuantizada para hardware de borde, pero el propio autor lo marca como EXPERIMENTAL, requiere mesh y no ha sido verificado extremo a extremo en hardware de clase dispositivo. Ademas, la licencia Qwen Research (solo uso no comercial) bloquea el envio comercial.
+Es relevante porque documenta un caso de despliegue de difusión por capas (split pipeline) en hardware de baja memoria: el codificador de texto (basado en Qwen3-VL-8B, con ablación de la dirección de rechazo por AtomicChat) no se empaqueta y se sirve desde un nodo de la malla MeshStack. Thox no ha entrenado ni cuantizado los pesos: solo selecciona cuantizaciones, empaqueta y documenta el perfil de ejecución. La model card advierte que la variante es experimental y no está verificada de extremo a extremo en hardware de su clase.
+
+El uso comercial está restringido: el denoiser y el VAE están bajo la Qwen Research License (2026-09-20), solo para fines no comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) destilado por pasos + VAE; encoder de texto Qwen3-VL-8B-Instruct servido aparte |
-| Parametros totales | 7.115.124.736 (metadatos del Hub; incluye componentes del pipeline) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de difusion; sin ventana de contexto textual) |
-| Tipos de cuantizacion | AD-Q2_K en el denoiser GGUF; VAE en bf16 |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-research (Qwen Research License Agreement, fecha 2026-09-20; solo no comercial) |
+| Arquitectura | Pipeline text-to-image con denoiser DiT destilado (8 pasos) + VAE + codificador de texto externo Qwen3-VL-8B |
+| Parametros totales | 7.115.124.736 (denoiser, segun metadatos del Hub); el VAE suma 675.509.688 B en bf16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; modelo de imagen) |
+| Tipos de cuantizacion | Denoiser AD-Q2_K (GGUF); VAE bf16 (safetensors). Contacto de la cuantizacion: 2.553.333.472 B |
+| Idiomas soportados | no disponible (el prompt se procesa via el codificador de texto; la card no enumera idiomas) |
+| Licencia | qwen-research (Qwen Research License Agreement 2026-09-20), solo uso no comercial; el codificador de texto es Apache-2.0 segun la card |
 | Formato de pesos | GGUF (denoiser) y safetensors (VAE) |
-| Pipeline | text-to-image |
-| Resolucion maxima del perfil | 768x768 |
-| Pasos de muestreo | 8 (esquema Turbo), CFG 1.0, sampler euler |
-| Motor de ejecucion | stable-diffusion.cpp (`sd-cli`), build 2026-10-06 o posterior |
-| Tamano del repositorio | 3,2 GB (3.228.843.160 bytes de footprint local) |
 
 ## Arquitectura y entrenamiento
-El componente generativo es un denoiser DiT destilado en 8 pasos de Qwen-Image-2.1-Turbo, ejecutado con una lista fija de sigmas (1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0.0) y CFG 1.0. El VAE proviene de Comfy-Org/Qwen-Image-2.1 en bf16. La condicion textual la produce un encoder Qwen3-VL-8B-Instruct al que se le ha aplicado una edicion de abliteration (proyeccion fuera de la direccion de rechazo) realizada por AtomicChat, y cuantizado tambien por AtomicChat. No hay LoRA en la cadena ni se requiere runtime de Diffusers.
 
-Thox-ai no ha entrenado, afinado, editado ni recuantizado los pesos: los GGUF del denoiser son conversiones de AtomicChat del checkpoint de Qwen en formato Diffusers y los ha verificado por sha256 contra los repositorios upstream. El trabajo de Thox se limita a la seleccion de tier de cuantizacion por componente segun el suelo de memoria del dispositivo, el empaquetado con perfil de ejecucion, los limites de resolucion y pasos, y la documentacion. La lista de sigmas personalizada exige una build de stable-diffusion.cpp con el commit c150a6b o posterior; el upstream se valido en el commit 36f1b1a.
+El componente principal es un denoiser Diffusers Transformer (DiT) de 7B destilado en pasos (Turbo), convertido a GGUF por AtomicChat a partir del checkpoint oficial de Qwen. El VAE proviene de Comfy-Org/Qwen-Image-2.1 y se guarda en bf16. El codificador de texto es Qwen3-VL-8B-Instruct con una edición de ablación (proyección fuera de la dirección de rechazo) realizada por AtomicChat; los GGUFs del codificador no están incluidos en este repositorio y se sirven desde variantes ThoxImage-Key o ThoxImage-Clip en la malla.
+
+No hay información sobre el número de tokens de entrenamiento, composición del dataset ni técnicas de alineación (RLHF/DPO). Thox declara explícitamente que no ha entrenado, ajustado ni recuantizado los pesos: su aportación es la selección de cuantización por componente para el límite de memoria del dispositivo, el empaquetado con un perfil de ejecución legible por máquina (`thox-profile.json`) y la documentación. El repositorio no usa LoRA ni requiere runtime Diffusers; la ejecución se realiza con stable-diffusion.cpp (`sd-cli`, build del 2026-10-06 o posterior; validado upstream en 36f1b1a).
 
 ## Capacidades
-- Generacion de imagenes texto-a-imagen a partir de prompts en lenguaje natural, hasta 768x768.
-- Muestreo rapido en 8 pasos con CFG 1.0, adecuado para inferencia interactiva en hardware limitado.
-- Ejecucion dividida en pipeline: denoiser y VAE en local, acondicionamiento textual devuelto por un peer de MeshStack o un host ThoxKey.
-- Uso con `--diffusion-fa` (atencion flash para difusion) en stable-diffusion.cpp.
-- Posibilidad de entrada de vision o edicion si se anaden los ficheros mmproj del encoder, que no estan incluidos en este repositorio y permanecen en el repositorio upstream del encoder.
-- Perfil de ejecucion legible por maquina (`thox-profile.json`) con endpoints y parametros del tier de dispositivo.
-- No se Documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades de audio.
+
+- Generación de imágenes texto-a-imagen a partir de prompts de texto, mediante el denoiser Turbo y el VAE.
+- Cronograma Turbo de 8 pasos con CFG 1.0, sampler Euler y lista de sigmas fija (permite inferencia rápida y determinista).
+- Resolución tope de 768x768 por el perfil de dispositivo objetivo.
+- El codificador de texto con capacidad visión (mmproj) está disponible upstream, pero los proyectores no se incluyen en este repositorio, por lo que la edición por imagen no está empaquetada aquí.
+- Funcionamiento en pipeline dividido: denoiser y VAE en el dispositivo; condicionamiento devuelto por un par MeshStack o host ThoxKey.
+- Etiquetado como "uncensored": la pipeline estándar de Qwen-Image no incluye filtro de contenido y el codificador tiene la dirección de rechazo proyectada fuera; la card lo describe con matices.
+- No se documentan tool calling, soporte de agentes ni razonamiento multi-paso (no aplica a un modelo de imagen).
 
 ## Casos de uso
-- Generacion de ilustraciones y borradores creativos en dispositivo: con 3,23 GB locales y un cap de 768x768, el modelo puede producir bocetos y graficos de producto en un ThoxMini sin depender de un servidor de difusion completo.
-- Imagenes para interfaces y productos del ecosistema THOX: assets graficos de baja y media resolucion generados bajo demanda en el propio dispositivo o en un peer cercano.
-- Evaluacion interna de perfiles de servicio de difusion en dispositivos pequenos: comparar cuantizacion AD-Q2_K, pesos transmitidos por streaming y enrutado de peticiones completas sobre MeshStack.
-- Prototipado de pipelines de texto a imagen en I+D no comercial: validar la composicion GGUF + stable-diffusion.cpp como alternativa sin runtime de Diffusers ni LoRA.
-- Despliegue en red local con encoder remoto: usar el repo como nodo generador y un ThoxImage-Key o ThoxImage-Clip como proveedor de acondicionamiento textual para ahorrar memoria en el cliente.
-- Integracion en herramientas CLI de automatizacion grafica: generar varia imagenes por lotes con `sd-cli` y una lista fija de sigmas, reproducible gracias a los sha256 documentados.
-- Pruebas de cuantizacion extrema en difusion: estudiar la degradacion de calidad de un denoiser de 7B en AD-Q2_K frente a builds BF16/Q8 del mismo checkpoint.
+
+- Ilustración y borradores creativos en dispositivos Thox: generación de imágenes a partir de texto con el perfil Turbo de 8 pasos y resolución limitada a 768x768, adecuada para prototipos visuales.
+- Gráficos de producto y UI: creación de imágenes de apoyo para interfaces y materiales internos dentro del ecosistema THOX, manteniendo el uso dentro de la licencia de investigación.
+- Evaluación de perfiles de serving de difusión en hardware pequeño: medir el impacto de cuantización Q2_K, carga de pesos por streaming y enrutamiento de la petición completa vía MeshStack.
+- Investigación sobre separación cliente/servidor de pipelines generativos: el ejemplo de denoiser local + codificador remoto sirve para estudiar latencias y ancho de banda en despliegues de malla.
+- Pruebas de integración con stable-diffusion.cpp: validación de listas de sigmas personalizadas y parámetros `--diffusion-fa` en entornos de desarrollo.
+- Uso interno de I+D no comercial: generación de material visual para pruebas internas, con la salvedad de que la card no considera el build apto para envío comercial en dispositivos THOX sin una licencia de Qwen.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El autor menciona una prueba del encoder modificado por AtomicChat con una sonda de 45 prompts en la que "zero prompts changed outcome" frente al encoder original en imagenes, pero no se aportan tablas de calidad (FID, CLIP score, etc.) ni resultados de este paquete concreto.
-
 ## Requisitos de hardware
-- VRAM estimada para el footprint local: unos 3,23 GB para denoiser AD-Q2_K (2.553.333.472 bytes) mas VAE bf16 (675.509.688 bytes), con margen adicional para buffers de atencion y latentes.
-- El perfil completo (denoiser + VAE + encoder) no cabe en 4 GB: el encoder mas pequeno pesa por si solo 3,34 GB y el set completo minimo suma 6,57 GB.
-- GPU objetivo segun el autor: tier ThoxMini (P4, 4 GB). No se detallan modelos comerciales concretos (A100, H100, RTX 4090) ni si cabe en GPUs de consumo especificas.
-- Despliegue: stable-diffusion.cpp (`sd-cli`), build del 2026-10-06 o posterior; commit c150a6b o posterior si se usa lista de sigmas personalizada. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La inferencia se limita a 8 pasos a 768x768 con CFG 1.0 y atencion flash de difusion.
-- Topologia requerida: peer de MeshStack o host ThoxKey para el encoder de texto; el paquete no funciona como pipeline completamente local en el tier objetivo.
+
+- Footprint local del repositorio: 3,23 GB (denoiser AD-Q2_K de ~2,55 GB + VAE de ~0,68 GB).
+- Objetivo declarado: ThoxMini (P4, 4 GB); la card califica la verificación como experimental y no realizada en hardware de esta clase.
+- El pipeline completo no cabe en 4 GB: el menor build del codificador de texto mide 3,34 GB y el conjunto completo mínimo ocupa 6,57 GB.
+- Requiere el codificador de texto fuera del dispositivo (ThoxImage-Key o ThoxImage-Clip en un par MeshStack o host ThoxKey).
+- Motor: stable-diffusion.cpp (`sd-cli`), build del 2026-10-06 o posterior; lista de sigmas personalizada desde el commit c150a6b; validado upstream en 36f1b1a.
+- GPU recomendadas, latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ThoxImage-Mini | Paquete GGUF de difusion (denoiser DiT + VAE) | 7,11 B totales en metadatos del Hub | Generacion de imagenes hasta 768x768, 8 pasos | qwen-research (no comercial) | Publico en HF, 67 descargas |
-| Qwen/Qwen-Image-2.1-Turbo | Pipeline original de difusion | no disponible | No especificado en la ficha | Qwen Research License | Publico en HF (base del paquete) |
-| Qwen/Qwen3-VL-8B-Instruct | Modelo multimodal de vision-lenguaje | 8 B (segun nombre) | No especificado en la ficha | no disponible en la informacion | Publico en HF |
-| AtomicChat/Qwen-Image-2.1-Turbo-GGUF | Conversiones GGUF del denoiser | no disponible | No especificado en la ficha | No especificado en la informacion | Publico en HF |
-
-No se dispone de datos para comparar calidad de generacion con alternativas como Stable Diffusion XL o Flux, al no haberse publicado benchmarks.
+No disponible en la información proporcionada; el más cercano por origen es el propio Qwen/Qwen-Image-2.1-Turbo (checkpoint base) y AtomicChat/Qwen-Image-2.1-Turbo-GGUF (conversiones), pero no hay datos de rendimiento comparativos en la información disponible.
 
 ## Limitaciones y advertencias
-- Estado experimental: el autor indica que el perfil de dispositivo no ha sido verificado extremo a extremo en hardware de clase dispositivo y que el repositorio no debe tratarse como una build cualificada.
-- Requiere mesh: la generacion no puede ejecutarse integramente en local en el tier de 4 GB; necesita un peer de MeshStack o un host ThoxKey para el encoder de texto.
-- Licencia no comercial: el denoiser y el VAE estan bajo Qwen Research License Agreement (2026-09-20), restringidos a fines no comerciales. El envio comercial en dispositivos THOX requiere una licencia comercial separada de Qwen. Solo el encoder de texto es Apache-2.0.
-- Ruido documental: la propia model card indica que el texto que describia el repositorio como privado o no publicado corresponde al momento de su redaccion y ya no es valido.
-- Propiedad de los pesos: los pesos no son de Thox-ai; son conversiones de AtomicChat de un checkpoint de Qwen y una edicion de abliteration del encoder. Cualquier incidencia de calidad o de comportamiento debe atribuirse a esas fuentes.
-- El encoder con abliteration ha proyectado fuera la direccion de rechazo. Aunque AtomicChat midio cero cambios de resultado en una sonda de 45 prompts, no hay evaluacion independiente de contenido sensible ni de sesgos del pipeline completo.
-- Riesgo de alucinacion visual y de sesgos del generador subyacente: no se aportan evaluaciones de sesgo ni de cobertura de prompts; la cuantizacion AD-Q2_K puede degradar la fidelidad frente a builds de mayor precision.
-- Idiomas soportados no documentados; el acondicionamiento textual depende del encoder Qwen3-VL-8B, sin datos de cobertura linguistica en esta ficha.
-- Los ficheros mmproj para edicion o entrada de vision no estan incluidos; si se necesitan, hay que obtenerlos del repositorio upstream del encoder.
-- Dependencia estricta de version de stable-diffusion.cpp (2026-10-06 o posterior, y c150a6b o posterior para sigmas personalizadas); builds antiguas fallaran con la lista de sigmas del perfil.
+
+- Licencia: los materiales de Qwen-Image-2.1 (denoiser y VAE) están bajo la Qwen Research License Agreement (2026-09-20), solo para fines no comerciales. El uso comercial exige una licencia comercial de Qwen. La card señala que estas variantes no están autorizadas para envío comercial en dispositivos THOX hasta disponer de esa licencia.
+- Estado experimental: el perfil de dispositivo no está verificado de extremo a extremo; la card pide no tratarlo como build cualificado para el dispositivo.
+- Dependencia de la malla: el comando de ejemplo no renderiza sin `--llm` con el codificador de texto servido desde una variante ThoxImage-Clip o ThoxImage-Key.
+- Ablación del codificador: la dirección de rechazo fue proyectada fuera por AtomicChat; el código de la card termina de forma truncada en esa sección (la frase "In AtomicChat's own" queda cortada), por lo que se desconoce si esa edición afecta al seguimiento de instrucciones o al contenido generado.
+- Determinismo y calidad: la cuantización AD-Q2_K del denoiser es agresiva; no hay evaluación de calidad perceptual ni comparativas frente al checkpoint original.
+- Capacidad de contexto y multilingüe: no documentadas; el idioma y la longitud del prompt dependen del codificador externo.
+- Sin filtro de contenido: la pipeline estándar de Qwen-Image no trae filtro, por lo que la moderación en producción debe añadirse externamente.
+- La nota de visibilidad del 2026-12-23 indica que agradece al repositorio contrastar los estados descritos en la card original; los términos de licencia y evaluación siguen vigentes.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxImage-Mini
-- Licencia de Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE
-- Modelo base del denoiser: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
-- Encoder de texto base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Conversiones GGUF del denoiser (AtomicChat/Qwen-Image-2.1-Turbo-GGUF): https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-GGUF
-- VAE de origen (Comfy-Org/Qwen-Image-2.1): https://huggingface.co/Comfy-Org/Qwen-Image-2.1
-- Motor de inferencia: repositorio de stable-diffusion.cpp (no se proporciona URL en la informacion disponible)
+
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxImage-Mini
+- Licencia de la base: https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE
+- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+- Codificador de texto base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Conversión GGUF del denoiser: https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-GGUF
+- VAE: https://huggingface.co/Comfy-Org/Qwen-Image-2.1
+- Perfil de ejecución: archivo `thox-profile.json` en el propio repositorio

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "HoangTran223/run-exp-26-q4-m0-seed0",
+  "slug": "hoangtran223-run-exp-26-q4-m0-seed0",
+  "author": "HoangTran223",
+  "url": "https://huggingface.co/HoangTran223/run-exp-26-q4-m0-seed0",
+  "created_at": "2026-12-28T08:34:03.000Z",
+  "updated_at": "2026-12-30T11:38:44.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 24146368650,
+  "storage_human": "24.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

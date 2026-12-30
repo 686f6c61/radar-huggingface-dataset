@@ -2,122 +2,133 @@
 
 ## Resumen
 
-uavdt-rfdetr-nano es un detector de objetos basado en RF-DETR Nano, afinado por el usuario dronefreak sobre el conjunto de datos UAVDT para detección de vehículos (coche, camión y autobús) en imágenes aéreas captadas desde drones. El modelo parte de los pesos de Roboflow/rf-detr-nano, una arquitectura DETR (transformer de detección end-to-end), y se entrena con la receta y el harness de evaluación del proyecto DetectionBench.
+uavdt-rfdetr-nano es un modelo de deteccion de objetos basado en RF-DETR Nano, desarrollado por el usuario dronefreak, afinado sobre el conjunto de datos UAVDT para detectar vehiculos (coche, camion y autobus) en imagenes aereas captadas desde drones. Pertenece a la familia RF-DETR de Roboflow, un detector transformer con arquitectura DETR (sin necesidad de NMS) que en su variante Nano cuenta con 30,5 millones de parametros.
 
-El modelo es relevante en el nicho de la detección de objetos pequeños en vídeo aéreo, un régimen difícil donde la mediana de las cajas anotadas ocupa solo el 0,14 % del área de la imagen. Con 30,5 millones de parámetros y una latencia de 2,31 ms por imagen en TensorRT bf16 (433 FPS en una RTX 4070 SUPER), está pensado para despliegue en tiempo real embarcado o en estaciones de vigilancia de tráfico.
+El modelo resuelve el problema de la deteccion de objetos pequenos en escenarios de trafico y vigilancia aerea, un regimen dificil donde la mediana de las cajas anotadas ocupa solo el 0,14 % del area de la imagen. Se distribuye bajo licencia Apache 2.0, con pesos en safetensors y un checkpoint `.pth` compatible con la libreria `rfdetr`. En el split de test de UAVDT a 640 px alcanza un mAP@50 de 32,78 % y un mAP@50-95 de 20,31 %, con una latencia de 2,31 ms (433 FPS) medida en TensorRT bf16 sobre una RTX 4070 SUPER.
 
-La ficha se apoya en los datos publicados por el autor en la model card (métricas en el split de test a 640 px, comparativa con la familia YOLO y notas de entrenamiento). Al tratarse de un afinado de investigación sobre un dataset con licencia solo para investigación, los números deben leerse como referencia comparativa y no como garantía de calidad en producción.
+Su relevancia actual radica en que ofrece una alternativa compacta y rapida a los detectores YOLO clasicos en tareas de deteccion aerea, con precision y recall altos (73,6 % y 66,98 % al umbral que maximiza F1) gracias a la eliminacion del postprocesado NMS. El modelo forma parte de un zoo de modelos UAVDT publicado por el autor usando la misma receta de entrenamiento y evaluacion desde el repositorio DetectionBench.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR Nano (detector DETR basado en transformer, end-to-end, sin NMS) |
+| Arquitectura | RF-DETR Nano (detector transformer tipo DETR, sin NMS) |
 | Parametros totales | 30,5 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada a 640 px en evaluación) |
-| Tipos de cuantizacion | bf16 (medido en TensorRT); no disponible otra cuantización publicada |
-| Idiomas soportados | no disponible (modelo de visión sin componente de texto) |
+| Longitud de contexto | no aplica (modelo de vision; resolucion de entrada 640 px en entrenamiento) |
+| Tipos de cuantizacion | bf16 (motor TensorRT medido); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidad de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y checkpoint_best_total.pth (PyTorch); repo de 0,4 GB |
+| Formato de pesos | safetensors y checkpoint `.pth` (`checkpoint_best_total.pth`) |
 
 ## Arquitectura y entrenamiento
 
-RF-DETR es una familia de detectores de objetos basados en transformer (estilo DETR) que eliminan la necesidad de NMS y de anclas, prediciendo directamente las cajas y sus etiquetas. La variante Nano tiene 30,5 M de parámetros; el autor no publica FLOPs. La inferencia de demostración usa el paquete `rfdetr` con la clase `RFDETRNano` cargando el checkpoint afinado.
+El modelo es un afinamiento de `Roboflow/rf-detr-nano`, un detector de objetos basado en la arquitectura RF-DETR (familia DETR, con prediccion directa de cajas sin necesidad de supresion de no maximos). La model card cita los articulos arXiv:2511.09554 y arXiv:2304.07193 como referencias tecnicas. El afinamiento se realizo con la receta de DetectionBench sobre el conjunto UAVDT (autorreportado: `dronefreak/UAVDT`), con 20 epocas configuradas aunque el entrenamiento se detuvo a la epoca 7 con paciencia 5, batch 14, resolucion 640 px, optimizador AdamW con lr 5e-05 y semilla 42.
 
-El afinado se realizó sobre el dataset UAVDT con la receta del proyecto DetectionBench: 20 épocas planificadas pero detención temprana en la época 6 (paciencia 5), batch 14, resolución 640 px, optimizador AdamW con tasa de aprendizaje 5e-05 y semilla 42. No se menciona RLHF ni técnicas de refuerzo (es un modelo discriminativo). Los datos de entrenamiento proceden de unas 40.700 imágenes con etiquetas de detección extraídas de 50 secuencias de vídeo; las 50 secuencias de tracking de UAVDT no tienen etiquetas de detección y se excluyen. La validación se separa por secuencia (no por fotograma) para evitar fuga de información, aunque la correlación entre fotogramas consecutivos reduce la diversidad efectiva.
+El conjunto de datos UAVDT utilizado contiene aproximadamente 40,7 k imagenes etiquetadas procedentes de 50 secuencias de video, con fuerte desequilibrio de clases: `car` representa el 94,6 % de las cajas anotadas, mientras que `truck` (3,1 %) y `bus` (2,3 %) son muy minoritarias. La validacion se separo por secuencia (no por fotograma) para evitar fuga de informacion, aunque la diversidad efectiva es menor de lo que sugiere el numero de imagenes por la alta correlacion entre fotogramas consecutivos. No se documenta uso de RLHF u otras tecnicas de alineacion, al tratarse de un modelo de vision por computador.
 
 ## Capacidades
 
-- Detección de objetos en imágenes aéreas de dron para las clases coche, camión y autobús.
-- Detección end-to-end sin NMS, lo que simplifica el pipeline de inferencia y reduce la latencia.
-- Razonamiento sobre objetos muy pequeños (mediana de caja de 0,14 % del área de imagen).
-- Inferencia en tiempo real: 2,31 ms por imagen en TensorRT bf16 en RTX 4070 SUPER (433 FPS), solo red.
-- Integrable mediante la librería Python `rfdetr` y `huggingface_hub`.
-- No dispone de capacidades de texto, tool calling, agentes, visión-lenguaje, audio ni multilingüismo.
+- Deteccion de objetos en imagenes aereas y captadas por drones, en regimen de objetos muy pequenos.
+- Clasificacion en tres clases de vehiculo: `car`, `truck` y `bus`.
+- Inferencia en una sola pasada sin NMS, lo que reduce el coste de postprocesado y simplifica el pipeline.
+- Alta velocidad: 433 FPS medidos en TensorRT bf16 sobre RTX 4070 SUPER con batch 1.
+- Deteccion en imagenes a 640 px (resolucion de entrenamiento) o superior, segun `rfdetr.RFDETRNano(resolution=...)`.
+- Integracion directa con la libreria Python `rfdetr` y descarga de pesos mediante `huggingface_hub`.
+- No dispone de capacidades de texto, razonamiento, tool calling, vision generativa, audio ni agentes; es exclusivamente un modelo de deteccion de objetos.
+- No se documentan capacidades multilingues al no operar sobre lenguaje natural.
 
 ## Casos de uso
 
-- Vigilancia de tráfico aéreo con drones: el modelo detecta vehículos en fotogramas a 640 px con latencia de milisegundos, adecuado para inspección en tiempo real desde una estación conectada a un dron.
-- Conteo y seguimiento de vehículos en carreteras: combinado con un tracker sobre las secuencias de vídeo, permite estimar flujos de tráfico usando las detecciones por fotograma.
-- Búsqueda y rescate con UAV: la alta tasa de precisión (73,6 %) permite reducir falsos positivos al localizar vehículos en escenas aéreas.
-- Monitorización de aparcamientos o zonas industriales: detección de coches y camiones en vuelos recurrentes para medir ocupación.
-- Análisis offline de grabaciones aéreas: el modelo procesa lotes de fotogramas a 640 px en GPU de gama media para generar etiquetas o recuentos.
-- Base para experimentación en detección de objetos pequeños: la receta y el harness de DetectionBench permiten reproducir y comparar arquitecturas sobre un régimen de objetos diminutos.
-- Despliegue embarcado en estaciones ligeras: con 30,5 M de parámetros y TensorRT bf16, cabe en GPUs de gama media e incluso en plataformas tipo Jetson para cómputo en el borde.
+- Vigilancia de trafico aereo con drones: el modelo detecta vehiculos en imagenes de dron a 640 px con una latencia de 2,31 ms, lo que permite procesar streams de video en tiempo real a bordo o en un servidor de borde con una RTX 4070 SUPER o superior.
+- Monitorizacion de carreteras y conteo de vehiculos: la clase `car` domina el conjunto de datos (94,6 % de las cajas), por lo que el modelo es especialmente adecuado para contar y rastrear turismos en secuencias aereas, donde se obtiene mAP@50 de 72,1 % para esta clase.
+- Analisis de imagenes satelitales o aereas de bajo coste: la ausencia de NMS y el reducido tamano (30,5 M de parametros) permiten desplegarlo en GPU de gama media para procesar lotes de imagenes de misiones de dron sin postprocesado adicional.
+- Investigacion en deteccion de objetos pequenos: el modelo sirve como baseline reproducible dentro del zoo UAVDT del autor, con la misma receta de entrenamiento y evaluacion desde DetectionBench, para comparar con YOLOv8, YOLOv9, YOLOv10, YOLO11 y YOLO26.
+- Integracion en pipelines de vision en tiempo real: al ejecutarse en la libreria `rfdetr` con llamadas a `model.predict(image, threshold=0.25)`, se puede integrar facilmente en un servicio Python que consuma fotogramas de un dron o camara fija.
+- Prototipado rapido de sistemas de conteo de autobuses y camiones: aunque las clases minoritarias rinden peor (mAP@50 de 19,42 % para `bus` y 6,81 % para `truck`), sirve para experimentacion inicial o como punto de partida para un afinamiento adicional con datos propios.
+- Despliegue en edge computing con TensorRT: al haberse medido la latencia en un motor TensorRT bf16, el modelo es apto para entornos de borde siempre que el hardware soporte TensorRT y bf16.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card para el split de test de UAVDT (640 px, métricas de Supervision, precisión/recall al umbral de confianza que maximiza F1 con IoU 0,5). La precisión se midió en PyTorch, no sobre el motor bf16.
+Resultados declarados por el autor (no verificados, `verified: false`) sobre el split de test de UAVDT a 640 px, con metrica de Supervision. Precision y recall al umbral de confianza que maximiza F1 (IoU 0,5).
 
 | Metrica | Valor |
-|---|---|
-| mAP@50 | 32,78 |
-| mAP@50-95 | 20,31 |
-| Precision | 73,6 |
-| Recall | 66,98 |
-| Latencia (TensorRT bf16, RTX 4070 SUPER, red sola) | 2,31 ms (433 FPS) |
+|---|---:|
+| mAP@50 | 32,78 % |
+| mAP@50-95 | 20,31 % |
+| Precision | 73,6 % |
+| Recall | 66,98 % |
+| Parametros | 30,5 M |
+| FLOPs | no disponible |
+| Latencia | 2,31 ms (433 FPS) en TensorRT bf16, batch 1, RTX 4070 SUPER |
 
-Resultados por clase (mAP@50 / mAP@50-95):
+Resultados por clase (split de test, autorreportados):
 
 | Clase | mAP@50 | mAP@50-95 |
-|---|---|---|
+|---|---:|---:|
 | car | 72,1 | 42,36 |
 | truck | 6,81 | 4,42 |
 | bus | 19,42 | 14,15 |
 
-Comparativa con otros modelos del zoo UAVDT del autor (mismos datos, misma receta de DetectionBench; latencia en TensorRT bf16 en RTX 4070 SUPER; YOLO a 1024 px, RF-DETR a 640 px; NMS de YOLO no incluido):
+Comparativa dentro del zoo UAVDT del autor (mismos datos, misma receta; latencia en TensorRT bf16, batch 1, RTX 4070 SUPER, red sola; YOLO a 1024 px y RF-DETR a 640 px; NMS de YOLO no incluido):
 
 | Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
-|---|---|---|---|---|---|
+|---|---:|---:|---:|---:|---:|
 | YOLO26m | 33,43 | 19,56 | 38,14 | 39,84 | 4,03 |
 | RF-DETR Medium | 33,28 | 20,54 | 73,03 | 70,03 | 2,43 |
 | YOLO26s | 32,98 | 19,61 | 43,86 | 40,38 | 1,79 |
-| **RF-DETR Nano** | **32,78** | **20,31** | **73,6** | **66,98** | **2,31** |
+| RF-DETR Nano (este modelo) | 32,78 | 20,31 | 73,6 | 66,98 | 2,31 |
 | YOLO26x | 32,65 | 19,22 | 41,85 | 38,19 | 10,00 |
 | RF-DETR Small | 32,62 | 20,21 | 73,83 | 71,63 | 2,37 |
 | YOLOv9s | 31,82 | 18,71 | 39,83 | 38,12 | 2,35 |
 | YOLOv8m | 31,42 | 18,8 | 40,27 | 37,79 | 4,16 |
 | YOLO11x | 31,05 | 18,31 | 37,4 | 36,38 | 10,01 |
 | YOLOv8n | 27,8 | 15,34 | 35,42 | 33,61 | 0,83 |
+| YOLO10n | 27,17 | 15,16 | 33,3 | 31,21 | no medido |
+
+Nota del autor: la precision y el recall se miden con la convencion de mejor F1 de cada framework, por lo que no son directamente comparables entre familias; la comparacion debe hacerse por mAP.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no publicada por el autor; con 30,5 M de parámetros y checkpoint de 0,4 GB, la huella de pesos en bf16 es de aproximadamente 61 MB, más activaciones de un backbone pequeño a 640 px.
-- GPUs de referencia: la latencia publicada se midió en una RTX 4070 SUPER (TensorRT bf16, batch 1); no hay datos para A100, H100 u otras GPUs.
-- GPU de consumo: el modelo cabe con holgura en GPUs de consumo (RTX 4070 SUPER medida; cualquier GPU con soporte TensorRT o CUDA reciente es candidata).
-- Despliegue: librería `rfdetr` en PyTorch, exportación a TensorRT (medido bf16); no se menciona soporte de llama.cpp, Ollama, vLLM ni TGI (no aplica a un detector).
-- Latencia: 2,31 ms por imagen y 433 FPS en red sola sobre RTX 4070 SUPER; no se publica throughput para otras configuraciones ni el coste de pre/postprocesamiento.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 30,5 M de parametros, en bf16 los pesos ocupan aproximadamente 61 MB (dato derivado del numero de parametros, no publicado por el autor).
+- GPU recomendada segun las mediciones del autor: RTX 4070 SUPER para la latencia reportada de 2,31 ms a batch 1 con TensorRT bf16.
+- Cabe en GPU de consumo (RTX 4070 SUPER o equivalente); no se reportan mediciones en GPUs de datacenter (A100, H100) ni en RTX 4090.
+- Opciones de despliegue: libreria `rfdetr` en PyTorch (`model.predict`), exportacion y ejecucion en TensorRT bf16 (usada para la latencia reportada). No se documenta soporte de llama.cpp, Ollama ni TGI (no aplica a un modelo de vision).
+- Latencia y throughput: 2,31 ms por imagen, 433 FPS a batch 1 en RTX 4070 SUPER, red sola, TensorRT bf16 sin NMS. La precision se midio en PyTorch, no sobre el motor bf16.
+- No se publican requisitos de VRAM de entrenamiento ni de inferencia en otros formatos.
 
 ## Comparativa con modelos similares
 
-| Modelo | mAP@50 (UAVDT) | mAP@50-95 | Latencia (ms) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RF-DETR Nano (afinado UAVDT) | 32,78 | 20,31 | 2,31 | Apache 2.0 | Hugging Face (dronefreak) |
-| RF-DETR Small (afinado UAVDT) | 32,62 | 20,21 | 2,37 | Apache 2.0 | Hugging Face (misma receta DetectionBench) |
-| RF-DETR Medium (afinado UAVDT) | 33,28 | 20,54 | 2,43 | Apache 2.0 | Hugging Face (misma receta DetectionBench) |
-| YOLO26s | 32,98 | 19,61 | 1,79 | no disponible en la ficha | no disponible |
-| YOLOv8n | 27,8 | 15,34 | 0,83 | no disponible en la ficha | no disponible |
+| Modelo | Parametros | mAP@50 (UAVDT) | mAP@50-95 (UAVDT) | Latencia (ms) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| RF-DETR Nano (este modelo) | 30,5 M | 32,78 | 20,31 | 2,31 | Apache 2.0 | Hugging Face (dronefreak/uavdt-rfdetr-nano) |
+| RF-DETR Small | no disponible | 32,62 | 20,21 | 2,37 | Apache 2.0 (segun modelo base) | Hugging Face |
+| RF-DETR Medium | no disponible | 33,28 | 20,54 | 2,43 | Apache 2.0 (segun modelo base) | Hugging Face |
+| YOLO26m | no disponible | 33,43 | 19,56 | 4,03 | no disponible | no disponible |
+| YOLO26s | no disponible | 32,98 | 19,61 | 1,79 | no disponible | no disponible |
+| YOLOv8m | no disponible | 31,42 | 18,8 | 4,16 | no disponible | no disponible |
 
-El RF-DETR Nano ofrece un mAP@50 casi idéntico al RF-DETR Small y Medium (32,78 frente a 32,62 y 33,28) con la mitad o menos de parámetros, y una precisión notablemente superior a las variantes YOLO comparadas (73,6 % frente a 38–44 %), a costa de mayor coste computacional que las YOLO más ligeras (0,83–1,79 ms).
+En el zoo UAVDT del autor, RF-DETR Nano iguala en mAP@50 a YOLO26s y queda por debajo de YOLO26m y RF-DETR Medium, pero con un mAP@50-95 superior al de todas las variantes YOLO listadas (20,31 frente a 19,61 de YOLO26s y 19,56 de YOLO26m). La latencia medida incluye solo la red en RF-DETR, mientras que en YOLO el NMS no esta contabilizado.
 
 ## Limitaciones y advertencias
 
-- Desequilibrio severo de clases: `car` representa el 94,6 % de las cajas anotadas, frente a un 3,1 % de `truck` y un 2,3 % de `bus`. El rendimiento en camión (mAP@50 de 6,81) y autobús (19,42) es muy bajo.
-- Objetos muy pequeños: la mediana de caja ocupa 0,14 % del área de imagen (media 0,26 %), lo que produce valores absolutos de mAP bajos. El autor indica explícitamente que los números sirven para comparar modelos y no como detector de calidad de producción.
-- Datos muy correlacionados: las ~40,7k imágenes proceden de 50 secuencias de vídeo, por lo que los fotogramas consecutivos son casi duplicados y la diversidad efectiva es menor que el número de imágenes.
-- Diferente densidad entre splits: 15,7 instancias por imagen en entrenamiento, 28,0 en validación y 22,7 en test; las métricas de validación no predicen directamente las de test.
-- Licencia de datos: UAVDT se distribuye solo para investigación y sin permiso de redistribución, por lo que el dataset no se replica en el repositorio; hay que verificar sus términos antes de cualquier uso comercial.
-- Riesgo de alucinación: no aplica como modelo generativo, pero sí de falsos positivos y falsos negativos en las clases poco representadas.
-- Idiomas: no aplica (modelo de visión); las etiquetas de clase están en inglés.
-- Caveat de medición: la precisión y el recall se calcularon en PyTorch, no sobre el motor TensorRT bf16 en el que se midió la latencia.
+- Fuerte desequilibrio de clases: `car` domina el 94,6 % de las cajas anotadas; `truck` (3,1 %) y `bus` (2,3 %) son raras y el modelo rinde mucho peor en ellas (mAP@50 de 6,81 % y 19,42 % respectivamente), medido sobre pocos ejemplos.
+- Objetos muy pequenos: la mediana de las cajas ocupa el 0,14 % del area de la imagen (media 0,26 %), un regimen dificil donde todos los modelos del zoo obtienen mAP bajo. Los numeros deben leerse como comparacion relativa, no como calidad de produccion.
+- Fotogramas altamente correlacionados: las ~40,7 k imagenes provienen de 50 secuencias de video; la validacion se separa por secuencia pero la diversidad efectiva es menor de lo que sugiere el recuento de imagenes.
+- Densidad distinta por split: 15,7 instancias por imagen en train, 28,0 en valid y 22,7 en test, por lo que las metricas de validacion no predicen directamente las de test.
+- Datos de solo investigacion: UAVDT se distribuye "for research purpose only" y no se replica en el repositorio; debe obtenerse de la fuente oficial. El uso comercial del modelo afinado puede verse condicionado por los terminos de uso del conjunto de datos, aunque la licencia del modelo es Apache 2.0.
+- Metricas no verificadas: todos los valores de benchmarks tienen `verified: false` y provienen del propio autor.
+- Convenciones de precision y recall distintas entre frameworks: no comparables directamente con la de YOLO.
+- No aplica a tareas de texto, razonamiento, tool calling ni agentes; es un detector de objetos puro.
+- Riesgo de alucinacion: presente en el sentido habitual de falsos positivos en deteccion, especialmente en las clases minoritarias `truck` y `bus`.
+- No se documentan sesgos geograficos o de iluminacion concretos mas alla de los derivados del conjunto UAVDT.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/uavdt-rfdetr-nano
-- Dataset UAVDT (autor): https://huggingface.co/datasets/dronefreak/UAVDT
+- Dataset UAVDT (autorreportado): https://huggingface.co/datasets/dronefreak/UAVDT
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
 - Modelo base: https://huggingface.co/Roboflow/rf-detr-nano
-- Paper referenciado (arXiv:2511.09554): https://arxiv.org/abs/2511.09554
-- Paper referenciado (arXiv:2304.07193): https://arxiv.org/abs/2304.07193
-- Demo en vídeo (poster): https://huggingface.co/dronefreak/uavdt-rfdetr-nano/resolve/main/assets/demo_banner_poster.jpg
+- Articulo arXiv:2511.09554: https://arxiv.org/abs/2511.09554
+- Articulo arXiv:2304.07193: https://arxiv.org/abs/2304.07193
+- Demo (banner del modelo): https://huggingface.co/dronefreak/uavdt-rfdetr-nano/resolve/main/assets/demo_banner.mp4

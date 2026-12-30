@@ -31,8 +31,8 @@
     "custom_code",
     "pl",
     "en",
-    "base_model:SlayerLab/Wrobel-1.7B-Base",
-    "base_model:finetune:SlayerLab/Wrobel-1.7B-Base",
+    "base_model:FabrykaAI/Wrobel-1.7B-Base",
+    "base_model:finetune:FabrykaAI/Wrobel-1.7B-Base",
     "license:other",
     "endpoints_compatible",
     "region:us"
@@ -55,8 +55,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Wrobel-1.7B-SFT2",
+  "renamed_at": "2026-12-30T06:30:05.852Z",
   "benchmarks": [],
   "sources": []
 }

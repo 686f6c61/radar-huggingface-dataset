@@ -2,119 +2,105 @@
 
 ## Resumen
 
-C-Caption Transformer es un modelo de lenguaje decoder-only entrenado desde cero por el autor independiente laurelthejas, especializado en generar programas en C a partir de descripciones en ingles, explicar codigo C paso a paso, responder preguntas sobre C y reparar errores de compilacion. El repositorio publica tres versiones: un modelo de 11,1 M parametros a nivel de caracter, otro de 20,3 M tambien a nivel de caracter y una version 3 de 99,2 M parametros con tokenizacion sub-word de 8.192 unidades. Se distribuye en formato safetensors con licencia MIT y un tamano de repositorio de 1,3 GB.
+C-Caption Transformer es un modelo de lenguaje decoder-only entrenado desde cero por laurelthejas, disponible en tres versiones (1, 2 y 3). La version 3, recomendada, cuenta con 99,2 millones de parametros y esta especializada en generar programas en C a partir de descripciones en ingles, planificar los pasos de escritura, explicar codigo C, responder preguntas sobre el lenguaje y reparar programas que no compilan. El modelo se distribuye bajo licencia MIT y el repositorio ocupa 1,3 GB.
 
-La propuesta es relevante para desarrolladores e investigadores que quieren estudiar el ciclo completo de construccion de un modelo de lenguaje (dataset, tokenizador, entrenamiento, evaluacion y aplicacion) con recursos economicos: las tres versiones se entrenaron en GPUs gratuitas (Google Colab T4 y Kaggle con dos T4). Su ambito es deliberadamente acotado a programacion y explicacion de C, con contexto de 2.048 unidades y soporte exclusivo de ingles.
+La propuesta destaca por su caracter didactico y auto-contenido: los pesos, el tokenizador, los scripts de entrenamiento, los generadores de datos y la aplicacion de inferencia estan abiertos. Las tres versiones se entrenaron con GPUs gratuitas (T4 en Google Colab y Kaggle), lo que lo convierte en una referencia practica para experimentar con transformers desde cero en un portatil.
 
-El modelo esta pensado para tareas de generacion de codigo C, planes de pasos, explicaciones y control de calidad en un espacio de dominio cerrado, con un formato de texto propio basado en comentarios de estilo C y un delimitador `// END` que marca el fin de cada respuesta.
+Es relevante ahora porque demuestra que un modelo pequeno (99,2 M de parametros, contexto de 2.048 subpalabras) puede abordar tareas de generacion de codigo C verificadas por compilacion y ejecucion, con resultados medidos sobre 951 peticiones de prueba.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (entrenado desde cero) |
-| Parametros totales | 11,1 M (v1) / 20,3 M (v2) / 99,2 M (v3) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 caracteres (v1) / 2.048 caracteres (v2) / 2.048 sub-words (v3) |
-| Tipos de cuantizacion | No disponible (solo pesos safetensors en el repositorio) |
-| Idiomas soportados | Ingles (`en`) |
+| Parametros totales | 99,2 M (version 3); 11,1 M (v1); 20,3 M (v2) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 2.048 subpalabras (v3); 2.048 caracteres (v2); 1.024 caracteres (v1) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, sin quantizaciones publicadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`c_caption_transformer.safetensors`), acompanado de `config.json`, `SHA256SUMS.txt`; en v3 tambien `tokenizer.json` |
+| Formato de pesos | safetensors (c_caption_transformer.safetensors); tokenizador en tokenizer.json (v3); configuracion en config.json |
 
-Detalles de cada version:
-
-| Version | Capas | Cabezas | Dimension (width) | Unidad de texto | Pasos de entrenamiento | Perdida de validacion |
-|---|---|---|---|---|---|---|
-| v1 (carpeta principal) | 6 | 6 | 384 | Caracteres (92) | 8.000 | 0,054 por caracter |
-| v2 (`v2/`) | 8 | 7 | 448 | Caracteres (92) | 24.000 | 0,042 por caracter |
-| v3 (`v3/`) | 12 | 12 | 768 | Sub-words (8.192) | 59.500 | 0,105 por sub-word |
+Configuracion de la version 3: 12 capas, 12 cabezas de atencion, ancho de modelo 768. Tokenizador de subpalabras con 8.192 tokens (v1 y v2 usan tokenizacion por caracteres con 92 simbolos).
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only convencional, sin atencion dispersa ni arquitecturas hibridas, implementado en PyTorch y entrenado desde cero. La version recomendada (v3) utiliza 12 capas, 12 cabezas de atencion y una dimension de modelo de 768, con un vocabulario sub-word de 8.192 unidades y una ventana de 2.048 tokens. Las versiones 1 y 2 operan a nivel de caracter con un vocabulario de 92 simbolos y ventanas de 1.024 y 2.048 caracteres respectivamente. El model card advierte que la perdida de la v3 no es comparable con la de las v1 y v2 porque una sub-word contiene mas texto que un caracter.
+El modelo sigue una arquitectura transformer decoder-only convencional, entrenada desde cero sin inicializacion desde pesos preentrenados. La version 3 utiliza un tokenizador de subpalabras de 8.192 tokens y una ventana de contexto de 2.048 subpalabras; las versiones 1 y 2 emplean tokenizacion por caracteres (92 simbolos) con ventanas de 1.024 y 2.048 caracteres respectivamente.
 
-El entrenamiento se realizo sin RLHF ni DPO documentados: los datos son el `laurelthejas/c-caption-dataset`, un corpus sintetico de programas C con captions en ingles, preguntas y respuestas, y casos con errores de compilacion. La v1 uso 10.000 programas y 876 pares pregunta-respuesta; la v2 unos 141.000 programas; la v3 alrededor de 581.000 programas sobre mas de 470 tipos de tarea y 118.076 preguntas y respuestas. El modelo genera el plan, el codigo y la explicacion como una continuacion de texto, delimitando la salida con `// END`.
+Datos de entrenamiento de la version 3: alrededor de 581.000 programas distribuidos en mas de 470 tipos de tareas, y 118.076 pares de preguntas y respuestas. Las versiones anteriores usaron conjuntos menores (10.000 programas y 876 preguntas y respuestas en v1; unos 141.000 programas en v2). La version 3 se entreno en Kaggle con dos GPUs T4 durante 59.500 pasos, con una loss de validacion de 0,105 por subpalabra; v1 y v2 se entrenaron en Google Colab con una T4 (8.000 y 24.000 pasos respectivamente). No se indica en la informacion disponible si se emplearon tecnicas de RLHF, DPO o ajuste por instrucciones.
+
+Innovaciones y rasgos tecnicos destacables: el modelo trabaja mediante continuacion de texto con marcadores de formato (por ejemplo, prefijos del tipo comentario de C con la etiqueta Caption, Question, Answer o Explanation, y cierre con `// END`) y expone metodos de alto nivel en Python (`write_program`, `ask`, `explain_code`). La aplicacion asociada genera varias muestras por peticion, las compila y ejecuta, y selecciona la salida por votacion mayoritaria, lo que reduce la variabilidad.
 
 ## Capacidades
 
-- Generacion de codigo C a partir de una caption en ingles: produce un plan de pasos, el programa y una explicacion.
-- Composicion de tareas: escribe programas que combinan varias habilidades (ordenacion, grafos, graficos, entre otras).
-- Cobertura tematica de la v3: estadistica, metodos numericos, algebra lineal, transformadas, procesado de imagen, vision por computador, procesado de lenguaje, aprendizaje profundo, IA generativa y agentica, aprendizaje por refuerzo, logica difusa, dispositivos embebidos y robotica.
-- Explicacion de codigo C paso a paso, siguiendo los valores de las variables.
+- Generacion de programas en C a partir de descripciones en ingles, incluyendo planificacion previa de los pasos.
+- Composicion de programas que combinan varias habilidades (ordenacion, grafos, graficos).
+- Cobertura tematica declarada: estadistica, metodos numericos, algebra lineal, transformadas, procesado de imagen, vision por computador, procesamiento de lenguaje natural, aprendizaje profundo, IA generativa y agente, aprendizaje por refuerzo, logica borrosa, dispositivos embebidos y robotica.
+- Explicacion de codigo C siguiendo los valores paso a paso.
 - Respuesta a preguntas sobre C y temas relacionados.
-- Reparacion de errores de compilacion a partir del codigo defectuoso, cubriendo 15 tipos de error.
-- Reconocimiento de temas fuera de su ambito de entrenamiento.
-- Formato de interaccion textual basado en comentarios: prefijos como `/* Caption: ... */`, `/* Question: ... */`, `/* Answer:`, `/* Explanation:` y bloques de codigo erroneo con numeracion de linea.
-- No dispone de tool calling, function calling, vision, audio ni modo de razonamiento interno con etiquetas think.
+- Reparacion de errores de compilacion a partir del codigo, en 15 tipos de error.
+- Reconocimiento explicito de temas fuera de su dominio de entrenamiento.
+- Soporte multilengue natural: solo ingles.
+- No se documentan capacidades de tool calling ni de vision o audio.
 
 ## Casos de uso
 
-- Generacion de programas C a partir de especificaciones en ingles: el modelo transforma una caption en un plan, codigo compilable y una explicacion; es adecuado para prototipos docentes y ejercicios de programacion.
-- Explicacion guiada de codigo existente: con el prefijo `/* Explanation:` tras el codigo, el modelo recorre los valores paso a paso, util en revisiones de codigo y material didactico siempre que el programa sea de dominio C.
-- Reparacion de errores de compilacion en un pipeline de preproduccion: se le pasa el codigo fallido con numeracion de linea y devuelve una version corregida, con cobertura documentada de 15 tipos de error.
-- Asistente de preguntas sobre la biblioteca estandar de C: respuesta al prefijo `/* Question: ... */` para consultas como el uso de `malloc`, limitado al vocabulario de C.
-- Generacion de ejercicios y soluciones en un entorno de aprendizaje: la combinacion caption + plan + codigo + explicacion con una ventana de 2.048 sub-words permite prototipos de guia interactiva sobre temas matematicos y de vision por computador.
-- Composicion de programas con varias habilidades: tareas como ordenacion mas grafos o graficos dentro de un mismo programa, util como generador de ejercicios integradores.
-- Rechazo de consultas fuera de dominio: el modelo detecta temas no presentes en su entrenamiento y lo indica, lo que permite usar un filtro de alcance en una aplicacion docente.
+- Asistente didactico de programacion en C: el modelo convierte una descripcion en ingles en un plan, un programa y una explicacion, lo que sirve para apoyar el aprendizaje de C con ejemplos ejecutables.
+- Generacion de ejercicios y soluciones para docentes: con 470 tipos de tarea cubiertos, se pueden producir enunciados y programas de referencia en areas numericas y de sistemas.
+- Reparacion de errores de compilacion en flujos de integracion continua: dado un archivo C con errores, el modelo propone una version corregida sin necesidad de trazas del compilador, util como primer filtro rapido.
+- Explicacion automatica de codigo heredado: el metodo `explain_code` permite obtener una explicacion paso a paso de funciones C existentes, util para documentar proyectos pequenos.
+- Prototipado rapido en portatil: al ocupar 1,3 GB y caber en CPU, sirve para experimentos locales sin GPU, por ejemplo en clases o pruebas de concepto.
+- Chat tecnico sobre el lenguaje C: responde preguntas concretas sobre funciones de la biblioteca estandar (como malloc) dentro de las formulaciones vistas en entrenamiento.
+- Investigacion sobre entrenamiento desde cero: el repositorio incluye datos, tokenizador, entrenamiento, pruebas y aplicacion, lo que facilita reproducir y modificar el pipeline completo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en el model card para la version 3. Cada programa se compilo y ejecuto, contando como correcto solo si la salida impresa coincidia exactamente; la evaluacion cubre 951 peticiones de prueba, incluidas las que dejan valores abiertos.
+Los resultados de la version 3 se midieron compilando y ejecutando cada programa; se considera acierto solo si la salida impresa coincide exactamente. Sobre 951 peticiones de prueba:
 
 | Prueba | Resultado |
 |---|---|
-| Peticiones similares a los datos de entrenamiento | 81 % correctas al primer intento, 87 % cuando responde |
-| Peticiones excluidas del entrenamiento (temas anteriores) | 68 % al primer intento, 83 % cuando responde |
-| Peticiones excluidas del entrenamiento (14 areas mas recientes) | 86 % al primer intento, 91 % cuando responde |
-| Programas que combinan varias habilidades | 74 % al primer intento, 87 % cuando responde |
-| Programas con error de compilacion, reparados solo con el codigo | 63 de 100 |
-| Errores de compilacion de 9 tipos mas nuevos, reparados | 113 de 135 |
-| Explicaciones de programas combinados, con ejecucion del programa | 66 % enuncian correctamente todos los resultados |
-| Explicaciones solo a partir del codigo | 44 % enuncian correctamente todos los resultados |
-| Preguntas sobre C | 30 de 30 en las formulaciones del dataset; 28 % en el tema correcto con formulaciones nuevas |
+| Peticiones similares a los datos de entrenamiento | 81% de acierto al primer intento; 87% cuando responde |
+| Peticiones excluidas del entrenamiento, temas antiguos | 68% al primer intento; 83% cuando responde |
+| Peticiones excluidas del entrenamiento, 14 areas mas recientes | 86% al primer intento; 91% cuando responde |
+| Programas que combinan varias habilidades | 74% al primer intento; 87% cuando responde |
+| Programas con error de compilacion reparados solo con el codigo | 63 de 100 |
+| Errores de compilacion de 9 tipos mas nuevos reparados | 113 de 135 |
+| Explicaciones de programas combinados, con ejecucion del programa | 66% indican todos los resultados correctamente |
+| Explicaciones solo a partir del codigo | 44% indican todos los resultados correctamente |
+| Preguntas sobre C | 30 de 30 con las formulaciones del conjunto de datos; 28% sobre el tema correcto con formulaciones nuevas |
 | Temas fuera del entrenamiento reconocidos como tales | 63 de 80 |
 
-El model card indica que los resultados de las tres versiones se recogen en `VERSIONS.md` del repositorio de GitHub, pero no se facilitan cifras comparativas de otros modelos en la informacion disponible.
+No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (v3, 99,2 M parametros en pesos de precision completa): en torno a 400 MB para los pesos mas el espacio de activaciones y cache KV para 2.048 tokens, muy inferior a 1 GB en la practica; las versiones v1 y v2, de 11,1 M y 20,3 M, ocupan decenas de MB.
-- El model card afirma explicitamente que el modelo "runs on a laptop": esta disenado para ejecutarse en CPU, y la API documentada permite `CCaptionModel(..., "cpu")` o `"cuda"`.
-- GPU recomendadas: no se documentan requisitos especificos; el entrenamiento de v1 y v2 se hizo con una sola T4 en Google Colab y el de v3 con dos T4 en Kaggle. Cualquier GPU consumer moderna con al menos 4 GB de VRAM puede alojar la inferencia.
-- Cabe sin problema en GPU consumer (RTX 3060, RTX 4090, etc.) y tambien en CPU.
-- Opciones de despliegue documentadas: la biblioteca `c_caption_model` del repositorio de GitHub junto con `requirements.txt`, y la aplicacion incluida que genera varios programas por peticion, los ejecuta y muestra uno cuando la mayoria coincide. No se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; al tamano del modelo se le presupone ejecucion interactiva en CPU, pero no hay cifras publicadas.
-- Descarga recomendada: `hf download laurelthejas/c-caption-transformer --include "v3/*" --local-dir weights --revision 5732d16999f3d64beaec7c70d9a7543cdef68ee3` para fijar los archivos evaluados.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 99,2 M de parametros en version 3 y pesos en safetensors, el modelo cabe holgadamente en cualquier GPU de consumo y puede ejecutarse en CPU (el ejemplo de la model card usa el dispositivo `cpu`).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; tambien funciona en T4, H100 o A100 sin aprovechamiento completo.
+- Cabe en GPU consumer: si; en modelos con 4 GB o mas de VRAM y tambien en CPU, segun los ejemplos publicados.
+- Opciones de despliegue: inferencia propia mediante la libreria `c_caption_model` del repositorio de GitHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Tamanos de repositorio: 1,3 GB en Hugging Face, incluyendo las tres versiones.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas frente a modelos de la misma categoria en la informacion disponible. Las alternativas mas proximas por enfoque (modelos pequenos de generacion de codigo entrenados desde cero) no aparecen evaluadas en el model card. Como referencia interna, la tabla de versiones del propio autor es la siguiente:
-
-| Criterio | v1 | v2 | v3 |
-|---|---|---|---|
-| Parametros | 11,1 M | 20,3 M | 99,2 M |
-| Contexto | 1.024 caracteres | 2.048 caracteres | 2.048 sub-words |
-| Entrada | Caracteres (92) | Caracteres (92) | Sub-words (8.192) |
-| Datos de entrenamiento | 10.000 programas + 876 pares Q&A | ~141.000 programas | ~581.000 programas, >470 tareas y 118.076 Q&A |
-| Hardware de entrenamiento | Colab, 1 T4 | Colab, 1 T4 | Kaggle, 2 T4 |
-| Perdida de validacion | 0,054 / caracter | 0,042 / caracter | 0,105 / sub-word |
-| Recomendacion del autor | Aprendizaje y experimentos | Aprendizaje y experimentos | Uso general (recomendado) |
+No se proporcionan modelos comparables en la informacion disponible. Por su tamano (99,2 M) y su enfoque en generacion de codigo C desde cero, no se dispone de referencias con las que contrastar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Dominio cerrado: el modelo solo es fiable en los mas de 470 tipos de tarea del dataset; ante otras tareas puede generar el programa mas parecido de su entrenamiento.
-- Alucinacion y correccion aparente: un programa puede compilar pero producir una salida distinta de la solicitada; el autor recomienda ejecutarlo como comprobacion.
-- Explicaciones: las cifras son mas fiables cuando se ejecuta el programa ademas de explicarlo (66 % frente a 44 % de exito en la enumeracion correcta de resultados).
-- Preguntas abiertas: en formulaciones nuevas, solo el 28 % responde sobre el tema correcto, frente al 30 de 30 en las formulaciones del dataset.
-- Idioma: soporte exclusivo de ingles; no hay entrenamiento documentado en castellano ni en otros idiomas.
-- Contexto limitado: 2.048 sub-words en la v3 (1.024 y 2.048 caracteres en v1 y v2), adecuado para programas cortos o medianos, no para ficheros grandes.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, pero no implica garantias ni responsabilidad del autor.
-- Repositorio: las tres versiones conviven en el mismo repo (1,3 GB); hay que descargar la carpeta concreta y mantener juntos pesos, `config.json`, `SHA256SUMS.txt` y, en v3, `tokenizer.json`.
-- Sin datos publicados sobre sesgos, latencia, cuantizacion ni despliegue en infraestructura de produccion; el modelo esta orientado a estudio y experimentacion.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: el modelo puede generar codigo que compila pero produce un resultado distinto al solicitado; la model card recomienda ejecutar los programas para verificarlos.
+- Su mayor rendimiento se concentra en los temas de entrenamiento (mas de 470 tipos de tarea); fuera de ellos puede generar el programa mas parecido que conozca.
+- Los numeros en las explicaciones son mas fiables cuando se ejecuta el programa simultaneamente (66% frente a 44% solo desde el codigo).
+- Las respuestas a preguntas nuevas sobre C son debiles (28% sobre el tema correcto con formulaciones distintas a las del conjunto de datos).
+- Limitacion idiomatica: solo ingles; toda entrada en otro idioma carece de soporte documentado.
+- Contexto limitado a 2.048 subpalabras en la version 3, restringiendo tareas que requieran archivos o razonamientos largos.
+- Licencia MIT: uso comercial permitido con atribucion, sin restricciones adicionales declaradas.
+- La aplicacion recomendada depende del codigo del repositorio de GitHub, no solo de los pesos; hay que mantener juntos los archivos de cada version y fijar la revision al usar `hf download`.
+- No se documentan cuantizaciones publicadas ni integraciones con servidores de inferencia estandar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/laurelthejas/c-caption-transformer
-- Repositorio de codigo, notebooks, generadores de dataset y aplicacion: https://github.com/laurelthejas/c-caption-transformer
-- Dataset de entrenamiento y archivos de prueba: https://huggingface.co/datasets/laurelthejas/c-caption-dataset
-- Comparativa de las tres versiones: https://github.com/laurelthejas/c-caption-transformer/blob/main/VERSIONS.md
+- Hugging Face: https://huggingface.co/laurelthejas/c-caption-transformer
+- Repositorio GitHub (codigo, notebooks, datos y aplicacion): https://github.com/laurelthejas/c-caption-transformer
+- Conjunto de datos: https://huggingface.co/datasets/laurelthejas/c-caption-dataset
+- Comparativa de versiones: https://github.com/laurelthejas/c-caption-transformer/blob/main/VERSIONS.md

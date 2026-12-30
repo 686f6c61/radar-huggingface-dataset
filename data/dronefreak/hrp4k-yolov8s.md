@@ -1,97 +1,133 @@
 # dronefreak/hrp4k-yolov8s
 
 ## Resumen
-hrp4k-yolov8s es un modelo de deteccion de objetos derivado de Ultralytics YOLOv8s y ajustado mediante fine-tuning por el usuario dronefreak sobre el dataset HRP4K, un conjunto de 4.000 imagenes de carretera de very alta resolucion (3840x2160) orientado a la deteccion de baches. El modelo resuelve una tarea muy concreta: localizar baches (una unica clase, `pothole`) en imagenes de perspectiva de superficie vial, un problema tipico de inspeccion de infraestructuras.
 
-El modelo parte de la arquitectura YOLOv8s preentrenada de Ultralytics (11,16 millones de parametros) y se ha entrenado con el framework DetectionBench, compartiendo receta y evaluacion con el resto de la model zoo del autor. Su relevancia actual radica en que, con apenas 11,2 M de parametros y una latencia de red de 3,72 ms en TensorRT bf16 sobre una RTX 4070 SUPER, ofrece un punto de partida reproducible para pipelines de inspeccion vial automatizada, incluso en entornos con restricciones de computo.
+hrp4k-yolov8s es un modelo de deteccion de objetos basado en YOLOv8s (Ultralytics) y ajustado por el usuario dronefreak sobre el conjunto de datos HRP4K, un dataset de imagenes de carretera en perspectiva de muy alta resolucion (3840x2160) para la deteccion de baches. Resuelve un problema concreto de vision por computador: localizar objetos pequenos (un bache tipico mide unos 61 px de ancho en el fotograma nativo, aproximadamente el 0,05% del area de la imagen) dentro de imagenes 4K, algo que los detectores entrenados a resoluciones convencionales de 640 px pierden casi por completo.
 
-El interes practico esta en la combinacion de tamano reducido y contexto de imagen de alta resolucion: el autor evalua a 1536 px porque los baches medianos miden alrededor de 61 px de ancho en el fotograma nativo de 4K, de modo que una reduccion a 640 px haria colapsar los objetivos pequenos a unos pocos pixeles. La ficha refleja los datos disponibles, incluidos sus caveats (dataset incompleto, split de test pequeno, una sola clase) y la licencia AGPL-3.0 heredada de Ultralytics.
+El modelo tiene 11.156.019 parametros y pertenece a la familia YOLOv8s de un solo escenario ("stage") con una unica clase detectada, `pothole`. Se entrena y evalua a 1536 px mediante el pipeline DetectionBench, que unifica la receta y la evaluacion de toda una zoo de modelos (RF-DETR, YOLO26 y distintas variantes de YOLOv8) para permitir comparaciones homogeneas sobre el mismo split de test.
+
+Es relevante ahora porque forma parte de un esfuerzo abierto por estandarizar la evaluacion de deteccion de danos en carretera en imagenes de alta resolucion, un caso de uso de mantenimiento de infraestructuras donde el coste de los falsos negativos es alto. Sus resultados son modestos (47,59 mAP@50 y 26,71 mAP@50-95) y quedan por detras de RF-DETR Small (56,04 mAP@50), pero su latencia de 3,72 ms (269 FPS) en TensorRT bf16 lo hace atractivo para despliegue en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8s (detector de objetos one-stage, familia Ultralytics YOLOv8) |
+| Arquitectura | YOLOv8s (detector de una etapa, familia Ultralytics YOLOv8) |
 | Parametros totales | 11.156.019 (11,2 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; resolucion de inferencia 1536 px en evaluacion) |
-| Tipos de cuantizacion | no disponible en la model card; exportacion estandar de Ultralytics (TensorRT bf16 reportado) |
-| Idiomas soportados | no aplica (modelo de vision, no procesa texto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje); resolucion de entrenamiento y evaluacion: 1536 px |
+| Tipos de cuantizacion | no disponible (el autor reporta latencia con TensorRT bf16; no se enumeran esquemas de cuantizacion soportados) |
+| Idiomas soportados | no disponible (modelo de vision; no procesa lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors en el repo (se descarga `best.pt` de Ultralytics/PyTorch) |
+| Formato de pesos | safetensors en el Hub; el ejemplo de uso descarga `best.pt` (PyTorch) |
+| Libreria | ultralytics |
+| Pipeline | object-detection |
+| Modelo base | Ultralytics/YOLOv8 (fine-tuning) |
+| Dataset | dronefreak/HRP4K |
+| Clases | 1 (`pothole`) |
+| FLOPs | 164,7 B a 1536 px |
+| Descargas / likes | 167 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
-YOLOv8s es un detector one-stage de la familia Ultralytics YOLOv8, con backbone convolucional, cuello de agregacion tipo PAN-FPN y cabeza de deteccion sin anchors. El modelo es un fine-tune del checkpoint `Ultralytics/YOLOv8` sobre el dataset HRP4K (`dronefreak/HRP4K`), que contiene imagenes de carretera en perspectiva de 3840x2160 px con anotaciones de una sola clase, `pothole`.
 
-El autor detalla la receta de entrenamiento: 150 epocas planificadas, detenidas en la 108 con paciencia 30, batch automatico, resolucion de entrada de 1536 px, optimizador AdamW con learning rate 0,001 y semilla 0, usando el flujo de DetectionBench. La evaluacion se realiza con `val` de Ultralytics a 1536 px (conf 0,001, IoU 0,7). Cabe senalar que el split de train subido por el autor es incompleto: el `train.json` oficial referencia 4.203 imagenes, pero solo se publican 2.286 (con 2.790 cajas), mientras que validacion y test estan completos con 900 imagenes cada uno. El autor no reporta tecnicas de RLHF, DPO ni innovaciones adicionales; el peso descriptivo lo ponen la resolucion de entrenamiento y el ajuste fino sobre datos de dominio.
+YOLOv8s es un detector de objetos de una etapa con backbone, neck y cabeza de deteccion anclaje-libre (anchor-free), tal como lo implementa la libreria Ultralytics. En este caso se parte de los pesos preentrenados de Ultralytics/YOLOv8 y se realiza un ajuste fino supervisado sobre HRP4K con una sola clase. No se emplea RLHF, DPO ni tecnicas de alineacion, ya que no es un modelo generativo de lenguaje.
+
+El entrenamiento se ejecuto con 150 epocas configuradas y parada temprana en la epoca 108 (paciencia 30), batch automatico, resolucion de 1536 px, optimizador AdamW con learning rate 0,001 y semilla 0. El conjunto de entrenamiento efectivo es de 2.286 imagenes con 2.790 cajas, porque el archivo `train.json` oficial referencia 4.203 imagenes pero el archivo publicado solo incluye 2.286; los splits de validacion y test estan completos con 900 imagenes cada uno. La evaluacion se realiza con `val` de Ultralytics a 1536 px, confianza 0,001 e IoU 0,7, y la precision y el recall se reportan en la confianza de mejor F1. El pipeline de referencia es DetectionBench, disponible en GitHub.
 
 ## Capacidades
-- Deteccion de objetos de una sola clase (`pothole`) en imagenes de carretera de alta resolucion.
-- Localizacion precisa de objetivos pequenos: el bache mediano mide unos 61 px de ancho en el fotograma nativo 4K (0,05 % del area; el 5 % mas pequeno por debajo de 16 px), por lo que el modelo explota resoluciones de entrada altas (1536 px).
-- Deteccion de cajas con perspectiva de superficie vial: la caja mediana tiene una proporcion anchura/altura de aproximadamente 2,9, acorde con la vista de perspectiva del dataset.
-- Inferencia rapida en imagen unica: 3,72 ms de red (269 FPS) en TensorRT bf16 sobre RTX 4070 SUPER, sin contar NMS.
-- Integracion directa con la libreria Ultralytics: `YOLO(...).predict(...)` y visualizacion con `results[0].show()`.
-- Exportacion estandar de Ultralytics a distintos backends (PyTorch, TensorRT, ONNX) segun el flujo de la libreria; el autor reporta el benchmark en TensorRT bf16.
-- No soporta tool calling, razonamiento multimodal, texto, audio ni agentes; es exclusivamente un detector de imagenes.
+
+- Deteccion de objetos de una sola clase: baches (`pothole`) en imagenes de carretera en perspectiva de muy alta resolucion (3840x2160).
+- Deteccion de objetos pequenos en fotogramas 4K: el modelo se entrena y evalua a 1536 px porque a 640 px los baches se reducen a unos pocos pixeles.
+- Salida de cajas delimitadoras con puntuacion de confianza mediante la API `YOLO.predict` de Ultralytics.
+- Sin soporte de tool calling, function calling ni agentes: no es un modelo de lenguaje.
+- Sin capacidades multilingues: no procesa texto.
+- Sin modo de razonamiento ni etiquetas think.
+- No se documentan capacidades de segmentacion, clasificacion ni estimacion de pose en esta ficha; el pipeline declarado es unicamente object-detection.
 
 ## Casos de uso
-- **Inspeccion automatizada de carreteras con camaras de vehiculo**: el modelo detecta baches a 1536 px y puede integrarse en un pipeline donde la camara captura fotogramas 4K o recortes y el detector propone candidatos para revision posterior; su baja latencia (3,72 ms de red) permite procesar flujos de video en tiempo real en hardware moderado.
-- **Priorizacion de mantenimiento vial a partir de imagenes de dron**: aunque el autor advierte que la generalizacion a camaras aereas no esta probada, el modelo es un punto de partida razonable para experimentos con imagenes de dron, ya que la clase y la geometria de oclusiones son similares a las de superficie vial.
-- **Conteo y localizacion de baches en informes de municipios**: en imagenes georreferenciadas, las detecciones pueden exportarse y asociarse a coordenadas para generar mapas de deterioro, dado el bajo coste de inferencia y la posibilidad de batching en GPU.
-- **Sistema de alerta a conductores en tiempo real**: con 269 FPS de red en RTX 4070 SUPER y un detector de 11 M de parametros, el modelo puede desplegarse en un vehiculo equipado con GPU consumer para avisar de baches en el carril.
-- **Procesamiento en bloque de archivos historicos de inspeccion**: dado el formato `best.pt` y la simplicidad de la API de Ultralytics, se puede lanzar sobre miles de imagenes de archivo en servidores modestos para clasificar y localizar baches.
-- **Generacion de datos etiquetados para revisar a ojo**: las detecciones de mayor confianza pueden usarse como pre-etiquetado y filtrarse manualmente antes de reentrenar el modelo, reduciendo el coste de anotacion en un dominio especifico.
+
+- Inspeccion automatica de carreteras con camara vehicular: el modelo procesa fotogramas 4K en perspectiva frontal y localiza baches a 1536 px, donde los objetos pequenos siguen siendo distinguibles. Es adecuado porque se ha ajustado especificamente sobre HRP4K, un dataset con esa misma perspectiva y resolucion.
+- Procesamiento en tiempo real a bordo de vehiculos: con 3,72 ms de latencia de red (269 FPS) en TensorRT bf16 sobre una RTX 4070 SUPER, puede ejecutarse en flujos de video a alta tasa de fotogramas para generar alertas o registros georreferenciados.
+- Priorizacion de mantenimiento municipal: a partir de las detecciones de baches sobre recorridos grabados, un sistema aguas abajo puede agregar incidencias por tramo y planificar reparaciones. La salida de cajas con confianza permite aplicar umbrales conservadores para reducir falsos positivos.
+- Etiquetado asistido y control de calidad de datasets: el modelo puede preanotar imagenes de carretera antes de la revision humana, acelerando la creacion de nuevos conjuntos de datos de dano vial.
+- Integracion en pipelines de inspeccion con drones o vehiculos como linea base: aunque el autor advierte de que la generalizacion a otras posiciones de camara (aerea o montada en vehiculo) no esta probada, sirve como punto de partida para evaluar y reentrenar.
+- Monitorizacion de flotas de reparto o transporte: desplegado junto a una camara frontal, permite registrar el estado del pavimento durante rutas habituales sin hardware especializado, siempre que la GPU de inferencia soporte el modelo a 1536 px.
+- Benchmarking de detectores en alta resolucion: el modelo forma parte de una zoo con receta y evaluacion compartidas (RF-DETR, YOLO26, YOLOv8), por lo que resulta util como referencia reproducible en estudios comparativos de deteccion de objetos pequenos.
 
 ## Benchmarks y rendimiento
-Los resultados declarados por el autor en la model card y el `model-index` son los siguientes (test split de HRP4K a 1536 px, `val` de Ultralytics con conf 0,001 e IoU 0,7; precision y recall al mejor F1; latencia en TensorRT bf16, batch 1, RTX 4070 SUPER, red sin NMS):
 
-| Modelo | mAP@50 (%) | mAP@50-95 (%) | Precision (%) | Recall (%) | Latencia (ms) |
+Resultados declarados por el autor sobre el split de test de HRP4K (evaluacion con `val` de Ultralytics a 1536 px, confianza 0,001, IoU 0,7; precision y recall en la confianza de mejor F1; latencia en TensorRT bf16, batch 1, RTX 4070 SUPER, solo red, sin NMS):
+
+| Metrica | Valor |
+|---|---|
+| mAP@50 (%) | 47,59 |
+| mAP@50-95 (%) | 26,71 |
+| Precision (%) | 59,81 |
+| Recall (%) | 44,3 |
+| Parametros | 11,2 M |
+| FLOPs | 164,7 B a 1536 px |
+| Latencia | 3,72 ms (269 FPS) |
+
+Resultados por clase (unica clase del modelo):
+
+| Clase | mAP@50 | mAP@50-95 |
+|---|---|---|
+| pothole | 47,59 | 26,71 |
+
+Comparativa de la zoo HRP4K (misma receta DetectionBench y mismo split de test; latencia en TensorRT bf16, batch 1, RTX 4070 SUPER, solo red, sin NMS para YOLO; YOLO a 1536 px y RF-DETR Nano/Small/Medium a 768/896/1024 px):
+
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
 |---|---:|---:|---:|---:|---:|
 | RF-DETR Small | 56,04 | 31,54 | 62,01 | 55,48 | 4,76 |
-| RF-DETR Medium | 55,66 | 31,81 | 64,25 | 51,90 | 6,64 |
+| RF-DETR Medium | 55,66 | 31,81 | 64,25 | 51,9 | 6,64 |
 | RF-DETR Nano | 52,06 | 28,62 | 62,03 | 47,88 | 3,29 |
 | YOLO26m | 51,62 | 29,83 | 57,33 | 49,89 | 9,92 |
 | YOLO26s | 48,65 | 27,16 | 60,04 | 46,91 | 4,55 |
-| YOLOv8n | 48,58 | 26,24 | 58,00 | 46,58 | 1,68 |
-| **YOLOv8s (este modelo)** | **47,59** | **26,71** | **59,81** | **44,30** | **3,72** |
+| YOLOv8n | 48,58 | 26,24 | 58,0 | 46,58 | 1,68 |
+| **YOLOv8s** | **47,59** | **26,71** | **59,81** | **44,3** | **3,72** |
 | YOLOv8m | 47,26 | 26,77 | 59,56 | 44,52 | 9,13 |
 
-Resultados por clase del modelo: la unica clase, `pothole`, alcanza mAP@50 = 47,59 % y mAP@50-95 = 26,71 %, coincidiendo con las metricas globales al haber una sola clase.
+Nota del autor: la precision/recall siguen la convencion de mejor F1 de cada framework, por lo que conviene comparar familias por mAP. Ademas, el split de test es pequeno (900 imagenes con 921 cajas), de modo que diferencias de alrededor de un punto de mAP estan dentro del ruido.
 
 ## Requisitos de hardware
-- **VRAM estimada**: no disponible en la model card; con 11,2 M de parametros, la inferencia en bf16 o fp16 ocupa un rango de cientos de MB a ~1 GB con overhead de activaciones a 1536 px, aunque el autor no da el dato exacto.
-- **GPU recomendadas**: el autor midio latencia en una RTX 4070 SUPER; para produccion con mayores tasas de fotogramas son razonables GPUs consumer modernas (RTX 4080/4090) o profesionales (A100, H100) para procesado por lotes, aunque no hay datos reportados en estas.
-- **GPU consumer**: si, cabe holgadamente en cualquier GPU consumer con suficiente VRAM (p. ej. RTX 4070 SUPER usada en el benchmark); no se han reportado mediciones en GPUs de menos de 8 GB.
-- **Opciones de despliegue**: libreria Ultralytics (`YOLO(...).predict(...)`), exportacion a TensorRT (medido en bf16 por el autor) y exportacion estandar de Ultralytics (ONNX u otros backends soportados por la libreria).
-- **Latencia y throughput**: 3,72 ms (269 FPS) de red en TensorRT bf16, batch 1, RTX 4070 SUPER, sin NMS; la precision fue medida en PyTorch, no sobre el motor bf16.
+
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 11,2 M de parametros, los pesos en fp32 ocupan aproximadamente 45 MB y en bf16/fp16 unos 22 MB; el consumo real depende sobre todo de la resolucion de entrada (1536 px) y del tamano de batch.
+- GPU recomendadas: el autor mide latencia en una RTX 4070 SUPER con TensorRT bf16 (3,72 ms solo red, 269 FPS). No se reportan mediciones en A100, H100 ni otras GPU.
+- Cabe en GPU de consumo: si, segun la medicion publicada con RTX 4070 SUPER; no se documentan pruebas en GPU de gama inferior.
+- Opciones de despliegue: libreria Ultralytics (PyTorch) mediante `YOLO.predict` con `best.pt`; el autor reporta latencia con TensorRT bf16. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un detector de objetos.
+- Latencia y throughput estimados: 3,72 ms por imagen (269 FPS) en TensorRT bf16, batch 1, solo red y sin NMS, sobre RTX 4070 SUPER. No se proporcionan latencias en PyTorch ni con NMS incluido.
 
 ## Comparativa con modelos similares
-La tabla comparativa del autor dentro de la misma model zoo HRP4K permite la comparacion directa con los modelos del mismo esquema de evaluacion:
 
-| Modelo | Params | mAP@50 (%) | mAP@50-95 (%) | Latencia (ms) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---|---|
-| YOLOv8s (este modelo) | 11,2 M | 47,59 | 26,71 | 3,72 | AGPL-3.0 | HF `dronefreak/hrp4k-yolov8s` |
-| YOLOv8n | no disponible (menor) | 48,58 | 26,24 | 1,68 | AGPL-3.0 (herencia Ultralytics) | zoo HRP4K del autor |
-| YOLOv8m | no disponible (mayor) | 47,26 | 26,77 | 9,13 | AGPL-3.0 (herencia Ultralytics) | zoo HRP4K del autor |
-| YOLO26s | no disponible | 48,65 | 27,16 | 4,55 | no disponible | zoo HRP4K del autor |
-| RF-DETR Small | no disponible | 56,04 | 31,54 | 4,76 | no disponible | zoo HRP4K del autor |
+Comparativa dentro de la zoo HRP4K, misma receta y mismo split de test:
 
-Nota del autor: con un test de 900 imagenes y 921 cajas, las diferencias de aproximadamente un punto de mAP entre modelos estan dentro del ruido.
+| Modelo | Parametros | Contexto / resolucion | mAP@50 | mAP@50-95 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| hrp4k-yolov8s | 11,2 M | 1536 px | 47,59 | 26,71 | AGPL-3.0 | Hugging Face (dronefreak/hrp4k-yolov8s) |
+| RF-DETR Small (HRP4K) | no disponible | 896 px | 56,04 | 31,54 | no disponible | en la zoo HRP4K |
+| RF-DETR Nano (HRP4K) | no disponible | 768 px | 52,06 | 28,62 | no disponible | en la zoo HRP4K |
+| YOLO26s (HRP4K) | no disponible | 1536 px | 48,65 | 27,16 | no disponible | en la zoo HRP4K |
+| YOLOv8n (HRP4K) | no disponible | 1536 px | 48,58 | 26,24 | AGPL-3.0 (Ultralytics) | en la zoo HRP4K |
+
+En terminos de precision bruta, RF-DETR Small supera a hrp4k-yolov8s en 8,45 puntos de mAP@50 y 4,83 puntos de mAP@50-95, a costa de 4,76 ms frente a 3,72 ms. Dentro de la propia familia YOLOv8 en HRP4K, YOLOv8n obtiene un mAP@50 ligeramente superior (48,58 frente a 47,59) con menor latencia (1,68 ms), diferencia que el autor considera dentro del ruido del split de test. Las licencias y disponibilidad de las variantes RF-DETR y YOLO26 no se detallan en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- **Datos de entrenamiento incompletos**: el `train.json` oficial referencia 4.203 imagenes, pero el archivo publicado contiene solo 2.286 (con 2.790 cajas); validacion y test estan completos con 900 imagenes cada uno.
-- **Clase unica y objetivos dispersos**: solo se detecta `pothole`, con unas 1,2 cajas por imagen y aproximadamente un tercio de imagenes sin baches por split (789/2.286 en train, 300/900 en valid, 300/900 en test). Un falso positivo en una carretera limpia reduce directamente la precision.
-- **Objetivos pequenos sobre imagenes enormes**: las imagenes nativas son 3840x2160 y el bache mediano mide ~61 px de ancho (0,05 % del area; el 5 % mas pequeno por debajo de 16 px); entrenar o inferir a 640 px empequenece los objetivos hasta unos pocos pixeles.
-- **Cajas anchas en perspectiva**: la caja mediana es ~2,9 veces mas ancha que alta, lo que refleja la perspectiva de superficie vial; la generalizacion a otras posiciones de camara (p. ej. aerea o de otro angulo) no esta testeada.
-- **Test split pequeno**: 900 imagenes con 921 cajas; las diferencias de ~1 punto de mAP entre modelos deben leerse con cautela.
-- **Riesgo de alucinacion de detecciones**: como todo detector, puede producir cajas falsas en bordes, texturas o sombras; no hay datos de falsos positivos por escenario.
-- **Licencia AGPL-3.0**: heredada de Ultralytics; cualquier uso comercial o de red debe cumplir las obligaciones copyleft de la AGPL, lo que puede ser restrictivo para productos cerrados.
-- **Precision medida en PyTorch**: el autor advierte que la exactitud se midio en PyTorch, no sobre el motor TensorRT bf16 usado para la latencia, por lo que el rendimiento real en produccion puede variar.
-- **Sesgos**: no disponible; no se reportan analisis de sesgos, y los datos provienen de un unico dataset de carreteras en perspectiva.
+
+- Conjunto de entrenamiento incompleto: el `train.json` oficial referencia 4.203 imagenes, pero el archivo publicado solo incluye 2.286, con 2.790 cajas. El modelo se ha entrenado con menos datos de los previstos.
+- Una sola clase y objetivos dispersos: todos los objetos son `pothole`, con unos 1,2 baches por imagen. Aproximadamente un tercio de las imagenes de cada split no contiene ningun bache (789 de 2.286 en entrenamiento, 300 de 900 en validacion y 300 de 900 en test), por lo que cualquier falso positivo en una carretera limpia penaliza directamente la precision.
+- Objetos pequenos en fotogramas muy grandes: las imagenes nativas son 3840x2160 y el bache mediano mide unos 61 px de ancho (0,05% del area; el 5% mas pequeno mide menos de 16 px). Los resultados dependen fuertemente de la resolucion de entrada; a 640 px la mayoria de baches se reducen a unos pocos pixeles.
+- Cajas muy anchas y en perspectiva: la caja mediana es aproximadamente 2,9 veces mas ancha que alta, reflejando la perspectiva de la superficie de la carretera. La generalizacion a otras posiciones de camara (aerea o montada en vehiculo) no se ha probado.
+- Split de test pequeno: 900 imagenes con 921 cajas, de modo que diferencias de alrededor de un punto de mAP entre modelos estan dentro del ruido.
+- Precisión y recall no son directamente comparables entre familias: cada framework usa su convencion de mejor F1.
+- Licencia AGPL-3.0: impone obligaciones de copyleft para uso en red y puede resultar incompatible con productos propietarios. Conviene revisar las condiciones antes de un despliegue comercial.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existen falsos positivos y falsos negativos propios de un detector con recall del 44,3% en test.
+- No se documentan sesgos demograficos ni linguisticos; no hay informacion sobre sesgos por condiciones de iluminacion, clima o tipo de pavimento.
+- No se documenta soporte de cuantizacion (INT8, FP16, GGUF) ni rendimiento en hardware distinto de la RTX 4070 SUPER.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/hrp4k-yolov8s
 - Dataset HRP4K: https://huggingface.co/datasets/dronefreak/HRP4K
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
 - Repositorio Ultralytics YOLOv8: https://github.com/ultralytics/ultralytics
-- Paper de HRP4K (Chen et al., Scientific Data, 2026; DOI 10.1038/s41597-026-07317-w): https://doi.org/10.1038/s41597-026-07317-w
+- Paper del dataset (Scientific Data, 2026): doi:10.1038/s41597-026-07317-w

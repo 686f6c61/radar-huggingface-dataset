@@ -2,85 +2,84 @@
 
 ## Resumen
 
-Joint pathology Qwen2.5-VL-3B es un ajuste fino supervisado (SFT) del modelo vision-language Qwen2.5-VL-3B-Instruct, desarrollado por el usuario alrope, orientado a investigación en respuesta a preguntas sobre imágenes de patología. El modelo parte de la arquitectura multimodal de Qwen2.5-VL (transformer con codificador visual y proyector) y se ha especializado mediante entrenamiento supervisado sobre un corpus conjunto de datos de patología digital.
+`alrope/pathology_joint_qwen2_5-3b-vl` es un ajuste fino supervisado (SFT) del modelo vision-lenguaje Qwen2.5-VL-3B-Instruct de Alibaba, especializado en respuesta a preguntas sobre imagenes de patologia (image-text-to-text). Lo desarrolla el usuario alrope y se distribuye en Hugging Face con pesos en safetensors y soporte para transformers y text-generation-inference.
 
-El ajuste se realizó sobre 1.193.318 ejemplos procedentes de tres conjuntos de datos (PathGen, PathInstruct y CLOVER), durante una época con batch global de 192 y 6.216 pasos de optimización, alcanzando una pérdida media de entrenamiento de 1,1463. No se ejecutó evaluación con conjunto de validación reservado durante el entrenamiento, lo que limita la caracterización objetiva de su rendimiento.
+El modelo parte de los 3.754.622.976 parametros del Qwen2.5-VL-3B-Instruct original y se ha entrenado con 1.193.318 ejemplos procedentes de los conjuntos PathGen, PathInstruct y CLOVER durante una epoca (6.216 pasos de optimizador, batch global de 192, perdida media de 1,0438). El entrenamiento uso pesos entrenables en FP32 con autocast BF16 y exporto los pesos finales en BF16.
 
-Su relevancia radica en ser un punto de partida ligero (3.754.622.976 parámetros) para tareas de visión-lenguaje en patología, con licencia Qwen Research que restringe el uso comercial. El checkpoint se distribuye en formato safetensors y es compatible con transformers y text-generation-inference.
+Es relevante porque cubre un nicho concreto, la interpretacion de imagenes histologicas mediante preguntas en lenguaje natural, sobre una base multimodal ya consolidada. Su licencia Qwen Research restringe el uso a investigacion y evaluacion no comercial, por lo que su interes principal es academico y de prototipado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal vision-language (Qwen2.5-VL) |
-| Parámetros totales | 3.754.622.976 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-research (other) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer multimodal vision-lenguaje de Qwen2.5-VL |
+| Parametros totales | 3.754.622.976 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No se distribuyen cuantizaciones; pesos exportados en BF16 |
+| Idiomas soportados | No disponible |
+| Licencia | Qwen Research License (other, qwen-research); solo investigacion y evaluacion no comercial |
+| Formato de pesos | safetensors (BF16), repo de 15,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-VL-3B-Instruct: un transformer multimodal que combina un codificador visual con un modelo de lenguaje, capaz de procesar entradas de imagen y texto para generar respuestas conversacionales. Los archivos de configuración y tokenizador fueron reexportados para este checkpoint tras el ajuste fino.
+El modelo hereda la arquitectura Qwen2.5-VL de Qwen, un transformer multimodal que procesa imagenes y texto para tareas de image-text-to-text. La configuracion y el tokenizador fueron reexportados para este checkpoint, y los archivos se cargan mediante `from_pretrained` desde el repositorio `alrope/pathology_joint_qwen2_5-3b-vl`.
 
-El entrenamiento consistió en un ajuste fino supervisado sobre 1.193.318 ejemplos de PathGen, PathInstruct y CLOVER, durante una época, con batch global de 192 y 6.216 pasos de optimización. La pérdida media de entrenamiento fue de 1,1463. No se realizó evaluación con conjunto reservado ni se documentan técnicas adicionales como RLHF, DPO o decodificación especulativa.
+El ajuste fino fue supervisado sobre 1.193.318 ejemplos agregados de PathGen, PathInstruct y CLOVER. Se ejecuto una epoca completa en 6.216 pasos de optimizador con batch global de 192, con pesos entrenables en FP32 y autocast BF16; los pesos finales se exportaron en BF16 y la perdida media de entrenamiento fue de 1,0438. La model card no detalla la composicion exacta de cada dataset, el numero de tokens vistos ni si se aplicaron tecnicas adicionales como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas sobre imágenes de patología (image-text-to-text).
-- Razonamiento multimodal orientado a descripción e interpretación de imágenes histológicas.
-- Conversación multiturno en formato instruct (heredada del modelo base).
-- Capacidades multilingües del modelo base Qwen2.5-VL (no documentadas específicamente para este checkpoint).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, audio): no disponible en la información proporcionada.
+- Generacion condicionada por imagen y texto orientada a patologia: el modelo responde a preguntas sobre imagenes histologicas.
+- Comprension de imagenes y texto de forma conjunta, heredada de Qwen2.5-VL-3B-Instruct.
+- Conversacion multiturno en formato multimodal.
+- Generacion de texto en lenguaje natural como respuesta a una imagen.
+- Capacidades generales del modelo base (razonamiento, codigo, matematicas, tool calling) no estan documentadas explicitamente para este ajuste; la model card no las confirma.
 
 ## Casos de uso
 
-- Investigación en patología digital: el modelo puede responder preguntas abiertas sobre imágenes histológicas, sirviendo como base para estudiar la viabilidad de asistentes multimodales en este dominio.
-- Anotación asistida de imágenes: dado su entrenamiento sobre PathInstruct y PathGen, puede generar descripciones textuales de hallazgos en imágenes para apoyar flujos de anotación en investigación.
-- Evaluación comparativa de modelos vision-language en patología: al ser un checkpoint ligero (3,75 mil millones de parámetros), permite experimentar con ajustes finos adicionales y comparar frente al modelo base Qwen2.5-VL-3B-Instruct.
-- Prototipado de sistemas de pregunta-respuesta clínica en entornos de investigación: con la ventana de contexto del modelo base (no documentada aquí), puede gestionar diálogos multiturno sobre casos de estudio.
-- Generación de informes preliminares en investigación: el modelo puede redactar borradores descriptivos a partir de imágenes, siempre bajo supervisión humana y en contexto no clínico.
-- Experimentos de destilación o ajuste fino posterior: al ser un SFT ligero, es adecuado como punto de partida para investigaciones que requieran un modelo multimodal pequeño en patología.
-- Benchmarking interno de pipelines de inferencia multimodal: su tamaño permite desplegarlo en GPUs de consumo para validar integraciones con transformers o text-generation-inference.
+- Investigacion academica en patologia computacional: evaluar preguntas y respuestas sobre imagenes histologicas usando los conjuntos PathGen, PathInstruct o CLOVER como referencia.
+- Validacion de pipelines de VQA medica: prototipar un asistente que recibe una imagen de tejido y una consulta del patologo en un entorno de investigacion no comercial.
+- Comparativa de metodos de ajuste fino en modelos de 3.000 millones de parametros: el checkpoint sirve como referencia frente a la base Qwen2.5-VL-3B-Instruct.
+- Desarrollo de demos interactivas: al ser compatible con transformers y text-generation-inference, permite desplegar una interfaz de demostracion con imagenes y texto.
+- Estudio de dominio y sesgos en modelos multimodales: analizar como un SFT especifico afecta al comportamiento del modelo base fuera del dominio de patologia.
+- Preprocesamiento asistido de conjuntos de datos: generar descripciones o respuestas candidatas a partir de imagenes para revision manual en investigacion.
+- Evaluacion de protocolos de entrenamiento en FP32 con autocast BF16: permite reproducir y comparar el esquema de entrenamiento documentado (batch 192, 6.216 pasos, perdida media 1,0438).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se ejecutó evaluación con conjunto de validación reservado durante el entrenamiento; el único dato de rendimiento reportado es la pérdida media de entrenamiento de 1,1463.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia general para un modelo de 3,75 mil millones de parámetros en precisión completa (fp16/bf16) se requerirían aproximadamente 7,5 GB de pesos, más memoria para el codificador visual y el contexto.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Encaje en GPU de consumo: no disponible en la información proporcionada; el tamaño del repositorio (7,5 GB) sugiere que el checkpoint completo en precisión de 16 bits puede cargarse en GPUs de consumo con suficiente VRAM, aunque no se documenta.
-- Opciones de despliegue: compatible con transformers y text-generation-inference (según los tags del Hub); no se documentan otras opciones como vLLM, llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- El repo ocupa 15,0 GB con pesos en BF16 y 3.754.622.976 parametros; en BF16 la inferencia requiere del orden de la carga completa de los pesos mas memoria para activaciones y vision encoder (cifra exacta de VRAM no disponible).
+- GPU recomendadas: no disponible, aunque por tamano es adecuado un entorno de una sola GPU de gama alta; no se han publicado configuraciones probadas.
+- viabilidad en GPU de consumo: no disponible; el tamano de 3,75 mil millones de parametros es compatible con GPUs de consumo de gama alta con memoria suficiente, pero no se ha verificado.
+- Opciones de despliegue: transformers (uso indicado en la model card) y text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); no se mencionan GGUF, llama.cpp, Ollama ni cuantizaciones.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| alrope/pathology_joint_qwen2_5-3b-vl | 3.754.622.976 | no disponible | pérdida de entrenamiento 1,1463; sin evaluación reservada | qwen-research | Hugging Face |
-| Qwen/Qwen2.5-VL-3B-Instruct (modelo base) | ~3,75 mil millones (según metadatos del checkpoint) | no disponible en esta ficha | no disponible en esta ficha | qwen-research | Hugging Face |
-| Otros modelos de patología multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| alrope/pathology_joint_qwen2_5-3b-vl | 3.754.622.976 | No disponible | Qwen Research (no comercial) | Hugging Face, repo de 15,0 GB |
+| Qwen/Qwen2.5-VL-3B-Instruct (modelo base) | No disponible en la informacion | No disponible | Qwen Research | Hugging Face |
+| Otras alternativas de VQA en patologia | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al ser un ajuste sobre datos de patología, puede heredar sesgos de los conjuntos PathGen, PathInstruct y CLOVER.
-- Riesgo de alucinación: no se ha evaluado con conjunto reservado, por lo que no existe evidencia publicada sobre su fiabilidad en respuestas clínicas o diagnósticas.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados en la información disponible.
-- Restricciones de licencia: licencia Qwen Research, orientada a investigación y evaluación no comercial; el uso comercial requiere revisar los términos del archivo LICENSE y NOTICE del repositorio.
-- Caveat para producción: el autor indica explícitamente que el modelo se publica para investigación y evaluación no comercial, y que no se realizó evaluación con conjunto reservado; no debe emplearse en contextos clínicos sin validación adicional.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- Licencia restrictiva: Qwen Research License, solo para investigacion y evaluacion no comercial; no autoriza uso comercial.
+- Modelo especializado en patologia: su comportamiento fuera de ese dominio no esta documentado y puede degradarse respecto al modelo base.
+- Riesgo de alucinacion: de un modelo de 3.750 millones de parametros ajustado por SFT se espera riesgo de respuestas incorrectas en contextos clinicos; no se han publicado evaluaciones independientes.
+- No disponible informacion sobre sesgos conocidos, idiomas soportados ni longitud de contexto.
+- No se distribuyen cuantizaciones ligeras ni versiones GGUF, lo que limita el despliegue en entornos de recursos reducidos.
+- El entrenamiento se realizo en una epoca sobre datos agregados de tres conjuntos; no se documentan controles de sobreajuste ni evaluacion fuera de dominio.
+- Uso medico: el modelo se publica para investigacion y evaluacion, no como herramienta de diagnostico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alrope/pathology_joint_qwen2_5-3b-vl
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
-- Licencia (referenciada en la model card): archivo LICENSE del repositorio
-- Atribución (referenciada en la model card): archivo NOTICE del repositorio
+- Licencia: https://huggingface.co/alrope/pathology_joint_qwen2_5-3b-vl/blob/main/LICENSE
+- Atribucion: https://huggingface.co/alrope/pathology_joint_qwen2_5-3b-vl/blob/main/NOTICE

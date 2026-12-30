@@ -2,121 +2,122 @@
 
 ## Resumen
 
-ADA-Translate Paalam (tamil a inglés, 200M) es un modelo de traducción automática neuronal especializado en el par tamil-inglés, desarrollado por el usuario abishek-aiml como parte del proyecto ADA-Translate. Se trata de un ajuste fino de IndicTrans2 200M (ai4bharat/indictrans2-indic-en-dist-200M) convertido a CTranslate2 en cuantización int8, pensado para ejecutarse en CPU de portátil sin GPU ni conexión a internet tras la primera descarga.
+ADA-Translate Paalam (tamil a inglés, 200M) es un modelo de traducción automática neuronal especializado en el par tamil-inglés, desarrollado por abishek-aiml como parte del proyecto ADA-Translate. Se trata de un ajuste fino de IndicTrans2 200M (ai4bharat/indictrans2-indic-en-dist-200M) convertido a CTranslate2 en int8, pensado para ejecutarse en CPU de portátil sin GPU ni dependencias de PyTorch o transformers. El repositorio ocupa 0,2 GB y el modelo pesa 223 MB en cuantización int8.
 
-El modelo resuelve un problema concreto: la traducción de salidas de reconocimiento automático de voz (STT), que carecen de puntuación y presentan números escritos en palabras, además de texto escrito convencional. Con 200 millones de parámetros y un tamaño de repositorio de 0,2 GB, el modelo base es IndicTrans2 en su variante distilled. El contexto máximo no está especificado en la información disponible.
+Su relevancia radica en que está optimizado para texto procedente de reconocimiento automático del habla (sin puntuación, números escritos con palabras y errores de transcripción), un escenario donde los modelos genéricos pierden calidad. Según la model card, supera a su modelo base en 5 de 6 pruebas y nunca empeora, y también iguala o supera a modelos de hasta 3B parámetros (NLLB-200 600M y 1.3B, MADLAD-400 3B, SeamlessM4T v2) en todas las pruebas, con un coste computacional mucho menor.
 
-Su relevancia inmediata reside en la eficiencia: con 223 MB en disco y 0,064 segundos por frase en 4 hilos de CPU, supera en los benchmarks publicados a modelos considerablemente mayores como NLLB-200 (600M y 1,3B), MADLAD-400 3B y SeamlessM4T v2 (2,3B) en buena parte de las pruebas, y mejora a su propio modelo base en 5 de 6 tests. La licencia MIT facilita su integración en productos comerciales.
+El modelo forma parte de una pareja bidireccional junto a `ada-translate-en-ta-200m`, se publica bajo licencia MIT y se acompaña de un paquete Python (`ada-translate`) y de una integración con ADA-STT Tamil para traducir directamente audio a texto en inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (IndicTrans2, variante distilled) |
-| Parámetros totales | 200M |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | int8 (CTranslate2) |
-| Idiomas soportados | Tamil (ta) e inglés (en) |
+| Arquitectura | Transformer encoder-decoder (base IndicTrans2) convertido a CTranslate2 |
+| Parametros totales | 200M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (CTranslate2) |
+| Idiomas soportados | tamil (ta) y ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (`model.bin`, `config.json`, vocabularios JSON, `model.SRC` de SentencePiece) |
+| Formato de pesos | CTranslate2 (`model.bin`, `config.json`, `source_vocabulary.json`, `target_vocabulary.json`, `model.SRC` de SentencePiece) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de IndicTrans2 200M, un transformer encoder-decoder diseñado para la traducción entre lenguas indicas y el inglés, y se distribuye convertido a CTranslate2 con cuantización int8. El autor lo entrena o ajusta con 233.844 pares de frases tamil-inglés traducidos por humanos, procedentes de la porción humana del dataset AI4Bharat BPCC (subconjuntos Daily, MASSIVE, seed sets e ILCI) y limpiados antes del entrenamiento. La model card no detalla el número total de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO.
+El modelo es un ajuste fino de IndicTrans2 200M (familia IndicTrans2 de AI4Bharat), una arquitectura transformer encoder-decoder especializada en traducción entre lenguas índicas e inglés. Tras el ajuste fino, los pesos se convirtieron a CTranslate2 en cuantización int8 para inferencia eficiente en CPU. Según la model card, la versión int8 en CPU queda a menos de 0,5 puntos de chrF++ respecto a los resultados medidos en GPU.
 
-La innovación principal no está en la arquitectura sino en el tratamiento de los datos: el ajuste se orienta específicamente a texto producido por reconocimiento de voz (sin puntuación, números en palabras, palabras mal oídas). El modelo está cuantizado a int8 para CTranslate2 y se evalúa con métricas chrF++ y COMET sobre conjuntos como FLORES-200, IN22-Gen e IN22-Conv, tanto en texto limpio como en versiones de estilo hablado.
+Los datos de entrenamiento y ajuste no están detallados en la información disponible; la model card menciona el dataset ai4bharat/BPCC como fuente y el conjunto propio abishek-aiml/ada-tamil-translate-bench para evaluación. Tampoco se especifican el número total de tokens ni si se empleó RLHF o DPO. La innovación principal declarada es el ajuste específico para texto speech-style (sin puntuación, números como palabras, minúsculas) con el objetivo de mejorar la traducción de salidas de sistemas STT.
 
 ## Capacidades
 
-- Traducción directa de tamil a inglés, el único sentido que cubre este repositorio (el sentido inverso tiene su propio modelo: abishek-aiml/ada-translate-en-ta-200m).
-- Manejo de texto tipo salida de STT: sin puntuación, números escritos en palabras y errores de transcripción.
-- Funcionamiento en CPU sin GPU y sin internet tras la primera descarga.
-- Inferencia mediante CTranslate2, sin dependencia de PyTorch ni de transformers.
-- Integración con ADA-STT Tamil (abishek-aiml/ada-stt-tamil-244m) para un pipeline completo de voz en tamil a texto en inglés.
-- El paquete `ada-translate` expone un objeto `Translator` que detecta automáticamente la escritura de la entrada (tamil o latina) y dirige cada frase al modelo correspondiente.
+- Traducción automática de tamil a inglés, tanto sobre texto escrito como sobre texto procedente de reconocimiento del habla.
+- Manejo de entradas sin puntuación y con números escritos con palabras (entradas típicas de STT).
+- Funcionamiento en CPU sin GPU, sin PyTorch y sin transformers; descarga única con inferencia offline posterior.
+- Integración con ADA-STT Tamil (abishek-aiml/ada-stt-tamil-244m) para construir un pipeline completo de audio en tamil a texto traducido en inglés.
+- Uso dentro de un paquete bidireccional (`ada-translate`) que detecta el alfabeto de entrada (tamil o latino) y enruta cada frase al modelo correspondiente; este repositorio cubre la dirección tamil a inglés.
+- Elevada velocidad en CPU: 0,064 s por frase de media en int8 con 4 hilos (p90 de 0,109 s, máximo de 0,172 s en 200 frases aisladas).
+- No dispone de tool calling, agentes, visión, audio nativo ni modo de razonamiento (etiquetas think): es exclusivamente un modelo de traducción.
 
 ## Casos de uso
 
-- Subtitulado y transcripción de audio en tamil: transcribir clips de audio con ADA-STT y traducir cada frase al inglés con este modelo, apto por su baja latencia (0,064 s por frase) y su comportamiento entrenado para texto sin puntuación.
-- Traducción en dispositivos sin GPU ni conectividad: al ejecutarse en CPU y ocupar 223 MB en disco, encaja en portátiles, sistemas embebidos o entornos aislados donde no es viable desplegar modelos de varios gigabytes.
-- Localización de contenido en tamil: traducción de artículos, noticias o publicaciones a inglés en pipelines batch de traducción, con la ventaja de una licencia MIT sin restricciones comerciales.
-- Atención ciudadana o soporte en tamil: traducir consultas o mensajes recibidos en tamil hacia inglés para que un operador o sistema posterior los procese en inglés.
-- Transcripción de notas de voz y mensajes de voz en aplicaciones de mensajería: combinar STT en tamil con este modelo para obtener el texto traducido sin depender de servicios en la nube.
-- Evaluación e investigación en traducción de lenguas de baja resources: punto de partida ligero para estudios de calidad de traducción tamil-inglés con bases reproducibles (dataset de benchmark publicado).
-- Procesamiento offline de archivos de audio históricos o archivísticos en tamil: conversión masiva de grabaciones a texto en inglés sin requerir infraestructura de GPU.
+- Subtitulado automático de vídeo o audio en tamil: transcribir con ADA-STT Tamil y traducir con este modelo para generar subtítulos en inglés con latencia baja, ya que el pipeline completo funciona sin GPU.
+- Atención al cliente en centros de llamadas con hablantes de tamil: transcribir y traducir en tiempo casi real llamadas o mensajes de voz, y entregar el texto en inglés al agente o al registro CRM.
+- Asistentes de voz para dispositivos con recursos limitados: el modelo funciona en una CPU de portátil con 0,064 s por frase, lo que permite despliegue local sin conexión en hardware modesto.
+- Procesamiento por lotes de notas de voz o reuniones grabadas en tamil: traducción offline de horas de transcripción en un portátil, sin coste de cloud ni GPU.
+- Herramientas de accesibilidad y documentación: traducir al inglés comunicados, instrucciones y documentación redactada en tamil, incluyendo texto informal o sin puntuación.
+- Investigación en traducción de bajo recurso: reproducción de resultados con el dataset de evaluación público ada-tamil-translate-bench, con todas las salidas de los modelos disponibles para comparación.
+- Preprocesado para modelos de lenguaje: normalizar y traducir corpus tamiles a inglés antes de alimentar pipelines de búsqueda, indexación semántica o análisis de sentimiento.
 
 ## Benchmarks y rendimiento
 
-Resultados de chrF++ (mayor es mejor) publicados en la model card, con intervalos de confianza del 95 % por bootstrap pareado (1000 remuestreos):
+Resultados de chrF++ (mayor es mejor) con intervalos de confianza bootstrap al 95 % (1000 remuestreos), sobre texto limpio y sobre copias speech-style. Datos de la model card:
 
-### Frente al modelo base (IndicTrans2 200M)
-
-| Test | Entrada | ADA | IndicTrans2 200M | Diferencia |
+| Prueba | Entrada | ADA (200M) | IndicTrans2 200M | Diferencia |
 |---|---|---|---|---|
-| FLORES-200 devtest | limpio | 59,25 | 59,26 | -0,01 (equivalente) |
-| FLORES-200 devtest | estilo hablado | 57,30 | 55,72 | +1,58 |
-| IN22-Gen | limpio | 58,41 | 57,92 | +0,49 |
-| IN22-Gen | estilo hablado | 56,15 | 53,50 | +2,65 |
-| IN22-Conv | limpio | 46,20 | 45,77 | +0,43 |
-| IN22-Conv | estilo hablado | 44,61 | 43,55 | +1,06 |
+| FLORES-200 devtest | limpio | 59,25 | 59,26 | -0,01 [-0,33, +0,28] igual |
+| FLORES-200 devtest | speech-style | **57,30** | 55,72 | +1,58 [+1,19, +1,98] |
+| IN22-Gen | limpio | **58,41** | 57,92 | +0,49 [+0,18, +0,82] |
+| IN22-Gen | speech-style | **56,15** | 53,50 | +2,65 [+2,24, +3,06] |
+| IN22-Conv | limpio | **46,20** | 45,77 | +0,43 [+0,04, +0,73] |
+| IN22-Conv | speech-style | **44,61** | 43,55 | +1,06 [+0,63, +1,50] |
 
-### Frente a modelos mayores
+Comparación con modelos de mayor tamaño (chrF++):
 
-| Test | Entrada | ADA (200M) | NLLB-200 (1,3B) | NLLB-200 (600M) | MADLAD-400 (3B) | SeamlessM4T v2 (2,3B) |
+| Prueba | Entrada | ADA (200M) | NLLB-200 (1.3B) | NLLB-200 (600M) | MADLAD-400 (3B) | SeamlessM4T v2 (2.3B) |
 |---|---|---|---|---|---|---|
-| FLORES devtest | limpio | 59,25 | 59,05 (equivalente) | 55,83 | 56,14 | 57,88 |
-| FLORES devtest | estilo hablado | 57,30 | 55,76 | 52,47 | 54,17 | 54,48 |
-| IN22-Gen | limpio | 58,41 | 56,82 | 53,35 | 54,51 | 54,82 |
-| IN22-Gen | estilo hablado | 56,15 | 51,86 | 48,21 | 51,85 | 50,59 |
-| IN22-Conv | limpio | 46,20 | 45,67 (equivalente) | 43,79 | 44,01 | 45,45 |
-| IN22-Conv | estilo hablado | 44,61 | 43,73 | 41,82 | 43,46 | 43,85 |
+| FLORES devtest | limpio | 59,25 | 59,05 = | 55,83 | 56,14 | 57,88 |
+| FLORES devtest | speech-style | **57,30** | 55,76 | 52,47 | 54,17 | 54,48 |
+| IN22-Gen | limpio | **58,41** | 56,82 | 53,35 | 54,51 | 54,82 |
+| IN22-Gen | speech-style | **56,15** | 51,86 | 48,21 | 51,85 | 50,59 |
+| IN22-Conv | limpio | 46,20 | 45,67 = | 43,79 | 44,01 | 45,45 |
+| IN22-Conv | speech-style | **44,61** | 43,73 | 41,82 | 43,46 | 43,85 |
 
-### Voz real (FLEURS, 591 clips en tamil transcritos con ADA-STT)
+Otras métricas de la model card:
 
-| | ADA | IndicTrans2 200M | Diferencia |
-|---|---|---|---|
-| Voz en tamil a inglés | 52,27 | 50,72 | +1,55 |
-
-En COMET (Unbabel/wmt22-comet-da), el modelo iguala o supera a IndicTrans2 200M, NLLB-200 600M, MADLAD-400 y SeamlessM4T v2 en los 6 tests, con una única pérdida frente a NLLB-200 1,3B en FLORES limpio (0,8707 frente a 0,8736). En una comprobación ciega de 50 clips en ambos sentidos, ADA fue mejor en 23, equivalente en 18 y peor en 9.
+| Metrica | Resultado |
+|---|---|
+| COMET (Unbabel/wmt22-comet-da) | Igual o mejor que IndicTrans2 200M, NLLB-200 600M, MADLAD-400 y SeamlessM4T v2 en las 6 pruebas; una única derrota frente a NLLB-200 1.3B en FLORES texto limpio (0,8707 frente a 0,8736) |
+| Habla real (FLEURS test, 591 clips, vía ADA-STT) | ADA 52,27 frente a IndicTrans2 200M 50,72 (+1,55 [+1,11, +2,01]) |
+| Habla real con transcripción perfecta | 59,31 frente a 59,08 (prácticamente igual) |
+| Juicio ciego lado a lado (50 clips, ambas direcciones) | ADA mejor en 23, igual en 18, modelo base mejor en 9 |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: requisito principal del modelo; funciona sin GPU.
-- Tamaño en disco: 223 MB en CTranslate2 int8; repositorio de 0,2 GB.
-- VRAM: no aplica para el despliegue previsto en CPU (no se proporcionan cifras de VRAM para ejecución en GPU).
-- Velocidad medida en CPU: 0,064 s de media por frase con int8 y 4 hilos; percentil 90 de 0,109 s; máximo de 0,172 s (Intel i7-13645HX, sin otras cargas).
-- Superficie de ejecución: CTranslate2 directamente o mediante el paquete `ada-translate`; no se mencionan despliegues con vLLM, llama.cpp, Ollama o TGI.
-- Requiere SentencePiece (`model.SRC`) y los ficheros de vocabulario de origen y destino.
+- VRAM estimada: 0 GB; el modelo está diseñado para CPU. Tamaño en disco del artefacto int8: 223 MB (repositorio de 0,2 GB).
+- GPU recomendadas: no se requiere ninguna; no hay datos publicados de rendimiento en GPU para la versión CTranslate2 (la model card indica que la int8 en CPU queda a menos de 0,5 chrF++ del modelo evaluado en GPU).
+- Cabe en cualquier CPU consumer: la medición publicada se hizo en un Intel i7-13645HX de portátil con 4 hilos.
+- Opciones de despliegue: CTranslate2 (librería nativa), paquete `ada-translate` (instalación con `pip install -U ada-translate`), o uso programático mediante `Translator()`. CTranslate2 también permite despliegue como servidor, aunque no se detalla en la información disponible.
+- Latencia y throughput: 0,064 s de media por frase, p90 de 0,109 s y máximo de 0,172 s, en int8 con 4 hilos de CPU procesando 200 frases de una en una.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | chrF++ IN22-Gen (limpio) | Licencia | Disponibilidad |
+| Modelo | Parametros | Direccion | Licencia | Contexto | Rendimiento (chrF++ FLORES limpio / speech-style) |
 |---|---|---|---|---|---|
-| ADA-Translate Paalam (ta-en, 200M) | 200M | No disponible | 58,41 | MIT | Hugging Face, CTranslate2 |
-| IndicTrans2 200M (modelo base) | 200M | No disponible | 57,92 | No disponible en esta ficha | Hugging Face (AI4Bharat) |
-| NLLB-200 600M | 600M | No disponible | 53,35 | No disponible en esta ficha | Hugging Face (Meta) |
-| SeamlessM4T v2 | 2,3B | No disponible | 54,82 | No disponible en esta ficha | Hugging Face (Meta) |
-| MADLAD-400 3B | 3B | No disponible | 54,51 | No disponible en esta ficha | Hugging Face (Google) |
+| ADA-Translate Paalam 200M | 200M | ta a en | MIT | no disponible | 59,25 / 57,30 |
+| IndicTrans2 200M (modelo base) | 200M | ta a en | no disponible en la informacion | no disponible | 59,26 / 55,72 |
+| NLLB-200 distilled 600M | 600M | multilingue | no disponible en la informacion (licencia CC-BY-NC en el modelo original de Meta) | no disponible | 55,83 / 52,47 |
+| NLLB-200 1.3B | 1,3B | multilingue | CC-BY-NC (modelo original de Meta) | no disponible | 59,05 / 55,76 |
+| MADLAD-400 3B | 3B | multilingue | no disponible en la informacion | no disponible | 56,14 / 54,17 |
+| SeamlessM4T v2 | 2,3B | multilingue | no disponible en la informacion | no disponible | 57,88 / 54,48 |
 
-En el mismo par tamil-inglés, ADA iguala o supera a los modelos mayores en las pruebas publicadas, con un tamaño de 200 millones de parámetros y licencia MIT.
+Frente a estos modelos, la ventaja diferencial de ADA es el tamaño (200M), la ejecución en CPU sin GPU y el ajuste específico para texto speech-style, donde la brecha se amplía (por ejemplo, 57,30 frente a 55,76 de NLLB-200 1.3B, un modelo 6,5 veces mayor).
 
 ## Limitaciones y advertencias
 
-- Cubre únicamente el sentido tamil a inglés; para inglés a tamil hay que usar el modelo hermano abishek-aiml/ada-translate-en-ta-200m.
-- El contexto máximo no está especificado, por lo que el procesamiento es por frases individuales.
-- El rendimiento en dominios no representados en BPCC (técnico especializado, jerga, lenguaje informal) no está avalado por los benchmarks publicados.
-- Riesgo de alucinación o de traducciones erróneas no cuantificado en la model card; las métricas chrF++ y COMET miden similitud frente a referencias.
-- Los benchmarks se han generado excluyendo los datos de evaluación del entrenamiento, pero no hay pruebas independientes de terceros.
-- Disponible en CTranslate2; no se ofrecen pesos en formatos convencionales como GGUF ni safetensors en este repositorio.
-- El contador de descargas (31) y de likes (0) indica un modelo muy reciente, con poca validación comunitaria.
-- La caché de latencia se midió en un Intel i7-13645HX específico; los tiempos pueden variar en otros procesadores.
+- Solo cubre la dirección tamil a inglés; la dirección inversa está en otro repositorio (`ada-translate-en-ta-200m`).
+- Evaluado únicamente en tamil e inglés; no hay datos de otras lenguas índicas.
+- El ajuste fino está orientado a texto speech-style, por lo que en texto muy formal o con dominio técnico específico el comportamiento puede diferir; no se publican evaluaciones por dominio.
+- La licencia del modelo base IndicTrans2 no se detalla en la información disponible; aunque el modelo publicado es MIT y el base se usa como punto de partida, conviene verificar las condiciones del modelo original antes de uso comercial, en particular por el origen de los datos BPCC.
+- No se han publicado datos de sesgos, tasas de alucinación ni evaluación de seguridad.
+- Longitud máxima de contexto no documentada; la inferencia procesa frase a frase según los ejemplos de la model card.
+- Corresponde a la versión cuantizada int8: la model card acota la pérdida a menos de 0,5 chrF++ frente a la evaluación en GPU, pero no ofrece la cifra exacta de cada prueba.
+- Repositorio con 60 descargas y 0 likes en el momento de la consulta: ecosistema pequeño y poco validado por terceros fuera de los resultados del propio autor.
 
 ## Enlaces
 
-- Modelo principal: https://huggingface.co/abishek-aiml/ada-translate-ta-en-200m
-- Modelo complementario (en-ta): https://huggingface.co/abishek-aiml/ada-translate-en-ta-200m
-- ADA-STT Tamil: https://huggingface.co/abishek-aiml/ada-stt-tamil-244m
-- Modelo base: ai4bharat/indictrans2-indic-en-dist-200M (Hugging Face)
-- Dataset de entrenamiento: https://huggingface.co/datasets/ai4bharat/BPCC
-- Benchmark: https://huggingface.co/datasets/abishek-aiml/ada-tamil-translate-bench
+- Modelo en Hugging Face: https://huggingface.co/abishek-aiml/ada-translate-ta-en-200m
+- Modelo base: https://huggingface.co/ai4bharat/indictrans2-indic-en-dist-200M
+- Modelo complementario (inglés a tamil): https://huggingface.co/abishek-aiml/ada-translate-en-ta-200m
+- Modelo de transcripción emparejado: https://huggingface.co/abishek-aiml/ada-stt-tamil-244m
+- Dataset de evaluación: https://huggingface.co/datasets/abishek-aiml/ada-tamil-translate-bench
+- Demo interactiva: https://huggingface.co/spaces/abishek-aiml/ada-playground
+- Dataset de entrenamiento citado: https://huggingface.co/datasets/ai4bharat/BPCC

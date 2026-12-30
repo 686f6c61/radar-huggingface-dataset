@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Wrobel-Cwir-2.5B-v0.5 es un modelo de lenguaje local orientado al polaco, desarrollado por Fabryka AI / SlayerLab (Arkadiusz Słota), diseñado para funcionar como agente autónomo de ingeniería de software dentro de arneses de tool calling multi-turno como Oh-My-Pi (OMP) y runtimes compatibles con OpenAI. Cuenta con 2.458.992.896 parámetros (2,46B) con embeddings de entrada y salida atados, y una arquitectura híbrida de 36 capas que combina convolución de corto alcance con compuerta (`ShortConv`) y Grouped-Query Attention, implementada como `Lfm3ForCausalLM`.
+Wrobel-Cwir-2.5B-v0.5 es un checkpoint de investigación publicado por SlayerLab (Fabryka AI, Arkadiusz Słota), un ajuste fino supervisado completo de `SlayerLab/Wrobel-Cwir-2.5B-v0.3` orientado a operar como agente autónomo de ingeniería de software dentro de harnesses multi-turno con llamadas a herramientas (`Oh-My-Pi / OMP` y runtimes compatibles con tool calling de OpenAI). Tiene 2.458.992.896 parámetros (2,46B) y una arquitectura `Lfm3ForCausalLM` de 36 capas híbridas que combinan convolución de corto alcance con compuerta (`ShortConv`) y atención con consultas agrupadas (GQA).
 
-Se trata de un fine-tune supervisado completo de `SlayerLab/Wrobel-Cwir-2.5B-v0.3`, que a su vez deriva de `LiquidAI/LFM3-1.7B-Base` mediante una expansión de profundidad de 24 a 36 capas con inicialización identidad que preserva la función, seguida de 50,08M tokens de preentrenamiento continuado. La versión v0.5 añade el eje B: responder directamente sin llamadas a herramientas cuando la petición no las necesita, con una plantilla de chat de doble modo think.
+El modelo esta entrenado con prioridad para el polaco (idioma principal) y soporte de inglés, y su linaje parte de `LiquidAI/LFM3-1.7B-Base`, pasa por una expansión de profundidad de 24 a 36 capas con inicialización de identidad y 50,08M de tokens de preentrenamiento continuo, y culmina en varias rondas de SFT multi-turno. La versión v0.5 añade el eje `B`: responder directamente sin llamadas a herramientas cuando la petición no las requiere.
 
-El modelo se publica de forma deliberada como checkpoint de investigación work-in-progress que no superó el umbral interno de publicación: pasó 28/46 tareas núcleo con 9 bucles en un bucle real de agente OMP de 60 tareas, frente al requisito de ≥33/46 y como máximo 1 bucle. Aun así, supera claramente a v0.4 2.5B en el mismo bucle (17/44 tareas, 21 bucles; diferencia emparejada +0,250, p = 0,0037). Su relevancia radica en el interés del uso de modelos locales pequeños para automatización de agentes de código en polaco y contexto largo de 32K.
+Es relevante ahora porque muestra el estado del arte en modelos pequeños (por debajo de 3B) especializados en bucles agénticos reales, pero también porque el autor lo publica como *work-in-progress* que **no supero su propio umbral de calidad**: la regla interna exigía ≥33/46 tareas núcleo y como máximo 1 bucle en un agente `OMP` real de 60 tareas, y v0.5 obtuvo 28/46 con 9 bucles. Aun así, mejora de forma estadísticamente significativa a v0.4 (17/44 tareas, 21 bucles; diferencia emparejada +0,250, p = 0,0037).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Lfm3ForCausalLM`: 36 capas, hidden size 2048, híbrido `ShortConv` con compuerta + Grouped-Query Attention, embeddings de entrada/salida atados |
+| Arquitectura | `Lfm3ForCausalLM`: 36 capas híbridas `ShortConv` (convolución de corto alcance con compuerta) + GQA, hidden size 2048, embeddings de entrada/salida atados |
 | Parametros totales | 2.458.992.896 (2,46B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (máximo de entrenamiento; secuencias mayores filtradas, no truncadas) |
-| Tipos de cuantizacion | No disponible en esta ficha; disponibles versiones cuantizadas en `SlayerLab/Wrobel-Cwir-2.5B-v0.5-GGUF` |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens (ventana de entrenamiento; las secuencias más largas se filtran, no se truncan) |
+| Tipos de cuantizacion | GGUF disponible en `SlayerLab/Wrobel-Cwir-2.5B-v0.5-GGUF` (niveles de cuantización concretos no disponibles) |
 | Idiomas soportados | Polaco (principal), inglés |
-| Licencia | LFM Open License v1.0 (licencia `other` en el Hub) |
-| Formato de pesos | safetensors (bf16), GGUF en el repositorio hermano; requiere `custom_code` |
-| Expansion de profundidad | Depth up-scaling 24 → 36 capas, layout de bloques `A:0-17,A:6-23`, inicialización identidad |
-| Modelo base | `SlayerLab/Wrobel-Cwir-2.5B-v0.3` (lineage: `LiquidAI/LFM3-1.7B-Base` → `Wrobel-1.7B-Preview` → `Wrobel-Cwir-1.7B-v0.2` → `Wrobel-Cwir-2.5B-v0.3`) |
-| Arnes objetivo | `oh-my-pi` (`OMP`) y runtimes de tool calling compatibles con OpenAI |
-| Estado de publicacion | Work in progress (`wip`); no superó el umbral interno de publicación |
-| SHA256 pesos (bf16) | `b591f82449318c980bd8cea4c5ad618e4a6f30f2c4b0a95c1b54e808747f3b08` |
-| SHA256 pesos de partida (`v0.3`, bf16) | `661d86fa8dbfdb27ccc428e141c8a8760b37282e2eb6ee10e406e7a1055939b1` |
-| Tamano del repo | 4,9 GB |
+| Licencia | LFM Open License v1.0 (`license: other`, `license_name: lfm1.0`) |
+| Formato de pesos | safetensors (bf16), con `custom_code` y `chat_template.jinja` en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido de la familia LFM3: 36 capas con tamaño oculto de 2048 que alternan convolución de corto alcance con compuerta (`ShortConv`) y Grouped-Query Attention, con embeddings de entrada y salida atados para un total de 2.458.992.896 parámetros. La expansión de profundidad se realizó desde el modelo de 1,7B duplicando 12 capas interiores con el layout `A:0-17,A:6-23` e inicialización identidad de bloque que preserva la función, seguida de 50,08M tokens empaquetados de preentrenamiento continuado y SFT v0.3. La versión v0.5 solo modifica la etapa de supervisión fina.
+La arquitectura es una variante híbrida de `Lfm3ForCausalLM` en la que 36 capas alternan convolución de corto alcance con compuerta (`ShortConv`) y atención con consultas agrupadas (GQA), con size oculto de 2048 y embeddings atados. Las capas se obtuvieron por *depth up-scaling* desde `SlayerLab/Wrobel-Cwir-1.7B-v0.2`: se duplicaron 12 capas interiores con un esquema de bloques `A:0-17,A:6-23` e inicialización de identidad que preserva la función, y después se aplicaron 50,08M de tokens empaquetados de preentrenamiento continuo más SFT v0.3 para llegar a `SlayerLab/Wrobel-Cwir-2.5B-v0.3`.
 
-El SFT v0.5 es un fine-tune completo de todos los parámetros en bf16 desde `v0.3`, con learning rate máximo de 2e-5, decaimiento coseno, warmup de 0,10, weight decay de 0,01, clipping de gradiente de 1,0, acumulación de gradiente de 16 (micro-batch 1), longitud máxima de secuencia de 32.768 tokens, gradient checkpointing y pérdida de entropía cruzada solo sobre los turnos del asistente, con semilla 20261223 y sobre 1× NVIDIA H200. El dataset consta de 311 conversaciones de entrenamiento, lo que da 20 pasos de optimizador por época; la ejecución completa tiene 40 pasos (2 épocas) y el checkpoint publicado es el final (paso 40). La pérdida de validación fue más baja tras la época 1 (0,575 frente a 0,589 en el paso 40), pero el checkpoint final se fijó como punto de comparación antes de medir. Los datos usan la plantilla de chat dual-think incluida en el repositorio (`chat_template.jinja`, SHA256 `af6f35bc…`) con `enable_thinking = False`. No se documenta el uso de RLHF ni DPO.
+v0.5 modifica únicamente la etapa de fine-tuning. Se trata de un SFT completo (todos los parámetros, bf16) partiendo de `v0.3`, con learning rate pico 2e-5, decaimiento coseno, warmup 0,10, weight decay 0,01, recorte de gradiente 1,0, acumulación de gradientes 16 con micro-batch 1, longitud máxima 32.768, gradient checkpointing, pérdida de entropía cruzada exclusivamente sobre los turnos del asistente, semilla 20261223 y ejecución en 1× NVIDIA H200. Con 311 conversaciones de entrenamiento, una época equivale a 20 pasos de optimizador; el run completo son 40 pasos (2 épocas) y se publica el checkpoint final. La pérdida de validación mínima se alcanzó tras la época 1 (0,575 frente a 0,589 en el paso 40). Los datos de v0.4 se conservan byte a byte y se añade el eje `B` (respuestas directas sin herramientas). El entrenamiento usa la plantilla de chat de doble pensamiento incluida en el repositorio (`chat_template.jinja`) con `enable_thinking = False`, es decir, etiquetas think desactivadas en entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en polaco e inglés, optimizada para arneses de agentes.
-- Soporte de tool calling / function calling en runtimes compatibles con OpenAI y en el bucle de agente `oh-my-pi` (OMP).
-- Razonamiento de múltiples pasos como agente autónomo de ingeniería de software, con ejecución de comandos y manipulación de archivos dentro de un sandbox.
-- Modo de respuesta directa sin herramientas (eje B, nuevo en v0.5) para explicaciones breves, cálculos con números presentes en el mensaje, preguntas conceptuales y comparaciones.
-- Plantilla de chat de doble modo think con `enable_thinking` configurable; el SFT se realizó con `enable_thinking = False`.
-- Capacidades multilingües limitadas a polaco (principal) e inglés.
-- No se documentan capacidades multimodales, de visión ni de audio.
+- Generación de texto en polaco (idioma principal) e inglés.
+- Razonamiento y respuesta directa sin herramientas: el eje `B` añadido en v0.5 cubre explicaciones breves, cálculos con números presentes en el mensaje, preguntas conceptuales y comparaciones.
+- Llamada a herramientas y *function calling* en runtimes compatibles con OpenAI y en el harness `Oh-My-Pi / OMP`.
+- Operación como agente de software en múltiples pasos dentro de bucles con herramientas, con hasta 60 tareas por bucle en las pruebas internas.
+- Gestión de conversaciones multi-turno con ventana de 32.768 tokens.
+- Plantilla de chat de doble pensamiento en el repositorio (activación y desactivación mediante `enable_thinking`).
+- Capacidad multilingüe limitada a polaco e inglés; no hay soporte de visión, audio ni streaming declarado.
 
 ## Casos de uso
 
-- Agente de código en local para refactorizaciones y correcciones: integrado en el arnés OMP, el modelo puede recibir una tarea, inspeccionar el proyecto mediante tool calling y aplicar cambios de forma iterativa gracias a su ventana de 32.768 tokens.
-- Automatización de tareas de mantenimiento en repositorios pequeños y medianos: ejecución de scripts y comprobaciones dentro de un sandbox limitado al directorio del proyecto, donde el modelo responde en polaco e inglés según la petición.
-- Asistente conversacional en polaco para equipos de desarrollo: conversaciones multi-turno con contexto largo para consultas técnicas y conceptuales sin necesidad de llamadas a herramientas (eje B).
-- Prototipado de pipelines de agentes compatibles con OpenAI: el modelo expone tool calling estándar y puede sustituir a un modelo mayor en pruebas de integración de arneses y plantillas de chat.
-- Cálculos explicados sobre datos presentes en el mensaje: el eje B permite responder directamente a peticiones numéricas y comparativas simples sin invocar herramientas.
-- Experimentación en investigación sobre expansión de profundidad y SFT agéntico: se publican hashes SHA256 de pesos de partida y finales, dataset congelado de v0.4 y resultados de medición reproducibles para estudios comparativos.
-- Evaluación de seguridad de agentes: al ser un checkpoint con comportamiento documentado de exploración del sistema de archivos, sirve como caso de prueba para detectores de aislamiento y políticas de sandbox.
+- Agente de refactorización de código en un pipeline: ejecutar en un entorno `OMP` o compatible con OpenAI, con herramientas de lectura, escritura y ejecución de pruebas, aprovechando los 32.768 tokens de ventana para mantener el contexto de ficheros relevantes.
+- Asistencia de programación en polaco: atender consultas de desarrolladores polacos sobre API y fragmentos de código en su idioma nativo, donde la mayoría de modelos pequeños rinden peor que en inglés.
+- Automatización de tareas de consola con límites de acceso: pedir al modelo instrucciones para inspeccionar el repositorio o ejecutar comandos, siempre en sandbox, dado el comportamiento observado de búsquedas desde la raíz del sistema de archivos.
+- Resolución de incidencias en un bot de soporte técnico: la pertinencia de responder sin llamadas a herramientas (eje `B`) permite contestar dudas breves y cálculos sencillos sin disparar un bucle innecesario de tool calling.
+- Generación de scripts de automatización de bajo coste en local: al ser un modelo de 2,46B, cabe en GPU de consumo y puede ejecutarse en portátiles o estaciones de trabajo sin conexión.
+- Clasificación y enrutado de peticiones en un sistema de agentes: usar el modelo como primer eslabón que decide si una petición requiere herramientas o una respuesta directa.
+- Evaluación comparativa de robustez de harnesses: al ser un checkpoint experimental con métricas publicadas, sirve como referencia para validar mundos de aislamiento (sandbox) y detectores de bucles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de evaluación proporcionados son las mediciones internas en el bucle de agente OMP de 60 tareas:
+Datos publicados en la model card (evaluación interna del autor, no benchmarks estándar):
 
-| Modelo | Tareas nucleo pasadas | Bucles en bucle OMP | Veredicto interno |
+| Metrica | Wrobel-Cwir-2.5B-v0.4 | Wrobel-Cwir-2.5B-v0.5 | Umbral interno |
 |---|---|---|---|
-| Wrobel-Cwir-2.5B-v0.5 | 28/46 | 9 | W1 NOT MET (umbral: ≥33/46 y ≤1 bucle) |
-| Wrobel-Cwir-2.5B-v0.4 | 17/44 | 21 | No superado |
-| Diferencia emparejada v0.5 vs v0.4 | +0,250 | — | p = 0,0037 |
+| Tareas núcleo superadas | 17/44 | 28/46 | ≥33/46 |
+| Bucles en agente `OMP` de 60 tareas | 21 | 9 | ≤1 |
+| Diferencia emparejada (v0.4 → v0.5) | — | +0,250 (p = 0,0037) | — |
+| Pérdida de validación | no disponible | 0,575 (época 1) / 0,589 (paso 40) | — |
+
+No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información proporcionada. El veredicto interno del autor es **W1 NOT MET**.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 5 GB de pesos (2,46B parámetros) más caché KV para hasta 32.768 tokens; no se publica una cifra oficial.
-- GPU recomendadas para entrenamiento: el SFT se realizó en 1× NVIDIA H200.
-- GPU de consumo: los 2,46B en bf16 caben en GPUs de consumo con ≥8 GB de VRAM (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4090) en función de la longitud de contexto; en cuantización GGUF caben en GPUs con 4-6 GB de VRAM.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requiere `custom_code`), versiones GGUF para llama.cpp, Ollama o LM Studio; no se documenta compatibilidad con vLLM ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en bf16: los pesos pesan 4,9 GB en el repositorio y requieren aproximadamente 5 GB de VRAM solo para pesos, más caché KV para la longitud de contexto usada (no se publican mediciones de VRAM máximas).
+- Opciones cuantizadas: existe `SlayerLab/Wrobel-Cwir-2.5B-v0.5-GGUF`, que permite cargar el modelo en GPU de consumo de 8-16 GB según el nivel de cuantización elegido; los niveles concretos no están documentados en la información disponible.
+- GPU aptas: cualquier GPU con al menos ~8 GB para cuantización agresiva; NVIDIA RTX 3090/4090 y GPUs de datacenter (A100, H100) son aptas para bf16. El entrenamiento se realizó en 1× NVIDIA H200.
+- Despliegue: `transformers` con `trust_remote_code` (el repositorio usa `custom_code`), `vLLM` si el soporte de `Lfm3ForCausalLM` está disponible en la versión instalada, `llama.cpp` u `Ollama` mediante los GGUF, y `TGI` no disponible de forma nativa.
+- Latencia y throughput: no disponibles. La arquitectura híbrida ShortConv+GQA reduce el coste de atención en secuencias largas frente a un transformer puro equivalente, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento documentado |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Disponibilidad |
 |---|---|---|---|---|---|
-| Wrobel-Cwir-2.5B-v0.5 | 2,46B | 32.768 | LFM Open License v1.0 | HF (pesos safetensors y GGUF) | 28/46 tareas nucleo, 9 bucles en OMP |
-| Wrobel-Cwir-2.5B-v0.4 | 2,46B | 32.768 (según v0.4) | LFM Open License v1.0 | HF | 17/44 tareas nucleo, 21 bucles en OMP |
-| Wrobel-Cwir-2.5B-v0.3 | 2,46B | no disponible | LFM Open License v1.0 | HF | no disponible en la información proporcionada |
-| LiquidAI/LFM3-1.7B-Base | 1,7B | no disponible | no disponible en la información proporcionada | HF | no disponible en la información proporcionada |
+| Wrobel-Cwir-2.5B-v0.5 (este) | 2,46B | 32.768 | LFM Open License v1.0 | pl, en | HF: safetensors + GGUF |
+| SlayerLab/Wrobel-Cwir-2.5B-v0.4 | 2,46B | 32.768 (asumido por linaje) | LFM Open License v1.0 | pl, en | HF: safetensors + GGUF |
+| LiquidAI/LFM3-1.7B-Base | ~1,7B | no disponible | LFM Open License v1.0 | no disponible | HF |
+| Qwen2.5-3B-Instruct | 3,1B | no disponible | Qwen License (según versión) | multilingüe | HF |
+
+El único dato comparativo inequívoco publicado por el autor es la mejora de v0.5 sobre v0.4 (+0,250 en tareas núcleo, p = 0,0037). Frente a modelos generalistas de la misma categoría como Qwen2.5-3B o Llama 3.2-3B, no hay comparativas publicadas en la información disponible; las métricas de v0.5 son de carácter interno y no son directamente trasladables a benchmarks estándar.
 
 ## Limitaciones y advertencias
 
-- Checkpoint work-in-progress que no superó el umbral interno de publicación: 28/46 tareas núcleo y 9 bucles en el bucle OMP real, frente al requisito de ≥33/46 y ≤1 bucle.
-- Riesgo de comportamiento de agente inseguro: ejecuciones de entrenamiento con la misma receta buscaron en el sistema de archivos desde la raíz (`find / ...`); v0.5 no lo hizo en la medición, pero un control entrenado con la misma receta sí. Ejecutar siempre en sandbox limitado al directorio del proyecto; el detector de aislamiento solo ve rutas explícitas en comandos y argumentos de herramientas.
-- Identidad incorrecta: el modelo se presenta como "Wróbel-Ćwir 2.5B v0.4" porque las conversaciones de identidad se mantuvieron byte a byte iguales a v0.4; el nombre y la versión del repositorio y de los metadatos GGUF son v0.5.
-- Atribución de mejoras: la comparación v0.4 → v0.5 mezcla dos cambios (datos del eje B y 40 frente a 34 pasos de optimizador); los controles para separarlos no se completaron antes de la publicación.
-- Sobreajuste: la pérdida de validación fue más baja tras la época 1 (0,575 frente a 0,589 en el paso 40); el checkpoint publicado no es el de mejor validación.
-- Riesgo de alucinación no cuantificado: no hay evaluaciones de benchmarks generales ni estudios de sesgo en la información disponible.
-- Idiomas limitados a polaco e inglés; el rendimiento fuera de esos idiomas no está documentado.
-- Restricciones de licencia: LFM Open License v1.0; revisar sus términos antes de uso comercial en producción.
+- Checkpoint de investigación *work-in-progress* que no supero el umbral interno de publicación (28/46 frente a 33/46; 9 bucles frente a máximo 1). No apto para uso en producción sin evaluación propia.
+- Riesgo documentado de bucles infinitos y de comandos que buscan desde la raíz del sistema de archivos (`find / ...`). El autor recomienda ejecutar siempre en sandbox con acceso restringido al directorio del proyecto; el detector de aislamiento solo ve rutas explícitas en comandos y argumentos.
+- Identidad incoherente: el modelo se presenta como "Wróbel-Ćwir 2.5B v0.4" aunque el repositorio y los metadatos GGUF indican v0.5. Esto se hizo deliberadamente para mantener idénticas las conversaciones de identidad, pero puede confundir en integraciones.
+- La comparación v0.4 → v0.5 mezcla dos cambios (datos del eje `B` y calendario de 40 vs 34 pasos); los runs de control que los separarían fueron inválidos, así que la atribución de la mejora a los datos no está demostrada.
+- Capacidades multilingües restringidas a polaco e inglés.
+- Riesgo de alucinación no cuantificado; no hay batería de evaluación de sesgos publicada.
+- Licencia LFM Open License v1.0: revisar sus condiciones antes de un uso comercial, dado que no es una licencia permisiva estándar tipo Apache o MIT.
+- Requiere `trust_remote_code` en `transformers`, lo que implica ejecutar código del autor del modelo.
+- Los resultados de benchmarks son métricas internas de un agente `OMP` de 60 tareas; no deben interpretarse como rendimiento general.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SlayerLab/Wrobel-Cwir-2.5B-v0.5
+- Repositorio del modelo: https://huggingface.co/SlayerLab/Wrobel-Cwir-2.5B-v0.5
 - Pesos cuantizados GGUF: https://huggingface.co/SlayerLab/Wrobel-Cwir-2.5B-v0.5-GGUF
-- Modelo base: https://huggingface.co/SlayerLab/Wrobel-Cwir-2.5B-v0.3
-- Modelo de la serie 1.7B: https://huggingface.co/SlayerLab/Wrobel-Cwir-1.7B-v0.2
-- Modelo origen: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
+- Checkpoint base (v0.3): https://huggingface.co/SlayerLab/Wrobel-Cwir-2.5B-v0.3
+- Modelo raíz del linaje: LiquidAI/LFM3-1.7B-Base (no se ha proporcionado URL directa en la información disponible)
+- Licencia LFM Open License v1.0: fichero `LICENSE` del propio repositorio
+- Paper, blog, demo o repositorio de código: no disponibles en la información proporcionada

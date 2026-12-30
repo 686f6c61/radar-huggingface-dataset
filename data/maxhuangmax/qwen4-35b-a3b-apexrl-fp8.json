@@ -35,11 +35,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 257,
+  "downloads_30d": 354,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
-  "storage_bytes": 60187221005,
+  "storage_bytes": 60186252904,
   "storage_human": "60.2 GB",
   "context_length": null,
   "base_model": "maxhuangmax/Qwen4-35B-A3B-ApexRL",

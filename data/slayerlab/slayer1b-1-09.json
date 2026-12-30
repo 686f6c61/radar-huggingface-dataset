@@ -26,8 +26,8 @@
     "dataset:HuggingFaceFW/fineweb-edu",
     "dataset:HuggingFaceFW/finepdfs-edu",
     "dataset:SlayerLab/gollem-corpus-16b-pl",
-    "base_model:SlayerLab/Slayer1B-1.08",
-    "base_model:finetune:SlayerLab/Slayer1B-1.08",
+    "base_model:FabrykaAI/Slayer1B-1.08",
+    "base_model:finetune:FabrykaAI/Slayer1B-1.08",
     "license:apache-2.0",
     "model-index",
     "region:us"
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Slayer1B-1.09",
+  "renamed_at": "2026-12-30T06:29:58.872Z",
   "benchmarks": [
     {
       "task": "Zero-shot multiple-choice evaluation",

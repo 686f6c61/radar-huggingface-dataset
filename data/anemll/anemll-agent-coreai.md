@@ -2,103 +2,103 @@
 
 ## Resumen
 
-ANEMLL Agent Core AI es un paquete de evaluación privado con cuatro rutas de inferencia local para la aplicación AnemllAgentHost 0.5.2 (build 32) en Apple Silicon con macOS 27. Lo publica el proyecto anemll y no es un único modelo, sino un bundle de 57 ficheros de runtime que ocupa 5.327.715.916 bytes (4,96 GiB). Reúne reconocimiento de voz en inglés, recuperación de controles por embeddings, ranking de objetivos de interfaz y grounding visual con inferencia de texto corta.
+ANEMLL Agent Core AI es un "model bundle" publicado por ANEMLL LLC en Hugging Face: no es un modelo único, sino un paquete de cuatro rutas de inferencia locales empaquetadas en formato Apple Core AI para ejecutarse en el Apple Neural Engine (ANE) bajo macOS 27 o superior en Apple Silicon. El repositorio (6,5 GB) acompaña a la aplicación notarizada AnemllAgentHost 0.5.2, un instalador DMG de macOS que descarga y verifica por SHA-256 cada componente desde el propio repositorio mediante un asistente de configuración integrado.
 
-Cada componente proviene de un modelo upstream distinto: Whisper small.en (MIT) para transcripción, EmbeddingGemma 2 (Apache 2.0) para recuperación, Jeff macOS v3 (Apache 2.0) para ranking y Gemma 4 E2B IT (Apache 2.0) para grounding visual e inferencia de texto. La aplicación anfitriona decide la acción final sobre el escritorio: el bundle no constituye un agente autónomo extremo a extremo y no incluye el planificador Qwen 35B, el servidor Forge ni los permisos de escritorio.
+Las cuatro funciones que cubre el paquete son: transcripción de voz en inglés con Whisper small.en (485 MB, MIT), recuperación semántica de controles y aplicaciones con EmbeddingGemma 2 (564 MB, Apache 2.0), visual grounding y planificación offline con Gemma 4 E2B IT rebautizado como ForgeE2B (2,79 GB, Apache 2.0) y ranking jerárquico de controles UI con Jeff macOS v4 (1,53 GB, Apache 2.0), entrenado parcialmente con el dataset público Screen2AX-Tree de MacPaw Research.
 
-Es relevante ahora por su enfoque de agentes de uso de ordenador totalmente locales en Apple Silicon mediante el framework Core AI, con descarga versionada y verificación por SHA-256, y porque su distribución es privada: el conjunto Jeff macOS v3 se entrenó con ejemplos generados en sesión y requiere revisión de procedencia antes de redistribuirse.
+Su relevancia radica en que ofrece un stack completo de "computer use" y agentes de escritorio 100 % local, sin llamadas a la nube, sobre hardware consumer de Apple. Es un paquete de distribución y despliegue (pesos convertidos, tokenizers, tablas de búsqueda y encoder de visión) más que una investigación de entrenamiento propia, con licencias por componente que combinan Apache 2.0 y MIT, y términos adicionales de Gemma Terms of Use en alguno de sus componentes upstream.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Bundle de cuatro modelos: Whisper small.en (encoder-decoder), EmbeddingGemma 2 (grafo de texto), Jeff macOS v3 (seis chunks Core AI con cabeza de decisión) y Gemma 4 E2B IT (decoder Forge 4K Tree8, drafter, lookup tables y encoder de visión nativo) |
-| Parámetros totales | No disponible (el paquete no publica recuento de parámetros; ocupa 4,96 GiB) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible en general; el componente de recuperación soporta hasta 320 tokens |
-| Tipos de cuantización | No disponible (formato nativo Core AI compilado para Apple Silicon) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Componentes con licencias separadas: Apache 2.0 y MIT (campo de metadatos `other`, con detalle en ACKNOWLEDGMENTS.md) |
-| Formato de pesos | Directorios `.aimodel` de Core AI, con tokenizadores, configuraciones y tablas auxiliares |
-
-Desglose de componentes:
-
-| Función | Paquete | Tamaño | Licencia |
-|---|---|---:|---|
-| Reconocimiento de voz en inglés | Whisper small.en | 485 MB | MIT |
-| Recuperación de controles | EmbeddingGemma 2 | 564 MB | Apache 2.0 |
-| Ranking de objetivos | Jeff macOS v3 | 1,53 GB | Apache 2.0 |
-| Grounding visual e inferencia de texto corta | Gemma 4 E2B IT | 2,75 GB | Apache 2.0 |
+| Arquitectura | Paquete de modelos heterogéneo: encoder-decoder (Whisper small.en para ASR), red de embeddings de texto (EmbeddingGemma 2), LLM multimodal con encoder de visión y decoder tipo drafter (Gemma 4 E2B IT / ForgeE2B) y clasificador de controles UI de 255 clases (Jeff macOS v4). Formato de ejecución: Core AI sobre Apple Neural Engine |
+| Parametros totales | No disponible de forma agregada. Componentes: Whisper small.en (~244 M parámetros), EmbeddingGemma 2 (tamaño S320, tamaño exacto no disponible), Gemma 4 E2B IT (etiqueta E2B, parámetros exactos no disponibles), Jeff macOS v4 (basado en Qwen3.5-0.8B y Jeff v1.3, ~0,8 B) |
+| Parametros activos | No disponible (no se indica que los componentes sean MoE) |
+| Longitud de contexto | No disponible (el componente ForgeE2B se describe como "Forge 4K Tree8", sin ventana de contexto documentada) |
+| Tipos de cuantizacion | Core AI con chunks FP16 en el componente Jeff (seis chunks FP16) y artefactos específicos para ANE; cuantizaciones generales (GGUF, GPTQ, AWQ) no disponibles |
+| Idiomas soportados | Inglés (etiqueta `language: en` en el repositorio) |
+| Licencia | `component-specific-apache-2.0-and-mit` (licencia por componente: Whisper MIT, EmbeddingGemma Apache 2.0 / Gemma Terms of Use, ForgeE2B Apache 2.0, Jeff Apache 2.0); detalles en ACKNOWLEDGMENTS.md y NOTICE |
+| Formato de pesos | Core AI (Apple), más manifiesto `models.json`, instalador DMG notarizado y `latest.json` |
 
 ## Arquitectura y entrenamiento
 
-El bundle integra cuatro rutas de inferencia independientes que comparten una única descarga versionada (revisión `caa0dae10567e0a57a10c2dff76aeedb38905c10`). Whisper small.en aporta encoder, decoder con prefill de pistas por lotes, filtros mel y vocabulario. EmbeddingGemma 2 proporciona un grafo de texto para hasta 320 tokens, la matriz de embeddings del host y el tokenizador. Jeff macOS v3 se compone de seis chunks Core AI, una cabeza de decisión, tokenizador base, configuración e embeddings de entrada. Gemma 4 E2B IT incluye decoder Forge 4K Tree8, drafter, lookup tables, tokenizador y encoder de visión nativo.
+El paquete no documenta un entrenamiento propio a nivel de repositorio: es una conversión y empaquetado de modelos upstream para Core AI sobre Apple Neural Engine. Los componentes citados son los siguientes: Whisper small.en de OpenAI (encoder, decoder con prefill de hints por lotes, filtros mel y vocabulario, MIT); EmbeddingGemma 2 de Google DeepMind (grafo de texto S320, matriz de embeddings y tokenizer SentencePiece); Gemma 4 E2B IT de Google DeepMind (decoder Forge 4K Tree8, drafter, tablas de búsqueda, tokenizer y encoder de visión nativo); y Jeff macOS v4, construido sobre Qwen3.5-0.8B de Alibaba Cloud y Jeff v1.3 de mstrasser, con seis chunks FP16, una cabeza de lectura de 255 vías, tokenizer, configuración y embeddings de entrada.
 
-No se publican datos de entrenamiento propio en la ficha: los componentes derivan de modelos upstream (Whisper de OpenAI, Gemma de Google DeepMind, EmbeddingGemma de la familia Gemma) y Jeff macOS v3 se entrenó con ejemplos derivados de sesión, según indica el propio autor. No hay información sobre número de tokens, composición del dataset, RLHF, DPO ni técnicas de decodificación especulativa salvo la mención del drafter incluido en el paquete de Gemma 4. Se requiere revisión de procedencia y redistribución antes de sacar el bundle de la evaluación privada.
+El componente Jeff macOS v4 se entrenó, según la model card, con el dataset público Screen2AX-Tree de MacPaw Research, que contiene árboles de accesibilidad de macOS. No se publican cifras de tokens de entrenamiento, composición detallada de datos, uso de RLHF ni DPO, ni innovaciones de decodificación especulativa más allá de la mención a un "drafter" en el componente ForgeE2B. Tampoco se detalla el esquema de cuantización o las transformaciones aplicadas al convertir a Core AI.
+
+Para consultar las rutas de inferencia concretas, la APP host AnemllAgentHost 0.5.2 (firmada con Developer ID Application: Anemll LLC y notarizada por Apple) incluye el servidor de planificación local ANEMLL Forge y la descarga automática verificada por SHA-256 de cada paquete.
 
 ## Capacidades
 
-- Transcripción de comandos hablados en inglés con Whisper small.en.
-- Recuperación de controles relevantes mediante similitud de embeddings sobre grafo de texto de hasta 320 tokens.
-- Ranking de una lista corta de posibles objetivos de interfaz con Jeff macOS v3 (función consultiva).
-- Localización visual de un control dentro de una imagen mediante grounding de Gemma 4 E2B IT.
-- Inferencia de texto corta con Gemma 4 E2B IT.
-- Soporte de visión nativa a través del encoder de Gemma 4 E2B IT.
-- Integración con AnemllAgentHost 0.5.2 (build 32) mediante Swift y C en macOS.
-- No documenta tool calling, function calling ni razonamiento multi-paso autónomo; la decisión final de acción en el escritorio recae siempre en la aplicación anfitriona.
+- Transcripción de voz en inglés (ASR) local con Whisper small.en, con decoder y prefill de hints por lotes.
+- Embeddings de texto para búsqueda semántica y recuperación de controles y aplicaciones mediante EmbeddingGemma 2.
+- Visual grounding y planificación offline mediante ForgeE2B (Gemma 4 E2B IT con encoder de visión nativo).
+- Clasificación jerárquica de controles de interfaz UI: cabeza de lectura de 255 vías en Jeff macOS v4.
+- Soporte de "computer use": el conjunto está orientado a un agente de escritorio en macOS que interpreta pantalla y árbol de accesibilidad y propone acciones sobre la UI.
+- Ejecución local sobre Apple Neural Engine, sin nube, para los cuatro componentes.
+- Tool calling / function calling formal: no documentado.
+- Modo de razonamiento (thinking): no documentado.
+- Multilingüe: no; el repositorio declara solo inglés.
+- Emisión de audio, TTS o capacidades de vídeo: no documentadas (solo ASR, no síntesis de voz).
 
 ## Casos de uso
 
-- Automatización de escritorio asistida por voz: el host captura un comando en inglés, Whisper small.en lo transcribe y el pipeline de recuperación propone controles concretos para que la aplicación ejecute la acción tras confirmación.
-- Localización de controles en capturas de pantalla: dado un objetivo textual, Gemma 4 E2B IT devuelve coordenadas sobre la imagen para que el host verifique visibilidad y foco antes de actuar.
-- Ranking de menús u opciones de interfaz: Jeff macOS v3 puntúa alternativas como "Export as PDF" frente a otras y ayuda a preseleccionar el objetivo correcto sin autorizar acciones por sí solo.
-- Asistencia de productividad local sin nube: transcripción y búsqueda de controles en macOS con inferencia en Apple Silicon, lo que evita enviar audio o imágenes a servicios externos.
-- Prototipado de agentes de computer-use para investigación: el bundle permite evaluar rutas de voz, recuperación, ranking y grounding de forma aislada con datos sintéticos antes de integrar un planificador externo.
-- Evaluación de despliegue Core AI en macOS 27: útil para medir tiempos de carga, compilación y ejecución de `.aimodel` en Apple Silicon con el arnés de pruebas del host.
+- Dictado y transcripción de voz local en macOS: integrar el paquete WhisperSmallEN en una app de escritorio para transcribir reuniones o notas de voz sin enviar audio a servidores. Adecuado por su empaquetado ANE (485 MB) y su decodificación con hints por lotes, que reduce la latencia en sesiones cortas sobre Apple Silicon.
+- Búsqueda semántica de comandos y aplicaciones: indexar las acciones disponibles y los controles de la interfaz como representaciones vectoriales con EmbeddingGemma 2 (564 MB) para que un buscador de comandos (tipo "paleta de comandos") recupere la acción más relevante por similitud semántica en lugar de coincidencia exacta de cadenas.
+- Automatización de escritorio / computer use: usar ForgeE2B (2,79 GB) con su encoder de visión y el árbol de accesibilidad Screen2AX-Tree para identificar sobre la pantalla qué elemento clicar o qué campo rellenar en un flujo de trabajo repetitivo en macOS. La planificación se hace localmente con ANEMLL Forge.
+- Ordenación rápida de controles UI en entornos con muchos elementos: usar Jeff macOS v4 (1,53 GB) como clasificador jerárquico de 255 clases para priorizar los controles candidatos antes de consultar al modelo grande; reduce el coste de grounding en interfaces densas.
+- Asistente de accesibilidad para usuarios con dificultades motoras: un agente local que, a partir de una orden de voz transcrita por Whisper, localiza el control en pantalla por grounding visual y por el clasificador de UI, y propone la acción. El funcionamiento completamente offline es relevante por privacidad.
+- Prototipado de flujos de agentes de escritorio en desarrollo: emplear el bundle y el servidor Forge para validar planificación y grounding locales en macOS antes de decidir si se escala a modelos más grandes, con descarga verificada por SHA-256 de cada paquete desde el manifiesto `models.json`.
+- Investigación en interfaces de accesibilidad: usar el pipeline de árbol de accesibilidad + clasificador de 255 clases como base reproducible sobre Screen2AX-Tree, para experimentar con modelos de interacción UI en entornos macOS sin depender de APIs cerradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La ficha describe únicamente un smoke test con entradas fijas (transcribir un clip sintético "Open Safari", rankear "Export as PDF" frente a dos alternativas, seleccionar "Zoom In" entre tres entradas de menú y localizar un botón Search en una imagen sintética). Estas pruebas estrechas solo demuestran capacidad de carga y funcionamiento básico en una máquina, no precisión sobre voz real, aplicaciones arbitrarias ni otros sistemas operativos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Apple Silicon con macOS 27 como configuración de referencia; el bundle está compilado para el framework Core AI y no se ofrece versión CUDA ni ROCm.
-- Espacio en disco: 5.327.715.916 bytes (4,96 GiB) para los 57 ficheros, más espacio adicional para descargas y compilación Core AI.
-- VRAM/unified memory estimada: no disponible; el paquete no publica requisitos de memoria unificada ni por componente.
-- GPU recomendadas: no disponible; el autor solo indica Apple Silicon.
-- Compatibilidad con GPU de consumo: no disponible fuera de Apple Silicon.
-- Despliegue: integración nativa en AnemllAgentHost (Swift y C) mediante directorios `.aimodel`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor advierte de que el primer uso puede tardar considerablemente más que la inferencia en caliente.
+- Plataforma obligatoria: Apple Silicon con macOS 27 o superior (requisito del instalador AnemllAgentHost 0.5.2). No hay ejecución documentada en x86, Linux ni GPU NVIDIA.
+- Acelerador: Apple Neural Engine (ANE); el paquete se distribuye en formato Core AI, no en GGUF ni safetensors ejecutables fuera de macOS. No se documenta uso de CPU o GPU como alternativa.
+- Peso en disco / memoria para los cuatro paquetes: 485 MB (Whisper small.en) + 564 MB (EmbeddingGemma 2) + 2,79 GB (ForgeE2B) + 1,53 GB (Jeff macOS v4). El repositorio completo ocupa 6,5 GB. La memoria unificada de un Mac con Apple Silicon debe alojar el paquete activo; no se facilita la memoria pico por paquete.
+- Cabida en hardware consumer: sí, al estar orientado a Mac con Apple Silicon; no se especifica el mínimo de memoria unificada ni el chip exacto (M1/M2/M3/M4) que soporta cada componente (el requisito es macOS 27+).
+- Opciones de despliegue: Core AI sobre ANE a través de la app AnemllAgentHost y su servidor de planificación local ANEMLL Forge. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo / paquete | Enfoque | Tamaño | Contexto | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| ANEMLL Agent Core AI | Bundle local para computer-use en macOS (voz, embeddings, ranking, visión) | 4,96 GiB | No disponible (320 tokens en recuperación) | Apache 2.0 + MIT por componente | Descarga en Hugging Face con acceso previo y verificación SHA-256 |
-| Whisper small.en (upstream) | ASR en inglés | 485 MB en el paquete | Ventana de audio Whisper estándar | MIT | Público |
-| Gemma 4 E2B IT (upstream) | LLM multimodal pequeño | 2,75 GB en el paquete | No disponible | Apache 2.0 | Público |
-| EmbeddingGemma 2 (upstream) | Embeddings de texto | 564 MB en el paquete | 320 tokens en este paquete | Apache 2.0 | Público |
+| Modelo / paquete | Componentes | Contexto | Licencia | Despliegue |
+|---|---|---|---|---|
+| ANEMLL Agent Core AI (este) | Whisper small.en + EmbeddingGemma 2 + Gemma 4 E2B IT (ForgeE2B) + Jeff macOS v4 | No disponible | Por componente: Apache 2.0 y MIT | Core AI / Apple Neural Engine, macOS 27+ |
+| Whisper small.en (OpenAI) | Encoder-decoder ASR, ~244 M | No aplica como LLM | MIT | whisper.cpp, ggml, PyTorch, etc. |
+| EmbeddingGemma 2 (Google DeepMind) | Modelo de embeddings de texto | No aplica | Apache 2.0 / Gemma Terms of Use | Varios (no documentado aquí) |
+| Gemma 4 E2B IT (Google DeepMind) | LLM multimodal con encoder de visión | No documentado aquí | Apache 2.0 / Gemma Terms of Use | Varios (no documentado aquí) |
 
-No hay datos de rendimiento comparativo entre estas alternativas en la información disponible.
+La comparación directa con un stack equivalente de "computer use" local sobre Mac no está disponible en la información proporcionada. Los modelos upstream individuales son comparables por componente, pero el valor diferencial del bundle es la conversión a Core AI y la integración ANE, que no tienen equivalente publicado en este repositorio.
 
 ## Limitaciones y advertencias
 
-- Bundle de evaluación privado: el propio autor pide mantenerlo privado hasta completar la revisión de procedencia de los datos de entrenamiento y redistribución de Jeff macOS v3, que usó ejemplos derivados de sesión.
-- Whisper small.en solo cubre inglés; deben verificarse nombres, negaciones e identificadores de destino tras la transcripción.
-- La similitud por embeddings puede situar en primer lugar un control parecido aunque el objetivo solicitado no exista.
-- Jeff es consultivo en esta build: su probabilidad por sí sola no puede autorizar una acción.
-- Las coordenadas visuales pueden quedar obsoletas o señalar el control equivocado; antes de actuar hay que revisar visibilidad, propiedad de la ventana, foco y efecto esperado, y exigir confirmación separada en operaciones con consecuencias.
-- El paquete no incluye agente autónomo extremo a extremo; hacen falta la aplicación standalone, el planificador Qwen 35B, el servidor Forge, los permisos de escritorio y las credenciales del cliente.
-- La inferencia en frío puede ser mucho más lenta que la caliente y la primera compilación Core AI requiere tiempo y espacio extra.
-- Licencia no unificada: los metadatos indican `other` con licencias separadas (Apache 2.0 y MIT); cada componente conserva sus términos upstream y es necesario revisar ACKNOWLEDGMENTS.md, NOTICE y LICENSES.
-- Sin datos públicos de benchmarks ni de requisitos de memoria unificada, lo que dificulta planificar despliegues en hardware distinto al de la máquina de pruebas del autor.
+- Solo inglés: el repositorio declara `language: en`; ningún componente garantiza calidad multilingüe (en particular ASR y grounding).
+- Requisito de plataforma estricto: macOS 27+ y Apple Silicon. No sirve para Linux, Windows ni GPUs NVIDIA/AMD.
+- Licencia "other" por componente: aunque la etiqueta global es `component-specific-apache-2.0-and-mit`, hay términos de Gemma Terms of Use para componentes derivados de Gemma, además de las licencias Apache 2.0 y MIT. Es necesario revisar ACKNOWLEDGMENTS.md y NOTICE antes de redistribución o uso comercial.
+- Riesgo de alucinación y de acción no deseada: el conjunto incluye un LLM (Gemma 4 E2B IT) y un agente de computer use; la model card advierte expresamente sobre "unintended desktop or application actions" y desaconseja asumir acciones sin revisión y autorización del usuario. En producción debe existir confirmación humana antes de ejecutar acciones sobre la UI.
+- Componente de visión y grounding limitado por el propio bundle: no se documentan métricas de precisión en grounding ni en el clasificador de 255 clases; la evaluación empírica en las interfaces reales del usuario es imprescindible.
+- Contexto no documentado: no se da longitud de contexto para ForgeE2B ni para el componente de planificación; la etiqueta "Forge 4K Tree8" sugiere un presupuesto limitado, pero no se puede confirmar.
+- Integridad de las descargas: el asistente verifica SHA-256 de cada paquete; si se ejecuta manualmente, conviene reproducir esa verificación con `models.json`.
+- Base de entrenamiento sesgada por plataforma y entorno: el componente Jeff macOS v4 usa el dataset público Screen2AX-Tree de MacPaw Research, orientado a macOS y a árboles de accesibilidad; la generalización a otras UIs, aplicaciones no accesibles o plataformas distintas no está garantizada.
+- Garantías: la model card aplica un descargo "AS IS" completo por parte de ANEMLL LLC, sin garantía de exactitud, adecuación o ausencia de infracción.
+- Estado de mantenimiento: versión 0.5.2 de la app, repositorio creado en diciembre de 2026 con 527 descargas y 1 like; comunidad y soporte muy incipientes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/anemll/anemll-agent-coreai
-- Licencias y créditos: https://huggingface.co/anemll/anemll-agent-coreai/blob/main/ACKNOWLEDGMENTS.md
-- Avisos: https://huggingface.co/anemll/anemll-agent-coreai/blob/main/NOTICE
-- Checksums de runtime: https://huggingface.co/anemll/anemll-agent-coreai/blob/main/SHA256SUMS
-- Licencia Whisper: https://huggingface.co/anemll/anemll-agent-coreai/blob/main/LICENSES/Whisper-MIT.txt
-- Licencia EmbeddingGemma: https://huggingface.co/anemll/anemll-agent-coreai/blob/main/LICENSES/EmbeddingGemma-Apache-2.0.txt
-- Licencia Apache 2.0: https://huggingface.co/anemll/anemll-agent-coreai/blob/main/LICENSES/Apache-2.0.txt
+- Repositorio en Hugging Face: https://huggingface.co/anemll/anemll-agent-coreai
+- Instalador DMG de AnemllAgentHost: https://huggingface.co/anemll/anemll-agent-coreai/resolve/main/releases/AnemllAgentHost-latest.dmg?download=true
+- Manifiesto de modelos (`models.json`): https://huggingface.co/anemll/anemll-agent-coreai/blob/main/models.json
+- Última release (`latest.json`): https://huggingface.co/anemll/anemll-agent-coreai/blob/main/releases/latest.json
+- Licencias y créditos de componentes (ACKNOWLEDGMENTS.md): https://huggingface.co/anemll/anemll-agent-coreai/blob/main/ACKNOWLEDGMENTS.md
+- Upstream Gemma 4 E2B IT: https://huggingface.co/google/gemma-4-E2B-it
+- Upstream EmbeddingGemma 2: https://huggingface.co/google/embeddinggemma-2
+- Upstream Whisper (OpenAI) y whisper.cpp: https://github.com/openai/whisper
+- Upstream Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Upstream Jeff v1.3: https://huggingface.co/mstrasser/jeff-base
+- Dataset Screen2AX-Tree (MacPaw Research): https://huggingface.co/datasets/macpaw-research/Screen2AX-Tree

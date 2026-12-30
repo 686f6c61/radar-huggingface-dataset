@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Cogent-Large es un modelo encoder de 394,8 millones de parámetros (395,8 M incluyendo la cabeza lectora) desarrollado por glim-oss, diseñado específicamente para resolver decisiones tipadas de múltiples preguntas sobre un estado dado. A diferencia de los modelos generativos, no produce texto libre: recibe un estado (texto o JSON) y una lista de preguntas tipadas (`choice`, `score`, `noul`) y devuelve, para cada pregunta, una distribución de probabilidad sobre sus opciones. El estado se codifica una sola vez y se comparte entre todas las preguntas de la petición, lo que reduce el coste computacional en escenarios con muchas preguntas sobre el mismo contexto.
+Cogent-Large es un modelo encoder de 395,8 millones de parámetros desarrollado por glim-oss (publicado bajo el identificador `eyed-labs/cogent-large`) que resuelve un problema concreto: tomar decisiones tipadas de múltiples preguntas sobre un estado dado (texto libre o JSON). En lugar de generar texto, el modelo devuelve una distribución de probabilidad sobre las opciones de cada pregunta, lo que lo hace adecuado para enrutamiento, validación y control de agentes.
 
-El modelo se construye sobre una arquitectura ModernBERT (28 capas, tamaño oculto 1024, 16 cabezas de atención) que desciende del encoder público `cross-encoder/ettin-reranker-400m-v1`, con una pequeña cabeza lectora de menos de 1 M de parámetros. Está pensado para ejecutarse en CPU, lo que lo hace adecuado para despliegues de baja latencia en entornos sin GPU, como sistemas de enrutamiento, moderación o control de agentes. Es el mayor de una familia de cuatro tamaños (Nano, Small, Base y Large).
+El modelo se apoya en un backbone ModernBERT de 28 capas (hidden size 1024, 16 cabezas de atención), derivado del reranker público `cross-encoder/ettin-reranker-400m-v1`, al que se añade una pequeña cabeza lectora (menos de 1 millón de parámetros). Su rasgo técnico más destacable es el uso de una máscara de atención en árbol que garantiza independencia entre opciones por construcción: cada opción solo lee el estado, su propia pregunta y a sí misma, nunca otras opciones ni otras preguntas.
 
-Su relevancia actual radica en la creciente necesidad de mecanismos fiables y deterministas para la toma de decisiones en pipelines de agentes y sistemas automatizados, donde la generación de texto libre introduce variabilidad e impredecibilidad. Cogent-Large ofrece salidas probabilísticas calibradas y estructuradas, con una propiedad arquitectónica destacable: una pregunta formulada de forma aislada recibe la misma respuesta que si se formula junto con otras, independientemente del orden, lo que facilita la composición y el testeo de sistemas.
+Es relevante ahora porque está diseñado para ejecutarse en CPU, admite estado compartido entre todas las preguntas de una petición (codificado una sola vez), y su licencia GPL-3.0 lo sitúa en el terreno del software libre. El repositorio incluye tres semillas entrenadas de forma independiente (ensamblable como ensemble) en bf16 y fp32.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT-style encoder (28 capas, hidden size 1024, 16 cabezas de atención) con tree attention mask y reader head |
-| Parámetros totales | 394.781.696 (backbone 394,8 M; reader head < 1 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Estado: 2.048 tokens (incluyendo `[CLS]` y `[SEP]`); pregunta: 512 tokens; opción: 128 tokens. Peticiones > 1.024 tokens se dividen en varias secuencias, cada una con el estado completo |
-| Tipos de cuantización | bf16 (por defecto) y fp32 (copia adicional en el repositorio) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Encoder ModernBERT (28 capas, hidden size 1024, 16 cabezas de atencion) con mascara de atencion en arbol y cabeza lectora |
+| Parametros totales | 395,8 M (backbone 394,8 M; cabeza lectora < 1 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Estado: 2048 tokens (incluyendo `[CLS]` y `[SEP]`); pregunta: 512 tokens; opcion: 128 tokens. Peticiones de mas de 1024 tokens se dividen en varias secuencias |
+| Tipos de cuantizacion | bf16 (por defecto) y fp32; no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles (en) |
 | Licencia | GPL-3.0 (el backbone deriva de un encoder Apache-2.0) |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (bf16 y fp32; tres semillas: raiz, `seed1/`, `seed2/`) |
 
 ## Arquitectura y entrenamiento
 
-Cogent-Large es un encoder de estilo ModernBERT con 28 capas, tamaño oculto de 1024 y 16 cabezas de atención, ejecutado bajo una máscara de atención en árbol (tree attention mask). La petición completa se serializa como una única secuencia de tokens: primero el estado, después cada pregunta seguida de sus opciones. La máscara garantiza que el estado solo se lea a sí mismo (se codifica una vez y se comparte entre todas las preguntas), que cada pregunta lea el estado y a sí misma, y que cada opción lea el estado, su propia pregunta y a sí misma, sin acceder nunca a otras opciones ni a otras preguntas. Esta separación estructural es lo que asegura que una pregunta aislada obtenga la misma respuesta que en una petición múltiple, en cualquier orden.
+Cogent-Large es un encoder de estilo ModernBERT que procesa una petición completa como una única secuencia de tokens: primero el estado, y después cada pregunta seguida de sus opciones. La máscara de atención en árbol impone tres restricciones: el estado solo se lee a sí mismo (se codifica una vez y se comparte entre todas las preguntas), cada pregunta lee el estado y a sí misma, y cada opción lee el estado, su propia pregunta y a sí misma, pero nunca otra opción ni otra pregunta. La cabeza lectora agrupa (pool) los tokens de cada opción en un vector, permite que este lea el estado agrupado mediante dos capas de cross-attention y emite un logit por opción; un softmax sobre las opciones de cada pregunta produce las probabilidades finales.
 
-La cabeza lectora agrupa los tokens de cada opción en un único vector, lo hace pasar por dos capas de cross-attention sobre el estado agrupado y produce un logit por opción; un softmax sobre las opciones de cada pregunta devuelve las probabilidades. El backbone parte del encoder público `cross-encoder/ettin-reranker-400m-v1` (Apache-2.0) y el método de entrenamiento se describe en un paper pendiente de publicación. El repositorio contiene tres copias entrenadas de forma independiente (seed 0, seed1, seed2), cada una en bf16 y fp32, lo que permite un ensemble de 3 semillas que promedia las probabilidades opción por opción. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO.
+El backbone desciende del encoder reranker público `cross-encoder/ettin-reranker-400m-v1`. El método de entrenamiento se describe en el preprint *Cogent: CPU-First Typed Decision Models with Option Independence by Construction* (noviembre de 2026). El repositorio contiene tres copias entrenadas de forma independiente (semilla 0 en la raíz, `seed1/` y `seed2/`), que pueden combinarse como ensemble promediando probabilidades opción por opción. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación y decisión tipada: responde preguntas de tipo `choice` (elegir una opción entre varias), `score` (valorar en una escala ordenada) y `noul` (afirmación sí/no).
-- Salidas probabilísticas calibradas: devuelve una probabilidad por opción, con suma 1 y preservando el orden de las opciones proporcionadas.
-- Procesamiento de estado en texto libre o JSON: cualquier valor JSON se serializa a texto y se usa como estado.
-- Múltiples preguntas por petición con coste compartido: el estado se codifica una sola vez para todas las preguntas.
-- Descripciones opcionales por opción: el modelo lee el identificador y la descripción de cada opción para desambiguar.
-- Independencia de orden y composición: una pregunta aislada obtiene la misma respuesta que en una petición múltiple (propiedad exacta de la arquitectura en aritmética exacta).
-- Ejecución en CPU: diseñado para inferencia sin GPU.
-- Ensemble de 3 semillas: media de probabilidades entre tres copias entrenadas independientemente.
-- No soporta tool calling, function calling, agentes multi-step, visión, audio ni modo thinking; es un encoder de clasificación, no un modelo generativo.
+- Decisiones de clasificación tipada: tres tipos de pregunta (`choice` para elegir entre opciones arbitrarias, `score` para puntuar en una escala ordenada y `noul` para afirmaciones sí/no con opciones `["false", "true"]`).
+- Múltiples preguntas por petición, sin límite en el número de preguntas ni de opciones, con independencia garantizada entre opciones por construcción (el orden y la presencia de otras preguntas no alteran la respuesta).
+- Procesamiento de estados en texto libre o JSON (cualquier valor JSON se serializa a texto antes de leerlo).
+- Descripciones opcionales por opción que mejoran la interpretación de etiquetas.
+- Ejecución en CPU como caso de uso principal, con soporte opcional de `avx512_bf16` (se recomienda fp32 si la CPU no lo incluye).
+- Modo ensemble de 3 semillas para mejorar la calibración (Brier y KL más bajos).
+- No soporta generación de texto, tool calling, agentes conversacionales ni visión/audio: solo clasificación de opciones con probabilidades.
 
 ## Casos de uso
 
-- Enrutamiento de decisiones en agentes: dado el estado de un agente (por ejemplo, un JSON con la tarea y la última acción), decidir si continuar, derivar a revisión humana o detener. La salida probabilística permite aplicar umbrales de confianza y escalar a supervisión cuando la incertidumbre es alta.
-- Moderación y control de calidad: clasificar trazas o conversaciones con preguntas tipadas (por ejemplo, `noul`: "¿esta traza requiere revisión humana?") y usar la probabilidad como señal para priorizar colas de revisión.
-- Enrutamiento de tickets de soporte: con un estado que contenga el texto del ticket, preguntas de tipo `choice` para asignar categoría y `score` para prioridad, aprovechando que el estado se codifica una sola vez para todas las preguntas.
-- Evaluación automática de respuestas: puntuar salidas de un sistema generativo con escalas ordenadas (`score`) y afirmaciones sí/no (`noul`) sobre el estado, útil en pipelines de evaluación continua.
-- Clasificación de documentos con múltiples criterios: procesar un documento como estado y lanzar varias preguntas tipadas (categoría, urgencia, requiere acción) en una sola petición, reduciendo el coste frente a múltiples llamadas independientes.
-- Despliegue en entornos sin GPU: al ejecutarse en CPU con bf16 (o fp32 si no hay `avx512_bf16`), es adecuado para servicios en contenedores ligeros, edge computing o entornos con restricciones de hardware.
-- Señal de decisión en sistemas de recomendación o filtrado: usar probabilidades por opción como puntuaciones para ordenar o filtrar candidatos según criterios definidos como preguntas tipadas.
+- Enrutamiento de agentes en producción: el modelo recibe el estado de una traza del agente (Por ejemplo, un JSON con la tarea y la última acción) y decide entre `continue`, `human_review` o `stop`, o etiqueta si el caso requiere revisión humana con una pregunta `noul`. Es adecuado porque devuelve probabilidades calibradas y funciona en CPU.
+- Control de calidad de decisiones previas: con una pregunta `score` sobre una escala ordenada, se puntúa la idoneidad de una respuesta antes de enviarla al usuario, integrable en un pipeline de moderación.
+- Clasificación multi-etiqueta sobre documentos: con varias preguntas `choice` independientes sobre un mismo estado (por ejemplo, tipo de soporte, urgencia y departamento), el estado se codifica una sola vez y todas las preguntas comparten esa codificación.
+- Enrutamiento de tickets de soporte: un ticket (texto libre) pasa por preguntas `choice` para categoría y `score` para prioridad; la ventana de 2048 tokens permite tickets y resúmenes largos.
+- Validación de structured outputs de LLM: dado un JSON generado por un modelo generativo, Cogent-Large responde preguntas `noul` como «este campo cumple el esquema» o «el importe es coherente», actuando como verificador barato en CPU.
+- Ensamblaje de decisiones sensibles: en flujos donde la calibración importa más que la latencia, el ensemble de 3 semillas promedia probabilidades y logra los valores de Brier y KL más bajos medidos por los autores (a coste de triple tiempo y memoria).
+- Filtrado de trazas en sistemas tipo ReAct: ante un estado que describe la última acción del agente, se decide si continuar o derivar a revisión humana, con independencia asegurada respecto a otras preguntas del lote.
 
 ## Benchmarks y rendimiento
 
-La model card menciona resultados en un "typed-decisions test set" para el ensemble de 3 semillas: Brier y KL más bajos entre las configuraciones medidas, y una accuracy de 0,8000, igual a la de seed 0 en bf16 y una décima por debajo del archivo fp32 de seed 0 (0,8005). No se proporcionan resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. La model card sí reporta resultados sobre su propio conjunto de prueba *typed-decisions*:
 
-| Configuración | Accuracy | Brier | KL |
-|---|---|---|---|
-| Ensemble 3 semillas | 0,8000 | El más bajo medido | El más bajo medido |
-| Seed 0 bf16 | 0,8000 | No disponible | No disponible |
-| Seed 0 fp32 | 0,8005 | No disponible | No disponible |
+| Configuracion | Exactitud reportada |
+|---|---|
+| Seed 0 (bf16) | 0,8000 |
+| Seed 0 (fp32) | 0,8005 |
+| Ensemble de 3 semillas | 0,8000 |
 
-No se han publicado resultados de benchmarks estándar en la información disponible.
+| Configuracion | Brier / KL |
+|---|---|
+| Ensemble de 3 semillas | Los mas bajos de las configuraciones medidas (sin cifras publicadas) |
+| Semilla 0 individual | No disponible |
+
+Los autores señalan que el ensemble no tiene la exactitud más alta medida (es una decisión por debajo del fp32 de la semilla 0), aunque sí la mejor calibración (Brier y KL).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para ejecución en CPU; en GPU, el modelo en bf16 ocupa aproximadamente 0,8 GB (pesos), más overhead de activaciones.
-- GPU recomendadas: no se especifican; el modelo está diseñado para CPU. Cualquier GPU con suficiente memoria podría ejecutarlo, pero no es el objetivo del diseño.
-- Cabe en GPU de consumo: sí, por tamaño (menos de 1 GB en bf16), aunque el diseño prioriza CPU.
-- Opciones de despliegue: paquete `cogent` (https://github.com/glim-oss/cogent-infer), que requiere Python 3.10+, `torch`, `transformers>=5.22`, `safetensors` y `numpy`. No funciona solo con `transformers`. El repositorio completo (tres semillas en bf16 y fp32) ocupa 6,7 GB; el modelo por defecto solo, 0,8 GB.
-- Latencia y throughput: no disponibles. El ensemble de 3 semillas cuesta tres veces el tiempo y la memoria de un solo modelo.
+- Inferencia en CPU como diseño principal: el modelo se declara *CPU-first* y no requiere GPU.
+- En bf16: un único modelo ocupa aproximadamente 0,8 GB (según indica la model card); con fp32 ocupa el doble.
+- Memoria total del repositorio: 7,1 GB en total, 6,7 GB si se descargan las tres semillas en bf16 y fp32 (los lotes por defecto son 3 semillas × 2 precisiones).
+- VRAM en GPU: no disponible de forma explícita (el paquete `cogent` y PyTorch permiten ejecución en GPU si hay CUDA, pero la documentación disponible no la cuantifica).
+- Despliegue: el paquete oficial de inferencia es `cogent` (https://github.com/eyed-labs/cogent-infer), que requiere Python 3.10+, `torch`, `transformers>=5.22`, `safetensors` y `numpy`. No se documenta soporte con `transformers` por sí solo, ni con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El ensamblaje multiplica por tres el tiempo y la memoria de una sola copia.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La familia Cogent incluye otros tres tamaños (`glim-oss/cogent-nano`, `glim-oss/cogent-small`, `glim-oss/cogent-base`), pero no se detallan sus especificaciones ni rendimiento.
+No se dispone de resultados publicados de otros modelos comparables en la informacion disponible. Tabla comparativa limitada a los datos de la model card:
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Cogent-Large | 394,8 M | Estado 2.048 / pregunta 512 / opción 128 | GPL-3.0 | Hugging Face |
-| Cogent-Base | No disponible | No disponible | No disponible | Hugging Face |
-| Cogent-Small | No disponible | No disponible | No disponible | Hugging Face |
-| Cogent-Nano | No disponible | No disponible | No disponible | Hugging Face |
+| Cogent-Large | 395,8 M | Estado 2048; pregunta 512; opcion 128 | GPL-3.0 | Hugging Face (`eyed-labs/cogent-large`) y GitHub (`cogent-infer`) |
+| Cogent-Nano | No disponible | No disponible | No disponible | `eyed-labs/cogent-nano` |
+| Cogent-Small | No disponible | No disponible | No disponible | `eyed-labs/cogent-small` |
+| Cogent-Base | No disponible | No disponible | No disponible | `eyed-labs/cogent-base` |
+| Ettin reranker 400m v1 (modelo base) | No disponible | No disponible | Apache-2.0 | `cross-encoder/ettin-reranker-400m-v1` |
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo está entrenado y evaluado únicamente en inglés; el rendimiento en otros idiomas no está garantizado.
-- Licencia GPL-3.0: impone obligaciones de copyleft para uso comercial y distribución; el backbone deriva de un encoder Apache-2.0, pero la licencia del modelo final es GPL-3.0.
-- No es un modelo generativo: no produce texto libre, tool calling ni razonamiento multi-step; su uso está limitado a decisiones tipadas.
-- Dependencia de un paquete de inferencia específico: no funciona con `transformers` solo, lo que añade una dependencia externa y posibles problemas de mantenimiento.
-- Truncamiento de entradas: el estado se trunca a 2.048 tokens, las preguntas a 512 y las opciones a 128; información más allá de esos límites se descarta.
-- Riesgo de calibración imperfecta: aunque devuelve probabilidades, no se documentan métricas de calibración más allá de Brier y KL en un test set propietario.
-- Sin datos sobre sesgos: no se proporciona información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento.
-- Paper pendiente: el método de entrenamiento no está disponible públicamente, lo que limita la reproducibilidad.
-- Rendimiento modesto en el test set: accuracy de 0,8000–0,8005, lo que indica que aproximadamente una de cada cinco decisiones es incorrecta; no apto para decisiones críticas sin supervisión humana.
+- Riesgo de alucinación acotado al formato: el modelo no genera texto libre, sino probabilidades; las decisiones erróneas se manifiestan como clasificaciones incorrectas.
+- Idiomas: solo inglés. El rendimiento en castellano u otros idiomas no está documentado y probablemente sea degradado.
+- Contexto: estado limitado a 2048 tokens, preguntas a 512 y opciones a 128; las entradas más largas se truncan por la derecha sin aviso adicional. Las peticiones de más de 1024 tokens se fragmentan en varias secuencias.
+- Dependencia de la librería `cogent`: no funciona con `transformers` por sí solo, lo que limita la integración con stacks estándar.
+- Licencia GPL-3.0: puede imponer obligaciones de distribución de código fuente en productos derivados; el backbone Apache-2.0 no elimina la licencia GPL del conjunto.
+- Precisión limitada: la exactitud publicada sobre su test set es de 0,80–0,8005; no está pensado para decisiones de alto riesgo sin supervisión.
+- Requiere `avx512_bf16` para bf16 en CPU; sin esa extensión debe usarse la copia fp32, con el coste de memoria correspondiente.
+- Se trata de un preprint y un modelo con poco despliegue (32 descargas en el momento de la consulta): no hay validación externa independiente.
+- Sesgos: no se documentan sesgos específicos en la información disponible; al estar entrenado en inglés, es esperable sesgo hacia casos idiomáticos estadounidenses.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/glim-oss/cogent-large
-- Repositorio de inferencia: https://github.com/glim-oss/cogent-infer
+- Repositorio de inferencia: https://github.com/eyed-labs/cogent-infer
+- Paper (preprint, DOI): https://doi.org/10.17613/vq50q-4kz38
 - Modelo base: https://huggingface.co/cross-encoder/ettin-reranker-400m-v1
-- Modelos relacionados: https://huggingface.co/glim-oss/cogent-nano, https://huggingface.co/glim-oss/cogent-small, https://huggingface.co/glim-oss/cogent-base
-- DOI: 10.57967/hf/11579
-- Paper: pendiente de publicación (enlace se añadirá en la model card)
+- Modelos hermanos: `eyed-labs/cogent-nano`, `eyed-labs/cogent-small`, `eyed-labs/cogent-base`

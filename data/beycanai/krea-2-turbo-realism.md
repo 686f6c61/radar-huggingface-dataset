@@ -2,87 +2,98 @@
 
 ## Resumen
 
-Krea 2 Turbo Realism es un checkpoint fusionado en un único archivo del modelo de difusión de Krea 2 Turbo, publicado por el usuario beycanai en Hugging Face. Se trata de un modelo de generación de imágenes texto-a-imagen (text-to-image) basado en una arquitectura DiT (Diffusion Transformer) de 12.820 millones de parámetros, en el que se ha integrado ("baked") un LoRA de realismo directamente sobre los pesos base para evitar cargar el LoRA en tiempo de inferencia.
+Krea 2 Turbo Realism es un checkpoint fusionado de un solo archivo del modelo de difusion DiT Krea 2 Turbo, publicado por el usuario beycanai en Hugging Face. Se trata de la base krea/Krea-2-Turbo (reempaquetada desde Comfy-Org/Krea-2) con un LoRA de realismo (Realistic Snapshot, en formato LoKr) horneado directamente en los pesos, de modo que no hace falta cargar ningun LoRA en inferencia.
 
-El modelo resuelve el problema de tener que gestionar dos archivos separados (checkpoint base y LoRA) en flujos de trabajo de ComfyUI: aquí todo está en un solo archivo listo para el nodo `UNETLoader`. Se ofrece en dos formatos: BF16 (~24,5 GiB) e INT8 ConvRot (~12,6 GiB), este último para equipos con menos VRAM.
+El modelo resuelve un problema de flujo de trabajo para usuarios de ComfyUI: obtener resultados fotorrealistas sin gestionar dos archivos y sin depender de cargadores de LoRA. El autor verifico la fusion tensor a tensor contra la base: se modifican 256 de los 430 tensores (12,50 B de 12,82 B de parametros, un 97,5%), con una deriva global de norma del 1,97% y una fuerza efectiva recuperada de 0,9994 de media, coherente con la fuerza configurada de 1,0.
 
-Su relevancia radica en la combinación de la calidad de Krea 2 Turbo con el estilo fotorrealista del LoRA Realistic Snapshot, con una receta de fusión verificada tensor a tensor y trazabilidad completa (hash SHA-256 y receta documentada). El repositorio ocupa 39,8 GB en total y no registra descargas ni likes en el momento de la consulta.
+El checkpoint emplea una fuerza de 1,0 en lugar del 1,5 recomendado por el autor del LoRA, porque en sus pruebas 1,5 quemaba algunas imagenes (altas luces sobreexpuestas). Se distribuye en dos variantes: BF16 (~24,5 GiB) e INT8 ConvRot (~12,6 GiB), esta ultima compatible con el nodo UNETLoader de ComfyUI con soporte de comfy-kitchen.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) |
-| Parámetros totales | 12,82 B (12.818.647.116) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 + F32; INT8 ConvRot (tensorwise, group size 256) |
-| Idiomas soportados | en (inglés) |
-| Licencia | krea-2-community-license |
-| Formato de pesos | safetensors (single-file para ComfyUI) |
+| Arquitectura | DiT (diffusion transformer), modelo de difusion de un solo archivo; no disponible el detalle interno de bloques |
+| Parametros totales | 12.818.647.116 (~12,82 B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de text-to-image, no disponible la longitud de prompt) |
+| Tipos de cuantizacion | BF16 (con tensores F32 heredados de la base) e INT8 ConvRot con grupos de 256 y `weight_scale` F32 por fila |
+| Idiomas soportados | en |
+| Licencia | krea-2-community-license (license_name: krea-2-community-license, license: other) |
+| Formato de pesos | safetensors (un solo archivo); claves de tensor sin prefijo `model.diffusion_model.` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Diffusion Transformer (DiT) de Krea 2 Turbo, con 430 tensores y 12.818.647.116 parámetros. Sobre la base `krea/Krea-2-Turbo` (reempaquetada desde `Comfy-Org/Krea-2`) se aplicó una fusión con el LoRA de realismo "Realistic Snapshot – Krea 2 v1.0" de MonkeyForever, en formato LoKr (`RealisticSnapshotKrea2V2.safetensors`), a intensidad 1,00. El autor recomienda 1,5, pero la fusión usa 1,0 porque a 1,5 algunas imágenes se quemaban con altas luces sobreexpuestas.
+El modelo es un checkpoint de difusion DiT para ComfyUI en formato de archivo unico. Se construyo fusionando `krea2_turbo_bf16.safetensors` (base Krea 2 Turbo, repackaging de Comfy-Org/Krea-2) con el LoKr `RealisticSnapshotKrea2V2.safetensors` de MonoForever al 100% de fuerza. La fusion se realizo con el nodo stock `LoraLoaderModelOnly` de ComfyUI 0.48.2 (grafo `UNETLoader → LoraLoaderModelOnly → ModelSave`), y el grafo de fusion queda embebido en la cabecera `__metadata__.workflow` del safetensors.
 
-La fusión se realizó con el nodo stock `LoraLoaderModelOnly` de ComfyUI (versión 0.48.2), siguiendo el grafo `UNETLoader → LoraLoaderModelOnly → ModelSave`; dicho grafo está embebido en la cabecera del safetensors (`__metadata__.workflow`). Tras el guardado se aplicaron dos correcciones: restaurar 159 tensores F32 del base (norm scales y capas de modulación `mod.lin` / `last.modulation.lin`) que `ModelSave` había convertido a BF16, y eliminar el prefijo `model.diffusion_model.` de las claves.
-
-La verificación tensor a tensor frente al base `krea2_turbo_bf16.safetensors` muestra: 256 de 430 tensores modificados, 12,50 B de 12,82 B de parámetros (97,5%), deriva global `‖ΔW‖_F / ‖W‖_F` del 1,97% y fuerza efectiva media del LoKr de 0,9994 (mín. 0,9957, máx. 1,0000). Los módulos afectados son exactamente los de atención (`wq/wk/wv/wo/gate`) y MLP (`up/gate/down`) de todos los bloques `blocks.*` y `txtfusion.*`. La versión INT8 ConvRot se convirtió siguiendo la referencia de `Comfy-Org/Krea-2`, con cuantización de 224 tensores a INT8 tensorwise con escala F32 por fila `[N, 1]` y grupo ConvRot de 256, seleccionando el ratio de recorte entre 80 candidatos `linspace(0.55, 1.0, 80)` que minimiza el error cuadrático.
+Tras `ModelSave` se aplicaron dos correcciones: restaurar los 159 tensores F32 de la base (norm scales y capas de modulacion `mod.lin` / `last.modulation.lin`) que `ModelSave` habia guardado en BF16, y eliminar el prefijo `model.diffusion_model.` de las claves. Los 256 modulos modificados corresponden a los pesos de atencion (`wq/wk/wv/wo/gate`) y MLP (`up/gate/down`) de todos los bloques `blocks.*` y `txtfusion.*`; `first`, `last`, `tmlp`, `tproj`, `txtmlp`, normas y modulacion quedan bit-identicos a la base. La variante INT8 ConvRot se deriva del BF16 siguiendo la receta del archivo de referencia de Comfy-Org/Krea-2: rotacion ConvRot con Hadamard por bloques de grupo 256, busqueda sobre 80 ratios de recorte (0,55 a 1,0) para minimizar el error cuadratico y almacenamiento de 224 tensores en INT8 con escala F32; los 206 tensores restantes se mantienen en F32/BF16 segun la referencia.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con estilo fotorrealista (realismo integrado en los pesos).
-- Generación de imágenes en una sola pasada (modelo Turbo, sin necesidad de múltiples pasos de refinado según su nombre).
-- Compatible con ComfyUI mediante el nodo `Load Diffusion Model (UNETLoader)`.
-- Cuantización INT8 ConvRot soportada en ComfyUI con comfy-kitchen.
-- No consta soporte de tool calling, agentes, visión, audio ni modos de razonamiento en la información disponible.
+- Generacion de imagenes a partir de texto (text-to-image) con enfasis en fotorrealismo gracias al LoRA fusionado.
+- Ejecucion directa en ComfyUI sin nodo de carga de LoRA: un unico archivo a descargar.
+- Compatible con el nodo UNETLoader / Load Diffusion Model de ComfyUI.
+- Variante INT8 ConvRot para cargar con el mismo nodo usando `weight_dtype` por defecto en versiones de ComfyUI con comfy-kitchen.
+- Prompts en ingles (`language: en`).
+- Sin capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso: es exclusivamente un modelo de generacion de imagenes.
+- No se documenta modo thinking ni decodificacion especulativa.
 
 ## Casos de uso
 
-- Generación de retratos fotorrealistas para proyectos creativos: el modelo permite obtener imágenes con aspecto de fotografía sin cargar LoRAs adicionales, simplificando el flujo en ComfyUI a un solo archivo.
-- Producción de material gráfico para marketing y redes sociales: al estar el realismo integrado, cualquier prompt de escena cotidiana o producto tiende a un acabado fotográfico, reduciendo el número de reintentos.
-- Flujos de trabajo en ComfyUI con nodos simples: un único `UNETLoader` sustituye el par checkpoint + `LoraLoader`, lo que simplifica pipelines y reduce puntos de fallo.
-- Despliegue en equipos con VRAM limitada: la variante INT8 ConvRot (~12,6 GiB) permite cargar el modelo en GPUs de 16-24 GB frente a los ~24,5 GiB del BF16.
-- Exploración estética y prototipado: al ser un merge verificado con deriva del 1,97% respecto al base, sirve como referencia reproducible para comparar el efecto del LoRA a distintos niveles (por ejemplo, probar 1,5 frente a 1,0).
-- Integración en pipelines de generación por lotes: el safetensors de archivo único y con claves sin prefijo facilita cargarlo desde scripts que usen la librería `diffusion-single-file` o la API de ComfyUI.
+- Ilustracion fotorrealista en flujos de ComfyUI: el modelo se carga con UNETLoader y se conecta a los nodos de muestreo habituales; al llevar el LoRA integrado, se evita mantener una tuberia con LoraLoaderModelOnly y reduce el numero de archivos que gestionar en produccion.
+- Generacion de imagenes de producto y bodegones: el ajuste de realismo favorece texturas y superficies creibles, adecuado para renderizar catalogos en lote con prompts en ingles.
+- Retratos y personajes en proyectos creativos: la fusion de 1,0 evita la sobreexposicion de altas luces detectada con 1,5, lo que da un rango tonal mas seguro para piel y cielos.
+- Despliegue en GPUs de consumo con VRAM limitada: la variante INT8 ConvRot (~12,6 GiB) permite cargar el modelo en tarjetas de 16 GiB o, con offloading, en tarjetas de 12 GiB, algo inviable con el BF16 (~24,5 GiB).
+- Iteracion rapida en entornos de investigacion: la verificacion tensor a tensor y la deriva de 1,97% documentadas permiten reproducir y auditar la fusion, util si se necesita comparar contra la base o frente a otras fuerzas de LoRA.
+- Migracion desde la base Krea 2 Turbo sin cambiar tuberias: al conservar el mismo layout de claves sin prefijo que el archivo de Comfy-Org, el checkpoint sustituye al base con un simple intercambio de archivo en el nodo UNETLoader.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Existe unicamente verificacion cuantitativa de la fusion:
+
+| Metrica | Valor |
+|---|---|
+| Tensores modificados | 256 de 430 |
+| Parametros modificados | 12,50 B de 12,82 B (97,5%) |
+| Deriva global `‖ΔW‖_F / ‖W‖_F` | 1,97% |
+| Fuerza efectiva recuperada (media) | 0,9994 (min 0,9957, max 1,0000) |
+| Tensores INT8 ConvRot | 224 |
+| Tensores no cuantizados | 206 (130 F32, 76 BF16) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~24,5 GiB en BF16 y ~12,6 GiB en INT8 ConvRot (tamaños de archivo); la VRAM real de ejecución depende de la resolución y el batch.
-- GPU recomendadas: no disponible. El proceso de conversión a INT8 se realizó en una RTX 3090 (24 GB), por lo que la variante INT8 podría caber en GPUs de esa gama.
-- Compatibilidad con GPU consumer: plausible en tarjetas de 24 GB para INT8 y ajustando resolución; no se indica oficialmente.
-- Opciones de despliegue: ComfyUI (nodo `UNETLoader`), con soporte de comfy-kitchen para INT8 ConvRot. Otras herramientas no están confirmadas en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: ~24,5 GiB para el archivo BF16 y ~12,6 GiB para el INT8 ConvRot, segun los tamanos de archivo publicados.
+- GPU recomendadas: para BF16, A100 40/80 GiB, H100 o RTX 4090 (24 GiB, al limite); para INT8 ConvRot, RTX 3090/4090, L40S o RTX A6000.
+- Cabe en GPU de consumo: la variante INT8 ConvRot cabe en RTX 3090 y RTX 4090 (24 GiB) con margen; en tarjetas de 16 GiB requerira offloading; el BF16 no cabe en una RTX 4090 con margen.
+- Opciones de despliegue: ComfyUI es la unica plataforma documentada, con UNETLoader; la variante INT8 ConvRot exige una version de ComfyUI con soporte de comfy-kitchen INT8 ConvRot (conversion probada con comfy-kitchen 0.2.43). No se documenta soporte de vLLM, llama.cpp ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponibles. El autor indica que la conversion INT8 se realizo en una RTX 3090 con CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Krea 2 Turbo Realism (este) | 12,82 B | no disponible | sin benchmarks públicos | krea-2-community-license | Hugging Face (beycanai) |
-| Krea 2 Turbo (base) | 12,82 B (base referenciada) | no disponible | sin datos en la ficha | krea-2-community-license | Hugging Face (krea/Krea-2-Turbo, Comfy-Org/Krea-2) |
-| Krea 2 Raw | no disponible | no disponible | no disponible | no disponible | Hugging Face (referenciado) |
-| Realistic Snapshot LoRA v1.0 | LoRA LoKr | no disponible | no disponible | no disponible | Civitai |
+| Modelo | Parametros | Formato | Licencia | Notas |
+|---|---|---|---|---|
+| Krea 2 Turbo Realism (este) | 12,82 B | safetensors BF16 e INT8 ConvRot | krea-2-community-license | LoRA de realismo integrado al 1,0; solo un archivo |
+| krea/Krea-2-Turbo (base) | 12,82 B | safetensors | no disponible en la informacion | Sin LoRA; requiere cargar el LoRA por separado |
+| Comfy-Org/Krea-2 (reempaquetado) | 12,82 B | safetensors BF16 e INT8 ConvRot | no disponible en la informacion | Referencia de layout y de receta de cuantizacion |
+| Krea 2 Raw (mencionado) | no disponible | no disponible | no disponible en la informacion | El LoRA no fue probado sobre la variante Raw |
 
 ## Limitaciones y advertencias
 
-- Solo se fusionó y probó sobre Krea 2 Turbo; el LoRA no se probó sobre Krea 2 Raw, por lo que no existe versión Raw.
-- La intensidad 1,5 recomendada por el autor del LoRA provoca imágenes quemadas o sobreexpuestas; esta fusión usa 1,0, con un realismo potencialmente menor.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación visual: no se documenta, pero al ser un modelo de difusión no garantiza fidelidad literal a prompts complejos.
-- Limitación de idioma: la model card solo declara inglés ("en"); el comportamiento con prompts en castellano no está documentado.
-- Licencia: krea-2-community-license; el uso comercial está sujeto a los términos del PDF enlazado. Es licencia "other", no estándar.
-- La variante INT8 requiere una versión de ComfyUI con soporte de comfy-kitchen INT8 ConvRot; sin ella, el archivo no se carga.
-- 44 tensores que son F32 en el base se almacenan en BF16 en la versión INT8 (redondeo), igual que en la referencia de Comfy-Org.
-- El modelo tiene 0 descargas y 0 likes: no hay evidencia de comunidad ni validación externa.
+- El LoRA solo se probo sobre Krea 2 Turbo; no existe version para Krea 2 Raw.
+- La fuerza de fusion se bajo de 1,5 a 1,0 por sobreexposicion de altas luces con 1,5; el realismo resultante es moderado frente a la fuerza recomendada por el autor del LoRA.
+- La model card solo documenta prompts en ingles.
+- Riesgo de alucinacion: no disponible informacion especifica sobre artefactos o sesgos del modelo de difusion.
+- Licencia krea-2-community-license: conviene revisar el PDF enlazado antes de uso comercial, ya que las condiciones no se detallan en la model card.
+- La variante INT8 ConvRot necesita ComfyUI con soporte de comfy-kitchen; en versiones antiguas no cargara correctamente.
+- Los 44 tensores que la referencia guarda en BF16 pero que en la base son F32 quedan redondeados a BF16 en la variante INT8, lo que puede introducir diferencias minimas frente al BF16.
+- El archivo BF16 ocupa ~24,5 GiB, por lo que el repo completo (39,8 GB) requiere espacio en disco considerable.
+- No hay pruebas de calidad objetivas ni benchmarks publicados; las pruebas del autor son cualitativas sobre quemado de altas luces.
 
 ## Enlaces
 
-- [Hugging Face: beycanai/krea-2-turbo-realism](https://huggingface.co/beycanai/krea-2-turbo-realism)
-- [Modelo base: krea/Krea-2-Turbo](https://huggingface.co/krea/Krea-2-Turbo)
-- [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2)
-- [LoRA original en Civitai: Realistic Snapshot – Krea 2 v1.0](https://civitai.com/models/2268008/realistic-snapshot-moss-image-krea2-zit?modelVersionId=3371723)
-- [Licencia krea-2-community-license (PDF)](https://huggingface.co/beycanai/krea-2-turbo-realism/blob/main/LICENSE.pdf)
+- Modelo en Hugging Face: https://huggingface.co/beycanai/krea-2-turbo-realism
+- Licencia (PDF): https://huggingface.co/beycanai/krea-2-turbo-realism/blob/main/LICENSE.pdf
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
+- Reempaquetado de Comfy-Org: https://huggingface.co/Comfy-Org/Krea-2
+- LoRA de realismo en Civitai: https://civitai.com/models/2268008/realistic-snapshot-moss-image-krea2-zit?modelVersionId=3371723

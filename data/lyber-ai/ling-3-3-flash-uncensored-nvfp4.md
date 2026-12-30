@@ -2,50 +2,56 @@
 
 ## Resumen
 
-Ling-3.3-flash-UNCENSORED-NVFP4 es una cuantización NVFP4 (4 bits en punto flotante) del modelo multimodal Ling-3.3-flash desarrollado por inclusionAI, publicada por el usuario lyber-ai bajo el nombre de licencia dealignai-community-v0.3. La variante "UNCENSORED" indica una modificación del tuneado de seguridad del modelo base, orientada a eliminar rechazos en dominios sensibles, y se distribuye como un modelo image-text-to-text con capacidad de tool calling y flujos agénticos.
+Ling-3.3-flash-UNCENSORED-NVFP4 es un checkpoint multimodal de tipo image-text-to-text derivado de inclusionAI/Ling-3.3-flash (familia Ling 3.3, arquitectura Bailing MoE V3 VL) y publicado por lyber-ai el 26 de diciembre de 2026. Se trata de una version cuantizada en NVFP4/MXFP8 con tecnicas de desalineacion de seguridad ("uncensored", etiquetada dealignai), orientada a inferencia con SGLang y a flujos de trabajo agenticos con tool calling y contexto declarado de 1M tokens.
 
-El modelo emplea la arquitectura MoE bailing_moe_v3_vl (Bailing MoE v3 con soporte de visión-lenguaje), presentada con 1M de longitud de contexto y capacidades de razonamiento y decodificación especulativa (dspark). El repositorio ocupa 382,5 GB y se distribuye en formato safetensors con cuantización mixta NVFP4/MXFP8/FP8, pensado para servir con sglang en GPUs Blackwell (por el uso de NVFP4).
+El modelo resuelve el problema de desplegar un MoE multimodal de gran tamano en hardware GPU moderno, reduciendo el peso en disco y en VRAM mediante cuantizacion de 4/8 bits mixta (NVFP4 + MXFP8/FP8) generada con ModelOpt. Su relevancia actual reside en la combinacion de contexto extenso, capacidades de razonamiento, vision, agentes y tool calling en un checkpoint consumible por frameworks de servido de alto rendimiento.
 
-Es relevante para desarrolladores que necesitan un modelo multimodal de contexto largo para agentes y tool calling, pero con advertencias importantes: el acceso está restringido (gated), la licencia no es estándar (dealignai-community-v0.3) y la variante está explícitamente desalineada de seguridad, lo que introduce riesgos de cumplimiento en producción.
+No obstante, conviene ser cauto: el repositorio ocupa 601.1 GB, el acceso es restringido (gated), la licencia es "other" (lyber-community-model-license-1.0) y no se han publicado en la informacion disponible datos verificables de parametros, contexto efectivo ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (bailing_moe_v3_vl), con soporte vision-lenguaje; requiere custom_code |
-| Parametros totales | no disponible (el recuento no esta verificado; no se infiere del tamano del repo) |
+| Arquitectura | Bailing MoE V3 VL (MoE multimodal; tags: `bailing_moe_v3_vl`, `bailing-moe-v3`) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (segun tag 1m-context) |
-| Tipos de cuantizacion | NVFP4, MXFP8, FP8 (cuantizacion mixta de ModelOpt) |
+| Longitud de contexto | 1M tokens (segun tag `1m-context`; no verificado con documentacion) |
+| Tipos de cuantizacion | NVFP4, MXFP8, FP8 (cuantizacion generada con ModelOpt; pesos etiquetados como 8-bit) |
 | Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | dealignai-community-v0.3 (licencia "other", acceso gated) |
-| Formato de pesos | safetensors (8-bit; cuantizacion NVFP4/MXFP8/FP8) |
+| Licencia | lyber-community-model-license-1.0 (licencia "other" alojada en el repo) |
+| Formato de pesos | safetensors (libreria de inferencia: SGLang) |
+| Modelo base | inclusionAI/Ling-3.3-flash y inclusionAI/Ling-3.3-flash-dspark |
+| Tamano del repo | 601.1 GB |
+| Pipeline | image-text-to-text |
+| Tipo de acceso | Restringido (gated) en Hugging Face |
+| Codigo personalizado | Si (`custom_code`, requiere `trust_remote_code`) |
+| Framework recomendado | SGLang |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un modelo Mixture-of-Experts multimodal de la familia Bailing MoE v3 (bailing_moe_v3_vl) que acepta entrada de texto e imagen (pipeline image-text-to-text). Incluye atributos para razonamiento, tool calling y operacion agentica, ademas de un mecanismo de decodificacion especulativa etiquetado como "dspark". La longitud de contexto declarada es de 1M tokens, lo que lo posiciona para tareas de contexto muy largo.
+El modelo pertenece a la familia Bailing MoE V3 VL, una arquitectura de mezcla de expertos (MoE) con capacidad de vision-lenguaje (VL), segun las etiquetas del repositorio (`moe`, `bailing_moe_v3_vl`, `vision-language`, `multimodal`). El checkpoint deriva de inclusionAI/Ling-3.3-flash y tambien referencia inclusionAI/Ling-3.3-flash-dspark, lo que sugiere soporte o relacion con decodificacion especulativa del tipo DSPark, aunque no hay informacion detallada en la ficha proporcionada.
 
-La publicación actual no contiene detalles de entrenamiento: no se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF/DPO. La modificacion "UNCENSORED" indica que se retiraron o ajustaron sesgos de seguridad del modelo base, pero tampoco hay informacion sobre el metodo (que algoritmo de "abliteration" o desalineacion se aplico). La cuantizacion se realizo con NVIDIA ModelOpt (tags modelopt, nvfp4, mxfp8, fp8) a partir de inclusionAI/Ling-3.3-flash y su variante dspark.
+Se trata de un checkpoint cuantizado, no de un entrenamiento original: los pesos se han convertido a formatos NVFP4/MXFP8/FP8 mediante ModelOpt, lo que reduce huella de memoria frente al modelo base. La variante "UNCENSORED" implica un proceso de desalineacion de seguridad (dealignai), del cual no se documentan datos internos como volumen de tokens, composicion del dataset, uso de RLHF/DPO o metodos especificos de ajuste. No hay informacion sobre la innovacion tecnica del entrenamiento subyacente mas alla de los tags proporcionados.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno y razonamiento (tag reasoning).
-- Vision-lenguaje: entrada de imagen y texto (pipeline image-text-to-text).
-- Soporte de tool calling y function calling (tag tool-calling).
-- Capacidades agenticas y razonamiento multi-paso (tag agentic).
-- Contexto largo de hasta 1M tokens.
-- Habla ingles y chino; no hay datos de otros idiomas.
-- Variante "UNCENSORED" orientada a reducir rechazos en temas sensibles.
-- Requiere custom_code y el backend sglang para su ejecucion.
+- Generacion de texto conversacional multi-turno.
+- Entrada multimodal image-text-to-text (vision-lenguaje).
+- Razonamiento con modo de pensamiento, indicado por la etiqueta `reasoning` (etiquetas think).
+- Generacion de codigo y soporte de tool calling / function calling.
+- Uso agentico y razonamiento multi-paso, segun la etiqueta `agentic`.
+- Capacidades multilingues limitadas a ingles y chino.
+- Contexto declarado de 1M tokens (tag `1m-context`), adecuado para documentos extensos.
+- Compatibilidad con SGLang como framework de inferencia y con codigo personalizado.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a su ventana de 1M tokens, funcionando como base de un asistente con contexto de cliente y politicas corporativas.
-- Analisis de documentos e imagenes: al ser image-text-to-text, permite procesar capturas de pantalla, diagramas o formularios junto con texto e integrar tool calling para extraer datos estructurados.
-- Agentes con acceso a herramientas: el soporte de tool calling y caracter agentico lo hace adecuado para orquestar APIs en pipelines de automatizacion (busqueda, bases de datos, calculo), ejecutados en sglang.
-- Generacion y revision de codigo asistida por imagen: puede interpretar fragmentos de codigo o diagramas de arquitectura en pantallas y responder con texto o llamadas a herramientas.
-- Pipelines de investigacion en dominio sensible: la etiqueta UNCENSORED se orienta a entornos de investigacion donde se requiere evaluar respuestas sin filtros de contenido, siempre con supervision y cumplimiento propios.
-- Procesos de atencion con contexto masivo: para clasificacion o resumen de expedientes largos (1M de tokens) en un unico paso, sin trocear en fragmentos.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a la ventana declarada de 1M tokens, manteniendo historico completo sin resumen compresivo; su licencia restringida exige revisar terminos antes de produccion.
+- Analisis de documentos extensos y contratos: la combinacion de vision y contexto de 1M permite procesar PDFs escaneados y texto junto con preguntas de sintesis, usando el pipeline image-text-to-text.
+- Generacion de codigo asistida: el soporte de tool calling y razonamiento multi-paso permite integrar el modelo en asistentes de IDE o pipelines de revision que consultan herramientas y ejecutan comprobaciones.
+- Agentes automatizados de extraccion de datos: la etiqueta `agentic` y el tool calling permiten construir agentes que navegan fuentes, extraen datos de imagenes y llaman a APIs en secuencia.
+- Asistentes de soporte tecnico con documentacion visual: el modelo puede interpretar capturas de pantalla o diagramas (vision) y responder en ingles o chino con citas del contexto de 1M tokens.
+- Investigacion sobre desalineacion y red teaming: al ser una variante "uncensored" (dealignai), puede emplearse en entornos controlados para estudiar comportamiento de modelos sin filtros, siempre que se cumplan las restricciones de la licencia lyber-community-model-license-1.0.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +59,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Repositorio de 382,5 GB en disco; la VRAM de inferencia no puede estimarse de forma fiable porque el numero de parametros no esta disponible.
-- La cuantizacion NVFP4 esta orientada a GPU NVIDIA Blackwell; MXFP8/FP8 requiere soporte de FP8 (H100, H200, B200, L40S). No se confirma funcionalidad en GPUs consumer.
-- GPU recomendadas: NVIDIA H100/H200/B200 (o superiores) para el formato FP8/NVFP4 y servidor con sglang. No disponible para RTX 4090 ni consumer GPU de forma confirmada.
-- Opciones de despliegue: sglang (libreria declarada y backend esperado); no hay indicacion de soporte de llama.cpp, Ollama, TGI o vLLM.
-- Rendimiento y latencia: no disponibles.
+- VRAM estimada: no disponible de forma verificable. El recuento de parametros esta sin verificar y el repo ocupa 601.1 GB en disco, por lo que no se debe inferir a partir de ese dato; en cuantizacion 4/8 bits mixta se requiere hardware que soporte NVFP4/MXFP8.
+- GPU recomendadas: se requiere soporte de NVFP4/MXFP8/FP8, propio de GPUs de ultima generacion (serie Blackwell y posteriores); no hay recomendaciones oficiales en la informacion disponible.
+- GPU de consumo: no confirmable con los datos disponibles. NVFP4/MXFP8 no estan soportados en generaciones anteriores, por lo que su uso en RTX 4090 (Ampere/Ada) no es directo segun el formato de pesos.
+- Opciones de despliegue: SGLang (framework declarado y etiqueta oficial), con `trust_remote_code` obligatorio por `custom_code`; llama.cpp, Ollama o TGI no estan indicados en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ling-3.3-flash (inclusionAI) | no disponible | 1M | Si (vision-lenguaje) | no disponible en la informacion | Hugging Face |
-| Ling-3.3-flash-UNCENSORED-NVFP4 | no disponible | 1M | Si | dealignai-community-v0.3 (gated) | Hugging Face, gated |
-| Ling-3.3-flash-dspark (base especulativo) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| lyber-ai/Ling-3.3-flash-UNCENSORED-NVFP4 | no disponible | 1M tokens (declarado) | safetensors, NVFP4/MXFP8/FP8 | lyber-community-model-license-1.0 | Acceso gated; multimodal; inferencia SGLang |
+| inclusionAI/Ling-3.3-flash | no disponible | no disponible | no disponible en la informacion | no disponible | Modelo base original |
+| inclusionAI/Ling-3.3-flash-dspark | no disponible | no disponible | no disponible en la informacion | no disponible | Variante con referencia a DSPark |
 
-No se dispone de datos de rendimiento comparado (benchmarks) ni de otros modelos alternativos de referencia en la informacion proporcionada, por lo que la comparativa se limita a las variantes de la familia Ling-3.3-flash listadas.
+No hay datos suficientes para comparar rendimiento, tamano o contexto frente a alternativas reales de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos y alineacion: la variante UNCENSORED elimina barreras de seguridad del modelo base; el riesgo de respuestas dañinas o inapropiadas es mayor y exige filtros y revision humana en produccion.
-- Riesgo de alucinacion: como todo LLM, puede generar contenido plausible pero incorrecto; no hay evaluaciones publicadas de fiabilidad.
-- Idioma: soporte limitado a ingles y chino; no se garantiza castellano ni otros idiomas.
-- Contexto: la ventana de 1M tokens es declarada por el tag, sin resultados de calidad en profundidad (needle-in-a-haystack u similares) en la informacion disponible.
-- Licencia: dealignai-community-v0.3 es una licencia "other" no estandar; hay que revisar sus terminos antes de uso comercial. El modelo requiere aceptar condiciones (gated) en Hugging Face.
-- Formato y compatibilidad: requiere custom_code y sglang; NVFP4 exige GPU Blackwell; el despliegue fuera de ese stack no esta soportado de forma documentada.
-- Incertidumbre tecnica: no se han publicado los parametros totales ni activos; el tamano del repo (382,5 GB) no debe usarse para inferir la arquitectura ni la VRAM.
+- Es una variante "uncensored" (dealignai): los filtros de seguridad han sido alterados, con el consiguiente riesgo de genera contenido inapropiado; no es adecuada para produccion orientada al publico sin capas adicionales de moderacion.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks ni evaluaciones disponibles.
+- La etiqueta de contexto de 1M tokens no esta respaldada por documentacion publicada en la informacion disponible; conviene validar la ventana efectiva.
+- Idiomas limitados a ingles y chino: no se garantiza calidad en castellano u otros idiomas.
+- Licencia "other" (lyber-community-model-license-1.0): deben revisarse las condiciones de uso comercial, redistribucion y atribucion; el repositorio es gated.
+- Modelo cuantizado a 4/8 bits: puede haber perdida de calidad frente al modelo base, y el formato NVFP4/MXFP8 depende de hardware que lo soporte, limitando la portabilidad.
+- Requiere `trust_remote_code` por `custom_code`, lo que implica ejecutar codigo del repositorio; hay que auditar el codigo antes de desplegar.
+- El tamano del repo (601.1 GB) y el recuento de parametros sin verificar impiden estimar con fiabilidad los requisitos de memoria y coste de servido.
+- Descargas (2) y likes (0) muy bajos: no hay validacion de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lyber-ai/Ling-3.3-flash-UNCENSORED-NVFP4
-- Modelo base: https://huggingface.co/inclusionAI/Ling-3.3-flash
-- Base especulativo: https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark
-- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos.
+- Modelo base: inclusionAI/Ling-3.3-flash (referencia en metadatos; no se proporciona URL directa)
+- Modelo base: inclusionAI/Ling-3.3-flash-dspark (referencia en metadatos; no se proporciona URL directa)
+- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.

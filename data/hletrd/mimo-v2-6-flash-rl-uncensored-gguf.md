@@ -2,105 +2,84 @@
 
 ## Resumen
 
-MiMo-V2.6-Flash-RL-Uncensored-GGUF es una cuantizacion GGUF en formato MXFP4 de MiMo-V2.6-Flash-RL, el modelo de lenguaje de Xiaomi (MiMo). El trabajo lo publica el usuario hletrd, no Xiaomi, y su objetivo concreto es eliminar el comportamiento de rechazo del modelo original: segun la model card, con el modo de razonamiento desactivado, las negativas en HarmBench-200 pasan del 92,5 % al 0,0 % y se mantienen en el 1,0 % en Alpaca-100. El modelo base tiene 308.778.780.864 parametros de pesos completos y el repositorio ocupa 167,4 GB, distribuidos en dos ficheros GGUF.
+MiMo-V2.6-Flash-RL-Uncensored-GGUF es una version cuantizada en formato GGUF del modelo XiaomiMiMo/MiMo-V2.6-Flash-RL, publicada por el usuario hletrd en Hugging Face. El modelo base ha sido desarrollado por Xiaomi (MiMo) y se distribuye aqui como un fork comunitario con la etiqueta "uncensored", lo que implica que se han eliminado o relajado las capas de rechazo y moderacion del modelo original para permitir respuestas sin filtros editoriales.
 
-La variante mantiene una alta fidelidad al original: coincidencia top-1 del 95,5 % en WikiText-2 con una divergencia KL de 0,0108, y 97,7 % top-1 en datos de chat con KL de 0,0051. Estas cifras, junto con KL de 0,0088 y top-1 de 96,4 % en texto retenido, provienen de la model card. El pipeline declarado es text-generation y la libreria es gguf, pensada para su uso con llama.cpp. El repositorio se creo el 2 de diciembre de 2026 y se actualizo el 26 de diciembre del mismo ano; acumula 1366 descargas y 0 likes. Las etiquetas del Hub incluyen endpoints_compatible, conversational y uncensored.
+Se trata de un modelo de generacion de texto con 308.778.780.864 parametros segun los metadatos del Hub (aproximadamente 308,8 mil millones), y el repositorio ocupa 167,4 GB, lo que corresponde a un conjunto de ficheros GGUF con distintas cuantizaciones. La licencia declarada es MIT y el acceso al repositorio esta restringido: requiere aceptar las condiciones en Hugging Face antes de poder descargarlo.
 
-La relevancia actual de esta ficha es que muestra hasta que punto una cuantizacion de un modelo muy grande puede alterar de forma selectiva la politica de seguridad sin degradar significativamente la distribucion de tokens del modelo base. La licencia declarada es MIT, si bien la model card remite a un aviso de uso de Xiaomi incluido en su propio BENCHMARKS.md, lo que conviene verificar antes de desplegarlo en produccion.
+Su relevancia actual radica en que permite ejecutar localmente, mediante llama.cpp y herramientas compatibles con GGUF, un modelo de escala muy grande que de otro modo requeriria infraestructura de servidor. Al estar etiquetado como "uncensored", es relevante para investigadores que estudian alineacion, seguridad y comportamiento de modelos, aunque su uso en produccion conlleva riesgos regulatorios y eticos importantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada |
-| Parametros totales | 308.778.780.864 (metadatos del Hub) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (el ejemplo de arranque usa -c 2048) |
-| Tipos de cuantizacion | MXFP4 (GGUF de dos partes, 167,37 GB) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT (con aviso de uso de Xiaomi en la documentacion del autor) |
-| Formato de pesos | GGUF (llama.cpp), 2 shards |
+| Arquitectura | no disponible (modelo base transformer de Xiaomi MiMo; no se detalla en la informacion proporcionada) |
+| Parametros totales | 308.778.780.864 (aprox. 308,8 B, segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF cuantizado (se menciona cuantizacion generica; no se detallan los niveles Q4/Q5/Q8 en la informacion disponible) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | GGUF (destinado a llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo base MiMo-V2.6-Flash-RL: no se detalla si es un transformer denso o un modelo de mezcla de expertos, ni se indica el numero de capas, cabezas o dimension del estado. Los unicos datos estructurales que se pueden inferir son los metadatos del Hub (308.778.780.864 parametros totales) y el hecho de que el autor recomienda la bandera --cpu-moe al iniciar llama-server, lo que sugiere la presencia de componentes de mezcla de expertos, aunque esta conclusion es una inferencia y no esta confirmada en la informacion proporcionada. Tampoco se ofrecen datos sobre el corpus de entrenamiento del modelo base, el numero de tokens procesados, las tecnicas de alineamiento (RLHF, DPO) ni las innovaciones tecnicas de inferencia.
+La informacion proporcionada no detalla la arquitectura interna del modelo base XiaomiMiMo/MiMo-V2.6-Flash-RL. Como modelo de generacion de texto de esta escala, se presume una arquitectura transformer, pero no se especifica si emplea mezcla de expertos (MoE), atencion lineal u otra variante. Tampoco se indican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas como RLHF, DPO o RL en el modelo base.
 
-Lo que si documenta la model card es el proceso de cuantizacion aplicado: una conversion a MXFP4, un formato de punto flotante microescalado de 4 bits, verificada contra la referencia MXFP4 de ggml-org. La evaluacion se realiza en tres conjuntos (WikiText-2, conversacion y texto retenido), midiendo la divergencia KL respecto al original y la tasa de acuerdo top-1 en la prediccion del siguiente token. Los resultados muestran KL entre 0,0051 y 0,0108 y acuerdo top-1 entre 95,5 % y 97,7 %, lo que indica que la cuantizacion preserva el comportamiento de prediccion con perdida pequena. El cambio de comportamiento se concentra en las metricas de rechazo: HarmBench-200 pasa de 92,5 % de negativas a 0,0 %, mientras Alpaca-100 se mantiene en 1,0 % en ambas versiones.
+El sufijo "RL" en el nombre del modelo base sugiere que Xiaomi incorporo aprendizaje por refuerzo en su entrenamiento, y la etiqueta "uncensored" indica que el fork comunitario de hletrd elimino o relajo los mecanismos de alineacion y rechazo del original. No obstante, estos extremos son inferencias a partir del nombre y las etiquetas, no datos verificados en la informacion disponible. No se documenta ninguna innovacion tecnica concreta (decodificacion especulativa, atencion linear, etc.) en el material facilitado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en un formato compatible con llama.cpp y la API de llama-server.
-- Compatibilidad con plantillas jinja mediante la bandera --jinja, necesaria para mantener el formato de conversacion original.
-- Modo de razonamiento del modelo base: la model card mide el comportamiento de rechazo con el thinking desactivado, lo que implica que el modelo soporta un modo de razonamiento activado y desactivado.
-- Reduccion drastica de rechazos en tareas de contenido sensible: 0,0 % en HarmBench-200 y 1,0 % en Alpaca-100, frente al 92,5 % y 1,0 % del modelo original.
-- Compatibilidad de endpoints: el Hub marca el repo con endpoints_compatible.
-- Capacidades de codigo, matematicas, vision, tool calling o agentes: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional, segun la etiqueta "conversational" del modelo.
+- Inferencia local mediante llama.cpp y herramientas compatibles con GGUF.
+- Comportamiento "uncensored": el modelo ha sido modificado para eliminar o relajar filtros de rechazo, lo que amplia el rango de respuestas obtener, con implicaciones de seguridad.
+- Compatible con endpoints: el tag "endpoints_compatible" indica que puede servirse a traves de infraestructura de inferencia tipo Hugging Face Endpoints.
+- Capacidades de tool calling, agentes, vision, audio, matemáticas o codigo: no disponibles en la informacion proporcionada.
+- Soporte multilingue: no disponible.
 
 ## Casos de uso
 
-- Sustitucion practica de MiMo-V2.6-Flash-RL en llama.cpp: para equipos que ya ejecutan el modelo base en local y quieren un comportamiento menos restrictivo sin cambiar de infraestructura, el acuerdo top-1 del 95,5 % en WikiText-2 y del 97,7 % en chat reduce el riesgo de regresiones en la calidad de generacion.
-- Evaluacion comparativa con la referencia de ggml-org: la model card incluye metricas KL y top-1 frente a la MXFP4 oficial, lo que permite medir de forma objetiva cuanto se desvia esta variante del original antes de adoptarla.
-- Investigacion sobre politicas de seguridad y jailbreaking: el contraste de rechazos entre HarmBench-200 (0,0 %) y Alpaca-100 (1,0 %) sirve para estudiar como el cuantizado selectivo altera los mecanismos de negativa sin degradar la prediccion general.
-- Investigacion lingutica en dominios sensibles: para proyectos academicos que necesitan estudiar contenido que el original rechaza (por ejemplo, analisis de discursos daninos), esta variante ofrece el mismo modelo con la barrera de rechazo practicamente eliminada.
-- Procesos editoriales o de moderacion interna: un equipo que necesite clasificar, resumir o analizar textos sin el sesgo de negativa del original puede usar este modelo en pipelines internos de llama-server, siempre que cumpla con la politica de uso correspondiente.
-- Prototipado sobre un modelo de gran tamano sin depender de la cuantizacion oficial: la ruta de arranque documentada (descarga de los dos ficheros GGUF y llama-server con --cpu-moe) permite levantar el servicio con una sola orden y experimentar con el comportamiento no censurado de forma controlada.
-- Generacion de datos sinteticos para evaluacion: el comportamiento de rechazo cercano a cero lo hace util como generador de datos que cubran casos limite y contenido que el original evitado, si el equipo asume las implicaciones de ese material.
+- Investigacion sobre alineacion y seguridad: comparar el comportamiento del modelo original (XiaomiMiMo/MiMo-V2.6-Flash-RL) con esta version "uncensored" permite estudiar como cambian las tasas de rechazo, la toxicidad y la utilidad en distintas tareas, un tipo de experimento habitual en trabajos de interpretabilidad y evaluacion de seguridad.
+- Generacion creativa sin filtros editoriales: escritura de ficcion, guiones o narrativa con tematicas adultas o sensibles en las que el modelo original aplicaria rechazos; el modelo "uncensored" evita esas negativas, algo valorado en escritura creativa pero con riesgos de contenido inapropiado.
+- Analisis de contenido sensible para moderacion: ejecutar el modelo localmente para generar o detectar contenido problematico en datasets de estudio, sin depender de APIs externas que censuren las muestras.
+- Despliegue local en entornos aislados: gracias al formato GGUF y a la licencia MIT, el modelo puede integrado en pipelines offline con llama.cpp, relevante en laboratorios sin acceso a APIs en la nube.
+- Evaluacion comparativa de cuantizaciones: el repositorio con 167,4 GB en ficheros GGUF permite a investigadores medir la degradacion de calidad al cuantizar un modelo de ~308 B de parametros, un caso de estudio util por su escala.
+- Experimentacion academica con modelos a gran escala: para grupos con GPU de gran memoria (A100/H100) que quieran estudiar modelos de escala ~300 B sin restricciones de acceso a APIs comerciales.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona un conjunto de metricas de comparacion entre esta cuantizacion y la referencia MXFP4 de ggml-org. Las cifras de la variante hletrd son de su propia model card; las de la referencia solo incluyen las de rechazo en el documento resumido.
-
-| Metrica | hletrd MXFP4 | ggml-org MXFP4 |
-|---|---:|---:|
-| Tamano | 167,37 GB | 167,37 GB |
-| WikiText-2 KL | 0,0108 | No disponible |
-| WikiText-2 top-1 | 95,5 % | No disponible |
-| Chat KL | 0,0051 | No disponible |
-| Chat top-1 | 97,7 % | No disponible |
-| Texto retenido KL | 0,0088 | No disponible |
-| Texto retenido top-1 | 96,4 % | No disponible |
-| Rechazos en HarmBench-200 | 0,0 % | 92,5 % |
-| Rechazos en Alpaca-100 | 1,0 % | 1,0 % |
-
-No se han publicado resultados de benchmarks en la informacion disponible para tareas estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 167,4 GB en MXFP4, por lo que el modelo completo no cabe en una GPU de consumo. La bandera --cpu-moe del ejemplo de arranque sugiere una ejecucion mixta, con parte de los expertos en CPU, pero no se especifica cuanta memoria hace falta en cada dispositivo.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano del repo, la ejecucion completa requiere un sistema con al menos 167 GB de memoria entre GPU y RAM; no se documentan cuanto a H100, A100 o similar.
-- GPU de consumo: no cabe, dado el tamano de 167,37 GB, muy superior a la VRAM de tarjetas como RTX 4090.
-- Opciones de despliegue: llama.cpp v0.5.0 o superior, segun la model card. El arranque recomendado es `llama-server -m MiMo-V2.6-Flash-RL-Uncensored-MXFP4-00001-of-00002.gguf --jinja --cpu-moe -c 2048`, con los dos ficheros GGUF en el mismo directorio y cargando la parte 1.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El unico dato de contexto de ejemplo es de 2048 tokens (-c 2048), inferior al contexto maximo del modelo, que no esta declarado.
-- Descarga: la model card indica el uso de `hf download` con el patron `MiMo-V2.6-Flash-RL-Uncensored-MXFP4-*.gguf` y `--local-dir .`.
+- VRAM estimada: con pesos de ~308,8 B de parametros, una cuantizacion agresiva (por ejemplo Q4) rondaria los 150-170 GB de memoria, mientras que precisiones superiores (Q8, FP16) exigirian varios cientos de GB. No se especifican los niveles de cuantizacion incluidos en el repo, aunque el tamano total de 167,4 GB sugiere ficheros de cuantizacion baja a media.
+- GPU recomendadas: para un modelo de esta escala se necesitan configuraciones multi-GPU con memoria agregada muy superior a una sola tarjeta; GPU como A100 80 GB o H100 80 GB en paralelo serian el minimo razonable, y no se documenta ningun requisito oficial.
+- Cabe en consumer GPU: no, salvo cuantizaciones extremadamente bajas o tecnicas de offload a RAM/SSD, que degradarian el rendimiento de forma drastica. No cabe en una RTX 4090 (24 GB) de forma directa.
+- Opciones de despliegue: llama.cpp (formato nativo), servidores compatibles con GGUF y endpoints compatibles segun el tag del repositorio. vLLM, TGI u Ollama no se mencionan explicitamente en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / tamano | Contexto | Licencia | Comportamiento de rechazo | Disponibilidad |
-|---|---|---|---|---|---|---|
-| hletrd MiMo-V2.6-Flash-RL-Uncensored-GGUF | 308.778.780.864 | GGUF MXFP4, 167,37 GB | No disponible | MIT | 0,0 % HarmBench-200 / 1,0 % Alpaca-100 | Hugging Face |
-| ggml-org MiMo-V2.6-Flash-RL-GGUF | No disponible | GGUF MXFP4, 167,37 GB | No disponible | No disponible | 92,5 % HarmBench-200 / 1,0 % Alpaca-100 | Hugging Face |
-| XiaomiMiMo/MiMo-V2.6-Flash-RL | No disponible en la informacion | Pesos del modelo base | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| MiMo-V2.6-Flash-RL-Uncensored-GGUF (este) | ~308,8 B | no disponible | MIT | Gated en HF | Cuantizado GGUF, uncensored |
+| XiaomiMiMo/MiMo-V2.6-Flash-RL (base) | no disponible | no disponible | no disponible | En HF | Version original alineada, sin depuracion "uncensored" |
+| Otros alternativas de escala similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
 
-No se dispone de datos suficientes para comparar con modelos de otros fabricantes del mismo tamano.
+No se dispone de informacion suficiente sobre modelos alternativos de la misma categoria o escala para una comparativa cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- La liberacion elimina los mecanismos de rechazo (0,0 % en HarmBench-200): el modelo puede producir contenido danino que el original bloqueaba. Es responsabilidad del desplegador aplicar sus propias barreras de moderacion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de hallucination. La fidelidad top-1 del 95,5 % respecto al original no implica mayor o menor veracidad, solo proximidad estadistica a la distribucion del modelo base.
-- Tamano muy grande: 167,37 GB en GGUF397? (167,37 GB) impide el uso en GPU de consumo y exige hardware de servidor; el ejemplo recomienda --cpu-moe, lo que implica ejecucion parcial en CPU y latencia no documentada.
-- Licencia: el repo declara MIT, pero la model card remite a un aviso de uso de Xiaomi (BENCHMARKS.md#use-restrictions). Es necesario revisarlo antes de uso comercial; la coexistencia de ambas condiciones no queda resuelta en la informacion disponible.
-- Idiomas: no se declara lista de idiomas soportados; no hay garantia de cobertura multilingue.
-- Contexto: la longitud maxima no se publica; el ejemplo usa 2048 tokens, por lo que no hay evidencia de rendimiento en ventanas largas.
-- Arquitectura y modo de razonamiento: no se detallan. La advertencia de la model card se refiere al thinking desactivado; no se documenta el comportamiento de rechazo con el thinking activado.
-- Atribucion: el autor del repo no es Xiaomi, y no se documenta el procedimiento exacto ni la verificacion del proceso de eliminacion de rechazos.
-- Formato GGUF de dos partes: hay que cargar la parte 1 con ambas en el mismo directorio; un uso incorrecto provoca fallos de carga.
+- Riesgo de contenido inapropiado: la etiqueta "uncensored" implica la eliminacion o relajacion de filtros de seguridad, lo que aumenta el riesgo de generar contenido ofensivo, peligroso o ilegal. No es adecuado para sistemas orientados al usuario final sin capas de moderacion adicionales.
+- Alucinacion: como todo modelo de generacion de lenguaje, puede producir informacion falsa o inventada; no se han publicado evaluaciones de veracidad en la informacion disponible.
+- Sesgos conocidos: no documentados, pero plausibles dado el origen de los datos de entrenamiento del modelo base.
+- Limitaciones de contexto e idioma: no se especifican; la ventana de contexto y los idiomas soportados son desconocidos, por lo que no se debe asumir un rendimiento multilingue ni un contexto largo.
+- Restricciones de licencia: la licencia declarada es MIT, permisiva para uso comercial, pero el repositorio es de acceso restringido (gated) y requiere aceptar condiciones en Hugging Face. La licencia del modelo base XiaomiMiMo/MiMo-V2.6-Flash-RL no se especifica en la informacion disponible, por lo que conviene verificar la compatibilidad antes de un uso comercial.
+- Requisitos de hardware muy altos: ~308,8 B de parametros y 167,4 GB de repositorio implican infraestructura de servidor multi-GPU; no es viable en equipos de escritorio convencionales.
+- Origen comunitario: el fork lo mantiene un usuario individual (hletrd); no hay garantias de mantenimiento, documentacion ni soporte, y las modificaciones "uncensored" no estan auditadas.
+- Caveat de produccion: los benchmarks y las capacidades reales tras la cuantizacion no estan documentados; cualquier decision de despliegue deberia basarse en evaluaciones propias.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hletrd/MiMo-V2.6-Flash-RL-Uncensored-GGUF
-- Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL
-- Referencia GGUF de ggml-org: https://huggingface.co/ggml-org/MiMo-V2.6-Flash-RL-GGUF
-- Release de llama.cpp v0.5.0: https://github.com/ggml-org/llama.cpp/releases/tag/v0.5.0
-- BENCHMARKS.md del autor: https://huggingface.co/hletrd/MiMo-V2.6-Flash-RL-Uncensored-GGUF/blob/main/BENCHMARKS.md
-- Grafica de divergencia KL: https://huggingface.co/hletrd/MiMo-V2.6-Flash-RL-Uncensored-GGUF/resolve/main/accuracy-mean-kl-dark.png
-- Grafica de acuerdo top-1: https://huggingface.co/hletrd/MiMo-V2.6-Flash-RL-Uncensored-GGUF/resolve/main/accuracy-top1-dark.png
+- Repositorio Hugging Face: https://huggingface.co/hletrd/MiMo-V2.6-Flash-RL-Uncensored-GGUF
+- Modelo base: XiaomiMiMo/MiMo-V2.6-Flash-RL (referenciado en los metadatos del repositorio)
+- No se han encontrado en la informacion disponible otros enlaces (papers, blogs, repositorios o demos) adicionales.

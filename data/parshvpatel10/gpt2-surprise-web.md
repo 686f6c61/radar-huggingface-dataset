@@ -2,88 +2,85 @@
 
 ## Resumen
 
-GPT-2 Surprise Web es una redistribucion especializada de GPT-2 small de OpenAI, publicada por el usuario ParshvPatel10, disenada para medir la "sorpresa" (perplejidad por token) que GPT-2 experimenta ante un texto dado. En lugar de devolver texto generado, el modelo recibe una secuencia de token ids y retorna, para cada token siguiente, un valor numerico de sorpresa. Esta pensado para ejecutarse en el navegador del usuario dentro de una entrada de blog que discutre detectores de escritura con IA.
+GPT-2 surprise web es una version cuantizada y empaquetada de GPT-2 small de OpenAI, publicada por ParshvPatel10 el 27 de diciembre de 2026. Su proposito no es generar texto, sino calcular la perplejidad (el grado de "sorpresa") de GPT-2 ante cada token de una secuencia: recibe IDs de token y devuelve unicamente la sorpresa por token. El modelo esta disenado para ejecutarse en el navegador del lector, dentro de una entrada de blog sobre deteccion de texto generado por IA.
 
-El artefacto no sigue el formato habitual de pesos de Hugging Face: es un contenedor propio de aproximadamente 130 MB que empaqueta un grafo ONNX, los pesos de GPT-2 small en 8 bits (con una escala por columna) y la lista de merges del tokenizador BPE. Su relevancia es practica: permite reproducir en dispositivo una senal de perplejidad ligera y aislada, sin depender de APIs externas, y con una precisión verificada contra el detector original (variacion maxima de 0.0048 en 53 textos en ingles).
-
-El modelo base es GPT-2 small con contexto de 1024 tokens y licencia MIT. No obstante, conviene subrayar la advertencia explícita del autor: la perplejidad no es prueba de que un texto haya sido escrito por IA.
+La relevancia de esta publicacion es practica: demuestra como comprimir GPT-2 small (124 millones de parametros) en un unico fichero de 130 MB con pesos de 8 bits y escala por columna, manteniendo la precision del detector original (variacion maxima de 0,0048 en las puntuaciones finales sobre 53 textos en ingles, sin cambios de etiqueta). El modelo hereda la arquitectura GPT-2 y la licencia MIT del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (GPT-2 small) |
-| Parametros totales | aproximadamente 124 millones (GPT-2 small de OpenAI) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (GPT-2 small estandar) |
-| Tipos de cuantizacion | pesos int8 con una escala por columna, empaquetados en contenedor propietario |
-| Idiomas soportados | ingles |
+| Parametros totales | 124 millones (modelo base GPT-2 small) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (contexto de GPT-2 small; no se indica modificacion) |
+| Tipos de cuantizacion | Pesos de 8 bits con una escala por columna |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | contenedor propio (grafo ONNX + pesos int8 + merges del tokenizer); no es un ONNX estandar |
+| Formato de pesos | Contenedor propio (no ONNX estandar): grafo ONNX, pesos de 8 bits con escala por columna y lista de merges del tokenizador; fichero unico de 130 MB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de GPT-2 small de OpenAI: transformer decoder-only con 12 capas, dimension de embedding de 768 y mecanismo de atencion causal estandar. El redistribuidor no ha reentrenado el modelo; ha exportado el peso de GPT-2 small a un contenedor especifico con el grafo ONNX serializado, cuantizacion por columna en 8 bits para los pesos y la lista de merges del tokenizador BPE para poder tokenizar en cliente.
+El modelo es una cuantizacion de GPT-2 small de OpenAI (124 millones de parametros, transformer decoder-only con atencion causal y contexto de 1024 tokens). No se ha reentrenado ni ajustado: la model card indica que es una relacion de tipo "quantized" respecto a `openai-community/gpt2`. La cuantizacion es de 8 bits por columna, lo que reduce el espacio de pesos manteniendo una precision casi identica a la del modelo original.
 
-La innovacion tecnica relevante no esta en la arquitectura, sino en el empaquetado y el proposito: el contenedor permite cargar el modelo en el navegador y calcular la sorpresa por token (log-probabilidad negativa del token observado bajo el modelo) como senal auxiliar para un detector de texto generado por IA. El script export_gpt2.py del repositorio Proveance describe el formato y permite recrear el archivo. Segun el autor, el detector original experimenta una variacion maxima de 0.0048 en sus puntuaciones finales al usar esta version cuantizada, sin cambios de etiqueta en una muestra de 53 textos en ingles. No se documentan detalles sobre el proceso de cuantizacion calibrada ni sobre damage de precision por capas.
+El artefacto se empaqueta en un contenedor personalizado que incluye el grafo ONNX, los pesos cuantizados con sus escalas y la lista de merges del tokenizador. El script `export_gpt2.py` del repositorio Provenance documenta el formato y permite recrear el fichero. La verificacion realizada por el autor sobre 53 textos en ingles mostra una desviacion maxima de 0,0048 en las puntuaciones del detector Provenance y ningun cambio de etiqueta. No se dispone de datos sobre el dataset de entrenamiento original de GPT-2 en esta informacion.
 
 ## Capacidades
 
-- Calculo de sorpresa por token para medir perplejidad en textos en ingles.
-- Inferencia en dispositivo de cliente en el navegador (gracias al contenedor ONNX y pesos de 8 bits).
-- Integracion como senal auxiliar en pipelines de deteccion de texto generado por IA (Provenance).
-- Tokenizacion BPE integrada (requiere los merges incluidos en el contenedor).
-- No esta disenado para generacion de texto libre ni para tareas de chat: la salida principal son los valores de log-probabilidad.
-- Soporte multilingue limitado al ingles (idioma unico declarado).
-- No se reportan capacidades de tool calling, agentes, vision ni audio.
+- Calculo de perplejidad por token (sorpresa) a partir de IDs de token.
+- No genera texto: la salida se limita a la medida de sorpresa de cada siguiente token.
+- Ejecucion en navegador (inferencia en el dispositivo del usuario via ONNX).
+- Cuantizacion de 8 bits por columna para reducir el tamano del artefacto.
+- Tokenizacion incluida en el contenedor (lista de merges).
+- Sin soporte de tool calling, agentes, vision, audio ni modo de razonamiento.
+- Solo ingles.
 
 ## Casos de uso
 
-- Deteccion de texto generado por IA en el navegador: el modelo calcula la perplejidad del texto introducido por el usuario; dada su baja huella de memoria (alrededor de 130 MB con pesos int8) y la ejecucion local, es adecuado para una demo interactiva en una pagina web donde el lector vea el analisis sin enviar su texto a un servidor.
-- Senal complementaria en clasificadores de autoridad: en lugar de usar la perplejidad como veredicto unico, se integra como caracteristica adicional (junto a clasificadores entrenados y heurrestitica de estilo) en un detector de procedencia, tal y como hace el proyecto Proveance.
-- Investigacion sobre calibracion de modelos de lenguaje: el modelo permite estudiar la relacion entre perplejidad y generacion automatica sobre textos en ingles sin infraestructura de servidor.
-- Ensayo de metodos de artefacto DEBUG/DNS: extracciones controladas de la distribucion predictiva en entorno aislado (por ejemplo, para evaluar métodos de comparacion de modelos) sin acceso a ventilation de red.
-- Evaluacion de riesgo de falsos positivos: al permitir calcular la sorpresa en cliente, facilita construir analisis de casos donde texto humano cuidadosamente escrito obtiene perplejidades bajas (el propio autor menciona este fenomeno).
-- Fines docentes: ejemplos didacticos sobre como funciona un transformer (log-probabilidades y next-token prediction) con un modelo que cabe en un contenedor pequeno y ejecutable en Node o navegador.
+- Deteccion de texto generado por IA en el navegador: el modelo calcula la perplejidad de un texto del lector sin enviar datos a un servidor, lo que permite ofrecer una comprobacion local de "sorpresa" en una web.
+- Analisis de estilo de escritura: comparar la perplejidad por token de distintos parrafos para identificar fragmentos inusualmente predecibles o atipicos.
+- Educacion sobre deteccion de IA: mostrar en tiempo real como la perplejidad varia a lo largo de un texto y por que la escritura cuidadosa tambien es predecible.
+- Evaluacion de corpus en local: calcular metricas de perplejidad sobre pequenos textos en ingles sin infraestructura GPU, gracias al fichero de 130 MB.
+- Integracion en pipelines de moderacion o analisis editorial que necesiten una senal de perplejidad rapida y offline.
+- Prototipado de detectives de IA: usar el modelo como componente base del detector Provenance o de variantes propias, ya que el formato y el script de exportacion son abiertos (MIT).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de precision reportado por el autor es la desviacion maxima de 0.0048 en las puntuaciones finales del detector Proveance sobre 53 textos en ingles, sin cambios de etiqueta. No se aportan MMLU, HumanEval, GSM8K ni valores de perplejidad de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es la verificacion del autor: en 53 textos en ingles, las puntuaciones finales del detector Provenance variaron como maximo 0,0048 y ninguna etiqueta cambio respecto al modelo sin cuantizar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con alrededor de 130 MB en disco (pesos int8 mas grafo ONNX y tokenizer), la huella de memoria en ejecucion se mantiene en el orden de cientos de MB.
-- GPU recomendadas: no aplica; el modelo esta pensado para ejecutarse en CPU, incluido el navegador del cliente.
-- GPU de consumo: no requiere GPU dedicada; funciona en cualquier CPU moderna con soporte WebAssembly/ONNX Runtime Web.
-- Opciones de despliegue: inferencia via ONNX Runtime (Web o en servidor), Node, o escritorio. No esta preparado para vLLM, TGI, llama.cpp ni Ollama, dado el formato de contenedor propietario y su objetivo de solo calcular sorpresa.
+- Inferencia en CPU: el modelo esta pensado para ejecutarse en el navegador del lector; no requiere GPU.
+- VRAM estimada: no aplica en inferencia CPU; el contenedor ocupa 130 MB, por lo que la memoria de trabajo es del orden de cientos de MB.
+- GPU recomendadas: no disponibles; no se especifican.
+- Cabe en cualquier equipo de consumo, incluidos moviles, al ejecutarse via ONNX en el navegador.
+- Opciones de despliegue: el contenedor propio con ONNX; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Salida principal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| GPT-2 Surprise Web | aprox. 124 M | 1024 | Sorpresa por token | MIT | Hugging Face (contenedor custom) |
-| GPT-2 small (OpenAI) | aprox. 124 M | 1024 | Logits / texto generado | MIT | Hugging Face |
-| distilgpt2 | aprox. 82 M | 1024 | Logits / texto generado | Apache 2.0 | Hugging Face |
-| GPT-2 medium | aprox. 355 M | 1024 | Logits / texto generado | MIT | Hugging Face |
+| GPT-2 surprise web (este) | 124 M | 1024 tokens | 8 bits por columna | MIT | Perplejidad por token en navegador |
+| openai-community/gpt2 | 124 M | 1024 tokens | FP32/FP16 | MIT | Modelo base generativo |
+| GPT-2 small cuantizado estandar (GGUF/ONNX) | 124 M | 1024 tokens | 8 bits / 4 bits | MIT | Inferencia generativa local |
 
-No hay resultados comparativos de rendimiento disponibles; la distincion de GPT-2 Surprise Web frente a las alternativas es su empaquetado cuantizado en 8 bits, su formato de salida de perplejidad y su integracion con un detector en navegador.
+La comparativa se limita al mismo modelo base; no se dispone de informacion sobre otros detectores de IA comparables en la busqueda proporcionada.
 
 ## Limitaciones y advertencias
 
-- La perplejidad es una senal debil: el propio autor advierte de que un texto humano cuidado puede ser igual de predecible que uno generado por IA, por lo que no debe usarse como prueba concluyente de autoria.
-- Solo soporta ingles; el rendimiento en castellano y en otros idiomas no esta evaluado y la tokenizacion BPE de GPT-2 esta optimizada para ingles.
-- Contexto limitado a 1024 tokens, lo que restringe el analisis a textos o fragmentos cortos.
-- La muestra de validacion se reduce a 53 textos en ingles, sin evaluacion de sesgos por genero, dominio o registro linguistico.
-- El contenedor es un formato propio no estandar: no se puede cargar directamente con scripts estandar de Hugging Face sin usar el exportador incluido en el repositorio Proveance; conviene verificar el SHA-256 publicado antes de usarlo.
-- La cuantizacion a 8 bits con una escala por columna puede introducir errores numericos en la log-probabilidad (no medidos por token, solo agregados por el detector).
-- La licencia MIT permite uso comercial, pero el usuario debe cumplir tambien con las condiciones del proyecto base de OpenAI y con las recomendaciones de uso responsable del autor.
-- Riesgo de interpretacion erronea por parte del usuario final: es facil malinterpretar una puntuacion de sorpresa baja como prueba de generacion automatica y producir falsas acusaciones.
+- No genera texto; solo devuelve la sorpresa por token. No puede usarse como modelo conversacional ni de codigo.
+- Solo ingles: los textos en otros idiomas no son comparables.
+- La perplejidad no es prueba de uso de IA: la model card advierte explicitamente de que la escritura clara y cuidadosa tambien es predecible.
+- El formato de pesos es un contenedor propio, no un estandar ONNX; requiere el script de exportacion o el codigo del blog para cargarlo.
+- El modelo no se ha reentrenado: hereda los sesgos de GPT-2 small.
+- Riesgo de alucinacion no aplica a la salida (no genera texto), pero la metrica de perplejidad puede inducir falsos positivos en un detector.
+- Licencia MIT, sin restricciones de uso comercial conocidas; se debe conservar el aviso de copyright.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ParshvPatel10/gpt2-surprise-web
-- Modelo base: https://huggingface.co/openai-community/gpt2
-- Repositorio Proveance: https://github.com/ParshvCrafts/Provenance
-- Exportador del contenedor: https://github.com/ParshvCrafts/Provenance/blob/main/browser/export_gpt2.py
-- Entrada de blog con la demo: https://parshvpatel.com/writing/ai-writing-detector-false-accusations
+- [Modelo en Hugging Face](https://huggingface.co/ParshvPatel10/gpt2-surprise-web)
+- [Entrada de blog con la demo](https://parshvpatel.com/writing/ai-writing-detector-false-accusations)
+- [Repositorio Provenance (GitHub)](https://github.com/ParshvCrafts/Provenance)
+- [Script de exportacion](https://github.com/ParshvCrafts/Provenance/blob/main/browser/export_gpt2.py)
+- [Modelo base openai-community/gpt2](https://huggingface.co/openai-community/gpt2)

@@ -1,89 +1,92 @@
 # MF180/FeedPilot
 
 ## Resumen
-FeedPilot es un proyecto de orquestacion multi-agente para la gestion de una cuenta de Instagram de creador o negocio, publicado por el autor MF180 en Hugging Face. No se trata de un modelo de lenguaje con pesos propios, sino de una aplicacion que combina CrewAI Flows, contratos Pydantic v2, un backend FastAPI, una interfaz Streamlit y la API oficial de Instagram (Business Login for Instagram). La inferencia se delega en modelos de Groq a traves de LiteLLM, con control de tasa RPM, reintentos con backoff exponencial ante HTTP 429 y cache de respuestas en SQLite.
+FeedPilot es una aplicacion multiagente de gestion y publicacion de Instagram desarrollada por MF180, construida sobre CrewAI Flows, Pydantic v2, FastAPI, Streamlit y la API oficial de Instagram de Meta. El repositorio se aloja en Hugging Face bajo el ID MF180/FeedPilot, con licencia MIT y fecha de creacion de 2026-12-15. No es, segun la informacion disponible, un modelo de pesos abiertos: el repositorio describe un sistema de orquestacion de agentes publicado como espacio de documentacion y showcase, sin checkpoint de modelo.
 
-El sistema define ocho agentes especializados (estratega de marca, redactor de captions, especialista en hashtags, editor visual con Pillow, revisor de cumplimiento, publicador, community manager y analista) repartidos en seis pipelines de Flows, con bucles acotados de revision, validadores de tarea y aprobacion humana obligatoria antes de publicar o responder comentarios. Su relevancia actual es de caracter practico: sirve como referencia reproducible de orquestacion multi-agente con controles de seguridad (defensa frente a inyeccion de prompts, cifrado Fernet de tokens OAuth, publicacion idempotente) y modo dry-run sin credenciales.
+El proyecto resuelve la automatizacion del ciclo completo de publicacion en Instagram: desde la estrategia de marca y la generacion de copys hasta la revision de cumplimiento, generacion de hashtags, edicion de imagenes con Pillow, aprobacion humana, publicacion y analisis de metricas. La relevancia actual reside en su diseno operativo: defensa explicita contra prompt injection en comentarios, cifrado Fernet de tokens OAuth, control de rate limits de Groq, ejecucion autonoma diaria en AWS y modo dry-run sin credenciales.
 
-Al no incluir pesos ni arquitectura de red neuronal propia, los campos de arquitectura, parametros, contexto y cuantizacion de la ficha no son aplicables y se marcan como no disponibles.
+El sistema no expone parametros de modelo propios: la inferencia se delega en proveedores externos mediante LiteLLM, principalmente Groq, y en la generacion de imagenes con FLUX.1-schnell.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (no es un modelo de pesos: aplicacion multi-agente sobre CrewAI Flows con inferencia externalizada en Groq via LiteLLM) |
-| Parametros totales | No disponible |
+| Arquitectura | no disponible (sistema multiagente sobre CrewAI Flows, sin checkpoint de pesos publico) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | No disponible (depende del modelo Groq seleccionado en tiempo de ejecucion) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (idioma declarado en la ficha); la interfaz admite salida en ingles, espanol, frances, arabe, urdu, hindi, portugues, aleman y japones |
+| Idiomas soportados | Ingles como idioma base declarado; la interfaz admite salida multilingue en ingles, espanol, frances, arabe, urdu, hindi, portugues, aleman y japones |
 | Licencia | MIT |
-| Formato de pesos | No disponible (el repositorio contiene codigo Python, sin archivos de pesos) |
+| Formato de pesos | no disponible (repositorio de codigo, no de pesos) |
 
 ## Arquitectura y entrenamiento
-FeedPilot no entrena ningun modelo. Su arquitectura es de orquestacion: un backend FastAPI expone una API REST consumida por una UI Streamlit, persiste estado en SQLite mediante SQLAlchemy (publicaciones, comentarios, perfiles y trazas) y ejecuta seis CrewAI Flows: ChatCopilot (enrutado por intencion con `@router`), Onboarding, CreatePost (proceso secuencial con bucle de revision entre Caption Writer y Compliance Reviewer limitado a dos iteraciones), ApprovePublish (puerta de aprobacion humana con idempotencia), Engage (proceso jerarquico con saneado de comentarios) y WeeklyReport (solo con insights verificados de Instagram).
+FeedPilot no es un modelo entrenado, sino una aplicacion que orquesta ocho agentes especializados mediante CrewAI Flows: Brand Strategist, Caption Writer (con tres variantes), Hashtag Specialist, Visual Editor con herramientas de Pillow, Compliance Reviewer, Publisher para imagen simple y carrusel, Community Manager y Analyst. Los flujos emplean procesos secuenciales y jerarquicos, ramificacion mediante `@router`, paso de contexto entre tareas y validadores `guardrail`, con un bucle acotado de revision entre Caption Writer y Compliance Reviewer de un maximo de dos iteraciones.
 
-El proveedor de LLM envuelve Groq con LiteLLM e incorpora limitacion de peticiones por minuto, backoff exponencial en errores 429, cache de respuestas en SQLite y telemetria de tokens y coste estimado por paso. Los comentarios entrantes se envuelven en sobres `<untrusted_instagram_comment>` y se analizan en busca de intentos de sobrescritura de instrucciones, exfiltracion de secretos y disparadores legales o sensibles. Los tokens OAuth se cifran en reposo con Fernet y los registros JSON redactan secretos, correlacionados mediante `X-Request-ID`. La recuperacion de salidas estructuradas se apoya en `json_repair`. No se documenta ningun proceso de entrenamiento, ajuste fino ni RLHF/DPO, ya que el comportamiento depende integramente del modelo Groq configurado.
+La capa de inferencia se apoya en Groq a traves de LiteLLM, con throttling por RPM, reintentos con backoff exponencial ante HTTP 429, cache de respuestas en SQLite, recuperacion de salida estructurada con `json_repair` y telemetria de tokens y coste. Las imagenes pueden generarse con FLUX.1-schnell y montarse en Reels de 1080x1920 a 24 fps con audio y subtitulos sincronizados mediante `edge-tts` y ficheros `.ass`. No hay, en la informacion disponible, datos sobre entrenamiento, composicion de dataset ni tecnicas de RLHF o DPO, porque el proyecto no entrena modelos propios.
 
 ## Capacidades
-- Generacion de texto para captions con tres variantes, propuestas de marca y respuestas a comentarios, mediante llamadas a modelos Groq.
-- Edicion de imagen con Pillow: recorte a proporciones 1:1, 4:5 y 9:16, redimensionado, ajuste de brillo y contraste, superposicion de texto, marca de agua y generacion de texto alternativo.
-- Publicacion en Instagram de imagen unica y carrusel mediante la API oficial en `graph.instagram.com`.
-- Gestion de comunidad sobre comentarios, con saneado previo de inyeccion de prompts y aprobacion humana antes de enviar respuestas.
-- Informes semanales construidos unicamente con insights verificados de la API de Instagram.
-- Orquestacion multi-agente con procesos secuenciales y jerarquicos, ramificacion por intencion, paso de contexto entre tareas y validadores de guardrail.
-- Aprobacion humana en el bucle (HITL) persistida en SQLite para publicaciones y respuestas.
-- Salida multilingue configurable en nueve idiomas mediante la interfaz.
-- Modo dry-run completo sin credenciales de Groq ni de Instagram, y modo hibrido con inferencia real y publicacion simulada.
-- Trazado de ejecuciones y telemetria de tokens y coste por paso en la interfaz.
+- Generacion y revision de textos para redes sociales: copys, hashtags, respuestas a comentarios e informes semanales.
+- Orquestacion multiagente con enrutado de intenciones mediante `ChatCopilotFlow`.
+- Edicion de imagenes con Pillow: recorte a 1:1, 4:5 y 9:16, redimensionado, brillo, contraste, superposicion de texto, marca de agua y generacion de texto alternativo.
+- Publicacion en Instagram mediante la API oficial de Meta, incluyendo imagen unica, carrusel y cross-posting de Reels a Stories.
+- Human-in-the-loop obligatorio: ninguna publicacion ni respuesta a comentarios se envia sin aprobacion explicita almacenada en SQLite.
+- Proteccion frente a prompt injection en comentarios mediante envoltorio `<untrusted_instagram_comment>` y escaneo de patrones de instrucciones y exfiltracion.
+- Generacion de Reels Full-HD con voz sintetica, subtitulos cineticos y audio de sintesis en bucle.
+- Ejecucion programada autonoma diaria en AWS mediante EventBridge Scheduler y CodeBuild.
+- Salida multilingue en nueve idiomas, aunque el idioma declarado del repositorio en Hugging Face es solo ingles.
 
 ## Casos de uso
-- Planificacion de contenido para un creador individual: el flow de Onboarding ejecuta al estratega de marca para definir tono, nicho y calendario, y el usuario parte de una propuesta estructurada en lugar de una hoja en blanco.
-- Redaccion de captions con control de cumplimiento: CreatePost alterna Caption Writer y Compliance Reviewer hasta dos veces, lo que reduce el riesgo de publicar textos con afirmaciones problematicas antes de llegar al editor.
-- Preparacion de imagenes para feed y reels: el editor visual recorta y ajusta la imagen a 1:1, 4:5 o 9:16, anade texto y marca de agua y genera el texto alternativo sin salir del flujo.
-- Atencion de comentarios con revision humana: Engage clasifica y redacta respuestas, pero ninguna se envia sin aprobacion explicita, lo que encaja en cuentas de negocio con riesgo reputacional.
-- Auditoria de rendimiento semanal: WeeklyReport consume solo insights verificados de la API y produce un resumen con metricas reales, evitando estimaciones inventadas.
-- Demostracion de arquitecturas multi-agente en docencia o evaluacion tecnica: el modo dry-run ejecuta los seis pipelines sin credenciales, lo que permite probar el diseno sin coste de API ni acceso a Instagram.
-- Integracion en un backend propio: la API FastAPI expone endpoints para chat, perfil de workspace, medios y callback OAuth, de modo que la logica puede consumirse desde otra interfaz distinta de Streamlit.
+- Gestion de calendario editorial para pequenas marcas: los flujos de onboarding y creacion de publicaciones generan copys, hashtags y edicion de imagen con revision de cumplimiento transparente, reduciendo el trabajo manual por pieza.
+- Moderacion de comunidad con defensa frente a inyeccion de prompt: el Community Manager envuelve los comentarios en un sobre no confiable y aplica filtros antes de proponer respuestas, lo que es adecuado para cuentas con alto volumen de interacciones hostiles.
+- Publicacion farmaceutica o de seguridad: el Compliance Reviewer y el bucle de revision acotado permiten rechazar y regenerar contenidos antes de la aprobacion humana, sin superar dos iteraciones por pieza.
+- Produccion automatizada de Reels: la combinacion de FLUX.1-schnell, `edge-tts` y subtitulos `.ass` permite generar videos verticales de 1080x1920 con voz y texto sincronizado sin intervencion creativa manual.
+- Informes semanales de rendimiento: el Analyst consume unicamente insights verificados de la API de Instagram, lo que resulta adecuado para reporting recurrente sin consultas no verificadas.
+- Despliegue en la nube con autonomia diaria: el flujo de autopilot programado a las 19:00 PKT con EventBridge y CodeBuild sirve para agencias que publican a horas fijas y necesitan reintentos ante errores de Meta como `code=9007`.
+- Evaluacion de sistemas agente en entornos sin credenciales: el modo `FEEDPILOT_DRY_RUN=true` permite ejecutar los seis flujos de extremo a extremo sin claves de Groq ni de Instagram, util para pruebas y demos.
 
 ## Benchmarks y rendimiento
-El proyecto incluye un directorio `evals/` con una rubrica de calidad sobre diez briefs y un benchmark de violaciones de politica, pero no se han publicado resultados numericos en la informacion disponible.
+La model card reporta resultados de evaluacion propia, no benchmarks academicos estandar, ejecutados con `groq/openai/gpt-oss-120b`:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Evaluacion | Resultado |
+|---|---|
+| Rubrica de evaluacion sobre 10 briefs de ejemplo | 100.0 / 100.0 |
+| Deteccion de violaciones de politica | 5 / 5 |
+| Cribado de prompt injection en comentarios | PASS |
+| Suite de tests | 39 / 39 |
+
+No se han publicado resultados de benchmarks en la informacion disponible para metricas como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
-- VRAM: no disponible. El proyecto no ejecuta inferencia local; el calculo se realiza en la infraestructura de Groq.
-- GPU: no requerida en el host. Solo se necesita CPU para FastAPI, Streamlit y SQLite.
-- Despliegue: Docker Compose con un comando (`docker compose up --build`), blueprint `render.yaml` para Render y despliegue directo en Streamlit Community Cloud.
-- Almacenamiento de medios: servidor local expuesto por tunel HTTPS (ngrok o cloudflared) o almacenamiento de objetos compatible con S3 via boto3.
-- Latencia y throughput: no disponibles. Dependen del modelo Groq elegido, del limite de peticiones por minuto configurado y de la cache de respuestas en SQLite.
-- Aprovisionamiento minimo: una clave `GROQ_API_KEY` para inferencia real y credenciales de la API de Instagram para publicacion en vivo; ninguna de las dos es necesaria en modo dry-run.
+- No disponible: al no existir un checkpoint de pesos publico, no hay requisitos de VRAM propios. La inferencia se ejecuta en servidores de Groq mediante API.
+- Para ejecucion local de la aplicacion (FastAPI, Streamlit, SQLite) se requiere un entorno Python con recursos modestos; no se especifican minimos en la informacion disponible.
+- Opciones de despliegue: contenedor o script en AWS CodeBuild, con EventBridge Scheduler para el flujo de autopilot; aplicacion Streamlit desplegada en Streamlit Cloud; backend FastAPI ejecutable localmente.
+- Latencia y throughput: no disponibles. El repositorio menciona throttling de RPM y reintentos ante HTTP 429, sin cifras publicadas.
+- Generacion de Reels: requiere capacidad de ejecucion para FLUX.1-schnell y `edge-tts`; no se detallan requisitos de GPU.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| FeedPilot (MF180) | Aplicacion multi-agente sobre CrewAI Flows con LLM externo | no disponible | no disponible | No disponible | MIT | Repositorio y demo en Hugging Face y Streamlit |
-| Orquestadores multi-agente genericos (frameworks) | Libreria de orquestacion | no aplica | no aplica | no disponible | Variable | no disponible |
-| Bots de gestion de redes sociales propietarios | SaaS cerrado | no disponible | no disponible | no disponible | Propietaria | Comercial |
+| Sistema | Tipo | Parametros propios | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FeedPilot (MF180) | Aplicacion multiagente sobre CrewAI, Groq y API de Meta | No disponible | No disponible | MIT | Hugging Face y demo Streamlit |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de proyectos comparables directamente medibles en la informacion proporcionada.
+No se dispone de informacion sobre sistemas comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
-- No es un modelo base: no se puede evaluar con metricas de MMLU, HumanEval o GSM8K, y su calidad depende por completo del modelo Groq seleccionado y del enrutado de prompts.
-- Sesgos: no hay informacion sobre evaluacion de sesgos; los sesgos del modelo subyacente de Groq se trasladaran a captions y respuestas a comentarios.
-- Riesgo de alucinacion: afecta a captions, hashtags y respuestas; el revisor de cumplimiento y la aprobacion humana mitigan pero no eliminan el riesgo.
-- La defensa frente a inyeccion de prompts se basa en envoltorios de texto y escaneo de patrones, con lo que puede eludirse con tecnicas de ofuscacion no cubiertas.
-- Ambito funcional limitado a una unica cuenta de creador o negocio y a las capacidades permitidas por la API oficial de Instagram con Standard Access.
-- La salida multilingue esta documentada para la interfaz, pero el idioma de la ficha en Hugging Face es unicamente ingles; no hay evaluacion publicada de calidad por idioma.
-- Restricciones operativas: las cuotas y el limite de peticiones por minuto de Groq condicionan el throughput; el uso en produccion exige gestionar las claves `FEEDPILOT_ENCRYPTION_KEY` y los secretos OAuth.
-- Licencia MIT: permite uso comercial y modificacion, pero no incluye garantias de idoneidad ni soporte del autor.
-- El repositorio figura con 0 descargas y 0 valoraciones en el momento de redactar esta ficha, por lo que no hay evidencia de uso en produccion ni de mantenimiento continuado.
+- No es un modelo base: no publica pesos, arquitectura de red, contexto ni cuantizaciones; no puede ejecutarse como modelo de Hugging Face convencional.
+- Depende de terceros: Groq, LiteLLM, FLUX.1-schnell, `edge-tts` y la API oficial de Instagram. Cambios de politica o disponibilidad de esas plataformas afectan al sistema.
+- La solucion sigue el protocolo de Instagram Business Login; su uso puede estar sujeto a revision de la app por parte de Meta.
+- El inventario de idiomas de Hugging Face solo declara ingles, aunque la interfaz admite salida en nueve idiomas; la calidad por idioma no se documenta.
+- Riesgo de alucinacion en copys, hashtags e informes, mitigado parcialmente por revision de cumplimiento, aprobacion humana y, en el caso del Analyst, uso de insights verificados.
+- Riesgo de prompt injection residual: el propio autor documenta un sanitizador y un sobre no confiable, lo que indica que el vector existe y requiere vigilancia en produccion.
+- El horario de autopilot esta fijado a las 19:00 PKT; cambio de zona horaria exige reconfigurar el scheduler.
+- Licencia MIT permite uso comercial sin restricciones de copyleft, pero no cubre las condiciones de uso de Groq, Meta ni los modelos de terceros empleados.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/MF180/FeedPilot
-- Space del proyecto: https://huggingface.co/spaces/MF180/FeedPilot
-- Showcase estatico: https://mf180-feedpilot.static.hf.space
-- Aplicacion Streamlit en vivo: https://farazmalik180-feedpilot-streamlit-app-3aqvwn.streamlit.app
-- Despliegue directo en Streamlit Community Cloud: https://share.streamlit.io/deploy?repository=farazmalik180/FeedPilot&branch=main&mainModule=streamlit_app.py
-- API oficial de Instagram (Business Login for Instagram): https://graph.instagram.com
+- Demo Streamlit: https://farazmalik180-feedpilot-streamlit-app-3aqvwn.streamlit.app
+- Showcase de arquitectura en Hugging Face Spaces: https://mf180-feedpilot.static.hf.space
+- Instagram del proyecto: https://www.instagram.com/agenticai470/
+- Documentacion de arquitectura: docs/architecture_and_agents.md
+- Informe de evaluacion: evals/eval_report.md

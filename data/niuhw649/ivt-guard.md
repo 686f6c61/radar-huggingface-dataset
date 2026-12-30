@@ -2,52 +2,51 @@
 
 ## Resumen
 
-IVT-Guard es un modelo de deteccion de contenido generado por IA que cubre tres modalidades (imagen, video y texto) en un unico sistema. Lo desarrolla el autor niuhw649 y se publica en Hugging Face bajo licencia Apache 2.0, junto con el articulo arXiv 2609.33585, el repositorio de codigo nhw649/IVT-Guard y el dataset IVT-Set.
+IVT-Guard es un modelo de deteccion de contenido generado por IA que cubre tres modalidades en un unico checkpoint: imagen, video y texto. Lo desarrolla el usuario niuhw649 y se publica bajo licencia Apache 2.0 con el identificador `niuhw649/IVT-Guard`. Su funcion no es solo clasificar, sino acompanar cada prediccion con una explicacion estructurada de las pistas forenses (artifact cues) que sustentan el veredicto, que termina en una etiqueta `real` o `fake`.
 
-El modelo no se limita a emitir una etiqueta binaria: produce un analisis estructurado con categorias de caracteristicas forenses, una explicacion de como esas evidencias sustentan el juicio y, por ultimo, un veredicto `real` o `fake` mediante etiquetas XML delimitadas. Esa trazabilidad explicativa es el principal diferencial frente a clasificadores binarios convencionales.
+El modelo se distribuye en tres variantes de backbone, todas de aproximadamente 8 a 9 mil millones de parametros: Qwen3-VL-8B-Instruct, InternVL3.5-8B y GLM-4.6V-Flash (9B). Cada backbone tiene dos checkpoints, uno tras ajuste fino supervisado (A2E-SFT) y otro tras optimizacion con refuerzo (EVC-GRPO), que es el recomendado para inferencia. El repositorio completo ocupa 116,6 GB e incluye los encoders visuales compartidos y modulos de fusion especificos para imagen y video.
 
-La distribucion se organiza como una familia de seis checkpoints: tres backbones multimodales de ~8-9B (Qwen3-VL-8B-Instruct, InternVL3.5-8B y GLM-4.6V-Flash de 9B), cada uno en dos variantes de entrenamiento (A2E-SFT y EVC-GRPO). El repositorio ocupa 116,6 GB e incluye pesos fusionados en safetensors, codificadores AAP compartidos y modulos de fusion CLIP/PE.
+Es relevante porque unifica la deteccion forense multimodal con razonamiento explicito mediante tecnicas de RL verificable, lo que permite auditar el motivo de la decision en lugar de obtener una puntuacion opaca. Las visitas son escasas (38 descargas y 1 like en el momento de la consulta) y el modelo depende de codigo personalizado con `trust_remote_code=True`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (backbone VLM) con codificadores visuales CLIP ViT-L/14 y PE-Core-L14 a 336 px y modulos de fusion (`clip_fusion.pt`, `pe_fusion.pt`) |
-| Parametros totales | ~8B en Qwen3-VL-8B e InternVL3.5-8B; ~9B en GLM-4.6V-Flash; el total exacto por checkpoint no esta disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos publicados se cargan en bfloat16 en los ejemplos de la model card) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (backbone fusionado en `huggingface/`) mas ficheros `.pt` para los modulos de fusion |
+| Arquitectura | Transformer multimodal con encoder de vision doble (CLIP ViT-L/14 y PE-Core-L14 a 336 px) y backbone VLM; modulos de fusion SPA (imagen) y TPA (video) |
+| Parametros totales | No disponible de forma explicita; backbones de 8B (Qwen3-VL-8B, InternVL3.5-8B) y 9B (GLM-4.6V-Flash) mas encoders y modulos de fusion |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (inferencia documentada en BF16) |
+| Idiomas soportados | No disponibles (la model card no declara idiomas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (backbone mezclado en `huggingface/`) y ficheros PyTorch `.pt` para los modulos de fusion (`clip_fusion.pt`, `pe_fusion.pt`) |
 
 ## Arquitectura y entrenamiento
 
-IVT-Guard se construye sobre backbones vision-language de tercera generacion con parametros del orden de 8-9B. Para las modalidades visuales incorpora dos codificadores adicionales, CLIP ViT-L/14 y PE-Core-L14, ambos a resolucion 336 px, cuyas representaciones se combinan mediante modulos de fusion especificos (`clip_fusion.pt` y `pe_fusion.pt`). Los codificadores AAP compartidos viven en la carpeta `aap/` del repositorio y son necesarios para reproducir la evaluacion completa de imagen y video descrita en el paper.
+IVT-Guard se construye sobre tres backbones VLM distintos (Qwen3-VL-8B-Instruct, InternVL3.5-8B y GLM-4.6V-Flash 9B), a los que se anaden dos encoders visuales dedicados: CLIP ViT-L/14 y PE-Core-L14, ambos a 336 pixeles. Para imagenes se aplica un Spatial Perceptual Amplifier (SPA) que extrae caracteristicas de artefactos; para video se aplica un Temporal Perceptual Amplifier (TPA) sobre ocho fotogramas muestreados uniformemente, incorporando sus marcas de tiempo en el prompt. Las entradas de texto prescinden de los encoders visuales.
 
-El entrenamiento se articula en tres fases segun la model card: preentrenamiento Artifact-Aware Pre-training (AAP), ajuste supervisado Artifact-to-Evidence Supervised Fine-Tuning (A2E-SFT) y refuerzo Evidence-Verdict Consistency GRPO (EVC-GRPO). La ultima fase emplea GRPO, un algoritmo de optimizacion de politica con recompensas verificables, orientado aqui a la consistencia entre la evidencia explicada y el veredicto emitido. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion detallada del dataset IVT-Set. Todos los backbones reciben el mismo esquema de prompts por defecto, lo que sugiere un formato de salida unificado entre las tres familias.
+El entrenamiento se divide en tres etapas: Artifact-Aware Pre-training (AAP), que entrena los encoders visuales compartidos por los seis checkpoints; Artifact-to-Evidence Supervised Fine-Tuning (A2E-SFT), que ensena a mapear pistas forenses a evidencia explicita; y Evidence-Verdict Consistency Group Relative Policy Optimization (EVC-GRPO), un RL con recompensas que premian la consistencia entre la evidencia descrita y el veredicto final. La salida es una explicacion estructurada seguida de etiquetas `answer` con el valor `real` o `fake`. No se documentan en la informacion disponible el numero de tokens de entrenamiento ni la composicion detallada del dataset, mas alla de la referencia a IVT-Set.
 
 ## Capacidades
 
-- Deteccion de imagenes generadas por IA con justificacion forense estructurada.
-- Deteccion de videos generados por IA, tanto sobre el video completo como sobre secuencias de frames con marca de tiempo.
-- Deteccion de pasajes de texto generados por IA.
-- Salida estructurada en cuatro bloques: analisis con etiquetas think, categorias de caracteristicas clave en etiquetas key_features, explicacion en etiquetas explanation y veredicto `real`/`fake` en etiquetas answer.
-- Razonamiento explicito previo al veredicto (modo de razonamiento con etiquetas think).
-- Consistencia evidencia-veredicto reforzada mediante GRPO.
-- Procesamiento multimodal unificado (vision, video y texto) con un unico modelo y prompt por modalidad.
-- Compatible con el stack de Transformers (`Qwen3VLForConditionalGeneration`) y con despliegue mediante vLLM.
-- En la informacion disponible no se documenta soporte de tool calling ni de vision por audio.
+- Deteccion binaria de contenido generado por IA (`real` / `fake`) en imagen, video y texto.
+- Generacion de explicaciones forenses estructuradas con las pistas de artefacto que fundamentan el veredicto.
+- Procesamiento de video mediante muestreo de ocho fotogramas con marcas de tiempo en el prompt.
+- Procesamiento de secuencias de fotogramas con marca temporal.
+- Modo de razonamiento con etiquetas think, segun la model card.
+- Inferencia en Python con Hugging Face Transformers y con vLLM (`backend="vllm"`).
+- Servido online mediante un servidor FastAPI incluido que expone `POST /detect` con `multipart/form-data` (campo `image`, `video` o `text`).
+- Capacidades multilingues: no disponibles de forma declarada.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas: clasificar imagenes y videos subidos por usuarios y adjuntar la explicacion forense como evidencia auditable para revision humana cuando el veredicto sea `fake`.
-- Verificacion periodistica: analizar material audiovisual recibido de fuentes externas y obtener no solo el veredicto sino las categorias de artefactos que lo sustentan, lo que permite contrastar con el criterio de un fact-checker.
-- Deteccion de fraude en onboarding financiero: comprobar si la documentacion fotografica o los videos de verificacion de identidad han sido sintetizados, usando la modalidad de imagen y la de secuencia de frames.
-- Lucha contra estafas con clonacion de voz/video: procesar secuencias de frames de videollamadas sospechosas y devolver artefactos concretos (parpadeo, coherencia temporal, texturas) como parte del informe.
-- Filtrado de texto generado en foros y reseñas: aplicar el prompt de texto sobre pasajes largos para separar contenido humano de contenido sintetico antes de su publicacion o indexacion.
-- Auditoria de datasets academicos: usar el pipeline completo (encoders AAP y modulos de fusion) para marcar muestras generadas por IA en corpus de investigacion y reducir contaminacion en conjuntos de entrenamiento.
-- Cadena de custodia forense: ejecutar el modelo en modo local con vLLM o Transformers para mantener los materiales bajo control del peritaje y registrar las salidas estructuradas como parte del expediente.
+- Moderacion de plataformas: verificar automaticamente imagenes y videos subidos por usuarios y obtener, ademas de la etiqueta, una justificacion auditable de cada rechazo.
+- Verificacion periodistica: someter material audiovisual recibido por redaccion a un analisis forense que documente las pistas visuales detectadas antes de publicar.
+- Proteccion frente a desinformacion: clasificar clips virales con fotogramas temporizados para distinguir contenido sintetico de grabaciones reales.
+- Deteccion de fraude documental por imagen: analizar capturas y fotografias de documentos con el modulo SPA para senalar artefactos de sintesis.
+- Deteccion de texto generado: filtrar articulos o resenas producidas por modelos de lenguaje usando la rama de texto, que no requiere encoders visuales.
+- Integracion en pipelines de confianza y seguridad: desplegar el servidor FastAPI o vLLM y consumir `POST /detect` desde sistemas de revision previa a la publicacion.
+- Evaluacion comparativa de generadores: medir la detectabilidad de salidas de distintos modelos generativos con un unico detector y seis variantes de backbone.
 
 ## Benchmarks y rendimiento
 
@@ -55,49 +54,49 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 16-18 GB en bfloat16 para un backbone de 8B (pesos mas activaciones y KV cache), coherente con los ejemplos `dtype=torch.bfloat16` de la model card. No se detallan cifras oficiales de memoria por checkpoint.
-- El pipeline completo de evaluacion (backbone fusionado mas codificadores CLIP ViT-L/14 y PE-Core-L14 y modulos de fusion) requiere memoria adicional por encima del backbone aislado.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o A6000 para el pipeline completo; para el backbone aislado en bfloat16 son suficientes GPUs de 24 GB como la RTX 4090 o la L4 en configuraciones de un solo proceso.
-- Cabe en GPU de consumo (RTX 4090, 24 GB) para un unico checkpoint cargado en bfloat16; no se documentan recetas de cuantizacion para GPUs de 12-16 GB.
-- Opciones de despliegue: Transformers (`Qwen3VLForConditionalGeneration` con `device_map="auto"`) y vLLM, segun la model card. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. La model card usa la decodificacion con razonamiento en etiquetas think, lo que incrementa el numero de tokens de salida y el coste de inferencia respecto a un clasificador directo.
+- Entorno de referencia del autor: Linux, Python 3.12 y una unica GPU NVIDIA H100 de 80 GB.
+- La inferencia exige una GPU CUDA con soporte BF16.
+- VRAM estimada: no disponible de forma explicita; con backbones de 8-9B en BF16 mas los encoders visuales y modulos de fusion, el entorno validado es el H100 de 80 GB.
+- Compatibilidad con GPU de consumo: no documentada.
+- Opciones de despliegue: Hugging Face Transformers (`AutoModel.from_pretrained` con `trust_remote_code=True`), vLLM 0.18.0 en modo offline y en modo servidor, y servidor FastAPI integrado con `model.serve()` en `127.0.0.1:8000`.
+- Dependencias fijadas: `torch==2.10.0`, `torchvision==0.25.0`, `transformers==4.57.1`, `huggingface-hub>=0.36,<1`, `openai-clip==1.0.1`, `numpy>=2,<2.3`, `Pillow>=10`, `opencv-python-headless>=4.10`.
+- Latencia y throughput: no disponibles. La model card advierte de que las predicciones y explicaciones pueden diferir entre Transformers y vLLM para la misma entrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| IVT-Guard (Qwen3-VL-8B, EVC-GRPO) | ~8B | no disponible | imagen, video, texto | Apache 2.0 | Hugging Face, codigo en GitHub, paper arXiv |
-| IVT-Guard (InternVL3.5-8B, EVC-GRPO) | ~8B | no disponible | imagen, video, texto | Apache 2.0 | Hugging Face |
-| IVT-Guard (GLM-4.6V-Flash, EVC-GRPO) | ~9B | no disponible | imagen, video, texto | Apache 2.0 | Hugging Face |
-| Clasificadores binarios de deteccion de contenido sintetico | no disponible | no disponible | normalmente una sola modalidad | no disponible | no disponible |
+No se han proporcionado datos de benchmarks ni de deteccion comparables en la informacion disponible. La comparativa se limita a los tres backbones que ofrece el propio modelo:
 
-No se dispone en la informacion proporcionada de resultados comparativos frente a otros detectores de contenido generado por IA.
+| Backbone | Parametros | Checkpoints disponibles | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-VL-8B-Instruct | 8B | A2E-SFT y EVC-GRPO | no disponible | Apache-2.0 (IVT-Guard) | HF: niuhw649/IVT-Guard |
+| InternVL3.5-8B | 8B | A2E-SFT y EVC-GRPO | no disponible | Apache-2.0 (IVT-Guard) | HF: niuhw649/IVT-Guard |
+| GLM-4.6V-Flash | 9B | A2E-SFT y EVC-GRPO | no disponible | Apache-2.0 (IVT-Guard) | HF: niuhw649/IVT-Guard |
+
+Rendimiento comparativo entre los tres backbones: no disponible.
 
 ## Limitaciones y advertencias
 
-- No hay resultados de benchmarks publicados en la informacion disponible, por lo que el rendimiento real frente a detectores especializados no puede verificarse a partir de estos datos.
-- El modelo puede cometer errores tanto en falsos positivos (marcar contenido humano como sintetico) como en falsos negativos (pasar por humano contenido generado); no se documentan tasas de error.
-- La salida incluye razonamiento en etiquetas think y explicaciones en lenguaje natural, que pueden contener justificaciones plausibles pero incorrectas; el veredicto debe tratarse como señal, no como prueba pericial definitiva.
-- No se informa del soporte multilingue: el prompt por defecto esta en ingles y no hay datos de idiomas cubiertos en la model card.
-- La licencia Apache 2.0 permite uso comercial, pero los backbones base (Qwen3-VL, InternVL3.5, GLM-4.6V-Flash) tienen sus propias condiciones que conviene revisar al redistribuir derivados.
-- Para reproducir la evaluacion de imagen y video del paper es obligatorio usar el pipeline completo con los codificadores AAP y los ficheros `clip_fusion.pt` y `pe_fusion.pt`; cargar solo el backbone fusionado en Transformers no equivale a la evaluacion oficial.
-- El repositorio tiene 116,6 GB y contiene seis checkpoints; el `snapshot_download` debe filtrarse por subcarpeta para no descargar el conjunto completo.
-- Es un modelo de deteccion, no un generador: no debe esperarse que responda a tareas generales de vision-lenguaje fuera del dominio forense.
-- El modelo se publica con 0 descargas y 1 like en el momento de la consulta, lo que indica ausencia de validacion comunitaria independiente.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion en las explicaciones forenses: la propia salida combina evidencia textual y veredicto, por lo que una explicacion puede resultar plausible sin estar sustentada; conviene tratar la etiqueta como senal y no como prueba definitiva.
+- Requiere codigo personalizado: la ejecucion necesita `trust_remote_code=True`; la model card pide revisar el codigo del modelo antes de activarlo.
+- Discrepancias entre backends: las predicciones y explicaciones pueden variar entre Transformers y vLLM para la misma entrada.
+- Contexto e idiomas: no se documentan la longitud de contexto ni los idiomas soportados.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con obligaciones de atribucion; el repo pesa 116,6 GB, por lo que conviene seleccionar un unico backbone y etapa.
+- Metadatos incompletos: el pipeline de Hugging Face no esta disponible y los idiomas no aparecen declarados.
+- Madurez: 38 descargas y 1 like; no hay benchmarks publicados en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/niuhw649/IVT-Guard
+- Hugging Face: https://huggingface.co/niuhw649/IVT-Guard
 - Paper: https://arxiv.org/abs/2609.33585
-- Repositorio de codigo: https://github.com/nhw649/IVT-Guard
-- Dataset IVT-Set: https://huggingface.co/datasets/niuhw649/IVT-Set
+- Codigo: https://github.com/nhw649/IVT-Guard
 - Documentacion de entrenamiento (EVC-GRPO): https://github.com/nhw649/IVT-Guard/blob/main/docs/training.md#3-evc-grpo
-- Documentacion de evaluacion: https://github.com/nhw649/IVT-Guard/blob/main/docs/evaluation.md
-- Documentacion de instalacion: https://github.com/nhw649/IVT-Guard/blob/main/docs/installation.md#rollout-and-evaluation
-- Checkpoint Qwen3-VL-8B: https://huggingface.co/niuhw649/IVT-Guard/tree/main/qwen3_vl_8b
-- Checkpoint InternVL3.5-8B: https://huggingface.co/niuhw649/IVT-Guard/tree/main/internvl3_5_8b
-- Checkpoint GLM-4.6V-Flash 9B: https://huggingface.co/niuhw649/IVT-Guard/tree/main/glm4_6v_flash_9b
-- Encoders AAP: https://huggingface.co/niuhw649/IVT-Guard/tree/main/aap
-- Backbone Qwen3-VL-8B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Backbone InternVL3.5-8B: https://huggingface.co/OpenGVLab/InternVL3_5-8B
-- Backbone GLM-4.6V-Flash: https://huggingface.co/zai-org/GLM-4.6V-Flash
+- Dataset: https://huggingface.co/datasets/niuhw649/IVT-Set
+- Encoders visuales AAP: https://huggingface.co/niuhw649/IVT-Guard/tree/main/aap
+- Checkpoint Qwen3-VL-8B A2E-SFT: https://huggingface.co/niuhw649/IVT-Guard/tree/main/qwen3_vl_8b/a2e_sft
+- Checkpoint Qwen3-VL-8B EVC-GRPO: https://huggingface.co/niuhw649/IVT-Guard/tree/main/qwen3_vl_8b/evc_grpo
+- Checkpoint InternVL3.5-8B A2E-SFT: https://huggingface.co/niuhw649/IVT-Guard/tree/main/internvl3_5_8b/a2e_sft
+- Checkpoint InternVL3.5-8B EVC-GRPO: https://huggingface.co/niuhw649/IVT-Guard/tree/main/internvl3_5_8b/evc_grpo
+- Checkpoint GLM-4.6V-Flash A2E-SFT: https://huggingface.co/niuhw649/IVT-Guard/tree/main/glm4_6v_flash_9b/a2e_sft
+- Checkpoint GLM-4.6V-Flash EVC-GRPO: https://huggingface.co/niuhw649/IVT-Guard/tree/main/glm4_6v_flash_9b/evc_grpo
+- Backbones: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct, https://huggingface.co/OpenGVLab/InternVL3_5-8B, https://huggingface.co/zai-org/GLM-4.6V-Flash

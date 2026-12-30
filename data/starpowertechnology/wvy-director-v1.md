@@ -2,93 +2,108 @@
 
 ## Resumen
 
-WVY-Director-v1 es un modelo de difusion texto-a-video publicado por StarpowerTechnology con 300.585.865 parametros (casi todos almacenados en 8 bits) que, segun su model card, no ha sido entrenado con datos: sus pesos se calculan de forma determinista mediante reglas de Bayes sobre componentes definidos explicitamente. El modelo genera clips de 32 fotogramas a 16 fps (un bucle de 2 segundos) a partir de ruido puro en 40 pasos de difusion, partiendo de una resolucion de 320 x 180 que se reescala a 1280 x 720.
+WVY-Director-v1 es un modelo de difusion texto-a-video publicado por StarpowerTechnology el 27 de diciembre de 2026. Su rasgo distintivo es que **no ha sido entrenado**: sus 300.585.865 parametros se han calculado de forma determinista a partir de un modelo generativo con priors conocidos (aplicando la regla de Bayes en cada paso de denoising) en lugar de aprenderse a partir de datos de video.
 
-El modelo esta restringido a un dominio cerrado de contenido automovilistico: cinco categorias de vehiculo, cinco escenarios, tres encuadres, doce colores de pintura y siete tonos de luz, lo que da 75 combinaciones base de coche, mundo y plano sobre las que el prompt puede variar colores y brillos. No comprende frases completas: empareja el prompt con palabras conocidas de un vocabulario cerrado.
+El modelo genera clips de 2 segundos (32 fotogramas a 16 fps), producidos a 320x180 y reescalados a 1280x720, mediante 40 pasos de difusion. Esta especializado en un dominio muy acotado: coches (supercar, muscle car, luxury sedan, SUV, lowrider) en cinco escenarios (neon city, desert sunset, Hollywood hills, tunnel, coast), con tres angulos de camara, doce colores de pintura y siete tonos de luz/glow. Es decir, 75 combinaciones de coche, mundo y plano, con variacion libre de color.
 
-Su relevancia no reside en la calidad visual, sino en la metodologia: demuestra que es posible construir un modelo de difusion funcional sin entrenamiento, con pesos inspeccionables y estructura legible, y que se ejecuta en CPU de dos nucleos en 5-25 segundos por clip. El repositorio ocupa 0,3 GB y se publico el 27 de diciembre de 2026.
+Es relevante como experimento tecnico: demuestra que es posible construir un generador de video funcional sin datos de entrenamiento, con pesos inspeccionables y nombres semanticos (`cars.lowrider.rear`, `worlds.neon_city.side`), y que corre en CPU de dos nucleos sin GPU. Su utilidad practica, sin embargo, esta limitada a su dominio cerrado y a prompts que coincidan con su vocabulario conocido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion texto-a-video con desruido calculado por inferencia bayesiana sobre componentes explicitos (no entrenado) |
-| Parametros totales | 300.585.865 (casi todos en 8 bits) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica; el prompt se empareja por palabras clave) |
-| Tipos de cuantizacion | Almacenamiento en 8 bits de los pesos; cuantizaciones adicionales no disponibles |
+| Arquitectura | Modelo de difusion con denoiser bayesiano calculado sobre priors estructurados (sin entrenamiento) |
+| Parametros totales | 300.585.865 (mayoritariamente almacenados en 8 bits) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (prompt en lenguaje natural mapeado a vocabulario cerrado; no disponible como ventana de tokens) |
+| Tipos de cuantizacion | 8 bits (formato nativo de almacenamiento); no se documentan otras |
 | Idiomas soportados | Ingles (en) |
-| Licencia | no disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Salida de video | 32 fotogramas a 16 fps (bucles de 2 s), 320 x 180 reescalado a 1280 x 720 |
+| Pipeline | text-to-video |
+| Salida de video | 32 fotogramas a 16 fps (2 s), 320x180 escalado a 1280x720 |
 | Pasos de difusion | 40 |
 | Tamano del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo no sigue el paradigma habitual de un transformer de difusion entrenado con millones de videos. Segun la model card, cada componente (cada coche, cada escenario y cada movimiento de camara) se dibuja proceduralmente con formas y luz descritas en codigo (`sculpt.cpp`) y se almacena bajo un nombre explicito, como `cars.lowrider.rear` o `worlds.neon_city.side`. En cada paso de difusion, el desruidor calcula la verosimilitud del ruido bajo cada combinacion de coche, mundo, plano, pintura y brillo mediante la regla de Bayes; al conocer todos los componentes, la estimacion optima tiene una formula exacta y no requiere entrenamiento.
+No hay entrenamiento. El proceso descrito por el autor es: (1) `sculpt.cpp` define las formas de coches, mundos y movimientos de camara a partir de geometria y luz explicitas; (2) cada pieza se almacena bajo un nombre jerarquico (`cars.lowrider.rear`, `worlds.neon_city.side`); (3) el denoiser se calcula analiticamente con la regla de Bayes, evaluando la verosimilitud del ruido bajo todas las combinaciones de coche, mundo, plano, pintura y glow simultaneamente; (4) la difusion parte de ruido puro y avanza 40 pasos hasta el video limpio, donde el ruido determina el resultado y el prompt sesga la seleccion.
 
-El proceso de generacion parte de ruido puro y aplica 40 pasos para obtener el video limpio; el ruido determina el resultado concreto y el prompt actua como sesgo sobre el conjunto de componentes conocidos. No hay datos de entrenamiento, ni RLHF, ni DPO, ni ajuste fino: la model card indica explicitamente "Training: none". La innovacion destacable es la trazabilidad total: los pesos son inspectables, se puede abrir el fichero y ver donde esta cada pieza, y anadir un coche o un escenario nuevo no exige reentrenar nada. El metodo se documenta en el modelo complementario Empty-56M-1B-Context.
+Al conocer todas las piezas, el mejor estimador posible tiene formula exacta, por lo que no se requiere ajuste de pesos ni dataset. Es un enfoque opuesto al de los modelos de difusion convencionales, que parten de pesos aleatorios y aprenden de grandes volumenes de video. El autor remite a su modelo `Empty-56M-1B-Context` para mas detalles del metodo. No se aplicaron tecnicas de RLHF, DPO ni ajuste por preferencias.
 
 ## Capacidades
 
-- Generacion de video texto-a-video: clips de 32 fotogramas a 16 fps (bucle de 2 s) a partir de ruido, con 40 pasos de difusion.
-- Direccion por atributos de un dominio cerrado: cinco vehiculos (supercar, muscle car, luxury sedan, SUV, lowrider), cinco escenarios (ciudad neon, desierto al atardecer, colinas de Hollywood, tunel, costa), tres encuadres (lateral, frontal, trasero), doce colores de pintura y siete tonos de luz (magenta, cian, violeta, ambar, rosa, lima, blanco calido).
-- Generacion sin prompt: el modelo elige todos los atributos por si mismo.
-- Control de semilla para reproducibilidad (`--seed`).
-- Emparejamiento de prompts por palabras clave; no hay comprension de frases completas.
-- No dispone de tool calling, function calling, modo agente, razonamiento multi-paso, vision de entrada, audio ni salida de audio.
-- Capacidad multilingue limitada al ingles.
+- Generacion de video texto-a-video en un dominio cerrado de coches y escenarios.
+- Seleccion de coche: supercar, muscle car, luxury sedan, SUV, lowrider.
+- Seleccion de mundo: neon city, desert sunset, Hollywood hills, tunnel, coast.
+- Seleccion de plano: side, front, from behind.
+- Seleccion de color de pintura: red, orange, yellow, green, teal, blue, purple, pink, white, black, silver, gold.
+- Seleccion de glow/iluminacion: magenta, cyan, violet, amber, rose, lime, warm white, invocable mediante expresiones como "cyan lights", "red sky" o "purple neon".
+- Generacion sin prompt: si no se proporciona texto, el modelo elige todos los atributos por si mismo.
+- Control por semilla (`--seed`) para reproducibilidad; la variacion entre semillas es minima cuando el prompt especifica todos los atributos.
+- **No** soporta tool calling, agentes, razonamiento multi-paso, vision ni audio.
+- Procesa prompts en ingles; no hay soporte multilingue declarado.
 
 ## Casos de uso
 
-- Generacion rapida de fondos animados para prototipos de interfaces o webs de automocion: el modelo produce bucles de 2 segundos de coches en escenarios concretos en 5-25 segundos de CPU, suficiente para maquetas sin GPU.
-- Creacion de material visual para videojuegos o demos en fase conceptual: las 75 combinaciones de coche, mundo y plano permiten generar variaciones de cartelera o pantallas de carga sin recurso artistico.
-- Pruebas de color y ambiente de iluminacion: variando el tono de brillo (cian, magenta, ambar, etc.) se pueden evaluar paletas antes de producir arte final.
-- Ilustracion de contenido editorial sobre automocion: clips de baja resolucion reescalados a 1280 x 720 para cabeceras o fondos en articulos y redes.
-- Experimentacion docente e investigacion sobre modelos de difusion sin entrenamiento: el repositorio incluye el codigo de construccion (`sculpt.cpp`, `build.py`, `bake.sh`) y permite modificar formas y colores para estudiar el metodo bayesiano de desruido.
-- Prototipado de pipelines de texto-a-video en entornos sin GPU: el requisito minimo es Python, ffmpeg y un procesador de dos nucleos, lo que permite validar integraciones de descarga, generacion y codificacion en infraestructura muy limitada.
-- Generacion de reels o fondos de bucle para presentaciones: la salida es un bucle de 2 segundos directamente reproducible en video.
+- **Prototipado de storyboards para cine o publicidad de automocion**: un estudio puede generar rapidamente planos de un coche en distintos escenarios (neon city, desert sunset, tunnel) para validar encuadres y paletas antes de rodar, sin coste de render 3D.
+- **Generacion de clips de relleno en pipelines de edicion**: util para producir B-roll de coches en escenarios genericos (desierto, costa, ciudad) que se inserta en montajes, dado que el modelo entrega clips de 2 segundos listos para concatenar.
+- **Creacion de contenido para redes sociales con tematica de coches**: permite iterar combinaciones de pintura y glow (por ejemplo, "purple lowrider in the Hollywood hills") para alimentar feeds o fondos animados, con generacion en CPU de 5 a 25 segundos por clip.
+- **Generacion de fondos y loops para demos o presentaciones**: los 32 fotogramas a 16 fps forman un bucle de 2 segundos que sirve como fondo animado en paginas web o videos corporativos sin necesidad de GPU.
+- **Investigacion sobre modelos generativos sin entrenamiento**: sirve como caso de estudio reproducible para analizar el enfoque bayesiano-calculado frente a la difusion aprendida, con pesos inspeccionables y benchmarks incluidos (`benchmark.py`, `benchmark.json`).
+- **Extension del dominio por parte del desarrollador**: quien necesite un coche o mundo nuevo puede modificar `sculpt.cpp` y `build.py`, recompilar y reconstruir los pesos sin reentrenar nada, lo que permite adaptar el modelo a dominios especificos como vehiculos concretos o escenarios personalizados.
+- **Pruebas de infraestructura de despliegue en entornos sin GPU**: al ejecutarse en CPU de dos nucleos, es util para validar pipelines de generacion de video en entornos restringidos o edge.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica un benchmark de 50 prompts con respuestas predefinidas antes de la primera ejecucion; solo se evalua lo que el prompt pide.
+
+| Test | Aciertos completos |
+|---|---|
+| Prompts limpios con vocabulario conocido (p. ej. "teal suv in the tunnel, side view") | 20 / 20 |
+| Lenguaje natural real (p. ej. "cherry red ferrari flying through downtown at night") | 11 / 20 |
+| Prompts disenados para romperlo (negaciones, erratas, conceptos inexistentes) | 1 / 10 |
+
+Tiempos: entre 5 y 22 segundos por clip en una CPU de dos nucleos sin GPU. Los archivos publicados provienen de una segunda ejecucion en una maquina en la nube mas cargada, con los mismos resultados pero aproximadamente el triple de tiempo, por lo que los tiempos en `benchmark.json` son mas lentos. Todos los 50 prompts devolvieron un video de coche limpio, incluso cuando el coche era el incorrecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo se ejecuta en CPU segun la model card; con 300 millones de parametros en 8 bits el peso en memoria es de aproximadamente 300 MB, aunque no se publican cifras de VRAM para ejecucion en GPU.
-- GPU recomendadas: no disponibles; el autor valida la ejecucion en CPU de dos nucleos sin GPU.
-- Cabida en GPU de consumo: previsiblemente si en cualquier GPU de consumo por el tamano reducido del repositorio (0,3 GB), aunque no se documenta soporte de aceleracion GPU.
-- Opciones de despliegue: script propio `generate.py` con `torch`, `safetensors` y `numpy`, y `ffmpeg` para la codificacion de video; descarga mediante `hf download`. No consta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 5-25 segundos por clip en CPU de dos nucleos, segun la model card.
-- Almacenamiento: 0,3 GB de repositorio.
+- **VRAM**: no aplica; el modelo esta disenado para ejecutarse en CPU. Con 0,3 GB de pesos en 8 bits, cabria en cualquier GPU consumer, pero no se proporcionan requisitos de GPU ni instrucciones de ejecucion en GPU.
+- **GPU recomendadas**: no disponible. El autor solo documenta ejecucion en CPU.
+- **CPU**: funciona en una CPU de dos nucleos; tiempos de 5 a 25 segundos por clip (hasta 22 s en el peor caso del benchmark).
+- **Opciones de despliegue**: el repositorio incluye `generate.py` para inferencia y `benchmark.py` para evaluacion; dependencias: Python, ffmpeg, torch, safetensors, numpy. No se menciona vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de este tipo).
+- **Reconstruccion desde cero**: `g++ -O3 -march=native -ffast-math -fopenmp sculpt.cpp -o sculpt`, `bash bake.sh`, `python build.py`.
 
 ## Comparativa con modelos similares
 
-No hay datos publicados de benchmarks ni modelos comparables documentados en la informacion disponible. La unica referencia al metodo es el modelo complementario Empty-56M-1B-Context del mismo autor.
+No se dispone de datos comparativos en la informacion proporcionada. Los modelos texto-a-video de proposito general (como los de la familia abierta de difusion de video) no son directamente comparables: WVY-Director-v1 opera sobre un dominio cerrado de 75 combinaciones de coche, mundo y plano, sin entrenamiento y con pesos calculados. No hay cifras de benchmarks cruzados con alternativas en la informacion disponible.
 
-| Modelo | Parametros | Contexto/duracion | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WVY-Director-v1 | 300.585.865 (8 bits) | 32 fotogramas a 16 fps (2 s), 40 pasos | Ninguno (pesos calculados) | No disponible | Hugging Face |
-| Empty-56M-1B-Context | 56 M (segun nombre) | 1B de contexto (segun nombre) | No disponible | No disponible | Hugging Face |
-| Alternativas de texto-a-video de dominio general | no disponible | no disponible | no disponible | no disponible | no disponible |
+| WVY-Director-v1 | 300.585.865 | No aplica | 20/20, 11/20 y 1/10 en su benchmark interno | No disponible | Hugging Face, 76 descargas, 2 likes |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio cerrado: solo conoce los cinco vehiculos, cinco escenarios, tres encuadres, doce colores y siete brillos listados. Si se pide una motocicleta, el modelo ignora la palabra y devuelve un coche.
-- No inventa formas nuevas: las combinaciones de coche, mundo y plano son 75; la variacion libre se limita a pintura y brillo.
-- Prompts por palabras clave: no comprende frases completas, lo que limita el control fino mediante lenguaje natural.
-- Calidad visual baja: la model card advierte de que la imagen resulta algo blanda y granulada porque se genera a 320 x 180 y se reescala a 1280 x 720.
-- Sin audio: los clips no incluyen pista sonora.
-- Idioma: solo ingles.
-- Licencia no disponible: no se especifican terminos de uso comercial, por lo que no se puede asumir su reutilizacion en produccion sin consultar al autor.
-- Ausencia de benchmarks y de usuarios: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no hay evaluaciones independientes publicadas.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion de formas: al no generar geometrias fuera de su catalogo, el fallo tipico es la sustitucion por el objeto conocido mas cercano en lugar de una invencion, lo que puede inducir a error si se interpreta como respuesta valida a un prompt fuera de dominio.
+- **Dominio cerrado**: solo conoce las 75 combinaciones de coche, mundo y plano; los colores de pintura y glow son el unico atributo que varia libremente. Pedir una moto, una nave espacial, dos coches, nieve o humo devuelve igualmente un coche.
+- **No entiende frases completas**: los prompts se emparejan con palabras conocidas. Erratas como "REDD SUPRCAR IN THE CTY" no coinciden con nada.
+- **Nombres de marca no reconocidos**: los 9 fallos del test de lenguaje natural corresponden a marcas y modelos (Ferrari, Lambo, Escalade, G wagon, Mustang, Rolls, taxi, Cadillac, Charger); en esos casos adivina el coche.
+- **Negaciones**: "a lowrider that isn't blue" devuelve un lowrider azul.
+- **Ambiguedad de atributos**: "white suv with gold light" produce un SUV dorado, mezclando color de pintura con color de luz.
+- **Variacion minima entre semillas**: cuando el prompt especifica todos los atributos, cambiar la semilla solo altera ligeramente el tono de pintura y luz.
+- **Calidad visual**: resultado algo blando y con grano, consecuencia de generar a 320x180 y reescalar a 1280x720.
+- **Sin audio**: todavia no genera sonido.
+- **Licencia no disponible**: no se puede confirmar si se permite uso comercial; debe consultarse antes de cualquier despliegue en produccion.
+- **Idioma**: solo ingles; no hay soporte multilingue.
+- **Alucinacion**: no aplica en el sentido habitual (no produce texto), pero si genera contenido incorrecto cuando el prompt pide algo fuera de su vocabulario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/StarpowerTechnology/WVY-Director-v1
-- Modelo complementario Empty-56M-1B-Context: https://huggingface.co/StarpowerTechnology/Empty-56M-1B-Context
-- Video de ejemplo (reel.mp4): https://huggingface.co/StarpowerTechnology/WVY-Director-v1/resolve/main/reel.mp4
-- ffmpeg (dependencia para codificar video): https://ffmpeg.org/download.html
+- Modelo en Hugging Face: https://huggingface.co/StarpowerTechnology/WVY-Director-v1
+- Video de ejemplo: https://huggingface.co/StarpowerTechnology/WVY-Director-v1/resolve/main/reel.mp4
+- Benchmark en video: https://huggingface.co/StarpowerTechnology/WVY-Director-v1/resolve/main/benchmark.mp4
+- Imagen de ejemplos: https://huggingface.co/StarpowerTechnology/WVY-Director-v1/resolve/main/examples.jpg
+- Imagen de benchmark: https://huggingface.co/StarpowerTechnology/WVY-Director-v1/resolve/main/benchmark.png
+- Datos de benchmark: https://huggingface.co/StarpowerTechnology/WVY-Director-v1/blob/main/benchmark.json
+- Metodo explicado: https://huggingface.co/StarpowerTechnology/Empty-56M-1B-Context
+- ffmpeg (dependencia externa): https://ffmpeg.org/download.html

@@ -2,55 +2,53 @@
 
 ## Resumen
 
-CODA (Clever Office Desking Assistant) es un sistema de recuperacion y respuesta extractiva en coreano desarrollado por Thesuwannews (suwannews, swn.kr) para su servidor de noticias. Se publica en Hugging Face bajo la etiqueta `sentence-transformers` y la libreria asociada, orientado a tareas de retrieval y RAG en coreano. Su principio de diseno explicito es "no inventar sin evidencia": las respuestas se construyen seleccionando y ensamblando oraciones originales de un corpus aprendido, y cuando no se encuentra evidencia el sistema responde que no la ha encontrado.
+CODA (Clever Office Desking Assistant) es un sistema de generacion aumentada por recuperacion (RAG) extractivo en coreano, publicado por el usuario Thesuwannews bajo el identificador `Thesuwannews/CODA` en Hugging Face. Mas que un modelo neuronal aislado, el repositorio documenta un asistente conversacional completo que combina busqueda semantica con embeddings SBERT (`jhgan/ko-sbert-nli`, 768 dimensiones) y fusion de rangos con BM25 para construir respuestas seleccionando y ensamblando frases literales de un corpus entrenado.
 
-El componente publicado en Hugging Face corresponde al modelo de embeddings/reranking del pipeline de CODA, no a un modelo generativo autonomo. El sistema completo combina busqueda hibrida (SBERT + BM25 con fusion RRF), un cross-encoder propio de reordenacion (`coda-rerank-current`), filtros de calidad de corpus y un ensamblador extractivo. La generacion neuronal libre esta desactivada por defecto; solo se activa en un "modo creativo" marcado explicitamente.
+Su principio de diseno es explicito: "nunca inventar sin evidencia". La ruta de generacion neuronal libre (un modelo de lenguaje LSTM+Attention a nivel de palabra, `swnews_model.onnx`) esta desactivada por defecto, de modo que cuando no se supera un umbral de similitud coseno (0,30 para evidencia general, 0,60 para resumenes de noticias, 0,75 para chit-chat extractivo) el sistema responde que no dispone de evidencia en lugar de alucinar.
 
-Es relevante ahora porque ejemplifica un patron de despliegue RAG en produccion sobre CPU exclusivamente, con ingesta incremental de corpus sin reentrenamiento, y porque su enfoque extractivo con umbrales de confianza explicitos (0,30 para adopcion de evidencia, 0,60 para briefing de noticias, 0,75 para extraccion de chitchat) es un caso practico de control de alucinaciones en un asistente de noticias.
+Es relevante ahora porque representa un patron de despliegue RAG totalmente en CPU (sin GPU), con ingestion incremental de material nuevo sin reentrenar el modelo, y con trazabilidad paso a paso de cada respuesta. Se publica con licencia LGPL-2.1 y esta orientado exclusivamente al idioma coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sentence-transformers (encoder para embeddings) con cross-encoder de reordenacion; el sistema incluye ademas un LSTM+Attention a nivel de palabra para la ruta generativa (desactivada por defecto) |
+| Arquitectura | Pipeline RAG extractivo: SBERT para embeddings, BM25 para recuperacion lexica, rank fusion RRF, cross-encoder para reordenacion; LSTM+Attention a nivel de palabra como ruta generativa desactivada por defecto |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (inferencia en CPU con onnxruntime 1.23.2) |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones; los modelos se ejecutan con ONNX Runtime en CPU) |
 | Idiomas soportados | coreano (ko) |
 | Licencia | LGPL-2.1 |
-| Formato de pesos | no disponible en la informacion proporcionada (la model card menciona `.keras`/`.onnx` para el LM generativo y pickles para corpus/embeddings, no pesos del encoder publicado) |
+| Formato de pesos | ONNX (`swnews_model.onnx`), pickle para corpus y embeddings (`sbert_corpus.pickle`, `sbert_embeddings.pickle`); LM Studio/Ollama como respaldo local |
 
 ## Arquitectura y entrenamiento
 
-El pipeline de respuesta de CODA procesa cada consulta en siete etapas: interpretacion de entrada (marcas de voz, adjuntos, fotos de camara), deteccion del nivel de habla (formal/informal), reescritura de la consulta usando el contexto de la conversacion previa, seleccion de ruta (FAQ estatica, apps integradas, busqueda web, ensamblado de codigo, modo creativo, briefing con evidencia de noticias, chitchat extractivo, saludo o aviso de ausencia de evidencia), recuperacion hibrida, ensamblado de la respuesta y traza en tiempo real.
+La arquitectura no es la de un transformer generativo convencional, sino la de un sistema de recuperacion y ensamblaje: el modelo de embeddings empleado es `jhgan/ko-sbert-nli` (768 dimensiones) sobre sentence-transformers 5.3.0, combinado con busqueda BM25 sobre tokens sin particulas coreanas y fusion mediante Reciprocal Rank Fusion (RRF). Los 10 mejores candidatos se reordenan con un cross-encoder propio (`reranker/coda-rerank-current`) y, para preguntas parafraseadas, se mezcla `bge-reranker-v2-m3`. Las frases casi duplicadas (contencion de trigramas de caracteres >= 0,8) se colapsan antes del ensamblaje de la respuesta.
 
-La recuperacion hibrida combina busqueda por coseno con SBERT (codificando simultaneamente el texto original, la consulta normalizada y variantes de notacion coreano/ingles, tomando la mejor puntuacion por oracion), BM25 sobre tokens con las particulas coreanas eliminadas, y fusion RRF. Los diez mejores candidatos se reordenan con un cross-encoder propio; para preguntas parafraseadas se mezcla con `bge-reranker-v2-m3`. Las oraciones casi identicas (similitud de trigramas de caracteres >= 0,8) se colapsan. La respuesta se ensambla a partir de las oraciones encontradas, sin generacion.
-
-El entrenamiento del cross-encoder se realiza con scripts propios (`reranker_train/`) y existe un arnes de evaluacion con gold set (`eval/`). La ingesta de nuevo material no requiere reentrenar: se anaden oraciones y sus embeddings al corpus, con un pipeline de limpieza (eliminacion de HTML, separacion de oraciones, filtros de higiene, restauracion de espaciado, deduplicacion) y una rutina nocturna a las 00:00 con limite de 6 nucleos. El modelo de embeddings base citado en la model card es `jhgan/ko-sbert-nli` (768 dimensiones), y el analisis morfologico usa kiwipiepy (Kiwi, Apache-2.0).
+El corpus de entrenamiento es una lista de frases (`sbert_corpus.pickle`) con sus embeddings alineados por indice (`sbert_embeddings.pickle`), compuesto por noticias, datos publicos, literatura, articulos academicos y preguntas de chit-chat. El numero de tokens de entrenamiento no esta disponible. La ingestion de material nuevo no reentrena el modelo: pasa por limpieza HTML, segmentacion de frases, filtro higienico, restauracion de espaciado y deduplicacion, y solo las frases nuevas se codifican en el momento del volcado. Existe un job nocturno (`coda_nightly_retrain.sh`, 00:00, limitado a 6 nucleos) y entrada automatica desde plugins de WordPress y GnuBoard. El analisis morfologico usa Kiwi (`kiwipiepy`, Apache-2.0) y el OCR EasyOCR 1.7.2 como proceso residente aparte.
 
 ## Capacidades
 
-- Recuperacion semantica y lexica en coreano para RAG y busqueda documental.
-- Respuestas extractivas basadas en evidencia, con umbral de confianza configurable y aviso explicito cuando no hay evidencia.
-- Reordenacion de candidatos mediante cross-encoder propio, con mezcla opcional de `bge-reranker-v2-m3` para parafrasis.
-- Ingesta incremental de corpus sin reentrenamiento, incluyendo endpoint `/v1/ingest/precomputed` para embeddings calculados externamente.
-- Deteccion y adaptacion del nivel de habla coreano (formal/informal) y correccion de particulas (josa) segun el batchim.
-- Continuidad conversacional: reescritura de consultas que referencian turnos previos.
-- Capacidades auxiliares del sistema: OCR con EasyOCR 1.7.2, reconocimiento de imagenes zero-shot con CLIP, vision de pastillas (e약은요), busqueda web, busqueda de musica y ejecucion de apps integradas (indicadores economicos del Banco de Corea, seguro de comercio, Kia, YouTube).
-- Modo creativo explicito (unica ruta generativa activa, marcada como "창작" en el resultado).
-- API REST con autenticacion Bearer (`/v1/chat`), con soporte de historial.
-- Prediccion de beisbol KBO mediante el motor MARCH (componente separado del mismo repositorio).
+- Recuperacion semantica y lexica hibrida sobre un corpus de frases en coreano.
+- Generacion de respuestas extractivas: ensambla frases originales del corpus en una frase clave mas una lista de evidencia, sin generacion libre.
+- Deteccion de ausencia de evidencia: cuando la similitud coseno es inferior al umbral, devuelve un aviso explicito de "sin evidencia".
+- Reescritura de consulta con contexto de dialogo: si la pregunta se refiere a una anterior, arrastra las palabras tematicas de la pregunta previa.
+- Deteccion de nivel de habla (honorifico frente a informal) y ajuste de las terminaciones de la respuesta.
+- Enrutado multi-etapa: FAQ estatica, apps integradas (indicadores economicos, seguro de comercio), musica y busqueda web, ensamblaje de codigo, modo creativo, briefing de noticias y chit-chat extractivo.
+- Trazabilidad en pantalla: cada paso del pipeline se dibuja en tiempo real y se pliega en una linea tras la respuesta (`core/trace`).
+- Modo creativo etiquetado explicitamente como "creative".
+- Ingestion incremental de material nuevo sin reentrenamiento, con API de embeddings precalculados (`/v1/ingest/precomputed`).
+- OCR de imagenes y manejo de marcadores de voz y archivos adjuntos en la entrada.
 
 ## Casos de uso
 
-- Asistente de noticias con respuestas trazables: CODA responde a preguntas de actualidad ensamblando oraciones originales del corpus de noticias y mostrando la lista de evidencia; el umbral de 0,60 para briefings de noticias evita respuestas con soporte debil. Es adecuado porque cada afirmacion es verificable contra el texto fuente.
-- Busqueda documental interna en coreano: el pipeline hibrido SBERT + BM25 + RRF + cross-encoder supera a la busqueda puramente lexica en consultas parafraseadas, y la reordenacion con `bge-reranker-v2-m3` cubre reformulaciones que el cross-encoder propio no captura.
-- Atencion al ciudadano sobre datos publicos: la ingesta de datos publicos (`*_ingest.py`) y las apps integradas (indicadores del Banco de Corea, seguro de comercio) permiten responder consultas factuales sin generacion libre, reduciendo el riesgo de cifras inventadas.
-- Asistente de voz en movil: la arquitectura soporta wake word ("코다"), reconocimiento de fotos y lectura de texto mediante OCR; el despliegue en CPU con onnxruntime facilita la ejecucion en servidor sin GPU.
-- Generacion de borradores de articulos a partir de notas de prensa: la opcion "보도자료로 기사 작성" del menu usa el modo creativo marcado, de modo que el usuario distingue el contenido generado del extractivo.
-- Evaluacion de sistemas RAG: el arnes `eval/` con gold set y los umbrales documentados permiten reproducir experimentos de recuperacion y medir el impacto de cada etapa (BM25, RRF, rerank, deduplicacion).
-- Prediccion deportiva: el motor MARCH, integrado en el mismo sistema, realiza predicciones de partidos y pitchers de la KBO; puede exponerse por la misma API REST.
+- Atencion al cliente en coreano sobre una base documental controlada: el sistema solo responde con frases presentes en el corpus y declara la ausencia de evidencia cuando no la encuentra, lo que reduce el riesgo de respuestas inventadas en dominios regulados.
+- Asistente de noticias con citas verificables: el briefing de noticias usa un umbral de coseno de 0,60 y devuelve la lista de frases originales empleadas, permitiendo auditar cada afirmacion frente al articulo de origen.
+- Busqueda documental interna en organismos publicos: la ingestion automatica desde plugins de WordPress y GnuBoard permite incorporar nuevos documentos al indice sin reentrenar ni desplegar nuevos pesos.
+- Chit-chat y preguntas frecuentes de atencion al publico: el umbral de 0,75 para chit-chat extractivo filtra coincidencias debiles y exige alta confianza antes de responder con una frase preexistente.
+- Analisis de imagenes y documentos escaneados: EasyOCR como proceso residente permite extraer texto de capturas y fotos enviadas por el usuario e incorporarlo a la consulta.
+- Despliegue en servidores sin GPU: todo el pipeline (SBERT, BM25, cross-encoder, ONNX Runtime) corre en CPU con Python 3.10, lo que permite operar el servicio en hardware modesto con pm2 y nginx.
+- Prediccion de resultados de beisbol KBO mediante el motor MARCH, expuesto a traves de la misma API REST que CODA.
 
 ## Benchmarks y rendimiento
 
@@ -58,42 +56,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU exclusivamente: el entorno de produccion documentado no tiene GPU y usa onnxruntime 1.23.2 en CPU.
-- VRAM estimada: no disponible (no se requiere GPU en el despliegue descrito).
-- GPU recomendadas: no disponibles; el sistema esta disenado para CPU.
-- Despliegue: Streamlit 1.56.0 para la interfaz, tornado 6.5.5 para la API REST, pm2 como gestor de procesos, nginx como proxy inverso. Para la ruta generativa opcional se usa LM Studio (compatible con OpenAI, 127.0.0.1:1234) con Ollama como respaldo.
-- Entorno de ejecucion: Python 3.10.12, TensorFlow 2.21.0, torch 2.11.0 + torchvision 0.26.0 (fijados: 2.12.x provoca segfault al cargar con TF), sentence-transformers 5.3.0.
-- Latencia y throughput: no disponibles. La rutina nocturna de reentrenamiento se limita a 6 nucleos.
-- Hardware de referencia del servidor: CPU sin GPU, zona horaria Asia/Seoul.
+- Inferencia en CPU exclusivamente: el entorno documentado no dispone de GPU y usa `onnxruntime 1.23.2` en CPU.
+- VRAM estimada: no disponible (no se requiere GPU).
+- GPU recomendadas: no disponibles; el sistema esta disenado para ejecutarse sin GPU.
+- Modelos locales opcionales: LM Studio en `127.0.0.1:1234` con API compatible con OpenAI y Ollama como respaldo, usados solo por el agente y el estudio de columnas.
+- Despliegue: Streamlit 1.56.0 para la interfaz (puerto 8503), Tornado 6.5.5 para la API (puerto 8510), pm2 como gestor de procesos, nginx como proxy inverso con certificado comodin `*.swn.kr` y DNS en Cloudflare.
+- Entorno: Python 3.10.12 en `/home/robots/www/modules/venv`, TensorFlow 2.21.0 y torch 2.11.0 con torchvision 0.26.0 (fijados porque la version 2.12.x produce segmentation fault junto a TensorFlow).
+- Latencia y throughput: no disponibles.
+- Job de mantenimiento nocturno limitado a 6 nucleos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CODA (Thesuwannews) | Encoder de embeddings + cross-encoder en pipeline RAG | Coreano | no disponible | no disponible | LGPL-2.1 | Hugging Face (0 descargas, 0 likes) |
-| jhgan/ko-sbert-nli | Sentence-transformer | Coreano | no disponible | no disponible | no disponible en la informacion | Hugging Face (usado como base por CODA) |
-| bge-reranker-v2-m3 | Cross-encoder de reordenacion | Multilingue | no disponible | no disponible | no disponible en la informacion | Hugging Face (usado como mezcla en CODA) |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Thesuwannews/CODA | RAG extractivo + SBERT + BM25 + cross-encoder | no disponible | no disponible | LGPL-2.1 | Hugging Face, 0 descargas, 0 likes |
+| jhgan/ko-sbert-nli | Modelo de embeddings coreano (dependencia de CODA) | no disponible | no disponible | no disponible | Hugging Face |
+| bge-reranker-v2-m3 | Cross-encoder multilingue (usado en parafraseo) | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de rendimiento comparativo.
+No se dispone de datos de rendimiento ni de parametros de los modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado exclusivamente en coreano; no hay soporte documentado para otros idiomas.
-- La ruta generativa neuronal esta desactivada por defecto; el modo creativo produce contenido marcado como generado y no debe tratarse como factual.
-- Riesgo de respuestas vacias o de "no encontrado" cuando la similitud coseno no alcanza los umbrales (0,30 / 0,60 / 0,75), especialmente con consultas fuera del dominio del corpus.
-- La calidad depende criticamente del corpus: la model card documenta filtros de higiene (1a persona, restos de tablas, oraciones muy largas) que implican que material mal formateado puede quedar excluido.
-- Licencia LGPL-2.1: permite uso comercial pero impone obligaciones de copyleft debiles sobre la biblioteca; conviene revisar el cumplimiento si se distribuye el software enlazado.
-- Dependencias de version fijadas (torch 2.11.0, TF 2.21.0) por un segfault conocido con torch 2.12.x; actualizar sin validar puede romper el despliegue.
-- El repositorio tiene 0 descargas y 0 likes en Hugging Face y fue creado en diciembre de 2026; no hay evidencia publica de validacion externa.
-- La model card incluye rutas absolutas del servidor del autor (`/home/robots/www/...`) y detalles operativos internos; parte de la documentacion no es portable.
-- No se publican parametros, contexto, cuantizaciones ni benchmarks, lo que impide estimar coste y rendimiento antes de desplegar.
+- Solo cubre coreano: el corpus, el analisis morfologico (Kiwi) y la deteccion de nivel de habla estan disenados para coreano; no hay soporte documentado para otros idiomas.
+- Al ser un sistema extractivo, la calidad de la respuesta depende por completo de la cobertura del corpus: si la evidencia no esta en `sbert_corpus.pickle`, el sistema responde "sin evidencia" aunque el conocimiento exista en otra fuente.
+- Riesgo de alucinacion bajo en la ruta por defecto (no hay generacion libre), pero el modo creativo, explicitamente etiquetado como "creative", si genera texto y debe tratarse como no verificado.
+- La ruta generativa LSTM+Attention (`swnews_model.onnx`) existe en el repositorio aunque este desactivada por defecto: cualquier reactivacion reintroduce riesgo de invencion.
+- Uso comercial: la licencia LGPL-2.1 impone obligaciones de copyleft sobre la biblioteca y de redistribucion de la licencia; conviene revisar el cumplimiento antes de integrarlo en productos propietarios.
+- Dependencias fijadas por compatibilidad (torch 2.11.0 frente a 2.12.x, que provoca segmentation fault junto a TensorFlow): actualizar sin validar puede romper el despliegue.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face y fue creado el 4 de diciembre de 2026: no hay evidencia publica de validacion por terceros.
+- La documentacion operativa autoritativa del proyecto reside en `/home/robots/www/CLAUDE.md`, fuera del repositorio de Hugging Face, por lo que parte de los detalles de despliegue no son verificables desde la model card.
+- No se publican resultados de benchmarks ni metricas de recuperacion (recall, precision, MRR): la evaluacion de calidad queda pendiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thesuwannews/CODA
-- Interfaz CODA: https://trycoda.kr
-- API CODA: https://coda-api.swn.kr
-- MARCH: https://march.swn.kr
-- Sitio del autor: https://swn.kr
-- Modelo base de embeddings citado: https://huggingface.co/jhgan/ko-sbert-nli
-- Reranker de mezcla citado: https://huggingface.co/BAAI/bge-reranker-v2-m3
+- Interfaz CODA: trycoda.kr (anteriormente coda.swn.kr)
+- API CODA: coda-api.swn.kr
+- Interfaz MARCH: march.swn.kr
+- Modelo de embeddings base: `jhgan/ko-sbert-nli` en Hugging Face
+- Cross-encoder de reordenacion: `bge-reranker-v2-m3` en Hugging Face
+- Kiwi (analisis morfologico coreano): `kiwipiepy`, Apache-2.0
+- EasyOCR: https://github.com/JaidedAI/EasyOCR
+- Suwan News: swn.kr

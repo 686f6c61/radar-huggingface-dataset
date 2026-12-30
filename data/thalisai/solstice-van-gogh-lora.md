@@ -2,98 +2,85 @@
 
 ## Resumen
 
-Solstice Van Gogh LoRA es un adaptador de bajo rango (LoRA) de estilo para el modelo de generación de imágenes text-to-image Solstice 62M, desarrollado por ThalisAI (thalismind). Su función es repintar sprites de pixel art con pinceladas en espiral azules y amarillas al estilo de las últimas obras de Van Gogh, manteniendo la forma, el contorno y el fondo transparente del sprite original.
+Solstice Van Gogh LoRA es un adaptador de estilo (LoRA, rank 16) para el modelo generativo de pixel-art Solstice 62M, desarrollado por ThalisAI (thalismind). Convierte sprites generados por el modelo base en versiones repintadas con trazos en espiral azul y amarillo propios de la pintura tardía de Vincent van Gogh, manteniendo la silueta, el contorno oscuro y el fondo transparente.
 
-El adaptador se activa anteponiendo la expresión `van gogh painting` a cualquier caption. Está entrenado sobre el modelo base Solstice 62M (release d62-1211) mediante 267 pares de sprites (original y repintado), con rango 16 y 2,5 millones de parámetros en fp32. Es relevante porque demuestra un caso de uso muy específico: transferencia de estilo artístico sobre un modelo generativo pequeño (62M parámetros) sin necesidad de reentrenar el modelo base, y con un coste computacional mínimo.
+El adaptador se activa anteponiendo el disparador `van gogh painting` al pie de imagen. Funciona con el modelo Regular 1.0 (d62-1224) y con las variantes Turbo, y es compatible con tres codificadores de texto: Solstice Prism 60M, Solstice Prism 140M y T5Gemma 2B. Con un tamaño de solo 2,51 millones de parámetros (bf16 o fp32), se publica bajo licencia Apache 2.0.
+
+Su relevancia es práctica: añade una estética pictórica concreta a un modelo de 62M de parámetros que cabe en GPU de consumo, mediante un LoRA ligero que admite integración en ComfyUI a través de nodos dedicados y ajuste fino mediante un parámetro de fuerza entre 0,5 y 1,0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango sobre un transformer text-to-image) |
-| Parametros totales | 2,5 millones (rango 16) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 y bf16 (en el repo se ofrecen ambas variantes) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (adapter) sobre transformer text-to-image (Solstice 62M), rank 16 |
+| Parametros totales | 2,51 millones (LoRA); modelo base: 62M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos publicados en fp32 y bf16 (no se documentan formatos GGUF ni cuantizaciones de enteros) |
+| Idiomas soportados | No disponible (el modelo base usa captions en ingles en los ejemplos) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (`van-gogh.safetensors`, `van-gogh.bf16.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado a todas las capas lineales de atención y MLP del modelo base, además de las capas de píxel. Se entrenó con AdamW a 2e-4, batch de 16, 1.500 pasos y mirroring activado. Cada lote incluye al 50% el "prior set" (los 267 sprites originales sin trigger), lo que preserva el comportamiento del modelo base cuando no se usa la expresión de activación.
+El adaptador es un LoRA de rango 16 montado sobre los pesos de Solstice 62M, un modelo text-to-image especializado en sprites de pixel-art. El entrenamiento utilizó pares de sprites creados con Krea 2, el LoRA de pixel-art del autor y un LoRA de estilo de terceros para Krea 2: cada sprite plano del prior set público del modelo base 1.0 se repintó para obtener el par de entrenamiento. La versión d62-1224 corresponde al guardado de 2.500 pasos sobre el conjunto previo; existe una versión beta (d62-1211) en la carpeta `d62-1211/`.
 
-Los datos de entrenamiento consisten en 267 pares de sprites generados con Krea 2, el LoRA de pixel art de ThalisAI y un LoRA de estilo de terceros para Krea 2. Cada sprite original del modelo base (239 sujetos ordinarios y 28 figuras adultas vestidas) se repintó mediante image-to-image con un prompt de estilo Van Gogh, conservando sujeto y composición. El LoRA se entrenó sobre el sprite pintado con el caption original precedido del trigger. Se reservaron 27 pares para validación. La pérdida de validación bajó de 0,1795 (modelo base) a 0,1577 en el paso 750 y 0,1570 en el paso 1.500; se eligió el checkpoint de 750 pasos por criterio visual para conservar los colores propios de los sujetos bajo las pinceladas.
+El adaptador se condiciona al disparador `van gogh painting` y el script `generate.py` añade automáticamente el prefijo `pixel art, 32px, `. Funciona con los codificadores Prism 60M, Prism 140M y T5Gemma 2B (entrenado con los tres). En los modelos Turbo el efecto puede ser más intenso, por lo que se recomienda reducir la fuerza del LoRA si se sobrepasa.
 
 ## Capacidades
 
-- Transferencia de estilo Van Gogh sobre sprites de pixel art: pinceladas en espiral azules y amarillas con estética de las últimas obras del pintor.
-- Preservación de forma, silueta y contorno del sujeto original.
-- Mantenimiento del fondo transparente en los sprites generados.
-- Control de intensidad mediante el parámetro de fuerza del LoRA (recomendado entre 0,75 y 1,0).
-- Compatibilidad con el modelo base Solstice 62M (releases Regular y Turbo; en Turbo el efecto puede ser más fuerte y conviene bajar la fuerza).
-- Funciona con captions en inglés (los ejemplos del autor están en inglés).
-- Integración con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- Generación text-to-image de sprites de pixel-art en estilo Van Gogh al anteponer `van gogh painting` al caption.
+- Transferencia de estilo selectiva: conserva silueta, pose, contorno oscuro y fondo transparente, aplicando trazos azul y amarillo con espirales.
+- Control de intensidad mediante `--lora-strength`, con rango recomendado de 0,75 a 1,0 (a 0,5 aparecen parches azules y amarillos en muchos sujetos).
+- Compatibilidad con los modelos Regular y Turbo de Solstice 62M 1.0 (d62-1224).
+- Compatibilidad con tres codificadores de texto: Prism 60M, Prism 140M y T5Gemma 2B.
+- Integración en ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- Sin soporte documentado de tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Generación de sprites con estilo pictórico para videojuegos 2D: anteponer `van gogh painting` a un caption descriptivo produce sprites estilizados listos para integrarse en un juego con fondo transparente.
-- Prototipado rápido de assets visuales: con un modelo base de 62M parámetros, la generación cabe en GPU de consumo y permite iterar estilos en segundos.
-- Experimentación académica con LoRA de estilo: caso de estudio reproducible de entrenamiento de adaptadores de bajo rango con dataset pequeño (267 pares) y receta documentada.
-- Creación de packs temáticos coordinados: un mismo seed y captions variados generan un conjunto coherente de sprites bajo la misma estética.
-- Demostración de transferencia de estilo sin reentrenar el modelo base: útil para evaluar la eficacia de LoRAs sobre modelos generativos pequeños.
-- Integración en pipelines de ComfyUI para arte generativo: el LoRA se carga con un nodo estándar y se combina con el resto del grafo de generación.
-- Aplicaciones educativas sobre arte: generar reinterpretaciones de objetos cotidianos con la estética de Van Gogh.
+- Generación de sprites estilizados para videojuegos: anteponer `van gogh painting` al caption produce sprites 32px con estética pictórica sin rehacer la línea base ni el canal alfa, listos para motores 2D.
+- Prototipado rápido de assets: el modelo base de 62M y el LoRA de 2,51M caben en GPU de consumo, por lo que se pueden iterar variantes de estilo en minutos durante la preproducción.
+- Tuberías de generación por lotes en servidor: con `generate.py` y el modelo Turbo de 20 pasos se pueden procesar cientos de captions con `--lora-strength 0.75` para un catálogo coherente.
+- Integración en ComfyUI: artistas y equipos que ya usan flujos de nodos pueden cargar el LoRA con Pixel Art Nodes y ajustar la fuerza como control de estilo sin modificar el flujo del modelo base.
+- Investigación sobre control de estilo en modelos pequeños: el LoRA publicado permite reproducir experimentos de transferencia de estilo con el modelo base a la vista y el dataset descrito.
+- Explotación de la paleta para dirección de arte: al atenerse la paleta a azul y amarillo, sirve para ilustraciones con paleta restringida y fondo transparente, como iconos o retratos de personajes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí documenta métricas de entrenamiento:
-
-| Metrica | Valor |
-|---|---|
-| Loss de validacion, modelo base | 0,1795 |
-| Loss de validacion, checkpoint 750 pasos | 0,1577 |
-| Loss de validacion, checkpoint 1.500 pasos | 0,1570 |
-| Loss en 256 sprites fuera de dominio sin trigger (750 pasos) | +2,7% sobre el modelo base |
-| Loss en 256 sprites fuera de dominio sin trigger (1.500 pasos) | +4,5% sobre el modelo base |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card documenta observaciones cualitativas (fuerza 0,5/0,75/1,0 con semillas 42 y 43), no métricas cuantitativas como FID o CLIP score.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el LoRA añade 2,5M parámetros en fp32 (o la mitad en bf16), un coste despreciable sobre el modelo base.
-- Con el codificador de texto restringido (gated) por defecto, el requisito de memoria es mayor; el autor indica que sustituyendo por Solstice Prism 60M (`--text-encoder prism-60m`) la inferencia se ejecuta en 1,0 a 1,4 GB de VRAM.
-- Cabe en GPU de consumo (cualquier GPU con al menos 1,4 GB de VRAM disponible en el flujo con Prism 60M).
-- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M y nodo LoRA de ComfyUI (Pixel Art Nodes).
-- Latencia y throughput: no disponible.
-- Parámetros de muestreo recomendados por el autor: 30 pasos Heun, guidance 4,0.
+- El LoRA no añade requisitos propios apreciables: 2,51M parámetros en fp32 o bf16, del orden de 5-10 MB de pesos.
+- La VRAM real depende de Solstice 62M, del codificador de texto y del backend; no se publican cifras de VRAM en la información disponible.
+- Opciones de despliegue documentadas: script `generate.py` del repositorio base (PyTorch safetensors), modelo Turbo student-20-step o Regular teacher, y ComfyUI mediante Pixel Art Nodes.
+- No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput no disponibles; el camino Turbo de 20 pasos es el más rápido de los recomendados.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables de transferencia de estilo LoRA sobre modelos text-to-image pequeños que permitan una comparación cuantitativa.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Van Gogh LoRA | 2,5M (adaptador) | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han encontrado modelos comparables en la información disponible. El propio repositorio enlaza con la colección de todos los LoRA para Solstice 62M, que serían la referencia más cercana (mismo modelo base y misma arquitectura de adaptador), pero no se ofrecen datos de rendimiento de ninguno.
 
 ## Limitaciones y advertencias
 
-- El LoRA solo encaja con los pesos del release d62-1211 de Solstice 62M; no funciona con otras versiones.
-- A fuerza 1,5 o superior el efecto no mejora de forma útil; se recomienda mantenerse en 1,0 o por debajo.
-- La paleta tiende a colores de la obra (azul profundo y amarillo cálido): los sujetos grises, marrones o verdes se desplazan hacia azul y amarillo, mientras que rojos y naranjas conservan mejor su color.
-- En el checkpoint de 1.500 pasos la estética empuja más sujetos a azul; el checkpoint elegido (750 pasos) prioriza conservar los colores propios.
-- Pueden aparecer píxeles sueltos aislados fuera del sprite.
-- En los modelos Turbo el efecto puede ser más fuerte y requerir bajar la fuerza del LoRA.
-- El codificador de texto por defecto está restringido (gated); el quickstart documenta la alternativa con Solstice Prism 60M.
-- El entrenamiento se realizó con captions en inglés; no hay dato sobre rendimiento en otros idiomas.
-- No se documentan sesgos ni riesgos de alucinación específicos en la información disponible.
+- La paleta se inclina hacia el azul y el amarillo: sujetos verdes o grises (caballero, bota, rana, árbol) pierden su color original y a fuerza 1,0 el azul domina. Los sujetos rojos y naranjas conservan parte de su color.
+- A fuerza 0,5 el efecto es débil en algunos sujetos (gato, pato, seta apenas cambian).
+- Los archivos `d62-1224` solo encajan con los pesos 1.0 del modelo base; los de `d62-1211/` son exclusivos para la beta. No son intercambiables.
+- En modelos Turbo el efecto puede sobrepasarse; se recomienda bajar la fuerza.
+- Los captions sin `van gogh painting` permanecen cerca del modelo base: el disparador es necesario para el estilo.
+- Se pierden pequeños detalles, como el arma y el escudo del caballero.
+- El codificador T5Gemma 2B es una descarga con acceso restringido (gated).
+- No se han documentado sesgos ni evaluaciones de idiomas; los ejemplos son captions en inglés.
+- Licencia Apache 2.0: el uso comercial está permitido según los términos de la licencia, que conviene revisar junto con las condiciones de los datos derivados de Krea 2 empleados en el entrenamiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ThalisAI/solstice-van-gogh-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Codificador de texto alternativo: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=van-gogh
-- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Autor: https://github.com/thalismind
-- Listado de LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-van-gogh-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador Solstice Prism 60M / T5Gemma2B: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Atlas de LoRA de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=van-gogh
+- Atlas de embeddings: https://thalismind.github.io/solstice-embedding-atlas/
+- Nodos ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Perfil del autor en GitHub: https://github.com/thalismind
+- Colección de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

@@ -2,98 +2,107 @@
 
 ## Resumen
 
-Xylolabs/Qwen2.5-14B-Instruct-NVFP4 es una version cuantizada en NVFP4 (formato de punto flotante de 4 bits de NVIDIA) del modelo Qwen/Qwen2.5-14B-Instruct de Alibaba, publicada por Xylolabs. El objetivo es reducir el peso del modelo a 10,55 GB (repartidos en 3 shards safetensors) manteniendo las capas mas sensibles, como `embed_tokens`, `lm_head` y las layer norms, en BF16. La cuantizacion se ha realizado con ModelOpt en el esquema W4A16_NVFP4, es decir, pesos de 4 bits con activaciones en 16 bits.
+Xylolabs/Qwen2.5-14B-Instruct-NVFP4 es una versión cuantizada en formato NVFP4 (4 bits) del modelo Qwen/Qwen2.5-14B-Instruct, publicada por Xylolabs (revisión del modelo base `cf98f3b3bb`). Se trata de una cuantización de tipo W4A16 generada con NVIDIA ModelOpt: los pesos lineales se almacenan en NVFP4 mientras que `embed_tokens`, `lm_head` y las capas de normalización se mantienen en BF16. El repositorio ocupa 10,5 GB repartidos en tres shards, frente a los aproximadamente 28 GB del modelo base en BF16.
 
-El modelo resuelve el problema de servir un LLM de aproximadamente 14 mil millones de parametros en hardware limitado con una perdida de precision moderada: segun la model card, la divergencia KL media frente a BF16 es de 0,04863 y la concordancia top-1 del 92,42% sobre ventanas de 512 tokens. Es relevante ahora porque NVFP4 permite desplegar modelos de talla media en GPUs Hopper con vLLM 0.35.0 sin recaer en formatos heredados como INT4 o GPTQ, manteniendo soporte nativo de `transformers` y compatibilidad con endpoints.
+El modelo conserva la arquitectura Qwen2 (transformer denso de 14 mil millones de parámetros) y la ventana de contexto de 32.768 tokens de la variante Instruct de Qwen2.5. Su relevancia actual reside en que permite servir un modelo instructivo de 14B en una única GPU de 24 GB con vLLM y `--quantization modelopt_fp4`, manteniendo una divergencia KL media de 0,04863 y un acuerdo top-1 del 92,42 % respecto al BF16 original según las mediciones del autor.
 
-La arquitectura subyacente es Qwen2, un transformer decoder-only con 14B parametros, ventana de contexto declarada de 32.768 tokens en el comando de ejemplo de vLLM y licencia Apache 2.0 heredada del modelo base.
+La ficha técnica, los prompts de quickstart para agentes de programación y los datos de precisión están publicados en la model card; la licencia Apache 2.0 se hereda del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | No disponible de forma verificada; modelo base de 14B (Qwen2.5-14B-Instruct) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (segun el comando de ejemplo de vLLM) |
-| Tipos de cuantizacion | NVFP4 W4A16 (pesos 4 bits, activaciones 16 bits); `embed_tokens`, `lm_head` y layer norms en BF16 |
-| Idiomas soportados | No disponibles en la ficha; heredados del modelo base Qwen2.5-14B-Instruct |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (3 shards, 10,55 GB) |
+| Arquitectura | Transformer denso Qwen2 (base Qwen2.5-14B-Instruct), pesos cuantizados en NVFP4 con ModelOpt `W4A16_NVFP4` |
+| Parametros totales | 14B (modelo base); en esta cuantizacion el repo pesa 10,5 GB en 3 shards |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (ejemplo de servicio con `--max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 (4 bits) W4A16; `embed_tokens`, `lm_head` y LayerNorm en BF16 |
+| Idiomas soportados | no disponible en la informacion proporcionada (heredados del modelo base Qwen2.5) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (3 shards, 10,548 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion post-entrenamiento del checkpoint `Qwen/Qwen2.5-14B-Instruct` (revision `cf98f3b3bb`) mediante ModelOpt con el esquema W4A16_NVFP4. No se ha realizado un reentrenamiento desde cero: se parte de los pesos del modelo base y se aplican escalas de cuantizacion NVFP4, manteniendo en BF16 los tensores mas sensibles a la cuantizacion (`embed_tokens`, `lm_head` y layer norms). El modelo ocupa 10,55 GB en 3 shards.
+La arquitectura es la del modelo base Qwen2.5-14B-Instruct: un transformer denso de 14B parámetros con ventana de contexto de 32K tokens. Sobre él, Xylolabs aplica una cuantización post-entrenamiento con NVIDIA ModelOpt en formato NVFP4 (4 bits con escala por bloque), dejando en BF16 las capas sensibles (`embed_tokens`, `lm_head` y LayerNorm). Las capas que vLLM fusiona comparten una única escala. El repo se actualizó el 2026-12-22 con los tres shards reemplazados.
 
-La model card indica que el 22 de diciembre de 2026 se reemplazaron los tres shards para que las capas que vLLM fusiona compartan una unica escala. No se documentan detalles sobre datos de entrenamiento, composicion del dataset ni procesos de RLHF/DPO, ya que se trata de una cuantizacion derivada del modelo base. La innovacion tecnica principal es el uso de NVFP4 con escalas compatibles con las fusiones de capas de vLLM, lo que permite ejecutar el modelo con `--quantization modelopt_fp4`.
+Los datos de entrenamiento, composición del dataset y fases de alineamiento (RLHF/DPO) corresponden al modelo base Qwen2.5-14B-Instruct y no se detallan en la información proporcionada. La model card aporta métricas de fidelidad de la cuantización: divergencia KL y acuerdo top-1 frente a BF16 sobre 80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas held-out de 512 tokens, así como perplejidad servida en vLLM sobre NVIDIA H200 (6,4 en WikiText-2 y 8,6 en held-out para NVFP4, frente a 5,6 y 8,6 para BF16). El gap se concentra en los pasajes con menor perplejidad en BF16: en las ocho ventanas de mejor perplejidad BF16 (media 3,8), la versión NVFP4 alcanza 4,7; en las otras ocho, 8,7 frente a 8,3.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y otros idiomas heredados del modelo base (no se enumeran idiomas en la ficha).
-- Razonamiento y respuesta a instrucciones (variante Instruct).
-- Generacion de codigo y matematiicas, heredadas del Qwen2.5-14B-Instruct.
-- Tool calling y function calling, heredados del modelo base, segun el estandar de Qwen2.5.
-- Soporte para agentes y razonamiento multi-paso (capacidad declarada del modelo base, no verificada en esta ficha).
-- Compatible con endpoints y text-generation-inference segun las etiquetas del repositorio.
-- Sin capacidades de vision ni audio declaradas en la ficha.
+- Generación de texto conversational en inglés y multilingüe (idiomas heredados del modelo base; el listado exacto no está disponible en la información proporcionada).
+- Instrucciones multi-turno y system prompts, propio de la variante Instruct de Qwen2.5.
+- Razonamiento, matemáticas y generación de código (capacidades del modelo base Qwen2.5-14B-Instruct).
+- Soporte de contexto largo de hasta 32.768 tokens, explícitamente configurado en el ejemplo de servicio con vLLM.
+- Compatible con text-generation-inference y endpoints-compatible según los tags del repositorio.
+- Integración documentada con agentes de programación mediante un prompt de quickstart para vLLM.
+- No se documentan capacidades multimodales (visión, audio) en esta cuantización.
 
 ## Casos de uso
 
-- Servicio de chat en produccion con vLLM: el modelo se levanta con `vllm serve Xylolabs/Qwen2.5-14B-Instruct-NVFP4 --quantization modelopt_fp4 --max-model-len 32768` sobre una GPU NVIDIA H200, ocupando 10,55 GB de pesos frente a los ~28 GB en BF16.
-- Asistentes de codigo integrados en pipelines de CI/CD: al heredar las capacidades del Qwen2.5-14B-Instruct y soportar tool calling, puede usarse para revision automatica de pull requests o generacion de parches en fases de build.
-- Agentes multi-paso con contexto largo: la ventana de 32.768 tokens permite mantener historiales extensos de conversacion o documentos de referencia en tareas de investigacion asistida.
-- Despliegue en hardware Hopper con memoria limitada: al requerir 10,55 GB de pesos, puede convivir con otros servicios en una H200 o una H100 con margen amplio para cache KV.
-- Evaluacion comparativa de cuantizaciones en investigacion: los ficheros `BENCHMARKS.md` y `accuracy-by-size.csv` facilitan la comparacion de KL y concordancia top-1 entre variantes NVFP4.
-- Atencion al cliente automatizada: el modelo mantiene conversaciones multi-turno con contexto de 32k tokens, adecuado para hilos largos de soporte tecnico.
-- Procesamiento de documentos tecnicos: por su capacidad de razonamiento y 32.768 tokens de contexto, sirve para resumir o extraer informacion de especificaciones tecnicas.
+- Asistente conversacional en producción: el modelo mantiene calidad cercana al BF16 (KL media 0,04863; top-1 92,42 %) y puede gestionar diálogos multi-turno con hasta 32K tokens de contexto en una única GPU de 24 GB.
+- Generación de código en pipelines internos: al ser una cuantización del Qwen2.5-14B-Instruct, se integra en flujos de autocompletado o revisión de código con menor huella de memoria que el BF16.
+- Servicio de bajo coste en una RTX 4090 o L40S: el repo de 10,5 GB más la caché KV de 6,4 GB para 32K encaja en 24 GB, con soporte en vLLM mediante `--quantization modelopt_fp4`.
+- Despliegue en H200/H100 con throughput alto: el autor documenta arranque en vLLM 0.35.0 sobre una sola NVIDIA H200 con `--max-model-len 32768`.
+- Agentes de programación que orquestan tareas mediante prompts: la model card incluye un prompt pensado para que un agente de código despliegue el modelo en vLLM.
+- Investigación en cuantización: útil como referencia reproducible para evaluar NVFP4 frente a BF16 en perplejidad, KL y top-1 agreement con ventanas de 512 tokens.
+- Sustitución de checkpoints BF16 en entornos con VRAM limitada: para cargas de trabajo instructivas donde 14B BF16 no cabe en una sola GPU pero 10,5 GB sí.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de precision frente al modelo BF16 de referencia sobre 80 ventanas de WikiText-2, 39 de chat y 40 de texto hold-out, todas de 512 tokens.
+Métricas de fidelidad frente al BF16 original, según la model card del autor:
 
-| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Hold-out KL | Mean KL | Top-1 | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 10,55 GB | 0,05941 | 0,06635 | 0,02012 | 0,04863 | 92,42% | 7/7 (BF16 7/7) |
+| Metrica | Valor |
+|---|---|
+| Tamano | 10,55 GB |
+| WikiText-2 KL | 0,05941 |
+| Chat KL | 0,06635 |
+| Held-out KL | 0,02012 |
+| KL media | 0,04863 |
+| Top-1 agreement | 92,42 % |
 
-| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad hold-out |
+| Servido en vLLM | Escalas | Perplejidad WikiText-2 | Perplejidad held-out |
 |---|---|---:|---:|
-| Xylolabs NVFP4, NVIDIA H200 | solo pesos | 6,4 | 8,6 |
+| Xylolabs NVFP4, NVIDIA H200 | weights only | 6,4 | 8,6 |
 | BF16, NVIDIA H200 | - | 5,6 | 8,6 |
 
-La perplejidad del modelo NVFP4 en H200 es un 14% superior a BF16 en WikiText-2 y un 1% superior en texto hold-out. La model card senala que el impacto se concentra en los pasajes donde BF16 predice mejor: en las ocho ventanas con menor perplejidad de BF16 (media 3,8), el archivo NVFP4 obtiene 4,7; en las otras ocho, 8,7 frente a 8,3.
+El gap de perplejidad frente a BF16 en H200 es del 14 % en WikiText-2 y del 1 % en texto held-out. En las ocho ventanas con mejor perplejidad BF16 (media 3,8), NVFP4 obtiene 4,7; en las otras ocho, 8,7 frente a 8,3. No se publican resultados de benchmarks genéricos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 10,55 GB de pesos en NVFP4 W4A16; el total con cache KV dependera de la longitud de contexto configurada (hasta 32.768 tokens).
-- GPU recomendadas: NVIDIA H200 (la model card indica que el comando de ejemplo arranca en vLLM 0.35.0 sobre una H200); H100 con capacidad NVFP4 compatible.
-- GPUs consumer: no disponible; NVFP4 requiere hardware con soporte de FP4 (arquitectura Blackwell o similar) y no se documenta compatibilidad con GPUs consumer tipo RTX 4090.
-- Opciones de despliegue: vLLM 0.35.0 con `--quantization modelopt_fp4`; compatible con text-generation-inference segun la etiqueta del repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Pesos: 10,5 GB en tres shards safetensors.
+- Caché KV para un contexto de 32K: 6,4 GB. Con los buffers de vLLM, el autor recomienda planificar una GPU de 24 GB.
+- GPU recomendadas: NVIDIA H200 (configuración de referencia), H100 y GPUs de 24 GB como RTX 4090 o L40S.
+- Compatible con consumer GPU de 24 GB (RTX 4090) siempre que se reserve el margen de buffers de vLLM.
+- Despliegue documentado: vLLM 0.35.0 con `--quantization modelopt_fp4 --max-model-len 32768`. Los tags del repo indican compatibilidad con text-generation-inference y endpoints; no se documentan otros motores en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---:|---|
-| Xylolabs/Qwen2.5-14B-Instruct-NVFP4 | 14B (base) | 32.768 | NVFP4 W4A16 | Apache 2.0 | 10,55 GB, 3 shards, modelo base Qwen2.5-14B-Instruct |
-| Qwen/Qwen2.5-14B-Instruct (BF16) | 14B | 32.768 | BF16 | Apache 2.0 | Referencia de precision; ~28 GB de pesos |
-| Otros modelos de la familia Qwen2.5-14B cuantizados (GPTQ, AWQ) | 14B | 32.768 | INT4 / GPTQ | Apache 2.0 | No se dispone de datos concretos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Precisión / tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Qwen2.5-14B-Instruct-NVFP4 | 14B denso | 32.768 | NVFP4 W4A16, 10,5 GB | Apache-2.0 | Hugging Face; servible en vLLM 0.35.0 |
+| Qwen/Qwen2.5-14B-Instruct (BF16) | 14B denso | 32.768 | BF16 (~28 GB aprox.) | Apache-2.0 | Hugging Face |
+| Otras cuantizaciones del mismo base (4 bits) | 14B denso | 32.768 | Formatos alternativos, con KL y top-1 en accuracy-by-size.csv | Apache-2.0 | Comparadas en BENCHMARKS.md del repo |
+
+El dato de tamaño de BF16 no aparece en la información proporcionada; el repositorio remite a BENCHMARKS.md y accuracy-by-size.csv para comparar esta cuantización con otras alternativas por tamaño.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 introduce una degradacion medible: Mean KL de 0,04863 y 92,42% de concordancia top-1 frente a BF16.
-- La perplejidad en WikiText-2 aumenta un 14% respecto a BF16, aunque en texto hold-out la diferencia baja al 1%.
-- Los shards se reemplazaron el 22 de diciembre de 2026; descargas anteriores a esa fecha tienen escalas inconsistentes y deben actualizarse.
-- La model card no enumera idiomas soportados; la cobertura linguistica depende del modelo base Qwen2.5-14B-Instruct.
-- No se documentan sesgos especificos ni tasas de alucinacion para esta cuantizacion.
-- Requiere hardware con soporte NVFP4 para aprovechar el formato; en hardware sin FP4 no es probable que sea desplegable de forma nativa (no se documenta fallback).
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse el NOTICE y la licencia del modelo base Qwen2.5-14B-Instruct.
-- La ficha tiene 593 descargas y 0 likes en el momento de la consulta; es una publicacion reciente (creada el 2026-12-13).
+- La cuantización introduce pérdida de fidelidad: KL media 0,04863 y 92,42 % de acuerdo top-1 frente a BF16; la perplejidad en WikiText-2 empeora un 14 %.
+- El gap se concentra en los pasajes con menor perplejidad en BF16 (4,7 frente a 3,8 en las ocho mejores ventanas), por lo que en dominios de alta precisión la degradación puede ser mayor que la media.
+- El repositorio se actualizó el 2026-12-22 con los tres shards reemplazados; descargas anteriores son incompatibles y deben repetirse.
+- Requiere vLLM con soporte de `modelopt_fp4` (documentado con vLLM 0.35.0); no se documentan motores alternativos.
+- El despliegue en 24 GB asume contexto de 32K; aumentar el contexto o el batch puede requerir más memoria.
+- Idiomas soportados y sesgos conocidos no se detallan en la información proporcionada; se heredan del modelo base.
+- Riesgo de alucinación y comportamiento en tareas específicas no medida en este repo: las métricas publicadas son de fidelidad frente a BF16, no de calidad absoluta.
+- Licencia Apache-2.0 sin restricciones comerciales conocidas; revisar NOTICE del repo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-14B-Instruct-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/qwen2.5-14b-instruct-nvfp4/
-- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Guía de ejecución: https://modelzoo.xylolabs.com/m/qwen2.5-14b-instruct-nvfp4/
+- vLLM: https://github.com/vllm-project/vllm
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen2.5-14B-Instruct-NVFP4/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen2.5-14B-Instruct-NVFP4/blob/main/accuracy-by-size.csv

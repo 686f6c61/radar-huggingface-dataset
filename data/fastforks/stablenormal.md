@@ -2,108 +2,116 @@
 
 ## Resumen
 
-StableNormal turbo es un modelo de estimación de normales de superficie y profundidad monocular desarrollado originalmente por el grupo Stable-X (Ye et al., presentado en SIGGRAPH Asia 2024). Este repositorio concreto, publicado por el usuario fastforks, no contiene pesos: es una tarjeta de modelo que actúa como manifiesto de descarga, verificando los ficheros del autor original mediante SHA-256 y ofreciendo una implementación alternativa del pipeline de inferencia.
+StableNormal turbo es un modelo de estimación de normales de superficie (surface normals) en imagen única, presentado por Ye et al. en SIGGRAPH Asia 2024 y empaquetado aquí bajo el proyecto fastforks. Su funcionamiento se basa en un UNet de Stable Diffusion 2 que denoisa un latente de normales, condicionado por el latente de la imagen original introducido mediante un encoder ControlNet. El resultado es un mapa de normales en un solo paso, sin proceso iterativo de difusión.
 
-El modelo resuelve la predicción de mapas de normales y profundidad a partir de una única imagen RGB. Su innovación principal es el enfoque de un solo paso (one-step): un UNet derivado de Stable Diffusion 2 actúa como denoiser sobre un latente de normales, mientras que el latente de la imagen se inyecta mediante un encoder ControlNet. Esto elimina la necesidad de muestreo iterativo típico de los modelos de difusión, reduciendo la latencia de forma drástica.
+El repositorio `fastforks/stablenormal` no aloja pesos: actúa como model card y punto de entrada para que la librería fastforks descargue los pesos originales del autor (repo `Stable-X/yoso-normal-v0-3`) y verifique su integridad mediante SHA-256. Está orientado a pipelines de visión por computador que necesitan reconstrucción geométrica o mapas de normales rápidos en CUDA/PyTorch, con backend portable y backend de kernels optimizados.
 
-Es relevante para desarrolladores que necesitan estimación geométrica densa en pipelines de visión por computador, reconstrucción 3D o aumentación de datos, con la particularidad de que el repositorio de fastforks añade backends optimizados (`portable` y `kernels`) con mejoras medibles de velocidad y memoria respecto al código original. El modelo está etiquetado como "experimental" y su salida principal son normales de superficie, aunque el pipeline se declara como `depth-estimation`.
+Su relevancia actual reside en que ofrece estimación de normales de alta resolución (probado hasta 3000x4000 píxeles) con latencias en el orden de 100-300 ms en una GPU de consumo (RTX 5060 Ti 16 GB), lo que lo hace apto para aplicaciones interactivas y pipelines de producción donde los métodos de depth-estimation iterativos son demasiado lentos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | UNet de difusion (base Stable Diffusion 2) con encoder ControlNet; prediccion en un solo paso |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | fp16 (pesos publicados en fp16); fp32 en ejecucion original |
-| Idiomas soportados | no disponible (modelo de vision, sin entrada de texto) |
-| Licencia | openrail++ (codigo Apache-2.0; pesos sujetos a CreativeML OpenRAIL++-M) |
-| Formato de pesos | safetensors (fp16) para unet, vae, text_encoder y controlnet |
+| Arquitectura | UNet de Stable Diffusion 2 para denoising de latente de normales + encoder ControlNet (condicionado por latente de imagen) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión; cualquier H x W >= 1) |
+| Tipos de cuantización | fp16 (pesos en safetensors fp16) |
+| Idiomas soportados | No disponible (modelo de imagen, no textual) |
+| Licencia | openrail++ (con restricciones de uso de CreativeML OpenRAIL++-M por derivar de Stable Diffusion 2); pesos del autor: Apache-2.0 |
+| Formato de pesos | safetensors (fp16: UNet, VAE, ControlNet); no se alojan en este repo |
+| Pipeline | depth-estimation |
+| Entrada | Una imagen RGB |
+| Salida | Mapa de normales `[B, H, W, 3]` (vectores unitarios en marco de cámara: x derecha, y abajo, z adelante) |
+| Resolución de entrada | Cualquiera H x W >= 1; redimensionado o padding interno |
+| Backends | portable, kernels |
+| Librería | fastforks |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline de difusion basado en Stable Diffusion 2. El componente central es un UNet que opera sobre un latente de normales de superficie, mientras que un encoder ControlNet procesa el latente de la imagen de entrada y condiciona al UNet. El modelo genera la prediccion de normales en un unico paso de denoising (enfoque YOSO v0.3), lo que lo diferencia de los modelos de difusion convencionales que requieren decenas de pasos. El pipeline incluye tambien un VAE y un text encoder heredados de Stable Diffusion 2, aunque la tarea no depende de condicionamiento textual.
+El modelo sigue la arquitectura StableNormal: un UNet derivado de Stable Diffusion 2 que opera sobre un latente de normales de superficie. La imagen RGB de entrada pasa por un encoder ControlNet que genera condicionamiento que se inyecta en el UNet durante el proceso de denoising. Gracias al parámetro de variante `stablenormal-turbo`, el proceso se resuelve en un solo paso (YOSO, v0.3), lo que evita las múltiples iteraciones de un proceso de difusión estándar y reduce drásticamente la latencia de inferencia.
 
-El entrenamiento parte de Stable Diffusion 2 (subconjuntos de LAION-5B) y se afina sobre conjuntos de datos de normales sinteticas y reales, entre ellos Hypersim, Replica y ScanNet, segun el paper de StableNormal (arXiv 2406.16864). No se especifica en la informacion disponible el numero exacto de tokens o imagenes de entrenamiento, ni si se emplearon tecnicas de RLHF o DPO (no aplicables a esta tarea). La innovacion tecnica destacable es la prediccion de normales en un solo paso, que reduce la latencia frente a los esquemas de difusion iterativos, junto con los backends optimizados del repositorio fastforks (`kernels` frente a `portable`).
+Los pesos provienen del modelo base `Stable-X/yoso-normal-v0-3` (commit `2202fcb69960d94b437e06c19c556a12ceeb57c0`). El entrenamiento parte de Stable Diffusion 2 (subconjuntos de LAION-5B) y se afina sobre datasets de normales sintéticos y reales, entre los que se citan Hypersim, Replica y ScanNet, según el paper de StableNormal (arXiv 2406.16864). No se dispone de datos sobre número exacto de tokens de entrenamiento ni de la composición detallada del dataset.
 
 ## Capacidades
 
-- Prediccion de normales de superficie a partir de una imagen RGB, con salida en forma de vectores unitarios en el sistema de coordenadas de la camara (x derecha, y abajo, z adelante).
-- Estimacion de profundidad monocular: el pipeline se declara como `depth-estimation` y produce mapas de profundidad o profundidad inversa.
-- Soporte de distintos tipos de profundidad segun el campo `kind`: metrica (en metros), invariante de escala, invariante afine, logaritmica afine e inversa afine.
-- Entrada de cualquier resolucion H x W mayor o igual a 1, redimensionada o rellenada internamente por el modelo.
-- Ejecucion en dos backends: `portable` (portable, compatible con PyTorch estandar) y `kernels` (kernels optimizados).
-- Compatibilidad con `torch.compile` y TensorRT para aceleracion adicional.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni procesamiento de lenguaje natural, al ser un modelo puramente visual.
+- Estimación monocular de normales de superficie a partir de una única imagen RGB.
+- Salida de normales unitarias en marco de cámara `[B, H, W, 3]` con orientación x derecha, y abajo, z adelante.
+- Procesamiento en un solo paso de denoising (variante turbo), sin iteración difusiva.
+- Soporte de resoluciones arbitrarias H x W >= 1 con redimensionado o padding interno; probado hasta 3000x4000 píxeles en fp16 sobre RTX 5060 Ti 16 GB (3.6 GiB de memoria pico asignada, 4.8 GiB reservada).
+- Inferencia en GPU CUDA mediante PyTorch, con backend portable y backend de kernels optimizados (proyecto `fastforks/kernel-libs`).
+- Compatible con `torch.compile` y TensorRT (datos de rendimiento en la model card).
+- Verificación de integridad de pesos mediante SHA-256 antes de la carga.
+- Nota: el modelo devuelve normales (`kind` = `none`), no mapas de profundidad métricos ni relativos; esta distinción es importante frente a otros modelos del catálogo de fastforks.
 
 ## Casos de uso
 
-- Reconstruccion 3D y fotogrametria: las normales de superficie predichas por el modelo alimentan pipelines de reconstruccion densa (por ejemplo, integracion de normales en mallas) donde se necesita geometria por pixel a partir de una sola vista.
-- Aumentacion de datos sinteticos: generar mapas de normales y profundidad para escenas renderizadas o capturadas, enriqueciendo datasets de entrenamiento de otros modelos de vision con informacion geometrica densa.
-- Segmentacion y comprension de escenas: usar las normales como caracteristica auxiliar en tareas de segmentacion semantica o deteccion de planos (suelo, paredes, mesas) en robotica e interiorismo.
-- Edicion y composicion de imagenes: la profundidad y las normales permiten aplicar efectos de desenfoque selectivo, reiluminacion o insercion de objetos virtuales con coherencia geometrica.
-- Inspeccion industrial y robotica: estimacion de orientacion de superficies para tareas de manipulacion, donde la normal por pixel ayuda a planificar agarres o detectar irregularidades.
-- Digitalizacion de patrimonio y modelado: captura de normales de alta resolucion (hasta 3000x4000 probado) a partir de fotografias, util para documentacion y reproduccion de objetos.
-- Preprocesado en pipelines de vision: generar mapas de profundidad relativos como entrada intermedia para modelos de mayor nivel (por ejemplo, deteccion de obstaculos o navegacion) que se beneficien de una senal geometrica barata de calcular.
+- Reconstrucción 3D y escaneado de interiores: a partir de fotos RGB de una estancia, el modelo genera mapas de normales que alimentan pipelines de reconstrucción de superficie (photogrammetry o integración de normales) para obtener geometría coherente. Es adecuado por su capacidad de resolver normales en un solo paso con resoluciones de hasta 12 MP.
+- Realce de imagen y retoque: el mapa de normales permite aplicar efectos de iluminación relighting o corrección de sombreado en postproducción fotográfica y de vídeo, usando la orientación de superficie para recalcular iluminación.
+- Preprocesado para modelos de generación condicionada: los mapas de normales son la entrada de ControlNet-style para generación de imagen guiada por geometría; este modelo actúa como extractor de la condición geométrica de una imagen real.
+- Visión robótica y navegación: detección de orientación de superficies y planos en entornos controlados para robots móviles o manipuladores que necesitan estimar la geometría local a partir de la cámara onboard.
+- Procesado de vídeo en tiempo real: con latencias de 109-139 ms en el backend de kernels para resoluciones 994x1482 y 480x640 respectivamente, puede procesar secuencias de vídeo en tiempo cuasi-real para seguimiento de superficie o realidad aumentada.
+- Automatización de control de calidad en fabricación: inspección de orientación y planicidad de piezas en líneas de producción a partir de imágenes de cámara, comparando cada mapa de normales con la plantilla esperada.
+- Generación de datasets sintéticos: uso del modelo para etiquetar automáticamente imágenes reales con normales como pseudo-ground-truth en pipelines de entrenamiento de otros modelos geométricos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de velocidad y memoria, no de precision frente a otros modelos. Se presentan a continuacion las metricas de rendimiento publicadas en la model card.
+No se han publicado resultados de benchmarks de precisión (métricas como angular error) en la información disponible. Los únicos datos numéricos publicados son de velocidad y memoria:
 
-| Metrica | Original fp32 | Original (fp16) | Portable | Kernels |
+| Escenario | portable | kernels | original | TensorRT |
 |---|---|---|---|---|
-| Tiempo de inferencia (994x1482, ms) | no disponible | 299 | 291 | 180 |
-| Memoria pico asignada (MiB) | no disponible | 4156 | 3316 | 3037 |
-| Memoria pico reservada (MiB) | no disponible | 4374 | 3626 | 3172 |
-| Carga del modelo (s) | no disponible | 6.36 | 2.94 | 3.25 |
-| Primera llamada (s) | no disponible | 1.13 | 0.54 | 0.35 |
+| 994x1482, tiempo (ms) | 273 | 109 | 299 | 118 |
+| 994x1482, pico memoria (MiB, alloc/reserv) | 3356 / 3592 | 2886 / 3070 | 4156 / 4374 | 5587 / 5626 |
+| 480x640, tiempo (ms) | 319.2 | 139.4 | — | — |
+| 1080x1920, tiempo (ms) | 241.7 | 104.7 | — | — |
+| 12 MP 3000x4000 | — | — | — | — |
 
-| Configuracion adicional | Tiempo (ms) | Memoria pico asignada (MiB) |
-|---|---|---|
-| torch.compile | 238 | 3019 |
-| TensorRT (fp16) | 118 | 5587 (motor + torch) |
+| Medida | original | portable | kernels |
+|---|---|---|---|
+| Carga (s) | 6.36 | 0.82 | 1.09 |
+| Primera llamada (s) | 1.13 | 0.56 | 0.32 |
 
-Aceleracion de `kernels` frente al original: 1.7x; frente a `portable`: 1.6x. El modelo probado en `portable` con fp16 sobre una RTX 5060 Ti de 16 GB alcanzo entradas de 3000x4000 con 3.6 GiB de memoria pico asignada y 4.8 GiB reservada. No se han publicado resultados de benchmarks de precision (como errores angulares medios) en la informacion disponible.
+Aceleraciones del backend kernels frente a original y portable: 2.8x y 2.5x respectivamente sobre 994x1482. `torch.compile` obtiene 238 ms (vs 273 portable); TensorRT 118 ms; kernels 109 ms. Preparación: compilación 76.3 s (primera llamada en frío); build ONNX + engine 198 s. Hardware de referencia: RTX 5060 Ti 16 GB (sm_120).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3.0-4.2 GiB de memoria pico asignada para entradas de 994x1482 en fp16, segun el backend; hasta 4.8 GiB reservados para entradas de 3000x4000.
-- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks), asi como cualquier GPU consumer con al menos 8 GB de VRAM para resoluciones moderadas; A100 o H100 para lotes grandes o alta resolucion.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM para resoluciones tipicas; resoluciones muy altas pueden requerir 16 GB.
-- Opciones de despliegue: el repositorio fastforks (libreria `fastforks`), PyTorch nativo, `torch.compile`, TensorRT y ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision de este tipo.
-- Latencia y throughput: 180 ms por imagen de 994x1482 con backend `kernels`, 118 ms con TensorRT fp16, 291 ms con backend `portable`; la primera llamada tarda entre 0.35 y 1.13 s segun backend.
+- VRAM estimada: pico de memoria asignada de ~2.9 GiB (kernels) o ~3.4 GiB (portable) a 994x1482 en fp16; ~3.2 GiB a 480x640; ~3.0 GiB a 1080x1920. Probado en 12 MP (3000x4000) con 3.6 GiB asignados y 4.8 GiB reservados. En resúmenes, 16 GB de VRAM son holgados.
+- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks); cualquier GPU CUDA con >= 6 GB debería ser suficiente para resoluciones típicas en fp16.
+- Cabida en GPU de consumo: sí, cabe holgadamente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, RTX 5060 Ti 16 GB, etc.
+- Opciones de despliegue: PyTorch + CUDA (backend portable o kernels de fastforks), `torch.compile`, TensorRT. No se menciona soporte de llama.cpp, vLLM, Ollama ni TGI (es un modelo de visión, no de texto).
+- Latencia y throughput estimados: 109-299 ms por imagen a 994x1482 según backend; 105-319 ms en 1080x1920/480x640; ~0.3-0.6 s en la primera llamada; 0.82-1.09 s de carga del modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| StableNormal turbo (este repo) | no disponible | cualquier H x W, probado hasta 3000x4000 | normales y profundidad | openrail++ | pesos en Stable-X/yoso-normal-v0-3 |
-| Metric3D ViT-Large | no disponible | imagen RGB con intrinsics | profundidad metrica | no disponible en esta ficha | mencionado en la model card |
-| Depth Pro | no disponible | imagen RGB | profundidad metrica | no disponible en esta ficha | mencionado en la model card |
-| UniDepth v2 ViT-L/14 | no disponible | imagen RGB | profundidad metrica | no disponible en esta ficha | mencionado en la model card |
+| Modelo | Tipo | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| fastforks/stablenormal (turbo) | UNet SD2 + ControlNet, 1 paso | Normales | openrail++ / Apache-2.0 (pesos) | Model card en HF; pesos en Stable-X/yoso-normal-v0-3 |
+| Stable-X/yoso-normal-v0-3 | Modelo base original (YOSO v0.3) | Normales | Apache-2.0 (pesos) | HF |
+| Otros modelos de normales/depth del catálogo fastforks (da3metric-large, unidepth-v2-vitl14, metric3d-vit-large, MoGe, zoedepth-nk, depth-pro) | Diversos | Profundidad (métrica o relativa) | Varias | No disponible en esta información |
 
-La model card menciona varios modelos de profundidad comparables (`metric3d-vit-large`, `da3metric-large`, `unidepth-v2-vitl14`, `unik3d-vitl`, `depth-pro`, `zoedepth-nk`, `da3mono-large`, MoGe), pero no proporciona sus especificaciones ni resultados comparativos de precision. No se dispone de datos suficientes para una comparativa cuantitativa de rendimiento.
+Nota: la información disponible solo menciona los nombres de otros modelos del catálogo de fastforks y sus tipos de salida; no se proporcionan parámetros, contexto, rendimiento ni licencias comparables para esos modelos. Por tanto, la comparación cuantitativa detallada con alternativas no está disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo etiquetado como "experimental" por el propio autor del repositorio; no se recomienda para produccion sin validacion previa.
-- Este repositorio no contiene pesos: la inferencia depende de la descarga de ficheros externos desde Stable-X/yoso-normal-v0-3, verificados por SHA-256.
-- La salida principal son normales de superficie; el pipeline se declara como `depth-estimation`, pero el campo `kind` determina si la profundidad es metrica o relativa (invariante de escala o afine). No debe interpretarse como metros salvo en modelos metricos.
-- Los pesos estan sujetos a las restricciones de uso de CreativeML OpenRAIL++-M (Attachment A) ademas de la licencia del repositorio; es necesario revisarlas antes de cualquier uso comercial.
-- El codigo original se distribuye como paquete de uso de investigacion; conviene verificar las condiciones antes de otros usos.
-- No se dispone de informacion sobre sesgos del modelo, tasas de alucinacion geometrica ni evaluacion de precision en la informacion proporcionada.
-- No soporta entrada de texto ni tareas de lenguaje; su ambito es exclusivamente la vision geometrica.
-- El rendimiento medido corresponde a una unica GPU (RTX 5060 Ti 16 GB, sm_120); en otros hardware los tiempos y la memoria pueden variar.
+- El repositorio no aloja pesos: es imprescindible que el usuario descargue los archivos originales de `Stable-X/yoso-normal-v0-3` y verifique los SHA-256 indicados en la model card.
+- Licencia dual: la licencia del código es Apache-2.0, pero los pesos derivan de Stable Diffusion 2 y quedan sujetos a las restricciones de uso de CreativeML OpenRAIL++-M (Attachment A). Verificar antes de cualquier uso comercial o redistribución.
+- El modelo devuelve normales, no profundidad; no debe emplearse como sustituto de un depth-estimation métrico si el pipeline espera metros.
+- No se han publicado métricas de precisión (error angular de normales, etc.) en la información disponible; la calidad geométrica no está cuantificada en la model card.
+- No hay información sobre sesgos del modelo; al derivar de Stable Diffusion 2 y entrenar sobre datasets como Hypersim, Replica y ScanNet, puede heredar los sesgos de esos datasets y de LAION-5B.
+- Riesgo de artefactos en escenas con materiales especulares, superficies transparentes o iluminación adversa, como es habitual en métodos monofoto de normales; no hay evidencia documentada aquí, pero es una limitación estándar de la tarea.
+- No hay datos sobre idiomas ni sobre sesgos multilingües; es un modelo de imagen sin componente textual.
+- El tamaño de entrada es arbitrario, pero los benchmarks solo cubren un rango limitado de resoluciones; el rendimiento en resoluciones muy extremas o muy pequeñas no está documentado.
+- En producción con TensorRT, la preparación inicial (build de engine) tarda ~198 s; tenerlo en cuenta para arranques en frío.
+- Los benchmarks se realizaron en una sola GPU (RTX 5060 Ti 16 GB, sm_120); el rendimiento en otras arquitecturas puede variar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fastforks/stablenormal
-- Pesos del autor original: https://huggingface.co/Stable-X/yoso-normal-v0-3
-- Codigo de fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Codigo original de StableNormal: https://github.com/Stable-X/StableNormal (commit 594b934630ab)
-- Paper de StableNormal: https://arxiv.org/abs/2406.16864
-- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero de licencia original: https://github.com/Stable-X/StableNormal/blob/594b934630ab3bc71f35c77d14ec7feb98480cd0/LICENSE.txt
-- Licencia de Stable Diffusion 2 (OpenRAIL++-M): https://huggingface.co/stabilityai/stable-diffusion-2/blob/main/LICENSE-MODEL
+- Model card en Hugging Face: https://huggingface.co/fastforks/stablenormal
+- Repo original de pesos: https://huggingface.co/Stable-X/yoso-normal-v0-3
+- Código fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Código original StableNormal (commit 594b934630ab): https://github.com/Stable-X/StableNormal
+- Paper StableNormal: https://arxiv.org/abs/2406.16864
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Licencia de Stable Diffusion 2 (restricciones OpenRAIL++-M): https://huggingface.co/stabilityai/stable-diffusion-2/blob/main/LICENSE-MODEL
+- Licencia del código original: https://github.com/Stable-X/StableNormal/blob/594b934630ab3bc71f35c77d14ec7feb98480cd0/LICENSE.txt

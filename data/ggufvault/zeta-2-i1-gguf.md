@@ -2,115 +2,102 @@
 
 ## Resumen
 
-zeta-2 i1-GGUF es la version cuantizada en formato GGUF del modelo zeta-2 de Zed Industries, preparada por ggufvault mediante llama.cpp. Se trata de un modelo de generacion de texto de 8.250.462.208 parametros (aproximadamente 8,25 mil millones) orientado a tareas de edicion de codigo, con soporte de prediccion de ediciones y sugerencia de siguiente edicion, segun las etiquetas de la model card.
+zeta-2 i1-GGUF (repositorio `ggufvault/zeta-2-i1-GGUF`) es la edicion cuantizada en formato GGUF de zeta-2, un modelo de lenguaje de 8.250 millones de parametros desarrollado originalmente por Zed Industries y cuyo linaje upstream se remonta a ByteDance-Seed/Seed-Coder-8B-Base. La cuantizacion (perfil i1, con matriz de importancia iMatrix y cuantizacion no lineal IQ4_XS) la firma ggufvault y esta disenada para despliegue local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El modelo base desciende de ByteDance-Seed/Seed-Coder-8B-Base, lo que lo situa en la familia de modelos de codigo de 8B. La cuantizacion publicada en este repositorio es IQ4_XS con iMatrix (perfil de proteccion de tensores denominado sota_protect sobre el corpus de calibracion bartowski_v6), que produce un archivo de 5,17 GB y requiere aproximadamente 6,3 GB de RAM o VRAM. El contexto maximo declarado es de 32.768 tokens.
+El paquete se orienta a prediccion de ediciones y sugerencias de edicion siguiente (next-edit-suggestion), un caso de uso propio de asistentes de codigo integrados en editores, y conserva una ventana de contexto de 32.768 tokens sobre una arquitectura LlamaForCausalLM. Con un tamano de fichero de 5,17 GB para la variante IQ4_XS y un requisito minimo de memoria de aproximadamente 6,3 GB, cabe en GPU de consumo de gama alta y en Apple Silicon con memoria unificada.
 
-Su relevancia practica radica en que permite ejecutar un modelo de codigo de 8,25B en hardware de consumo con un equilibrio razonable de calidad y tamano, con pesos listos para Ollama, llama.cpp, LM Studio, Jan y Open WebUI. La licencia es apache-2.0, por lo que el uso comercial esta permitido. El repositorio no presenta descargas ni likes en el momento de la consulta y solo publica una cuantizacion (IQ4_XS); las variantes K-quant estaticas se distribuyen en un repositorio separado.
+Su relevancia inmediata es practica: la licencia apache-2.0 permite uso comercial sin restricciones adicionales conocidas, el repositorio expone comandos de despliegue listos para usar y la cuantizacion ha sido calibrada con un corpus mixto (chat multi-turno, tool calling, razonamiento matematico y codigo) orientado a preservar la precision en tareas reales de desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer causal, familia Llama) |
-| Parametros totales | 8.250.462.208 (~8,25B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | LlamaForCausalLM (transformer decoder-only) |
+| Parametros totales | 8.250.462.208 (8,25 B) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | IQ4_XS con iMatrix (~4,25 bpw); Q8_0, Q6_K, Q5_K_M y Q4_K_M disponibles en el repositorio ggufvault/zeta-2-GGUF |
+| Tipos de cuantizacion | IQ4_XS (i1-GGUF con iMatrix, ~4,25 bpw); los K-quants estaticos (Q8_0, Q6_K, Q5_K_M, Q4_K_M) se publican en un repositorio separado, ggufvault/zeta-2-GGUF |
 | Idiomas soportados | Ingles (en) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizado para llama.cpp) |
-| Modelo base | zed-industries/zeta-2 |
-| Linaje ascendente | ByteDance-Seed/Seed-Coder-8B-Base |
-| Tamano del repo | 5,2 GB |
-| Archivo publicado | zeta-2.i1-IQ4_XS.gguf (5,17 GB) |
-| RAM/VRAM minimos declarados | ~6,3 GB |
-| Corpus de calibracion | bartowski_v6 (GGUFVault v6 Hybrid: chat + tool + code + CoT) |
+| Formato de pesos | GGUF (fichero `zeta-2.i1-IQ4_XS.gguf`, 5,17 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es LlamaForCausalLM, es decir, un transformer causal denso de la familia Llama, con 8,25B de parametros totales y sin mezcla de expertos. Hereda el linaje de ByteDance-Seed/Seed-Coder-8B-Base, un modelo base preentrenado predominantemente sobre codigo, sobre el que Zed Industries ha construido zeta-2 y ha anadido capacidades de prediccion de ediciones y sugerencia de siguiente edicion.
+El modelo es un transformer decoder-only de 8.250 millones de parametros con arquitectura LlamaForCausalLM y ventana de contexto maxima de 32.768 tokens. La ficha del repositorio no documenta la composicion detallada del dataset de preentrenamiento del modelo base zeta-2: solo se explicita su linaje, con ByteDance-Seed/Seed-Coder-8B-Base como origen upstream, lo que situa al modelo en la familia de modelos de codigo de alrededor de 8 B parametros. No se detalla si hubo fases de RLHF o DPO en el modelo base.
 
-La cuantizacion se ha realizado con llama.cpp usando cuantizacion no lineal compacta IQ* con proteccion de los tensores de salida y de embedding en Q8_0, y un perfil de proteccion de tensores denominado sota_protect. El corpus de calibracion es bartowski_v6, compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k y iamtarun/python_code_instructions_18k_alpaca: una mezcla estratificada de chat multiturno, function/tool calling, razonamiento matematico de tipo cadena de pensamiento y fragmentos de codigo. No se dispone en la informacion proporcionada de datos sobre numero de tokens de entrenamiento, composicion detallada del dataset ni uso de RLHF o DPO en el modelo base.
+La innovacion apreciable en este repositorio es la metodologia de cuantizacion: perfil i1 con matriz de importancia iMatrix, cuantizacion compacta no lineal IQ4_XS y proteccion de tensores de salida y embedding con Q8_0. La calibracion utiliza el corpus `bartowski_v6` (GGUFVault v6 Hybrid, que combina chat, tool calling, codigo y chain-of-thought), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` y `iamtarun/python_code_instructions_18k_alpaca`, con un perfil de proteccion de tensores `sota_protect` sobre la referencia `bartowski_v6`. El autor declara compatibilidad con servidores OpenAI (endpoints_compatible) y el token de parada ``, que se traslada a la configuracion de Ollama.
 
 ## Capacidades
 
-- Generacion de texto y codigo en ingles, con el modelo base preentrenado sobre codigo (linaje Seed-Coder-8B-Base).
-- Prediccion de ediciones (edit-prediction) y sugerencia de siguiente edicion (next-edit-suggestion), segun las etiquetas del repositorio.
-- Razonamiento matematico en tareas de tipo cadena de pensamiento, dado que el corpus de calibracion incluye gsm8k.
-- Function/tool calling: el corpus de calibracion incluye datos de herramientas y la model card recomienda configuraciones de servidor OpenAI compatibles.
-- Soporte de conversaciones multiturno de chat, con datos de OpenHermes-2.5 en la calibracion.
-- Contexto de hasta 32.768 tokens, adecuado para repositorios o conversaciones largas.
-- Despliegue como servidor OpenAI compatible mediante llama-server y Ollama.
-- Capacidad de ejecucion local en GPU de consumo mediante offload completo (-ngl 99) y Flash Attention.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Generacion de texto y codigo en ingles con arquitectura LlamaForCausalLM y contexto de 32.768 tokens.
+- Prediccion de ediciones y sugerencia de la siguiente edicion (edit-prediction, next-edit-suggestion), caso de uso declarado en los metadatos del modelo.
+- Razonamiento matematico y chain-of-thought, reforzado por la inclusion de `openai/gsm8k` en el corpus de calibracion.
+- Generacion de codigo asistida por el linaje Seed-Coder-8B-Base, con ejemplos de instrucciones de codigo Python en el corpus de calibracion.
+- Soporte de tool calling y function calling segun la composicion declarada del corpus de calibracion (chat + tool), y servidor compatible con la API de OpenAI via `llama-server --jinja`.
+- Integracion en asistentes de editor mediante los formatos GGUF y los runtime compatibles (llama.cpp, Ollama, LM Studio, Jan, Open WebUI, KoboldCpp).
+- Capacidades multilingues: solo ingles declarado; no se documentan otros idiomas.
+- Capacidades multimodales (vision, audio) y modo thinking: no disponibles o no documentadas.
 
 ## Casos de uso
 
-- Autocompletado y sugerencia de siguiente edicion en editores de codigo: el modelo esta etiquetado especificamente con edit-prediction y next-edit-suggestion, y su tamano de 8,25B con cuantizacion IQ4_XS (5,17 GB) lo hace viable en una GPU de consumo o en un portatil con 8 GB de VRAM, permitiendo inferencia local de baja latencia en el flujo de edicion.
-- Asistente de codigo integrado en el IDE por el propio autor del modelo base: dado su linaje Seed-Coder-8B-Base, resulta adecuado para generacion de funciones, refactorizaciones y explicacion de codigo en ingles dentro de una herramienta tipo Zed.
-- Revision de codigo en pipelines de CI/CD: mediante llama-server en modo OpenAI compatible, el modelo puede exponerse como endpoint interno para generar sugerencias de parche, resumenes de cambios o comprobaciones de estilo con tool calling.
-- Asistente conversacional tecnico local con privacidad: al ejecutarse en Ollama, llama.cpp o LM Studio, el modelo no envia datos a terceros, lo que encaja en entornos con codigo propietario y requisitos de confidencialidad.
-- Generacion de pruebas unitarias a partir de codigo existente: la ventana de 32.768 tokens permite pasar archivos completos o varios modulos como contexto, y la calibracion sobre instrucciones de Python (iamtarun/python_code_instructions_18k_alpaca) refuerza ese uso.
-- Tutoria en razonamiento matematico basico: el modelo ha sido calibrado sobre gsm8k y puede resolver y explicar problemas aritmeticos de varios pasos en un despliegue local de bajo coste.
-- Prototipado de agentes con function calling en local: el soporte de servidor OpenAI y la calibracion con datos de herramientas permiten construir flujos agenticos de un paso o varios sin depender de APIs externas.
-- Investigacion y evaluacion de cuantizacion IQ4_XS frente a K-quants: el repositorio permite comparar una cuantizacion compacta iMatrix (5,17 GB) con las Q8_0, Q6_K, Q5_K_M y Q4_K_M del repositorio ggufvault/zeta-2-GGUF sobre el mismo modelo base.
+- Sugerencia de la siguiente edicion en un editor de codigo: el modelo esta etiquetado para `next-edit-suggestion`, de modo que puede recibir el contenido actual del fichero y la ubicacion del cursor y proponer una edicion o insercion coherente con el contexto, funcionando con carga en GPU de consumo mediante IQ4_XS.
+- Refactorizacion asistida con contexto de fichero completo: con 32.768 tokens de ventana se pueden pasar ficheros de codigo de varios miles de lineas y pedir transformaciones (renombrado, extraccion de funciones, conversion de estilos) sin truncar el contenido.
+- Asistente de chat para desarrolladores en local: exportando el modelo a Ollama (`ollama run hf.co/ggufvault/zeta-2-i1-GGUF:IQ4_XS`) se obtiene un endpoint compatible con OpenAI para consultas de documentacion, explicacion de errores y snippets, con requisito de memoria de aproximadamente 6,3 GB.
+- Automatizacion de tareas de codigo en CI: a traves de `llama-server` con `--jinja` y contexto de 32768 tokens se puede levantar un servicio compatible con la API de OpenAI y consumirlo desde scripts de revision de codigo, generacion de pruebas o resumen de diffs.
+- Aplicaciones de cliente ligero en escritorio: LM Studio, Jan y Open WebUI lo detectan por identificador y permiten cargas completas con descarga total en GPU (`-ngl 99`) y Flash Attention activada, adecuado para entornos donde no se quiere depender de un proveedor externo.
+- Procesamiento por lotes de generacion de codigo y texto en ingles: el modelo denso de 8,25 B con IQ4_XS se puede ejecutar en bucle sobre un corpus para tareas como generacion de docstrings, conversion de fragmentos o resumen, gracias a que la cuantizacion preserva tensores Q8_0 en entrada y salida.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks propios de zeta-2. Reproduce, como referencia previa a la cuantizacion, los resultados del modelo ByteDance-Seed/Seed-Coder-8B-Base:
+Los numeros disponibles provienen del linaje upstream **ByteDance-Seed/Seed-Coder-8B-Base** y se presentan como referencia previa a la cuantizacion (copiados en la model card del repositorio). No se han publicado resultados propios de zeta-2 ni del GGUF cuantizado en la informacion disponible.
 
-| Modelo | HumanEval | MBPP | MultiPL-E | cruxeval-O |
+| Benchmark | DeepSeek-Coder-6.7B-Base | OpenCoder-8B-Base | Qwen2.5-Coder-7B | Seed-Coder-8B-Base |
 |---|---:|---:|---:|---:|
-| DeepSeek-Coder-6.7B-Base | 47,6 | 70,2 | 44,7 | 41,0 |
-| OpenCoder-8B-Base | 66,5 | 79,9 | 61,0 | 43,9 |
-| Qwen2.5-Coder-7B | 72,0 | 79,4 | 58,8 | 56,0 |
-| Seed-Coder-8B-Base | 77,4 | 82,0 | 67,6 | 54,8 |
-
-Estos datos corresponden al modelo ascendente Seed-Coder-8B-Base, no directamente a zeta-2 ni a la cuantizacion IQ4_XS. No se han publicado resultados de benchmarks de zeta-2 ni de la version cuantizada en la informacion disponible, por lo que se desconoce la degradacion exacta introducida por la cuantizacion.
+| HumanEval | 47,6 | 66,5 | 72,0 | 77,4 |
+| MBPP | 70,2 | 79,9 | 79,4 | 82,0 |
+| MultiPL-E | 44,7 | 61,0 | 58,8 | 67,6 |
+| cruxeval-O | 41,0 | 43,9 | 56,0 | 54,8 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~6,3 GB minimos para la cuantizacion IQ4_XS (archivo de 5,17 GB). El repositorio solo publica esta cuantizacion.
-- GPU de consumo: cabe en tarjetas con 8 GB de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 3070) con margen justo; en tarjetas de 12 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4080) con contexto amplio activado.
-- GPU profesional: A100, H100 o L40S soportan el modelo con holgura, si bien el tamano esta claramente orientado a GPU de consumo.
-- Despliegue: llama.cpp (llama-cli, llama-server, llama serve), Ollama, LM Studio, Jan, KoboldCpp y Open WebUI. El repositorio incluye configuraciones para Ollama (Modelfile con num_ctx 32768 y temperatura 0.7) y llama-swap.
-- Parametros recomendados: -ngl 99 para offload completo en GPU y -fa auto para Flash Attention; -c 32768 para usar el contexto maximo o -c 16384 para reducir memoria.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM / RAM estimada: aproximadamente 6,3 GB minimos para IQ4_XS (fichero de 5,17 GB, ~4,25 bpw); no se proporcionan estimaciones para variantes de mayor precision en este repositorio.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM puede cargar IQ4_XS con descarga completa (`-ngl 99`); tarjetas de 12-24 GB (RTX 3060 12 GB, RTX 4070, RTX 4090) permiten ademas contexto amplio y Flash Attention. No se documentan cifras concretas para A100, H100 ni otras GPUs de datacenter.
+- GPU de consumo: si cabe, con IQ4_XS, en tarjetas de 8 GB o superiores (incluidas RTX 3060 Ti, RTX 3070, RTX 4060 Ti 8 GB, RTX 4070 y series superiores); en Apple Silicon con memoria unificada a partir de 8-16 GB.
+- Despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama serve`), Ollama (`ollama run hf.co/...:IQ4_XS`), LM Studio, Jan, KoboldCpp, Open WebUI y `llama-swap` (con ejemplo de configuracion YAML en la model card). vLLM y TGI no se mencionan como compatibles en la informacion disponible.
+- Latencia y throughput: no disponibles; la model card no publica mediciones de tokens por segundo ni de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
-|---|---|---|---|---|---|
-| zeta-2 (ggufvault/zeta-2-i1-GGUF) | 8,25B | 32.768 tokens | apache-2.0 | GGUF (IQ4_XS) | Cuantizacion iMatrix, orientada a edicion de codigo |
-| Seed-Coder-8B-Base | 8B | No disponible en esta ficha | No disponible en esta ficha | Pesos transformers | Modelo ascendente; referencia de los benchmarks mostrados |
-| Qwen2.5-Coder-7B | 7B | No disponible en esta ficha | No disponible en esta ficha | Disponible en formatos multiples | Referencia en la tabla de benchmarks (HumanEval 72,0) |
-| OpenCoder-8B-Base | 8B | No disponible en esta ficha | No disponible en esta ficha | Pesos transformers | Referencia en la tabla de benchmarks (HumanEval 66,5) |
-| DeepSeek-Coder-6.7B-Base | 6,7B | No disponible en esta ficha | No disponible en esta ficha | Pesos transformers | Referencia en la tabla de benchmarks (HumanEval 47,6) |
+Los modelos comparables documentados en la ficha son los de la misma familia Seed-Coder-8B-Base y los coders base evaluados en sus benchmarks (API base, no GGUF):
 
-La comparativa de benchmarks detallada aparece en la seccion anterior; los datos de contexto, licencia y disponibilidad de los modelos alternativos no se han facilitado en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento de referencia |
+|---|---:|---:|---|---|---|
+| zeta-2 i1-GGUF (este) | 8,25 B | 32.768 | apache-2.0 | GGUF en Hugging Face | no disponible (los datos listados corresponden al linaje) |
+| Seed-Coder-8B-Base | ~8 B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | HumanEval 77,4; MBPP 82,0; MultiPL-E 67,6; cruxeval-O 54,8 |
+| DeepSeek-Coder-6.7B-Base | 6,7 B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | HumanEval 47,6; MBPP 70,2; MultiPL-E 44,7; cruxeval-O 41,0 |
+| OpenCoder-8B-Base | 8 B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | HumanEval 66,5; MBPP 79,9; MultiPL-E 61,0; cruxeval-O 43,9 |
+| Qwen2.5-Coder-7B | 7 B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | HumanEval 72,0; MBPP 79,4; MultiPL-E 58,8; cruxeval-O 56,0 |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado en la informacion disponible. Al ser un modelo entrenado principalmente sobre codigo y datos en ingles, es probable que arrastre sesgos de esos corpus, aunque no hay evidencia publicada en la ficha.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir APIs, funciones o dependencias inexistentes; en tareas de edicion de codigo conviene validar el resultado.
-- Idioma: el modelo declara exclusivamente ingles (en); el rendimiento en castellano no esta garantizado ni evaluado.
-- Contexto: el maximo declarado es de 32.768 tokens, pero la calidad en ventanas muy largas no esta verificada en los datos disponibles.
-- Cuantizacion: la version IQ4_XS introduce una perdida de precision respecto a los pesos originales. No se han publicado mediciones del impacto de la cuantizacion sobre HumanEval, MBPP, MultiPL-E o cruxeval-O para zeta-2.
-- Licencia: apache-2.0 permite uso comercial con atribucion; no obstante, conviene revisar las condiciones del modelo base zed-industries/zeta-2 y del ascendente ByteDance-Seed/Seed-Coder-8B-Base antes de un despliegue en produccion.
-- Madurez del repositorio: el repositorio lleva publicado muy poco tiempo (creado y actualizado el 2026-12-27) y registra 0 descargas y 0 likes, por lo que no existe validacion de la comunidad sobre la calidad de la cuantizacion.
-- Solo se publica una cuantizacion (IQ4_XS); si se necesita mayor precision hay que acudir al repositorio ggufvault/zeta-2-GGUF.
-- La model card no documenta el proceso de alineamiento (RLHF/DPO) del modelo base, por lo que se desconoce su grado de seguimiento de instrucciones.
+- Solo soporta ingles: la generacion en castellano u otros idiomas no esta declarada ni evaluada.
+- Sesgos: no se documentan analisis de sesgo ni de toxicidad en la informacion disponible.
+- Riesgo de alulcinacion: no hay evaluaciones de fidelidad publicadas para zeta-2 ni para el quantizado; en tareas de codigo conviene validar con pruebas antes de aplicar ediciones en produccion.
+- Restricciones de licencia: apache-2.0 permite uso comercial con atribucion y aviso de cambios, pero no se ha verificado la licencia del linaje ByteDance-Seed/Seed-Coder-8B-Base dentro de esta ficha; conviene revisarla antes de uso comercial.
+- Caveats de cuantizacion: IQ4_XS introduce perdida de precision frente al modelo original; los benchmarks publicados corresponden al modelo base antes de cuantizar, no al GGUF.
+- Compatibilidad: declarado `endpoints_compatible`; el token de parada registrado en la model card es `` y debe configurarse en Ollama/Modelfile.
+- `library_name` aparece como `transformers` aunque el artefacto es GGUF; el uso previsto es con llama.cpp y derivados, no con el pipeline estandar de transformers.
+- Repositorio con pocas descargas (270) y ningun like a la fecha de consulta; validar el fichero y las sumas previas a produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizacion IQ4_XS): https://huggingface.co/ggufvault/zeta-2-i1-GGUF
-- Modelo base zeta-2: https://huggingface.co/zed-industries/zeta-2
-- Linaje ascendente Seed-Coder-8B-Base: https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Base
-- Repositorio de K-quants estaticos: https://huggingface.co/ggufvault/zeta-2-GGUF
-- Perfil de ggufvault en Hugging Face: https://huggingface.co/ggufvault
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/zeta-2-i1-GGUF
+- Fichero IQ4_XS: https://huggingface.co/ggufvault/zeta-2-i1-GGUF/blob/main/zeta-2.i1-IQ4_XS.gguf
+- Descarga directa IQ4_XS: https://huggingface.co/ggufvault/zeta-2-i1-GGUF/resolve/main/zeta-2.i1-IQ4_XS.gguf
+- Perfil de ggufvault: https://huggingface.co/ggufvault
+- Cuantizaciones K-quant estaticas: https://huggingface.co/ggufvault/zeta-2-GGUF
+- Modelo base: https://huggingface.co/zed-industries/zeta-2
+- Linaje upstream: https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Base
+- Imagen de rendimiento de Seed-Coder: https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Base/resolve/main/imgs/seed-coder_intro_performance.png
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Archivo GGUF IQ4_XS: https://huggingface.co/ggufvault/zeta-2-i1-GGUF/resolve/main/zeta-2.i1-IQ4_XS.gguf
-- Dataset de calibracion OpenHermes-2.5: https://huggingface.co/teknium/OpenHermes-2.5
-- Dataset de calibracion GSM8K: https://huggingface.co/openai/gsm8k
-- Dataset de calibracion Python Code Instructions 18k Alpaca: https://huggingface.co/iamtarun/python_code_instructions_18k_alpaca
+- Recursos de marca de ggufvault: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png

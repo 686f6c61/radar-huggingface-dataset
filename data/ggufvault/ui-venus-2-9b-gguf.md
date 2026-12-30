@@ -1,83 +1,81 @@
 # ggufvault/UI-Venus-2-9B-GGUF
 
 ## Resumen
+UI-Venus-2-9B-GGUF es la versión cuantizada en formato GGUF del modelo multimodal UI-Venus-2-9B desarrollado por inclusionAI, preparada para su ejecución local mediante llama.cpp, Ollama, LM Studio y otras herramientas compatibles con el formato GGUF. El modelo está especializado en interacción con interfaces gráficas: recibe texto e imagen (capturas de pantalla) y genera texto, lo que lo hace apto para tareas de agentes GUI sobre entornos móviles, navegador y escritorio.
 
-UI-Venus-2-9B-GGUF es la versión cuantizada en formato GGUF del modelo multimodal inclusionAI/UI-Venus-2-9B, publicada por el usuario ggufvault. Se trata de un modelo de imagen-texto a texto orientado a agentes de interfaz gráfica (GUI agents), capaz de interpretar capturas de pantalla y generar acciones sobre interfaces de escritorio, navegador y móvil, además de mantener conversaciones con soporte de tool calling.
-
-El modelo base deriva de la línea Qwen3.5-9B y emplea la arquitectura `Qwen3_5ForConditionalGeneration`, con aproximadamente 8.953.803.264 parámetros según los metadatos del Hub. El repositorio ofrece cuantizaciones estáticas K-Quant (Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, lo que permite ejecutar el modelo en local con Ollama, llama.cpp, LM Studio, Jan u Open WebUI sin depender de infraestructura en la nube.
-
-Su relevancia radica en que combina visión, razonamiento conversacional y capacidades de agente en un tamaño apto para GPU de consumo, lo que facilita prototipar automatizaciones de interfaz y flujos multi-paso en entornos locales.
+La cuantización la firma ggufvault y se distribuye con perfiles estáticos K-Quants (Q6_K, Q5_K_M y Q4_K_M), manteniendo la plantilla de chat ChatML de Qwen con soporte de tool calling. El modelo declara 8.953.803.264 parámetros (unos 8,95 mil millones), pertenece a la arquitectura Qwen3_5ForConditionalGeneration y hereda el linaje de Qwen3.5-9B. Es relevante porque permite desplegar un agente GUI multimodal de tamaño 9B en hardware de consumo, algo que las versiones completas en float/bfloat16 no facilitan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal imagen-texto a texto) |
-| Parametros totales | 8.953.803.264 (metadatos del Hub); la model card indica "1M" en el badge, dato inconsistente con los metadatos |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen3_5ForConditionalGeneration (multimodal, image-text-to-text) |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estáticas); IQ4_NL, IQ4_XS, IQ3_M disponibles en repositorio separado i1-GGUF |
+| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (K-Quants estáticos); iQuants en repo separado ggufvault/UI-Venus-2-9B-i1-GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | GGUF (con archivo mmproj para la parte de visión) |
+| Formato de pesos | GGUF (llama.cpp) con mmproj para la torre visual; plantilla ChatML embebida en tokenizer.chat_template |
+| Modelo base | inclusionAI/UI-Venus-2-9B (linaje Qwen/Qwen3.5-9B) |
+| Metodo de cuantizacion | conversión estática directa con llama.cpp (sin iMatrix), corpus de calibración bartowski_v6 |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer multimodal de generación condicionada por imagen y texto, empaquetado bajo la clase Qwen3_5ForConditionalGeneration, con soporte para entrada de imágenes y vídeo (tokenización con marcadores vision_start, image_pad, video_pad y vision_end en la plantilla ChatML). Hereda la plantilla de chat de Qwen con etiquetas think para el modo de razonamiento. Incluye mmproj para la torre de visión, imprescindible en GGUF para el procesado de imagen.
 
-El modelo base utiliza la arquitectura `Qwen3_5ForConditionalGeneration`, un transformer multimodal de la familia Qwen3.5 que procesa entradas de imagen y texto para generar texto. El pipeline declarado es `image-text-to-text` y la plantilla de chat embebida en el GGUF es ChatML de Qwen, con soporte declarado para "thinking" (etiquetas think) y para llamadas a herramientas mediante bloques `<tool_call>`. La plantilla Jinja2 incorpora tokens específicos de visión (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de vídeo (`<|video_pad|>`), lo que indica soporte de entradas visuales múltiples.
-
-La cuantización la realiza ggufvault mediante conversión estática K-Quant con llama.cpp. El corpus de calibración es "bartowski_v6 — GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)", compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, una mezcla estratificada de chat multi-turno, function/tool calling, razonamiento matemático y código. No se dispone de detalles sobre el número de tokens de entrenamiento del modelo base, la composición de su dataset ni si se aplicaron técnicas de RLHF o DPO.
+Esta ficha describe únicamente la cuantización: no se dispone de detalles sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO. La calibración para los K-Quants se realizó con un corpus híbrido de chat, tool calling, cadena de pensamiento (CoT) y código (bartowski calibration_datav5 + OpenHermes-2.5 + GSM8K + instrucciones de Python). El autor documenta la existencia de un pipeline de generación de tareas y recolección de trayectorias en entornos móviles, de navegador y de escritorio, orientado a entrenar agentes GUI.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno con plantilla ChatML.
-- Comprensión de imágenes (capturas de pantalla, interfaces) mediante el módulo mmproj y tokens de visión.
-- Soporte declarado de vídeo en la plantilla de chat (`<|video_pad|>`).
-- Tool calling / function calling mediante bloques `<tool_call>` con JSON de nombre y argumentos.
-- Orientación a agentes GUI: interpretación de pantallas y generación de acciones sobre escritorio, navegador y móvil, según el pipeline de tareas y trayectorias descrito en la model card del modelo base.
-- Modo de razonamiento "thinking-ready" (etiquetas think) en la plantilla de chat.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto multimodal: entrada imagen-texto, pipeline image-text-to-text.
+- Razonamiento y modo thinking mediante etiquetas think (heredado de Qwen3.5).
+- Tool calling / function calling con formato de etiquetas tool_call y bloque de herramientas en el prompt.
+- Capacidades de agente GUI para móvil, navegador y escritorio.
+- Conversación multi-turno con ChatML.
+- Procesado de imágenes y soporte de vídeo (según los marcadores de la plantilla).
+- Capacidades multilingües: no disponibles en la documentación.
 
 ## Casos de uso
-
-- Automatización de tareas repetitivas en escritorio: el modelo analiza capturas de pantalla y decide clics, escritura o navegación, integrándose en un bucle de agente que ejecuta acciones y reinyecta nuevas capturas.
-- Agentes de navegador para pruebas end-to-end: interpreta la página renderizada y genera acciones sobre elementos, útil en pipelines de QA que validan flujos de usuario.
-- Asistencia en aplicaciones móviles: dado que el modelo base se entrenó con trayectorias en entornos móviles, puede guiar la interacción con pantallas de apps para tareas de automatización.
-- Integración en asistentes locales con tool calling: el modelo emite llamadas estructuradas `<tool_call>` que un orquestador traduce a peticiones HTTP, consultas a bases de datos o ejecución de scripts.
-- Despliegue en estaciones de trabajo sin GPU de datacenter: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo con Ollama o LM Studio en equipos de consumo para prototipos de agentes GUI.
-- Análisis de capturas con preguntas en lenguaje natural: extracción de información de interfaces, formularios o paneles mediante preguntas de imagen-texto a texto.
-- Generación asistida de código para scripting de UI: el corpus de calibración incluye instrucciones de código Python, lo que apoya tareas de generación de scripts de automatización.
+- Automatización de tareas de escritorio: dado un objetivo en lenguaje natural y capturas de pantalla sucesivas, el modelo decide la siguiente acción (clic, escritura, navegación) en un bucle de agente GUI.
+- Agentes de navegador: interpretar la página renderizada y emitir acciones concretas (rellenar formularios, seguir enlaces) para pruebas end-to-end o asistencia de usuarios.
+- Control de dispositivos móviles en entornos de test: validación automatizada de flujos de aplicación a partir de capturas de Android o iOS.
+- Asistentes de atención al cliente que leen pantallas compartidas por el usuario y proponen pasos correctivos concretos.
+- Pipelines de CI/CD de interfaces: verificación de regresiones visuales y detección de estados de UI rotos, combinando imagen y texto en la validación.
+- Despliegue local en portátil o estación de trabajo con Ollama o LM Studio, evitando subir capturas confidenciales a la nube.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio cuantizado remite a las figuras de rendimiento del modelo base inclusionAI/UI-Venus-2-9B (imágenes `performance_overview.png` y `system_overview.png`), pero no se incluyen valores numéricos en el texto proporcionado.
+No se han publicado resultados de benchmarks numéricos en la información disponible. La model card enlaza imágenes de rendimiento del modelo base (performance_overview.png y system_overview.png) sin valores textuales.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa basada en el tamaño de los pesos (8.953.803.264 parámetros) y el tamaño del repo (22,0 GB, que incluye varias cuantizaciones y el mmproj), las cuantizaciones Q4_K_M, Q5_K_M y Q6_K ocupan rangos aproximados de 5-8 GB; el dato exacto por archivo no está en la información proporcionada.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Ejecución en GPU de consumo: no confirmada en la información proporcionada; el tamaño de las cuantizaciones sugiere viabilidad en GPUs de consumo con VRAM suficiente, pero no se aportan cifras.
-- Opciones de despliegue: Ollama, llama.cpp, LM Studio, Jan y Open WebUI, según la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con ~8,95B parámetros, Q4_K_M ronda los 5,4-6 GB de pesos más el mmproj (del orden de 1 GB); Q6_K ronda los 7,5-8 GB; el overhead de contexto debe añadirse aparte.
+- GPUs recomendadas: RTX 3090/4090 (24 GB) para Q6_K con contexto amplio; RTX 4070++ o A10G para Q4_K_M; A100/H100 sobreescalados para esta talla.
+- Cabe en GPU de consumo: sí, RTX 4070/4080 (16 GB) para Q5/Q6; RTX 4060 (8 GB) solo con Q4_K_M y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo cita explícitamente estos entornos.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoría (agentes GUI multimodales de ~9B).
+| Modelo | Parametros | Contexto | Tarea | Licencia | Estado |
+|---|---|---|---|---|---|
+| UI-Venus-2-9B (base) | 8,95B | no disponible | Agente GUI multimodal | other | Disponible en inclusionAI |
+| UI-Venus-2-9B-GGUF (este repo) | 8,95B | no disponible | Agente GUI multimodal | other | Disponible en ggufvault |
+| UI-Venus-2-9B-i1-GGUF | 8,95B | no disponible | Agente GUI multimodal | other | Variante iQuant del mismo autor |
+| Qwen3.5-9B (linaje) | no disponible | no disponible | Texto multimodal general | no disponible | Disponible en Qwen |
+
+No se ha localizado información sobre comparativas numéricas con otros modelos de agente GUI (OS-Atlas, UI-TARS, ShowUI, etc.) en los datos disponibles.
 
 ## Limitaciones y advertencias
-
-- Licencia "other": no se detallan los términos; es necesario revisar la licencia del modelo base inclusionAI/UI-Venus-2-9B antes de cualquier uso comercial.
-- La model card del repositorio cuantizado indica "1M" parámetros en el badge, en contradicción con los 8.953.803.264 de los metadatos del Hub; debe tomarse el dato de los metadatos como referencia.
-- Al ser una cuantización, puede haber degradación de precisión respecto al modelo base, especialmente con Q4_K_M; no se aportan comparativas de calidad pre/post cuantización.
-- Riesgo de alucinación: no cuantificado en la información disponible; en tareas de agente GUI, una acción incorrecta puede tener efectos reales sobre el sistema.
-- Idiomas soportados y longitud de contexto no disponibles: no se puede garantizar el comportamiento multilingüe ni el manejo de contextos largos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso o validación.
-- No se dispone de información sobre sesgos del modelo.
+- No se dispone de datos sobre sesgos, idiomas soportados ni comportamiento fuera de tareas GUI.
+- Riesgo de alucinación típico de modelos de agente: puede emitir acciones inválidas sobre pantallas ambiguas; conviene validar cada paso.
+- Contexto máximo no documentado en esta cuantización; el soporte de imágenes consume tokens y reduce el espacio disponible.
+- Licencia "other": hay que revisar la licencia del modelo base inclusionAI/UI-Venus-2-9B antes de uso comercial.
+- La cuantización puede degradar ligeramente el rendimiento respecto al modelo base; no se publican cifras de pérdida por perfil Q6_K/Q5_K_M/Q4_K_M.
+- La model card declara "Params: 1M" en los badges, valor inconsistente con los 8,95B de los metadatos; usar los metadatos como referencia.
+- Las etiquetas think quedan gestionadas por la plantilla ChatML; un cliente que no respete el marcado puede romper el formato.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/ggufvault/UI-Venus-2-9B-GGUF
+- Repo de cuantización: https://huggingface.co/ggufvault/UI-Venus-2-9B-GGUF
+- Variante iQuant: https://huggingface.co/ggufvault/UI-Venus-2-9B-i1-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/UI-Venus-2-9B
-- Linaje upstream: https://huggingface.co/Qwen/Qwen3.5-9B
-- Cuantizaciones iMatrix separadas: https://huggingface.co/ggufvault/UI-Venus-2-9B-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Linaje Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Organización ggufvault: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

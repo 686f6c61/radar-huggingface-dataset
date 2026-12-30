@@ -2,90 +2,95 @@
 
 ## Resumen
 
-`aquaduck/Qwen3.6-35B-A3B-GGUF` es una distribucion en formato GGUF del modelo Qwen3.6-35B-A3B-UD, un modelo de lenguaje causal de arquitectura Qwen3.6 con aproximadamente 36.000 millones de parametros, desarrollado originalmente por Qwen Team (Alibaba Cloud). Este repositorio concreto, mantenido por Aquaduck, no entrena ni re-cuantiza el modelo: empaqueta una cuantizacion fija Q4_K_M procedente de Unsloth y anade fragmentos por capas (layer shards) para carga escalonada o distribuida en varios nodos.
+`aquaduck/Qwen3.6-35B-A3B-GGUF` es un repositorio de cuantizaciones GGUF en formato Q4_K_M del modelo `qwen/qwen3.6-35b-a3b`, publicado por Aquaduck. No se trata de un modelo nuevo ni de un fine-tune: es un empaquetado reproducible del GGUF generado por Unsloth a partir de los pesos originales de Qwen Team / Alibaba Cloud, acompañado de shards intermedios por capas pensados para carga por etapas o en varios nodos.
 
-El modelo base emplea atencion con GQA (16 cabezas de consulta y 2 de clave/valor), 40 capas y una dimension oculta de 2048, con una ventana de contexto nativa de 262.144 tokens. Su relevancia actual radica en que permite ejecutar un modelo de ~36B en hardware de consumo o en configuraciones multi-nodo mediante cuantizacion de 4 bits y particionado por capas, manteniendo el contexto largo caracteristico de la familia Qwen3.6.
+El modelo base pertenece a la familia Qwen3.6 y es un modelo de lenguaje causal de aproximadamente 36B de parámetros con 40 capas, GQA con 16 cabezas de query y 2 de key/value, y dimensión oculta de 2048. Su ventana de contexto nativa es de 262.144 tokens, lo que lo sitúa en la categoría de contexto largo para despliegues locales.
 
-Conviene senalar que este repositorio es una redistribucion de terceros: la calidad, los sesgos y las capacidades son las del modelo base `qwen/qwen3.6-35b-a3b`, y la cuantizacion Q4_K_M puede degradar ligeramente el rendimiento frente a precisiones mayores.
+Su relevancia práctica reside en que facilita la ejecución local o distribuida del modelo base en entornos con memoria limitada: ofrece un único archivo GGUF de unos 22,66 GB apto para llama.cpp y, de forma opcional, dos shards de aproximadamente 11,08 GB y 11,60 GB que permiten carga escalonada mediante el formato `aqd layer-package-v1`. Los pesos están redistribuidos bajo la licencia del modelo base (`other`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal Qwen3.6-35B-A3B-UD, GQA (16 Q / 2 KV heads), 40 capas, hidden dim 2048 |
-| Parametros totales | ~36B segun model card (metadatos Hub: 17.330.304.320 parametros de pesos) |
-| Parametros activos | No disponible (la model card no confirma si es MoE pese al sufijo A3B) |
-| Longitud de contexto | 262.144 tokens (nativa) |
+| Arquitectura | Qwen3.6-35B-A3B-UD, transformer causal con GQA (16 cabezas Q / 2 KV), 40 capas, dimension oculta 2048 |
+| Parametros totales | ~36B segun model card; 17.330.304.320 parametros de pesos completos en metadatos del Hub |
+| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, pero la model card no lo confirma) |
+| Longitud de contexto | 262.144 tokens (nativo) |
 | Tipos de cuantizacion | Q4_K_M (unica incluida en este repo) |
-| Idiomas soportados | Multilingue (los mismos que el modelo base; lista no disponible) |
-| Licencia | other (heredada de `qwen/qwen3.6-35b-a3b`) |
-| Formato de pesos | GGUF (archivo unico y shards por capas `aqd layer-package-v1`) |
+| Idiomas soportados | multilingue, mismos que el modelo base (lista concreta no disponible) |
+| Licencia | other (hereda de `qwen/qwen3.6-35b-a3b`) |
+| Formato de pesos | GGUF; archivo completo y shards por capas (`*-layers-{start}-{endExclusive}.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal de la familia Qwen3.6 con atencion de grupo de consultas (GQA) de 16 cabezas de consulta y 2 de clave/valor, 40 capas y dimension oculta 2048. La model card del repositorio no detalla si la variante "A3B" corresponde a una arquitectura Mixture-of-Experts con parametros activos reducidos; el dato de parametros activos no esta disponible en la informacion proporcionada. Tampoco se especifican los datos de entrenamiento (numero de tokens, composicion del dataset) ni si hubo fases de RLHF o DPO: esa informacion pertenece al modelo base y no se reproduce aqui.
+El repositorio no entrena ni re-cuantiza nada: los pesos provienen de `qwen/qwen3.6-35b-a3b`, y el GGUF Q4_K_M fue producido por Unsloth en `unsloth/Qwen3.6-35B-A3B-MTP-GGUF` (etiqueta Q4_K_M). Aquaduck se limita a alojar ese archivo y a empaquetarlo en shards de punto medio por capas, sin alterar los pesos más allá del empaquetado.
 
-Este repositorio no realiza entrenamiento alguno. Los pesos provienen de `qwen/qwen3.6-35b-a3b`, la cuantizacion Q4_K_M fue generada por Unsloth (`unsloth/Qwen3.6-35B-A3B-MTP-GGUF`) y Aquaduck solo aloja el GGUF completo y lo empaqueta en dos shards contiguos (capas 0-19 y 20-39) para carga escalonada. Los shards no son una nueva cuantizacion ni un modelo completo independiente: son cortes del mismo archivo Q4_K_M.
+La arquitectura declarada en la model card del repo es Qwen3.6-35B-A3B-UD: aproximadamente 36B de parámetros, 40 capas, GQA con 16 cabezas de query y 2 de key/value, y dimensión oculta de 2048. El sufijo "UD" remite a la convención de Unsloth, y "A3B" a la nomenclatura de modelos de Qwen con expertos; la model card no detalla la configuración MoE ni confirma número de expertos ni parámetros activos.
+
+No hay datos de entrenamiento disponibles en este repositorio: número de tokens, composición del dataset y métodos de alineación (RLHF, DPO u otros) no se documentan. Tampoco se describe ninguna innovación técnica adicional más allá de la decodificación que el modelo base incorpore por su cuenta (el nombre del GGUF de origen incluye "MTP", pero la model card no explica su significado).
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct y modo pensamiento (etiquetas think), segun la documentacion del modelo base.
-- Razonamiento multi-paso y cadenas de pensamiento, siempre que se use la plantilla de chat del modelo base.
-- Generacion de codigo y matematicas (capacidades heredadas del modelo base Qwen3.6).
-- Ventana de contexto larga de 262.144 tokens, adecuada para documentos extensos y conversaciones multi-turno prolongadas.
-- Capacidades multilingues (lista concreta de idiomas no disponible en la informacion proporcionada).
-- Soporte de tool calling / function calling: no disponible en la model card de este repositorio; debe consultarse la del modelo base.
-- Soporte de agentes: no disponible en la model card de este repositorio; debe consultarse la del modelo base.
-- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
+- Generación de texto y conversación multi-turno, con plantilla de chat del modelo base.
+- Dos modos de operación documentados por el modelo base: modo instruct y modo con etiquetas think, según indica la model card.
+- Contexto largo de hasta 262.144 tokens nativos, adecuado para documentos extensos y conversaciones prolongadas.
+- Capacidad multilingüe heredada del modelo base (idiomas concretos no especificados en este repo).
+- Carga por etapas o distribuida en varios nodos mediante los shards por capas (`layers-0-20` y `layers-20-40`), con `maxStages: 2` y frontera de corte en la capa 20.
+- Compatibilidad con clientes que soporten GGUF de llama.cpp para el archivo completo; los shards requieren el cliente Aquaduck CLI o Aquaduck Desktop App.
+- Tool calling, function calling, razonamiento agéntico y capacidades específicas adicionales (visión, audio) no se mencionan en la model card: no disponible.
 
 ## Casos de uso
 
-- Ejecucion local en un solo nodo: usar `Qwen3.6-35B-A3B-UD-Q4_K_M.gguf` con llama.cpp para inferencia conversacional offline en una estacion de trabajo con GPU de 24-32 GB de VRAM.
-- Carga escalonada en memoria limitada: los shards `layers-0-20` y `layers-20-40` permiten cargar por etapas el modelo en el cliente de escritorio de Aquaduck o en un orquestador compatible con `aqd layer-package-v1`, util cuando la VRAM no permite mantener el archivo completo residente.
-- Despliegue multi-nodo: el particionado por capas facilita repartir el modelo entre dos maquinas conectadas por red, reduciendo el requisito de VRAM por nodo a unos 11-12 GB.
-- Analisis de documentos largos: la ventana nativa de 262.144 tokens permite procesar contratos, informes o bases de codigo extensas en una sola pasada sin troceado agresivo.
-- Asistente de programacion local: integrado en editores o pipelines mediante llama.cpp, aprovechando las capacidades de generacion de codigo del modelo base en un entorno sin conexion.
-- Prototipado rapido de aplicaciones conversacionales: el formato GGUF es compatible con llama.cpp, Ollama y servidores derivados, lo que simplifica pruebas de concepto antes de migrar a pesos de mayor precision.
-- Evaluacion comparativa de cuantizaciones: este repo sirve como referencia fija Q4_K_M para medir la perdida de calidad frente a pesos originales en tareas de razonamiento y codigo.
+- Despliegue local en un único equipo: cargar `Qwen3.6-35B-A3B-UD-Q4_K_M.gguf` (~22,66 GB) en llama.cpp para un asistente conversacional con contexto de 262.144 tokens, sin necesidad de infraestructura de servidor.
+- Carga escalonada en máquinas con VRAM o RAM limitadas: usar los dos shards (0-20 y 20-40) con el cliente de Aquaduck para cargar capas de forma progresiva y reducir el pico de memoria durante la inicialización.
+- Procesamiento de documentos largos: informes, contratos o expedientes de cientos de miles de tokens caben en la ventana nativa, lo que permite resúmenes y extracción de información sin técnicas de chunking agresivas.
+- Despliegue multi-nodo o en clúster: los shards de punto medio permiten repartir capas entre dos etapas (`maxStages: 2`), útil en entornos donde un solo nodo no puede sostener el archivo completo.
+- Evaluación comparativa de cuantizaciones: el repo sirve como referencia reproducible de un Q4_K_M concreto (procedente de Unsloth) para medir la pérdida de calidad frente a versiones de mayor precisión del modelo base.
+- Base para pipelines de generación de texto en producción con clientes compatibles con GGUF: integración relativamente sencilla en herramientas que ya consumen llama.cpp, con la advertencia de usar la plantilla de chat del modelo base para no degradar resultados.
+- Prototipado de asistentes conversacionales en modo instruct o modo think: la model card indica que ambos modos están soportados por el modelo base, lo que permite alternar entre respuestas directas y razonamiento explícito.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay evaluaciones separadas para el GGUF alojado ni para los shards, y remite a la model card de `qwen/qwen3.6-35b-a3b`.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card indica explícitamente que no se han realizado evaluaciones separadas para este GGUF ni para sus shards, y remite a la documentación de `qwen/qwen3.6-35b-a3b`. Tampoco se aportan mediciones de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M completo ocupa ~22,66 GB, por lo que se necesitan aproximadamente 24 GB de VRAM para cargarlo entero con margen para el contexto KV.
-- Con shards por capas: cada mitad ocupa ~11,08 GB (capas 0-19) y ~11,60 GB (capas 20-39), reduciendo el requisito por nodo a unos 12-16 GB segun la longitud de contexto.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para el archivo completo; RTX 3090/4090 o GPUs de 16 GB para configuraciones con shards o contexto reducido.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 (24 GB) con el GGUF completo y contexto moderado; en GPUs de 16 GB solo con shards o cuantizaciones menores no incluidas en este repo.
-- Opciones de despliegue: llama.cpp (soporte nativo GGUF), Ollama, servidores compatibles con llama.cpp; los shards requieren el cliente Aquaduck u orquestador compatible con `aqd layer-package-v1` y no funcionan como modelo completo en llama.cpp estandar.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM o RAM estimada para el archivo completo: unos 22,66 GB de pesos en Q4_K_M; en la práctica se necesita margen adicional para la caché KV, que con contexto de 262.144 tokens y GQA (2 cabezas KV por capa) puede crecer de forma significativa según la longitud efectiva de la secuencia.
+- Shards: cada uno ocupa aproximadamente 11,08 GB y 11,60 GB, por lo que la carga por etapas reduce el pico de memoria respecto al archivo único.
+- GPU profesionales: no hay recomendaciones específicas en la model card; por tamaño, el modelo completo encaja cómodamente en A100 40/80 GB, H100 o GPUs de 48 GB o más.
+- GPU de consumo: no disponible como recomendación oficial; un archivo de 22,66 GB excede la VRAM de la mayoría de tarjetas de consumo individuales (incluidas RTX 4090 de 24 GB, donde el margen para caché KV sería mínimo). La carga mixta CPU/GPU mediante llama.cpp es la vía razonable en esos casos.
+- Opciones de despliegue: llama.cpp para el archivo completo; Aquaduck CLI o Aquaduck Desktop App para los shards por capas. No se documentan vLLM, TGI, Ollama ni otros runtimes en la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion en repo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aquaduck/Qwen3.6-35B-A3B-GGUF | ~36B (17,33B en metadatos Hub) | 262.144 | Q4_K_M + shards | other | Hugging Face, 766 descargas |
-| unsloth/Qwen3.6-35B-A3B-MTP-GGUF | ~36B | 262.144 (heredado) | Q4_K_M y otras | other | Hugging Face (fuente de la cuantizacion) |
-| qwen/qwen3.6-35b-a3b | ~36B | 262.144 | Pesos originales | other | Hugging Face (modelo base) |
+| `aquaduck/Qwen3.6-35B-A3B-GGUF` (este repo) | ~36B (17.330.304.320 en metadatos del Hub) | 262.144 tokens | Q4_K_M + shards por capas | other | Hugging Face, 1.269 descargas |
+| `unsloth/Qwen3.6-35B-A3B-MTP-GGUF` | ~36B | 262.144 tokens (segun base) | Q4_K_M (origen del GGUF de este repo) | other | Hugging Face |
+| `qwen/qwen3.6-35b-a3b` | ~36B | 262.144 tokens | pesos originales, no GGUF | other | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada; las diferencias se limitan al empaquetado (shards) y a la cuantizacion Q4_K_M frente a los pesos originales.
+Los tres comparten pesos y licencia; la diferencia es el formato (GGUF cuantizado frente a pesos originales) y el empaquetado (shards por capas en el caso de Aquaduck). No se dispone de benchmarks ni datos de payload de los modelos comparables en la información proporcionada, por lo que no es posible comparar rendimiento numéricamente.
 
 ## Limitaciones y advertencias
 
-- Sesgos: los mismos que el modelo base `qwen/qwen3.6-35b-a3b`; la model card no detalla sesgos concretos.
-- Alucinacion: riesgo inherente al modelo base; la cuantizacion Q4_K_M puede incrementar ligeramente los errores frente a pesos de mayor precision.
-- Contexto e idioma: la ventana de 262.144 tokens es nativa, pero el rendimiento en contextos muy largos no esta verificado en esta model card; la lista de idiomas soportados no esta disponible.
-- Licencia: "other", heredada del modelo base; deben revisarse los terminos de `qwen/qwen3.6-35b-a3b` antes de cualquier uso comercial.
-- Los shards `*-layers-*.gguf` no son modelos completos y no funcionan en llama.cpp estandar; usarlos como modelo independiente produce fallos.
-- Es obligatorio usar la plantilla de chat del modelo base (incluidos los modos thinking e instruct); otras plantillas dan resultados incorrectos.
-- Este repositorio es una redistribucion de terceros sin evaluaciones propias; la responsabilidad de calidad recae en el modelo base y en la cuantizacion de Unsloth.
-- El uso esta pensado para el cliente de escritorio de Aquaduck; la descarga manual de archivos es posible pero no es el flujo principal documentado.
+- Sesgos: la model card remite a los sesgos del modelo base (`qwen/qwen3.6-35b-a3b`) sin detallarlos; se heredan íntegramente.
+- Alucinación: riesgo no caracterizado en este repositorio; no hay evaluaciones propias del GGUF ni de los shards.
+- Cuantización: el Q4_K_M puede degradar la calidad respecto a las versiones de mayor precisión del modelo base, según advierte la propia model card.
+- Plantilla de chat: es obligatorio usar la plantilla del modelo base, incluidos los modos thinking e instruct tal como los documenta el repo base; otros formatos "no funcionarán correctamente" según la model card.
+- Shards: los archivos `*-layers-*.gguf` no son modelos completos y no funcionan en llama.cpp estándar; requieren el cliente de Aquaduck. Usarlos como modelo independiente está explícitamente fuera de alcance.
+- Licencia: `other`, heredada de `qwen/qwen3.6-35b-a3b`. Las condiciones exactas de uso comercial no están detalladas en este repo y deben consultarse en el modelo base.
+- Idioma: el carácter multilingüe se hereda del base, pero la lista concreta de idiomas no está publicada en este repositorio.
+- Metadatos: existe una discrepancia entre los ~36B declarados en la model card y los 17.330.304.320 parámetros registrados en los metadatos del Hub; conviene verificarlo antes de dimensionar el despliegue.
+- Contexto efectivo: aunque la ventana nativa es de 262.144 tokens, la memoria necesaria para la caché KV a esa longitud puede ser prohibitiva en configuraciones de consumo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/aquaduck/Qwen3.6-35B-A3B-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/aquaduck/Qwen3.6-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/qwen/qwen3.6-35b-a3b
-- Fuente de la cuantizacion GGUF: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-MTP-GGUF
+- GGUF de origen: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-MTP-GGUF
+- Autor/hosting: https://huggingface.co/aquaduck
+- Cliente Aquaduck (descarga): https://aquaduck.ai/download
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Perfil del autor: https://huggingface.co/aquaduck

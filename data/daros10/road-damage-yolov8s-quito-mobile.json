@@ -5,7 +5,7 @@
   "author": "daros10",
   "url": "https://huggingface.co/daros10/road-damage-yolov8s-quito-mobile",
   "created_at": "2026-11-04T23:30:30.000Z",
-  "updated_at": "2026-11-04T23:35:40.000Z",
+  "updated_at": "2026-12-29T14:28:23.000Z",
   "license": "agpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -18,10 +18,12 @@
     "object-detection",
     "yolov8",
     "road-damage",
+    "pavement-distress",
     "litert",
     "mobile",
-    "base_model:SreekarAditya/yolo-rdd2022-benchmark",
-    "base_model:quantized:SreekarAditya/yolo-rdd2022-benchmark",
+    "es",
+    "base_model:daros10/road-damage-yolov8s-quito",
+    "base_model:quantized:daros10/road-damage-yolov8s-quito",
     "license:agpl-3.0",
     "region:us"
   ],
@@ -33,7 +35,7 @@
   "storage_bytes": 179322128,
   "storage_human": "179 MB",
   "context_length": null,
-  "base_model": "SreekarAditya/yolo-rdd2022-benchmark",
+  "base_model": "daros10/road-damage-yolov8s-quito",
   "formats": [
     "onnx"
   ],
@@ -46,5 +48,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Get Personalized Support - RBC Royal Bank",
+      "url": "https://www.rbcroyalbank.com/ways-to-bank/tutorials/general/personalized-support.html?msockid=26632734ab33663b036a3f0baa416767",
+      "snippet": "As an RBC client, you have 24/7 access to chat with the RBC virtual assistant in the RBC Mobile app and RBC Online Banking to …"
+    }
+  ]
 }

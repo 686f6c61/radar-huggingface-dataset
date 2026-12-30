@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "tawannt/Q-CLSP-F1-B4-Seed20260831-NO-COMPRESS-Best20e",
+  "slug": "tawannt-q-clsp-f1-b4-seed20260831-no-compress-best20e",
+  "author": "tawannt",
+  "url": "https://huggingface.co/tawannt/Q-CLSP-F1-B4-Seed20260831-NO-COMPRESS-Best20e",
+  "created_at": "2026-12-23T08:21:31.000Z",
+  "updated_at": "2026-12-30T04:41:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qclsp",
+    "custom_code",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 738821028,
+  "parameters_human": "738.8M",
+  "storage_bytes": 2955399652,
+  "storage_human": "3.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

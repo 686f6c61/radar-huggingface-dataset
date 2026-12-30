@@ -2,98 +2,88 @@
 
 ## Resumen
 
-Inkling-2-Mini-MLX es un paquete de pesos en formato MLX con cuantización nvfp4 de 4 bits derivado de `thinkingmachines/inkling-2-mini`, un modelo de lenguaje causal de 26.400 millones de parámetros desarrollado por Thinking Machines. El repositorio, alojado por Aquaduck, no introduce un nuevo entrenamiento ni una nueva cuantización: redistribuye la cuantización MLX nvfp4 ya publicada por Thinking Machines y añade, de forma opcional, particiones por capas (layer shards) para carga escalonada o distribuida en varios nodos.
+Inkling-2-Mini-MLX es un repositorio de empaquetado y cuantizacion publicado por el usuario aquaduck en Hugging Face. No es un modelo entrenado desde cero: redistribuye una cuantizacion MLX en formato nvfp4 del modelo base `thinkingmachines/inkling-2-mini`, desarrollado por Thinking Machines. Ademas del archivo completo de pesos, incluye shards intermedios por capas para carga escalonada o distribuida mediante el formato de paquete `aqd mlx-package-v1`.
 
-El modelo base emplea una arquitectura transformer con atención por grupos (GQA) de 24 cabezas de consulta y 8 de clave/valor, 24 capas y dimensión oculta de 2304. Su relevancia actual radica en que permite ejecutar un modelo de 26,4B parámetros en hardware Apple Silicon mediante MLX con pesos de 4 bits, reduciendo el peso del modelo completo a unos 19,57 GB, y en que ofrece un mecanismo de empaquetado (`aqd mlx-package-v1`) pensado para servir el modelo por etapas desde la aplicación de escritorio de Aquaduck.
+El modelo base Inkling-2-Mini tiene aproximadamente 26.400 millones de parametros y una arquitectura de transformer causal con attention de tipo GQA (24 cabezas de query y 8 de KV), 24 capas y dimension oculta de 2304. El paquete pesa 60,6 GB e incluye un archivo safetensors completo de unos 19,57 GB mas dos shards de capas (0-17 y 18-23). La cuantizacion nvfp4 es de 4 bits y, segun la propia model card, puede degradar la calidad respecto a las versiones de mayor precision del modelo original.
 
-La ficha describe tanto el modelo base como el empaquetado MLX, indicando explícitamente qué datos no están disponibles en la información proporcionada.
+La relevancia de este repositorio radica en que facilita la ejecucion local o en nodos multiples del modelo en hardware Apple Silicon usando MLX, y su licencia es `other`, heredada del modelo base. No se han publicado datos de benchmark propios ni evaluaciones especificas para este repositorio; la model card remite a la documentacion de `thinkingmachines/inkling-2-mini` para capacidades y riesgos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con GQA (24 cabezas Q / 8 cabezas KV), 24 capas, dimensión oculta 2304 |
-| Parametros totales | 26,4B (según model card; recuento no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer causal (Inkling-2-Mini), GQA con 24 cabezas de query y 8 de KV, 24 capas, dimension oculta 2304 |
+| Parametros totales | 26,4B (segun la model card; el alcance del recuento no esta verificado) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible (la model card indica "unknown tokens") |
 | Tipos de cuantizacion | nvfp4 (4 bits) |
-| Idiomas soportados | Multilingüe (según la model card, igual que el modelo base; lista concreta no disponible) |
-| Licencia | other (heredada de `thinkingmachines/inkling-2-mini`) |
-| Formato de pesos | safetensors (MLX); empaquetado `aqd mlx-package-v1` con shards por capas |
-| Modelo base | `thinkingmachines/inkling-2-mini` |
-| Fuente de cuantizacion | `thinkingmachines/Inkling-2-Mini` (tag nvfp4) |
-| Tamano del repo | 40,8 GB |
-| Libreria | mlx (mlx-lm) |
-| Pipeline | text-generation |
+| Idiomas soportados | Multilingue (los mismos que el modelo base; no se enumeran idiomas concretos) |
+| Licencia | other (heredada de thinkingmachines/inkling-2-mini) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer causal con atención por grupos: 24 cabezas de consulta y 8 cabezas de clave/valor, 24 capas y dimensión oculta de 2304. El repositorio no documenta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO; esos datos no están disponibles en la información proporcionada.
+Inkling-2-Mini es un modelo de lenguaje causal de около 26,4B parametros con una arquitectura transformer estandar de 24 capas, dimension oculta 2304 y attention con grouped-query attention (24 cabezas de query, 8 cabezas de clave-valor). El repositorio aquaduck/Inkling-2-Mini-MLX no aplica entrenamiento ni fine-tuning alguno: toma la cuantizacion nvfp4 en MLX publicada en `thinkingmachines/Inkling-2-Mini`, que a su vez deriva de los pesos originales `thinkingmachines/inkling-2-mini`, y la redistribuye junto con dos shards intermedios de capas.
 
-Este repositorio concreto no realiza entrenamiento alguno. Los pesos provienen de Thinking Machines y la cuantización nvfp4 en MLX de `thinkingmachines/Inkling-2-Mini`, generada con `mlx-lm`. Aquaduck añade un empaquetado de capas intermedias (`layers-0-18` y `layers-18-24`) que divide el modelo en dos etapas en el límite de la capa 18 (máximo 2 etapas). Los shards no modifican los pesos: son cortes contiguos del MLX nvfp4 completo. El archivo `model-00001-of-00004.safetensors` (~19,57 GB) es el modelo completo en un solo archivo compatible con mlx-lm; los shards (`layers-0-18`, ~12,83 GB, y `layers-18-24`, ~7,72 GB) están pensados para carga escalonada con la aplicación de Aquaduck y no son modelos completos utilizables directamente con mlx-lm estándar.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni sobre el uso de tecnicas como RLHF, DPO o decodificacion especulativa. La unica innovacion de empaquetado destacable es el formato `aqd mlx-package-v1`, que divide el modelo en dos etapas con frontera en la capa 18 (shards `layers-0-18` y `layers-18-24`) para permitir carga escalonada o multi-nodo. Los shards no son una nueva cuantizacion: son cortes contiguos del modelo MLX completo. La model card advierte que estos shards no funcionan como modelos completos en mlx-lm estandar y requieren un cliente compatible (Aquaduck CLI o Desktop App).
 
 ## Capacidades
 
-- Generación de texto conversacional en modo instruct y modo de razonamiento (la model card menciona "thinking / instruct modes" y etiquetas think; debe usarse la plantilla de chat del modelo base).
-- Razonamiento multi-paso y conversaciones multi-turno, sujeto a la ventana de contexto del modelo base (no disponible).
-- Capacidades multilingües, heredadas del modelo base (lista de idiomas no disponible).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente: no disponible en la información proporcionada.
-- Visión, audio u otras modalidades: no disponible; el pipeline declarado es text-generation.
-- Ejecución en Apple Silicon mediante MLX con cuantización nvfp4 de 4 bits.
-- Carga escalonada o distribuida en varios nodos mediante shards por capas (solo con el formato `aqd mlx-package-v1`).
+- Generacion de texto conversacional en modo multilingue, equivalente al modelo base.
+- Modo thinking e instruct segun la plantilla de chat del modelo base; la model card advierte que otros formatos no funcionan correctamente.
+- Razonamiento y tareas de lenguaje general heredadas de Inkling-2-Mini.
+- Capacidad de carga escalonada por capas para inferencia multi-nodo o con memoria limitada.
+- Compatibilidad con mlx-lm para el archivo completo `model-00001-of-00004.safetensors`.
+- No disponible: soporte explicito de tool calling, function calling, agentes, vision, audio o codigo (no documentado en la informacion disponible).
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac con Apple Silicon: usando `model-00001-of-00004.safetensors` con mlx-lm, el modelo completo (~19,57 GB en nvfp4) puede servirse en equipos con memoria unificada suficiente, sin depender de la nube.
-- Servicio de chat multi-turno con modo de razonamiento: la model card indica soporte de modos thinking e instruct mediante la plantilla de chat del modelo base, adecuado para asistentes que alternan respuestas directas y razonamiento extendido.
-- Despliegue escalonado en clústeres o equipos con memoria limitada: los shards `layers-0-18` y `layers-18-24` permiten cargar el modelo por etapas con la aplicación de Aquaduck, repartiendo la carga entre nodos conectados.
-- Distribución gestionada por catálogo de modelos: la aplicación de escritorio de Aquaduck asigna y descarga automáticamente el archivo correspondiente (`model-00001-of-00004.safetensors` o una mitad), útil para flotas de dispositivos con aprovisionamiento centralizado.
-- Prototipado e investigación en inferencia cuantizada en MLX: el repositorio sirve como referencia para evaluar el impacto de nvfp4 frente a los pesos originales de mayor precisión en tareas de generación de texto.
-- Integración en aplicaciones de escritorio con backend MLX: al ser compatible con mlx-lm en el archivo completo, puede embeberse en herramientas locales de generación de texto que requieran pesos en formato safetensors MLX.
+- Ejecucion local en Apple Silicon: el archivo MLX nvfp4 completo (19,57 GB) puede cargarse con mlx-lm en equipos con memoria unificada suficiente, lo que permite inferencia privada sin GPU dedicada.
+- Despliegue escalonado en memoria limitada: los shards `layers-0-18` (12,83 GB) y `layers-18-24` (7,72 GB) permiten cargar el modelo por etapas en clientes compatibles con `mlx-package-v1`, reduciendo el pico de memoria durante la carga.
+- Inferencia distribuida multi-nodo: el corte en la capa 18 (maxStages: 2) facilita repartir el modelo entre dos nodos cuando no existe una maquina con memoria suficiente para el archivo completo.
+- Chat conversacional multilingue: usando la plantilla de chat del modelo base en modo instruct, el modelo puede sostener conversaciones multi-turno; la ventana de contexto exacta no esta documentada.
+- Experimentacion en modo thinking: la model card del modelo base documenta modos thinking e instruct, lo que permite comparar respuestas con y sin razonamiento explicito en tareas de analisis.
+- Evaluacion comparativa de cuantizacion: al ser una version nvfp4 de 4 bits frente a los pesos originales, sirve para medir la degradacion de calidad introducida por la cuantizacion en tareas concretas del usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no hay evaluaciones separadas para el MLX alojado ni para los shards, y remite a la model card de `thinkingmachines/inkling-2-mini`.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay evaluaciones separadas para el MLX alojado ni para los shards, y remite a `thinkingmachines/inkling-2-mini`.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el archivo completo nvfp4 ocupa ~19,57 GB en disco; se necesita al menos esa cantidad de memoria más margen para el contexto y el runtime de MLX (estimación orientativa, no confirmada en la model card).
-- Shards: `layers-0-18` ocupa ~12,83 GB y `layers-18-24` ~7,72 GB; el reparto en dos etapas reduce el pico de memoria por nodo en despliegues escalonados.
-- GPU recomendadas: no disponible; el formato MLX está orientado a Apple Silicon (chips de la serie M con memoria unificada). No se documenta soporte para GPU NVIDIA o AMD.
-- ¿Cabe en GPU de consumo? No disponible para GPU dedicadas; en Apple Silicon depende de la memoria unificada del equipo (no se especifican modelos concretos).
-- Opciones de despliegue: mlx-lm para el archivo completo; aplicación de escritorio de Aquaduck para descarga y carga escalonada de shards. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/memoria para inferencia: el archivo completo nvfp4 ocupa aproximadamente 19,57 GB, por lo que se necesita memoria unificada o VRAM al menos en ese orden de magnitud, mas overhead de ejecucion.
+- Shards: `layers-0-18` ocupa unos 12,83 GB y `layers-18-24` unos 7,72 GB; pueden cargarse por separado en clientes compatibles con `mlx-package-v1`.
+- GPU recomendadas: no hay recomendaciones de GPU en la informacion disponible. El formato es MLX, orientado a Apple Silicon; no se documenta soporte para A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no disponible; el formato safetensors MLX no esta orientado a GPUs NVIDIA de consumo.
+- Opciones de despliegue: mlx-lm para el archivo completo; Aquaduck CLI o Aquaduck Desktop App para carga escalonada con shards. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La única comparación documentada es con el propio modelo base y su cuantización de origen:
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| aquaduck/Inkling-2-Mini-MLX | 26,4B | no disponible | nvfp4 (4 bits) | other | safetensors MLX | Hugging Face (este repo) |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | nvfp4 | other | MLX | Hugging Face |
+| thinkingmachines/inkling-2-mini | 26,4B | no disponible | pesos base (sin cuantizar) | other | no disponible | Hugging Face |
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Relacion |
-|---|---|---|---|---|---|
-| `aquaduck/Inkling-2-Mini-MLX` (este repo) | 26,4B | no disponible | nvfp4 (MLX) | other | Paquete MLX + shards |
-| `thinkingmachines/Inkling-2-Mini` | 26,4B | no disponible | nvfp4 | other | Fuente de la cuantizacion MLX |
-| `thinkingmachines/inkling-2-mini` | 26,4B | no disponible | pesos originales | other | Modelo base |
-
-No se identifican en la información disponible alternativas de otros desarrolladores para comparar parámetros, contexto, rendimiento y disponibilidad.
+No hay datos de rendimiento comparativo ni modelos alternativos de la misma categoria documentados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos: los mismos que el modelo base `thinkingmachines/inkling-2-mini`; no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: no cuantificado; aplican las advertencias generales de modelos de lenguaje del modelo base.
-- La cuantización nvfp4 puede degradar la calidad respecto a las versiones originales de mayor precisión, según advierte la propia model card.
-- Los shards `layers-*-*/model.safetensors` no son modelos completos y no funcionan directamente con mlx-lm estándar; solo son válidos para carga escalonada con la aplicación de Aquaduck.
-- Es obligatorio usar la plantilla de chat del modelo base (incluidos los modos thinking e instruct); otros formatos no funcionarán correctamente.
-- Licencia "other" heredada del modelo base: deben revisarse los términos de `thinkingmachines/inkling-2-mini` antes de cualquier uso comercial, ya que las restricciones concretas no están disponibles en esta ficha.
-- Longitud de contexto nativa desconocida ("unknown tokens" en la model card), lo que limita la planificación de cargas con contextos largos.
-- El recuento de parámetros (26,4B) figura como no verificado en los metadatos de Hugging Face.
-- El repositorio ocupa 40,8 GB en total por incluir el modelo completo y los shards; la descarga completa no es necesaria si solo se usa uno de los archivos.
-- No hay evaluaciones publicadas del MLX cuantizado ni de los shards; el rendimiento debe validarse contra el modelo base.
+- La cuantizacion nvfp4 de 4 bits puede degradar la calidad respecto a las versiones de mayor precision del modelo original.
+- Los shards `layers-*-*` no son modelos completos: no funcionan en mlx-lm estandar y requieren el cliente Aquaduck o un cliente compatible con `aqd mlx-package-v1`.
+- La plantilla de chat debe ser la del modelo base, incluyendo los modos thinking e instruct; otros formatos no funcionan correctamente.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni idiomas concretos soportados; la model card remite a la del modelo base.
+- La longitud de contexto nativa es desconocida.
+- La licencia es `other` heredada del modelo base; deben revisarse las condiciones del modelo base antes de cualquier uso comercial.
+- El alcance del recuento de 26,4B parametros no esta verificado.
+- No hay evaluaciones publicadas para este repositorio, por lo que no hay evidencia propia de rendimiento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/aquaduck/Inkling-2-Mini-MLX
 - Modelo base: https://huggingface.co/thinkingmachines/inkling-2-mini
-- Fuente de la cuantización MLX: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Perfil del anfitrión: https://huggingface.co/aquaduck
+- Cuantizacion MLX fuente: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Cliente Aquaduck: https://aquaduck.ai/download
 - mlx-lm: https://github.com/ml-explore/mlx-lm
+- Perfil del autor: https://huggingface.co/aquaduck

@@ -5,7 +5,7 @@
   "author": "Nimbus-Labs",
   "url": "https://huggingface.co/Nimbus-Labs/Nimbus-Orage-12B",
   "created_at": "2026-11-06T01:14:05.000Z",
-  "updated_at": "2026-11-12T16:09:37.000Z",
+  "updated_at": "2026-12-29T19:03:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",
-  "storage_bytes": 8722588573,
+  "storage_bytes": 8722818190,
   "storage_human": "8.7 GB",
   "context_length": 262144,
   "base_model": "google/gemma-4-12B-it-qat-q4_0-unquantized",
@@ -50,29 +50,29 @@
   "benchmarks": [],
   "sources": [
     {
+      "title": "Nimbus investments | Nimbus",
+      "url": "https://nimbus.com/",
+      "snippet": "Nimbus announces the signing of an agreement to sell 100% of its shareholding in Eisenmann GmbH (“Eisenmann”) to Daifuku Co., …"
+    },
+    {
+      "title": "Nimbus – Wikipedia",
+      "url": "https://de.m.wikipedia.org/wiki/Nimbus",
+      "snippet": "Liste aller Wikipedia-Artikel, deren Titel Nimbus enthält Cumulo Nimbus, eine Rockband aus Oberbayern Nimbus Hills, eine …"
+    },
+    {
+      "title": "Nimbus Boats | Scandinavian Boats for Family & Coastal Cruising",
+      "url": "https://nimbusboats.com/",
+      "snippet": "Established in Sweden in 1968, Nimbus crafts cabin boats, beautiful yachts, day cruisers, and family boats with smart functionality, …"
+    },
+    {
       "title": "Nimbus (nuage) — Wikipédia",
       "url": "https://fr.m.wikipedia.org/wiki/Nimbus_(nuage)",
-      "snippet": "Traduction en français : « Les nimbus sont habituellement des nuages de grande hauteur qui amènent des orages et autres …Read more"
+      "snippet": "Traduction en français : « Les nimbus sont habituellement des nuages de grande hauteur qui amènent des orages et autres …"
     },
     {
-      "title": "Nimbus — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/Nimbus",
-      "snippet": "Le Nimbus, un vaisseau spatial militaire des États-Unis de la Terre du XXXIe siècle dans l’ univers de Futurama, commandé par …Read more"
-    },
-    {
-      "title": "nimbus — Wiktionnaire, le dictionnaire libre",
-      "url": "https://fr.m.wiktionary.org/wiki/nimbus",
-      "snippet": "nimbus \\nɛ̃.bys\\ masculin invariable (On trouve moins fréquemment le pluriel nimbi par application de la règle du pluriel d'un mot …Read more"
-    },
-    {
-      "title": "Nimbus - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/Nimbus",
-      "snippet": "Project Nimbus (Hebrew: פרויקט נימבוס) project by Google and Amazon providing the Israeli government including military with cloud …Read more"
-    },
-    {
-      "title": "nimbus - Définitions, synonymes, prononciation, exemples | Dico en ...",
-      "url": "https://dictionnaire.lerobert.com/definition/nimbus",
-      "snippet": "Définition, exemples et prononciation de nimbus : Gros nuage gris porteur de pluie ou de neige.…Read more"
+      "title": "Leuchtenfamilien – Nimbus",
+      "url": "https://nimbus-lighting.com/produkte/familien",
+      "snippet": "Die Marke Nimbus steht für hochwertige und innovative LED-Leuchten für den Privat- und Objekt-Bereich. Nimbus ist eine Marke der …"
     }
   ]
 }

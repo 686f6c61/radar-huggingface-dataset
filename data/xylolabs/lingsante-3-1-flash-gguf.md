@@ -1,88 +1,103 @@
 # Xylolabs/LingSante-3.1-flash-GGUF
 
 ## Resumen
-LingSante-3.1-flash-GGUF es la version cuantizada en formato GGUF (Q8_0) de LingSante-3.1-flash, un modelo de lenguaje de tipo Mixture-of-Experts desarrollado por inclusionAI y distribuido en cuantizacion por Xylolabs. Se trata de un modelo especializado en razonamiento medico complejo, comunicacion profesional sanitaria, investigacion basada en evidencia y tareas medicas de largo horizonte. La cuantizacion permite ejecutarlo con llama.cpp sin necesidad del checkpoint original en FP8.
 
-El modelo base cuenta con 560.000 millones de parametros totales y activa 25.000 millones por token, con una ventana de contexto de 1.000.000 de tokens. La arquitectura es un MoE hibrido (lineal y atencion) derivado de Ling-3.1-flash, con capas KDA y Gated MLA en una proporcion 7:1. El repositorio GGUF pesa 608,3 GB en Q8_0, con 572.120.680.768 parametros registrados en los metadatos del Hub.
+LingSante-3.1-flash es un modelo de lenguaje de tipo mezcla de expertos (MoE) de pesos abiertos desarrollado por inclusionAI, especializado en razonamiento médico complejo, comunicación profesional sanitaria, investigación basada en evidencia y tareas médicas de largo horizonte. Se construye sobre Ling-3.1-flash y combina 560.000 millones de parámetros totales con 25.000 millones de parámetros activados por token, además de una ventana de contexto de un millón de tokens. Esta ficha documenta la versión GGUF Q8_0 publicada por Xylolabs para llama.cpp, con un tamaño de repositorio de 608,3 GB.
 
-Su relevancia actual radica en que ofrece un rendimiento de referencia en tareas medicas entre modelos de pesos abiertos, con licencia MIT, y en que su soporte en llama.cpp (con `bailingmoe3`) facilita el despliegue en entornos locales y servidores propios, incluyendo el uso de `--cpu-moe` para offload de expertos a CPU.
+El modelo aborda un problema concreto: las tareas médicas reales incluyen información sanitaria incompleta, heterogeneidad entre pacientes y requisitos estrictos de operación y cumplimiento que un modelo generalista no cubre de forma fiable. LingSante-3.1-flash se entrena para unificar razonamiento médico y ejecución de flujos de trabajo mediante preentrenamiento médico mixto nativo, mid-training, ajuste supervisado, aprendizaje por refuerzo específico de tarea y destilación on-policy con múltiples profesores.
+
+La relevancia de esta publicación radica en que permite ejecutar un modelo médico de escala masiva en llama.cpp mediante cuantización Q8_0, con soporte para plantillas Jinja, modo de pensamiento activado por defecto y una ventana de 32.000 tokens en el ejemplo de despliegue proporcionado. La licencia MIT declarada por inclusionAI facilita el uso comercial, aunque el requisito de memoria de 768 GB para Q8_0 a 32K de contexto limita su despliegue a infraestructura de gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid-linear MoE (63 KDA + 9 Gated MLA, ratio 7:1; 4 capas densas) |
-| Parametros totales | 560B (572.120.680.768 segun metadatos del Hub) |
-| Parametros activos | 25B por token |
-| Longitud de contexto | 1M tokens (32K en la configuracion recomendada de llama-server) |
-| Tipos de cuantizacion | Q8_0 (unico archivo publicado) |
+| Arquitectura | MoE híbrida lineal (63 capas KDA + 9 capas Gated MLA, proporción 7:1; 4 capas densas) |
+| Parametros totales | 560.000 millones (572.120.680.768 según metadatos del Hub) |
+| Parametros activos | 25.000 millones por token |
+| Longitud de contexto | 1.000.000 de tokens en el modelo original; 32.000 tokens en el ejemplo de despliegue GGUF |
+| Tipos de cuantizacion | Q8_0 (única cuantización publicada por Xylolabs en este repositorio) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); el modelo original se distribuye en FP8 |
+
+Detalles adicionales de arquitectura: 512 expertos enrutados, 1 experto compartido, 8 expertos enrutados activados por token, 64 cabezas de atención, tamaño oculto de 4096, tamaño intermedio de experto de 1280 y tamaño intermedio denso de 10240. El tamaño de vocabulario aparece truncado en la model card («1») y no puede confirmarse.
 
 ## Arquitectura y entrenamiento
-LingSante-3.1-flash conserva la arquitectura de Ling-3.1-flash: un Mixture-of-Experts hibrido con 63 capas KDA y 9 capas Gated MLA en proporcion 7:1, 4 capas densas, 512 expertos enrutados, 1 experto compartido y 8 expertos enrutados activados por token. La dimension oculta es de 4096, con 64 cabezas de atencion, tamano intermedio de experto de 1280 y tamano intermedio denso no disponible (el dato aparece truncado en la model card).
 
-El entrenamiento combina preentrenamiento mixto nativo de dominio medico, mid-training, fine-tuning supervisado, aprendizaje por refuerzo especifico de tarea y destilacion on-policy con multiples profesores. inclusionAI menciona tres marcos de trabajo especificos: alineacion razonamiento-evidencia medica, tareas medicas de largo horizonte con entornos interactivos y verificacion estructurada, y alineacion de comportamiento profesional sanitario. No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset. La cuantizacion la realiza Xylolabs a partir del checkpoint FP8 original.
+LingSante-3.1-flash conserva la arquitectura de Ling-3.1-flash: una MoE híbrida que alterna capas de atención lineal KDA con capas de Gated MLA en proporción 7:1 (63 y 9 capas respectivamente), más 4 capas densas. Con 512 expertos enrutados y 1 compartido, activa 8 expertos por token, lo que da lugar a 25.000 millones de parámetros activos sobre un total de 560.000 millones. Esta relación de activación reducida es lo que hace viable, en términos de coste computacional por token, un modelo de esta escala.
+
+El entrenamiento combina varias fases: preentrenamiento médico mixto nativo, mid-training, ajuste supervisado, aprendizaje por refuerzo específico de tarea y destilación on-policy con múltiples profesores. La model card describe tres marcos de trabajo propios: un marco de alineación entre evidencia médica y razonamiento, un marco de tareas médicas de largo horizonte con entornos interactivos y verificación estructurada, y un marco de alineación de comportamiento profesional sanitario. No se especifican el número de tokens de entrenamiento ni la composición del dataset. La versión documentada aquí es una cuantización Q8_0 realizada por Xylolabs a partir del checkpoint FP8 original.
 
 ## Capacidades
-- Razonamiento medico complejo: identifica factores determinantes en decisiones clinicas, valida evidencia y resuelve conflictos entre fuentes.
-- Tareas medicas de largo horizonte: planificacion multi-paso con coordinacion de herramientas y adaptacion ante nueva informacion.
-- Comportamiento profesional sanitario: respuestas contextualizadas y accionables conforme a estandares clinicos.
-- Soporte de tool calling y entornos interactivos con verificacion estructurada (mencionado en el marco de tareas de largo horizonte).
-- Modo de razonamiento (etiquetas think): desactivado por defecto en esta cuantizacion; se activa con `--chat-template-kwargs '{"enable_thinking": true}'`.
-- Generacion de texto conversacional en servidor compatible con endpoints (`endpoints_compatible`).
-- Capacidades multilingues: no disponible.
+
+- Razonamiento médico complejo: identificación de factores determinantes en decisiones clínicas, validación de evidencia de soporte y resolución de conflictos entre fuentes.
+- Tareas médicas de largo horizonte: ejecución de flujos de trabajo multi-etapa con coordinación de herramientas e información dentro de un mismo proceso.
+- Investigación médica basada en evidencia y verificación de fuentes en contextos extensos.
+- Comportamiento profesional sanitario alineado con estándares clínicos: respuestas contextualizadas, profesionales y accionables ante información incompleta.
+- Uso de herramientas (tool calling) en entornos sanitarios interactivos, según el marco de tareas de largo horizonte descrito por el autor.
+- Modo de pensamiento activado por defecto; puede desactivarse con `--chat-template-kwargs '{"enable_thinking": false}'`.
+- Conversación multi-turno mediante plantilla Jinja (`--jinja`) en llama-server.
+- Capacidad multilingüe: no disponible en la información proporcionada.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
-- Apoyo a la decision clinica: el modelo puede analizar historiales extensos y sintetizar evidencia para proponer hipotesis diagnosticas, gracias a su ventana de hasta 1M tokens que permite cargar informes completos.
-- Documentacion medica automatizada: generacion de resumenes de alta, informes de evolucion y notas clinicas coherentes con el estilo profesional, usando el modo pensamiento para casos complejos.
-- Revision de literatura y deep research basado en evidencia: consulta y contraste de fuentes con verificacion estructurada en flujos multi-paso.
-- Gestion de flujos asistenciales multi-etapa: coordinacion de herramientas (agenda, formularios, sistemas de historia clinica) mediante tool calling dentro de un mismo workflow.
-- Despliegue local en entornos con requisitos de confidencialidad: al ejecutarse con llama.cpp y pesos descargables, permite operar sin enviar datos clinicos a servicios externos.
-- Triage de consultas de pacientes: clasificacion y respuesta profesional a consultas con informacion incompleta, orientando hacia la siguiente accion recomendada.
-- Simulacion de entornos medicos para investigacion: uso del modelo como agente en entornos interactivos para evaluar politicas de actuacion.
+
+- Triaje clínico asistido: el modelo puede procesar historiales extensos de hasta un millón de tokens en el original y razonar sobre evidencia dispersa para priorizar casos, gracias a su entrenamiento en alineación evidencia-razonamiento.
+- Resumen de historia clínica longitudinal: con ventanas de contexto muy grandes, permite condensar años de notas clínicas, analíticas e informes en un resumen estructurado sin perder trazabilidad de las fuentes.
+- Apoyo a la decisión terapéutica: el modelo contrasta guías clínicas y evidencia publicada, y señala conflictos entre fuentes antes de proponer una recomendación, algo útil en comités clínicos.
+- Automatización de flujos administrativos sanitarios: tareas de largo horizonte como verificación de documentación, comprobación de requisitos de cumplimiento y coordinación de pasos entre sistemas mediante tool calling.
+- Generación de comunicación profesional al paciente: redacción de explicaciones adaptadas al nivel de comprensión del paciente, con alineación a estándares de comportamiento profesional sanitario.
+- Investigación secundaria y revisión de literatura: consultas sobre corpus extensos de artículos y guías con necesidad de validar afirmaciones contra las fuentes citadas.
+- Evaluación de calidad y auditoría de respuestas médicas: uso del modo de pensamiento para exponer la cadena de razonamiento y auditar decisiones antes de su publicación.
 
 ## Benchmarks y rendimiento
-La model card original incluye una figura de benchmarks ("LingSante-3.1-flash Benchmark Overview") y afirma rendimiento lider entre modelos abiertos en razonamiento medico complejo y segundo puesto global detrás de GPT-6 Astra en comportamiento profesional sanitario. Sin embargo, no se proporcionan tablas numericas con valores concretos (MMLU, HumanEval, GSM8K u otros).
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible.
+La model card original incluye una imagen de resumen de benchmarks y el repositorio de la cuantización enlaza a `BENCHMARKS.md` y `accuracy-by-size.csv`, pero no se han proporcionado en la información disponible los valores numéricos concretos de dichos benchmarks. La única referencia cualitativa indicada por el autor es que el modelo ocupa el segundo puesto global en benchmarks de comportamiento profesional médico, solo por detrás de GPT-6 Astra.
+
+No se han publicado resultados de benchmarks numéricos en la información disponible.
 
 ## Requisitos de hardware
-- VRAM/RAM para Q8_0 completo con 32K de contexto: aproximadamente 768 GB de memoria combinada (GPU y CPU), segun la tabla de hardware del autor.
-- Despliegue mixto GPU/CPU: la configuracion recomendada usa `-ngl 99 --cpu-moe`, con offload de expertos a CPU; el autor indica que con 24 GB de memoria es posible ejecutar con offload, aunque sin contexto especificado (n/a).
-- GPU recomendadas: no disponible en detalle; por tamano de modelo se requiere un servidor multi-GPU con al menos 768 GB de memoria total para Q8_0 sin offload.
-- GPU de consumo (RTX 4090, etc.): no cabe el modelo completo; solo es viable parcialmente con `--cpu-moe` y gran cantidad de RAM del sistema.
-- Opciones de despliegue: llama.cpp (commit `cd959bae` o posterior con soporte `bailingmoe3`) mediante `llama-server -hf Xylolabs/LingSante-3.1-flash-GGUF:Q8_0 --jinja -ngl 99 --cpu-moe --fit off --spec-type none -fa on -c 32768`.
-- Latencia y throughput: no disponible.
+
+- Memoria para Q8_0: 768 GB para contexto de 32K, según la tabla de hardware de la model card.
+- Opción de offload: 24 GB de memoria con offload de expertos a CPU (`--cpu-moe`), sin contexto especificado («n/a»).
+- GPU recomendadas: no disponibles de forma explícita; por el volumen de Q8_0 (608,33 GB) el despliegue completo exige nodos con memoria agregada muy superior a una GPU consumer.
+- GPU consumer: no cabe en tarjetas de 24 GB sin offload; con `--cpu-moe` y 24 GB de VRAM el modelo puede arrancar con rendimiento degradado.
+- Despliegue: llama.cpp con soporte CUDA y arquitectura `bailingmoe3`, en el commit `cd959bae` o posterior; comando de referencia: `llama-server -hf Xylolabs/LingSante-3.1-flash-GGUF:Q8_0 --jinja -ngl 99 --cpu-moe --fit off --spec-type none -fa on -c 32768`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato disponible | Notas |
 |---|---|---|---|---|---|
-| LingSante-3.1-flash-GGUF (Xylolabs) | 560B totales / 25B activos | 1M (32K en config recomendada) | MIT | GGUF Q8_0 | Referencia abierta en tareas medicas segun la card |
-| LingSante-3.1-flash (inclusionAI, base) | 560B totales / 25B activos | 1M | MIT | FP8 (checkpoint original) | Igual que la cuantizacion, sin perdida cuantizada en Q8_0 no medida publicamente |
-| Ling-3.1-flash (inclusionAI, base arquitectonica) | 560B totales / 25B activos | 1M | No disponible | No disponible | Modelo generalista sin especializacion medica |
-| GPT-6 Astra | No disponible | No disponible | Propietaria | API | Segundo la card en comportamiento profesional? No: la card indica que LingSante queda segundo detrás de GPT-6 Astra |
+| LingSante-3.1-flash (esta ficha, GGUF Q8_0) | 560B / 25B | 1M (32K en ejemplo GGUF) | MIT | GGUF Q8_0 | Especializado en dominio médico |
+| LingSante-3.1-flash (original, inclusionAI) | 560B / 25B | 1M | MIT | FP8 | Checkpoint de referencia |
+| Ling-3.1-flash | No disponible en la información | No disponible | No disponible | No disponible | Modelo base sobre el que se construye |
+| GPT-6 Astra | No disponible | No disponible | Propietaria | API | Referencia citada por el autor en comportamiento profesional médico |
+
+No se dispone de datos de modelos comparables adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Tareas clinicas: el modelo no sustituye el juicio de un profesional sanitario; cualquier salida debe revisarse antes de uso real.
-- Riesgo de alucinacion en evidencia medica: aunque el entrenamiento enfatiza verificacion de evidencia, no hay garantia de exactitud y los errores en contexto clinico tienen alto impacto.
-- Carga de hardware muy elevada: 608,3 GB en Q8_0 y ~768 GB de memoria con 32K de contexto; no es desplegable en estaciones de trabajo convencionales sin offload a CPU.
-- Contexto practico: aunque el modelo soporta 1M tokens, la configuracion de llama.cpp recomendada por el autor es 32K; el rendimiento con ventanas mayores no esta documentado.
-- Dependencia de version de llama.cpp: requiere una build concreta (`cd959bae`) con soporte `bailingmoe3`; versiones antiguas no cargaran el modelo.
-- Modo pensamiento: desactivado por defecto en este GGUF, lo que puede reducir el rendimiento en tareas de razonamiento complejo si no se activa explicitamente.
-- Idiomas y sesgos: no se declara soporte multilingue ni analisis de sesgos en la informacion disponible.
-- Licencia MIT declarada para el modelo original por inclusionAI; la cuantizacion hereda la misma licencia segun la card.
-- Cualquier uso en aplicaciones que tomen decisiones sobre personas deberia someterse a evaluacion regulatoria y de seguridad especifica del dominio sanitario.
+
+- Dominio médico: el modelo está entrenado para asistencia y razonamiento clínico, no sustituye el juicio de un profesional sanitario; cualquier uso en atención real debe contemplar supervisión humana.
+- Riesgo de alucinación en citas y evidencia: aunque el entrenamiento refuerza la verificación de fuentes, no hay garantía de que las referencias generadas sean reales o estén correctamente atribuidas.
+- Idiomas: la información disponible no especifica los idiomas soportados, por lo que el comportamiento en castellano no está verificado.
+- Contexto efectivo: aunque el modelo original anuncia 1M de tokens, el ejemplo de despliegue GGUF usa 32K; el rendimiento más allá de ese valor no está documentado para esta cuantización.
+- Requisitos de licencia: la licencia MIT declarada por inclusionAI permite uso comercial, pero conviene revisar las condiciones del modelo base y de posibles datos de entrenamiento sanitarios.
+- Compatibilidad de runtime: la cuantización exige una versión de llama.cpp con soporte `bailingmoe3` (commit `cd959bae` o posterior) y CUDA; versiones anteriores no cargarán el modelo.
+- Modo de pensamiento: activado por defecto, lo que incrementa el consumo de tokens y la latencia si no se desactiva explícitamente.
+- Tamaño de descarga: 608,33 GB en Q8_0, lo que implica tiempos de descarga y almacenamiento considerables.
+- Sesgos: no se documentan análisis de sesgos en la información disponible.
 
 ## Enlaces
+
 - Repositorio GGUF: https://huggingface.co/Xylolabs/LingSante-3.1-flash-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/LingSante-3.1-flash
-- Modelo arquitectonico base: https://huggingface.co/inclusionAI/Ling-3.1-flash
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/lingsante-3.1-flash-gguf/
+- Guía de ejecución de Model Zoo: https://modelzoo.xylolabs.com/m/lingsante-3.1-flash-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- llama.cpp (commit recomendado): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Repositorio de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/LingSante-3.1-flash-GGUF/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/LingSante-3.1-flash-GGUF/blob/main/accuracy-by-size.csv
+- Commit de llama.cpp con soporte `bailingmoe3`: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Repositorio de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks de la cuantización: https://huggingface.co/Xylolabs/LingSante-3.1-flash-GGUF/blob/main/BENCHMARKS.md
+- Precisión por tamaño: https://huggingface.co/Xylolabs/LingSante-3.1-flash-GGUF/blob/main/accuracy-by-size.csv
+- Licencia del modelo original: https://huggingface.co/inclusionAI/LingSante-3.1-flash/blob/9d92993a197c21d43e3866bccae22a44c3a8966f/README.md
+- Ling-3.1-flash (modelo base de la familia): https://huggingface.co/inclusionAI/Ling-3.1-flash
